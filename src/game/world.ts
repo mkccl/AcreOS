@@ -509,7 +509,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     wheels.forEach((w, i) => (w.rotation.z = -travel / (i < 2 ? 0.655 : 0.945)))
     steer.forEach((a) => (a.rotation.y = -turn * 0.45 * direction))
     roller.rotation.z = -travel / 0.244
-    reel.rotation.z = travel / 0.485
+    reel.rotation.z = -travel / 0.485
     headlands.forEach((s) => {
       s.scale.z = (f.rows.length * gap) / 100
       s.position.z = ((f.rows.length - 1) * gap) / 2

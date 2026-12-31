@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { createFarmAudio } from './farmAudio'
+import { createFarmAudio, fadeOutSeconds } from './farmAudio'
 import type { Tool } from './farm'
 
 function preference(key: string) {
@@ -58,7 +58,7 @@ export function useFarmAudio(mode: Tool | 'idle' | 'drive' | 'off') {
       player.current = null
       if (current) {
         current.bank.dispose()
-        void current.ctx.close().catch(() => {})
+        window.setTimeout(() => void current.ctx.close().catch(() => {}), fadeOutSeconds * 1000)
       }
     }
   }, [])
