@@ -1,0 +1,565 @@
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { Farm, Step, Stage } from './farm'
+
+const gap = 7.3,
+  length = 40,
+  startX = 13
+const sat = (x: number) => Math.min(1, Math.max(0, x))
+const heading = (i: number) => (i % 2 === 0 ? 0 : Math.PI)
+const end = (i: number) => (i < 0 ? startX : i % 2 === 0 ? length + 4 : -4)
+const ease = (t: number) => t * t * (3 - 2 * t)
+export type View = 'follow' | 'overview' | 'in' | 'out' | 'reset'
+export interface World {
+  draw: (farm: Farm, step?: Step, t?: number) => void
+  view: (mode: View) => void
+  capture: () => string
+  dispose: () => void
+}
+export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promise<World> {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance',
+  })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65))
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  const scene = new T.Scene()
+  const camera = new T.OrthographicCamera(-12, 12, 10, -10, 0.1, 350)
+  const orbit = new OrbitControls(camera, canvas)
+  orbit.minZoom = 0.075
+  orbit.maxZoom = 2.3
+  orbit.enablePan = false
+  orbit.maxPolarAngle = 1.22
+  orbit.minPolarAngle = 0.09
+  const loader = new T.TextureLoader()
+  const [gltf, soil, tilled] = await Promise.all([
+    new GLTFLoader().loadAsync('/models/a84.glb'),
+    loader.loadAsync('/farm/soil.jpg'),
+    loader.loadAsync('/farm/tilled.jpg'),
+  ])
+  for (const tex of [soil, tilled]) {
+    tex.wrapS = tex.wrapT = T.MirroredRepeatWrapping
+    tex.colorSpace = T.SRGBColorSpace
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  }
+  const rig = gltf.scene
+  scene.add(rig)
+  const node = (s: string) => rig.getObjectByName(s)!
+  const tool = node('Cultivator')
+  const wheels = ['Front', 'Rear'].flatMap((a) => ['L', 'R'].map((s) => node('Wheel' + a + s)))
+  const steer = [node('SteerL'), node('SteerR')]
+  const roller = node('Cage_roller')
+  const sun = new T.DirectionalLight(0xffedce, 3.04)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048)
+  Object.assign(sun.shadow.camera, { top: 16, bottom: -16, left: -16, right: 16, near: 0.5, far: 90 })
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.normalBias = 0.012
+  sun.shadow.bias = -0.00013
+  sun.shadow.radius = 2
+  scene.add(sun, sun.target, new T.HemisphereLight(0xeff4ff, 0xd4cdcd, 1.16))
+  const rim = new T.DirectionalLight(0xcce6ff, 0.5)
+  rim.position.set(-5, 5, -4)
+  scene.add(rim)
+  const boxGeo = new T.BoxGeometry()
+  const mats = new Map<number, T.MeshStandardMaterial>()
+  function box(
+    parent: T.Object3D,
+    col: number,
+    x: number,
+    y: number,
+    z: number,
+    a: number,
+    h: number,
+    w: number,
+  ) {
+    if (!mats.has(col)) mats.set(col, new T.MeshStandardMaterial({ color: col }))
+    const m = new T.Mesh(boxGeo, mats.get(col))
+    m.position.set(x, y, z)
+    m.scale.set(a, h, w)
+    parent.add(m)
+    return m
+  }
+  // Seed hopper and rear collection header share the A84's hitch.
+  const drill = new T.Group(),
+    header = new T.Group()
+  rig.add(drill, header)
+  for (const z of [-2.4, 0, 2.4]) {
+    box(drill, 0xc03c10, -3.69, 1.23, z, 0.81, 0.72, 2.23)
+    box(drill, 0xeccd80, -3.69, 1.62, z, 0.91, 0.11, 2.28)
+  }
+  // The reel turns independently above the cutter.
+  const reel = new T.Group()
+  header.add(reel)
+  reel.position.set(-3.38, 0.685, 0)
+  const shaft = new T.CylinderGeometry(0.085, 0.085, 7.23, 12)
+  shaft.rotateX(Math.PI / 2)
+  const hub = new T.Mesh(shaft, new T.MeshStandardMaterial({ color: 0x283135 }))
+  reel.add(hub)
+  for (let i = 0; i < 5; i++) {
+    const a = (2 * Math.PI * i) / 5
+    box(reel, 0x353c32, 0.424 * Math.cos(a), 0.424 * Math.sin(a), 0, 0.05, 0.058, 7.15)
+    for (const z of [-3.52, -1.19, 1.19, 3.52]) {
+      const arm = box(reel, 0xd3a433, 0.21 * Math.cos(a), 0.21 * Math.sin(a), z, 0.46, 0.046, 0.048)
+      arm.rotation.z = a
+    }
+  }
+  for (const s of [-1, 1]) box(header, 0x356344, -3.18, 0.71, s * 0.47, 2.48, 0.21, 0.23)
+  box(header, 0x447a48, -4.37, 0.53, 0, 1.13, 0.91, 7.23)
+  box(header, 0xe0aa33, -4.32, 1, 0, 0.84, 0.15, 7.28)
+  for (let i = 0; i < 26; i++) box(header, 0x293034, -3.3, 0.146, (i - 12.5) * 0.274, 0.74, 0.15, 0.13)
+  rig.traverse((m) => {
+    if (m instanceof T.Mesh) {
+      m.castShadow = true
+      m.receiveShadow = true
+      if (m.material.name === 'Cab glass') {
+        m.material.transmission = 0
+        m.material.color.setHex(0x244759)
+      }
+    }
+  })
+  let seed = 501
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  function tile(a: number, b: number, x: number, z: number, y: number, map: T.Texture, c: number) {
+    const geo = new T.PlaneGeometry(a, b)
+    const pos = geo.attributes.position,
+      uv = geo.attributes.uv
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (x + pos.getX(i)) / 12, (pos.getY(i) - z) / 12)
+    geo.rotateX(-Math.PI / 2)
+    const plane = new T.Mesh(geo, new T.MeshStandardMaterial({ map, color: c, roughness: 1 }))
+    plane.position.set(x, y, z)
+    plane.receiveShadow = true
+    scene.add(plane)
+    return plane
+  }
+  const ground = tile(500, 500, 18, 18, -0.055, soil, 0x75b256)
+  // Paint a mottled meadow texture in world units.
+  const grassCanvas = document.createElement('canvas')
+  grassCanvas.width = grassCanvas.height = 512
+  const ctx = grassCanvas.getContext('2d')!
+  ctx.fillStyle = '#748035'
+  ctx.fillRect(0, 0, 512, 512)
+  for (let j = 0; j < 62000; j++) {
+    const h = rand() * rand()
+    ctx.fillStyle = ['#a2ac49', '#748338', '#475323', '#d6b863', '#374421'][Math.floor(rand() * 5)]
+    ctx.globalAlpha = 0.22 + rand() * 0.45
+    ctx.fillRect(rand() * 512, rand() * 512, 1 + h * 4, 2 + h * 6)
+  }
+  const meadow = new T.CanvasTexture(grassCanvas)
+  meadow.wrapS = meadow.wrapT = T.RepeatWrapping
+  meadow.colorSpace = T.SRGBColorSpace
+  ground.material.map = meadow
+  ground.material.color.setHex(0xffffff)
+  tile(60, 3.86, 20, -5.55, -0.03, soil, 0xe6d6c6)
+  const headlands = [-5, 45].map((x) => tile(10.24, 100, x, 40, -0.023, soil, 0xc4b698))
+  const passes = Array.from({ length: 12 }, (_, i) => {
+    const base = tile(length, gap, length / 2, i * gap, 0, soil, 0xf3dcbe)
+    const patch = tile(length, gap, length / 2, i * gap, 0.012, tilled, 0xffffff)
+    return { base, patch }
+  })
+  const colors = [0xf1dfc7, 0xfcebd9, 0xede3ce, 0xffe8c9]
+  // Static details share geometry and vertex colors.
+  function scenery(geos: T.BufferGeometry[], parent: T.Object3D) {
+    const merged = mergeGeometries(geos)
+    const m = new T.Mesh(
+      merged,
+      new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide }),
+    )
+    m.castShadow = m.receiveShadow = true
+    parent.add(m)
+    geos.forEach((g) => g.dispose())
+    return m
+  }
+  function paint(g: T.BufferGeometry, col: number) {
+    const base = new T.Color(col)
+    g.setAttribute(
+      'color',
+      new T.Float32BufferAttribute(
+        Array.from({ length: g.attributes.position.count }, () => base.toArray()).flat(),
+        3,
+      ),
+    )
+    g.deleteAttribute('uv')
+    return g
+  }
+  const sceneryParts: T.BufferGeometry[] = []
+  const block = (x: number, y: number, z: number, w: number, h: number, d: number, c: number) =>
+    sceneryParts.push(paint(new T.BoxGeometry(w, h, d).toNonIndexed().translate(x, y, z), c))
+  for (let i = 0; i <= 24; i++) {
+    const x = -16 + i * 3
+    block(x, 0.665, -6.12, 0.185, 1.37, 0.19, 0x74502d)
+    if (i < 24) for (const y of [0.42, 1.014]) block(x + 1.5, y, -6.05, 3, 0.135, 0.084, 0x9b7041)
+    if (i % 3 === 0) {
+      const r = 1.35 + rand() * 0.73
+      const z = -10 - rand() * 3
+      block(x, 1.18, z, 0.37, 2.78, 0.38, 0x594129)
+      for (let k = 0; k < 16; k++) {
+        const g = new T.IcosahedronGeometry(0.63 + rand() * 0.71, 1)
+        g.translate(x + (rand() - 0.5) * r * 1.6, 2.5 + rand() * 2.2, z + (rand() - 0.5) * r * 1.5)
+        sceneryParts.push(paint(g, [0x485a25, 0x819539, 0x687d30, 0x415522][k % 4]))
+      }
+    }
+  }
+  for (let i = 0; i < 240; i++) {
+    const r = 0.055 + rand() ** 3 * 0.55
+    sceneryParts.push(
+      paint(
+        new T.IcosahedronGeometry(r, 0)
+          .scale(1, 0.75, 1)
+          .translate(rand() * 60 - 10, 0.06, -4 - rand() * 5),
+        [0x808631, 0x58722a, 0x94845a, 0x77832a][i % 4],
+      ),
+    )
+  }
+  scenery(sceneryParts, scene).position.z = -3.76
+  function blades(n: number, w: number, d: number, grass: boolean) {
+    const vertices: number[] = [],
+      cols: number[] = []
+    const add = (x: number, _y: number, z: number, a: number, h: number, dx: number, c: T.Color) => {
+      vertices.push(x - a, 0, z, x + a, 0.005, z + 0.018, x + dx, h, z + a)
+      for (const m of [0.48, 0.67, 1.21]) cols.push(c.r * m, c.g * m, c.b * m)
+    }
+    for (let i = 0; i < n; i++) {
+      const x = rand() * w,
+        z = grass ? -rand() * d : (((i % 26) + 0.5) * gap) / 26 - gap / 2 + (rand() - 0.5) * 0.118
+      const h = grass ? 0.075 + rand() ** 2 * 0.42 : 0.518 + rand() * 0.44
+      const c = new T.Color(
+        (grass
+          ? [0x436221, 0x7a8827, 0x738b22, 0x9ea93b, 0x3c501c]
+          : [0xe9a72c, 0xf8c447, 0xc5901a, 0xffda73, 0xd58422])[i % 5],
+      )
+      for (let k = 0; k < 3; k++)
+        add(x, k, z, grass ? 0.027 : 0.048, h * (1 - k * 0.13), (rand() - 0.54) * 0.35, c)
+      if (grass && i % 13 === 0)
+        add(x, 0, z, 0.059, h + 0.091, 0.05, new T.Color(i % 3 ? 0xffdb53 : 0xfff5e1))
+    }
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    g.setAttribute('color', new T.Float32BufferAttribute(cols, 3))
+    g.computeVertexNormals()
+    return g
+  }
+  const grass = new T.Mesh(
+    blades(26000, 65, 6, true),
+    new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }),
+  )
+  grass.position.set(-11, -0.032, -7.25)
+  grass.receiveShadow = true
+  scene.add(grass)
+  const grain = blades(4600, length, gap, false)
+  const wheat = new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true })
+  const sprouts = wheat.clone()
+  // Replace gold vertex colors for the young crop.
+  const young = grain.clone()
+  const attr = young.attributes.color
+  for (let i = 0; i < attr.count; i++) attr.setXYZ(i, attr.getX(i) * 0.27, attr.getY(i) * 1.6, 0.026)
+  // A flecked canopy fills the spaces between stems in aerial views.
+  function canopy(ripe: boolean) {
+    const buffer = document.createElement('canvas')
+    buffer.width = 1024
+    buffer.height = 512
+    const c = buffer.getContext('2d')!
+    c.fillStyle = ripe ? '#986324' : '#503b1f'
+    c.fillRect(0, 0, 1024, 512)
+    for (let j = 0; j < 26; j++) {
+      const y = ((j + 0.5) * 512) / 26
+      c.fillStyle = ripe ? '#bb7f26' : '#486522'
+      c.fillRect(0, y - 7, 1024, 14)
+      for (let k = 0; k < 2000; k++) {
+        c.fillStyle = (
+          ripe
+            ? ['#c98e2e', '#ffd464', '#e2a53a', '#875619', '#dea533']
+            : ['#7c9a2c', '#93aa30', '#94b439', '#344b1a', '#62791b']
+        )[k % 5]
+        c.fillRect(rand() * 1024, y + (rand() - 0.5) * (ripe ? 18 : 12), 2 + rand() * 5, 1 + rand() * 4)
+      }
+    }
+    const map = new T.CanvasTexture(buffer)
+    map.wrapS = T.RepeatWrapping
+    map.repeat.x = 2
+    map.colorSpace = T.SRGBColorSpace
+    map.anisotropy = 4
+    return new T.MeshStandardMaterial({ map, roughness: 1 })
+  }
+  const gold = canopy(true),
+    green = canopy(false)
+  const leafLayer = passes.map((_, i) => {
+    const plane = new T.Mesh(new T.PlaneGeometry(length, gap).rotateX(-Math.PI / 2), gold)
+    plane.receiveShadow = true
+    plane.position.z = i * gap
+    scene.add(plane)
+    return plane
+  })
+  const crops = passes.map((_, i) => {
+    const m = new T.Mesh(grain, wheat)
+    m.position.z = i * gap
+    m.receiveShadow = true
+    scene.add(m)
+    return m
+  })
+  const dustGeo = new T.BufferGeometry()
+  const dustPos = new T.BufferAttribute(new Float32Array(108 * 3), 3)
+  dustGeo.setAttribute('position', dustPos)
+  const dust = new T.Points(
+    dustGeo,
+    new T.PointsMaterial({
+      color: 0xe9bc89,
+      size: 3,
+      opacity: 0.43,
+      transparent: true,
+      depthWrite: false,
+    }),
+  )
+  dust.frustumCulled = false
+  rig.add(dust)
+  // Soft contact shading keeps the tires grounded even at overview zoom.
+  const shade = document.createElement('canvas')
+  shade.width = shade.height = 128
+  const ctx2 = shade.getContext('2d')!
+  const radial = ctx2.createRadialGradient(64, 64, 3, 64, 64, 64)
+  radial.addColorStop(0, '#000e')
+  radial.addColorStop(0.54, '#0007')
+  radial.addColorStop(1, '#0000')
+  ctx2.fillStyle = radial
+  ctx2.fillRect(0, 0, 128, 128)
+  const shadeMap = new T.CanvasTexture(shade)
+  function contact(x: number, z: number, w: number, h: number, opacity: number) {
+    const m = new T.Mesh(
+      new T.PlaneGeometry(w, h),
+      new T.MeshBasicMaterial({ map: shadeMap, transparent: true, opacity, depthWrite: false }),
+    )
+    m.position.set(x, 0.04, z)
+    m.rotation.x = -Math.PI / 2
+    rig.add(m)
+  }
+  contact(0, 0, 7, 3.6, 0.79)
+  contact(-4.3, 0, 3.4, 9, 0.53)
+  for (const x of [-1.05, 1.48]) for (const side of [-0.98, 0.98]) contact(x, side, 2.25, 1.1, 0.83)
+  const center = new T.Vector3(),
+    delta = new T.Vector3()
+  let overview = false,
+    farm = initial,
+    anim: Step | undefined,
+    progress = 0
+  const render = () => renderer.render(scene, camera)
+  function resize() {
+    const { clientWidth: w, clientHeight: h } = canvas
+    if (!w || !h) return
+    const width = Math.max(18.9, (16.3 * w) / h)
+    renderer.setSize(w, h, false)
+    camera.left = -width / 2
+    camera.right = width / 2
+    camera.top = (width * h) / w / 2
+    camera.bottom = -camera.top
+    if (overview) camera.zoom = fit()
+    camera.updateProjectionMatrix()
+    render()
+  }
+  function fit() {
+    return Math.min(
+      (camera.right * 2) / 66,
+      (camera.top * 2) / Math.max(53, farm.rows.length * gap + 17),
+    )
+  }
+  function aim() {
+    center.set(
+      overview ? 20 : rig.position.x - 1.42,
+      overview ? 0 : 1,
+      overview ? (farm.rows.length - 1) * gap * 0.5 : rig.position.z - 0.42,
+    )
+    delta.subVectors(center, orbit.target)
+    orbit.target.copy(center)
+    camera.position.add(delta)
+    sun.target.position.copy(rig.position)
+    sun.position.copy(rig.position).add(new T.Vector3(8, 19, 23))
+  }
+  function view(mode: View) {
+    if (mode === 'in' || mode === 'out') {
+      camera.zoom = T.MathUtils.clamp(camera.zoom * (mode === 'in' ? 1.25 : 0.8), 0.075, 2.3)
+    } else {
+      overview = mode === 'overview'
+      aim()
+      camera.position.copy(center).add(overview ? new T.Vector3(0, 95, 9) : new T.Vector3(-34, 55, 52))
+      camera.zoom = overview ? fit() : 1
+    }
+    camera.updateProjectionMatrix()
+    orbit.update()
+    render()
+  }
+  function draw(f: Farm, step?: Step, t = 0) {
+    const expanded = farm.rows.length !== f.rows.length
+    farm = f
+    anim = step
+    progress = t
+    if (overview && expanded) {
+      camera.zoom = fit()
+      camera.updateProjectionMatrix()
+    }
+    const working = step?.kind === 'work'
+    const idx = working ? Number(step.value) : -1
+    const from = Math.max(f.last, 0)
+    const direction = idx % 2 === 0 ? 1 : -1
+    let x = end(f.last),
+      z = gap * from,
+      angle = heading(from),
+      u = 0,
+      turn = 0
+    if (working) {
+      const resume = f.last === -1 && idx === 0
+      const tx = resume ? startX : direction === 1 ? 4 : length - 4
+      const route = resume
+        ? 0
+        : Math.min(0.65, 0.27 + Math.abs(tx - x) * 0.008 + Math.abs(idx - from) * 0.03)
+      const v = route ? sat(t / route) : 1
+      u = resume ? 0.225 + t * 0.775 : sat((t - route) / (1 - route))
+      if (v < 1) {
+        turn = Math.sin(v * Math.PI)
+        const sign = from % 2 === 0 ? 1 : -1
+        const a = heading(idx)
+        if (Math.abs(idx - from) === 1 && f.last >= 0) {
+          const cx = x,
+            cz = z + ((idx - from) * gap) / 2
+          const arc = sat(v / 0.64)
+          turn = Math.sin(arc * Math.PI)
+          x = cx + sign * ((gap / 2) * turn - 8 * sat((v - 0.64) / 0.36))
+          z = cz - (((idx - from) * gap) / 2) * Math.cos(arc * Math.PI)
+          angle = Math.atan2((idx - from) * turn, sign * Math.cos(Math.PI * arc))
+        } else {
+          const curve = new T.CubicBezierCurve3(
+            new T.Vector3(x, 0, z),
+            new T.Vector3(x + sign * 10, 0, z),
+            new T.Vector3(tx - direction * 10, 0, idx * gap),
+            new T.Vector3(tx, 0, idx * gap),
+          )
+          const p = curve.getPointAt(v),
+            tan = curve.getTangentAt(v)
+          x = p.x
+          z = p.z
+          angle = Math.atan2(tan.z, tan.x)
+        }
+        if (v > 0.82)
+          angle += Math.atan2(Math.sin(a - angle), Math.cos(a - angle)) * ease((v - 0.82) / 0.18)
+      } else {
+        x = direction === 1 ? 4 + u * length : length - 4 - u * length
+        z = idx * gap
+        angle = heading(idx)
+      }
+    }
+    rig.position.set(x, 0, z)
+    rig.rotation.y = -angle
+    tool.visible = f.tool !== 'harvester'
+    header.visible = !tool.visible
+    drill.visible = f.tool === 'seeder'
+    tool.rotation.z = -turn * 0.17
+    drill.position.y = header.position.y = 0.36 * turn
+    const travel = f.distance + (working ? t * 40 : 0)
+    wheels.forEach((w, i) => (w.rotation.z = -travel / (i < 2 ? 0.655 : 0.945)))
+    steer.forEach((a) => (a.rotation.y = -turn * 0.45 * direction))
+    roller.rotation.z = -travel / 0.244
+    reel.rotation.z = travel / 0.443
+    headlands.forEach((s) => {
+      s.scale.z = (f.rows.length * gap) / 100
+      s.position.z = ((f.rows.length - 1) * gap) / 2
+    })
+    for (let i = 0; i < passes.length; i++) {
+      const { base, patch } = passes[i],
+        crop = crops[i]
+      const before = f.rows[i] as Stage | undefined
+      const current = i === idx
+      const after = current ? step!.state.rows[i] : before
+      const canopyPlane = leafLayer[i]
+      canopyPlane.visible = false
+      base.visible = !!before
+      patch.visible = false
+      crop.visible = false
+      if (!before) continue
+      base.material.map = before === 'soil' ? soil : tilled
+      base.material.color.setHex(before === 'soil' ? colors[i % 4] : 0xffffff)
+      const parked = !working && i === 0 && f.last < 0 && before === 'soil'
+      if (current || parked) {
+        const frac = parked ? 0.225 : u
+        patch.visible = frac > 0
+        patch.scale.x = frac
+        patch.position.x = parked || direction === 1 ? frac * 20 : 40 - frac * 20
+        patch.material.map = after === 'soil' && !parked ? soil : tilled
+        patch.material.color.setHex(after === 'growing' ? 0xad9379 : 0xffffff)
+        const uv = patch.geometry.attributes.uv
+        for (let j = 0; j < 4; j++) uv.setX(j, (patch.position.x + (j % 2 ? 20 : -20) * frac) / 12)
+        uv.needsUpdate = true
+      }
+      const sow = current && after === 'growing'
+      if (before === 'ripe' || before === 'growing' || sow) {
+        const ripe = before === 'ripe'
+        crop.geometry = ripe ? grain : young
+        crop.material = ripe ? wheat : sprouts
+        const size = current ? (sow ? u : 1 - u) : 1
+        crop.visible = size > 0.001
+        crop.scale.set(size, ripe ? 1 : 0.32, 1)
+        const reverse = current && (sow ? direction === -1 : direction === 1)
+        crop.position.x = reverse ? 40 * (1 - size) : 0
+        canopyPlane.visible = crop.visible
+        canopyPlane.material = ripe ? gold : green
+        canopyPlane.scale.x = size
+        canopyPlane.position.x = crop.position.x + 20 * size
+        canopyPlane.position.y = ripe ? 0.405 : 0.082
+        const uv = canopyPlane.geometry.attributes.uv
+        for (let j = 0; j < 4; j++) uv.setX(j, crop.position.x / length + (j % 2) * size)
+        uv.needsUpdate = true
+      }
+    }
+    dust.visible = working && u > 0
+    if (dust.visible) {
+      for (let i = 0; i < dustPos.count; i++) {
+        const a = (i * 0.618 + t * 5) % 1
+        dustPos.setXYZ(
+          i,
+          -4.3 - a * 2.7,
+          0.1 + Math.sin(i * 8) ** 2 * a,
+          ((i % 17) - 8) * 0.423 + a * 0.43,
+        )
+      }
+      dustPos.needsUpdate = true
+    }
+    aim()
+    render()
+  }
+  const observer = new ResizeObserver(resize)
+  observer.observe(canvas)
+  resize()
+  draw(initial)
+  view('reset')
+  orbit.addEventListener('change', render)
+  return {
+    draw,
+    view,
+    capture() {
+      draw(farm, anim, progress)
+      const out = document.createElement('canvas')
+      out.width = 800
+      out.height = Math.round((800 * canvas.height) / canvas.width)
+      out.getContext('2d')!.drawImage(canvas, 0, 0, out.width, out.height)
+      return out.toDataURL('image/jpeg', 0.78).split(',')[1]
+    },
+    dispose() {
+      observer.disconnect()
+      orbit.dispose()
+      scene.traverse((m) => {
+        if (m instanceof T.Mesh || m instanceof T.Points) {
+          m.geometry.dispose()
+          m.material.dispose()
+        }
+      })
+      gold.map?.dispose()
+      green.map?.dispose()
+      ;[grain, young, green, gold, wheat, sprouts, shadeMap, soil, tilled, meadow].forEach((m) =>
+        m.dispose(),
+      )
+      renderer.dispose()
+    },
+  }
+}
