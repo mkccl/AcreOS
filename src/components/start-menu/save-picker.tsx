@@ -14,14 +14,20 @@ function loadSlots() {
 }
 
 type SavePickerProps = {
+  dialogOpen: boolean
   selected: Slot
   setSelected: (slot: Slot) => void
   onSelect: (slot: Slot, farm: Farm | null) => void
 }
 
-export function SavePicker({ selected, setSelected, onSelect }: SavePickerProps) {
+export function SavePicker({ dialogOpen, selected, setSelected, onSelect }: SavePickerProps) {
   const [farms, setFarms] = useState<ReturnType<typeof loadSlots>>()
   const buttons = useRef<HTMLDivElement>(null)
+  const selectedIndex = slots.indexOf(selected)
+  const activeIndex =
+    farms?.[selectedIndex] === 'unavailable'
+      ? farms.findIndex((farm) => farm !== 'unavailable')
+      : selectedIndex
 
   useEffect(() => {
     function refresh() {
@@ -33,18 +39,19 @@ export function SavePicker({ selected, setSelected, onSelect }: SavePickerProps)
   }, [])
 
   useEffect(() => {
+    if (dialogOpen || activeIndex < 0) return
+
     function navigate(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return
       const list = buttons.current
       if (!list || (event.target !== document.body && !list.contains(event.target as Node)))
         return
-      const index = slots.indexOf(selected)
       const rows = list.querySelectorAll('button')
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault()
         const direction = event.key === 'ArrowDown' ? 1 : -1
         for (let step = 1; step <= slots.length; step++) {
-          const row = rows[(index + direction * step + slots.length) % slots.length]
+          const row = rows[(activeIndex + direction * step + slots.length) % slots.length]
           if (!row.disabled) {
             row.focus()
             break
@@ -52,12 +59,12 @@ export function SavePicker({ selected, setSelected, onSelect }: SavePickerProps)
         }
       } else if (event.key === 'Enter' && event.target === document.body && !event.repeat) {
         event.preventDefault()
-        rows[index].click()
+        rows[activeIndex].click()
       }
     }
     window.addEventListener('keydown', navigate)
     return () => window.removeEventListener('keydown', navigate)
-  }, [selected])
+  }, [activeIndex, dialogOpen])
 
   return (
     <section className="save-picker" aria-labelledby="slot-heading">
@@ -70,7 +77,7 @@ export function SavePicker({ selected, setSelected, onSelect }: SavePickerProps)
       <div className="slot-list" ref={buttons}>
         {slots.map((slot, index) => {
           const farm = farms?.[index]
-          const active = selected === slot
+          const active = activeIndex === index
           const unavailable = farm === 'unavailable'
           return (
             <div className="slot-row" key={slot} data-active={active}>
@@ -78,7 +85,7 @@ export function SavePicker({ selected, setSelected, onSelect }: SavePickerProps)
                 className="slot"
                 onFocus={() => setSelected(slot)}
                 onPointerEnter={(event) => {
-                  if (event.pointerType === 'mouse') {
+                  if (!unavailable && event.pointerType === 'mouse') {
                     if (buttons.current?.contains(document.activeElement))
                       event.currentTarget.focus()
                     setSelected(slot)

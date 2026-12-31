@@ -27,18 +27,23 @@ export function TitleScreen({ children }: { children: ReactNode }) {
 
   function playSound() {
     if (!window.AudioContext) return
-    const context = (audio.current ??= new AudioContext())
-    const tone = context.createOscillator()
-    const gain = context.createGain()
-    const now = context.currentTime
-    tone.type = 'triangle'
-    tone.frequency.setValueAtTime(740, now)
-    tone.frequency.exponentialRampToValueAtTime(380, now + 0.075)
-    gain.gain.setValueAtTime(0.09, now)
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09)
-    tone.connect(gain).connect(context.destination)
-    tone.start()
-    tone.stop(now + 0.09)
+    try {
+      const context = (audio.current ??= new AudioContext())
+      if (context.state === 'suspended') void context.resume().catch(() => {})
+      const tone = context.createOscillator()
+      const gain = context.createGain()
+      const now = context.currentTime
+      tone.type = 'triangle'
+      tone.frequency.setValueAtTime(740, now)
+      tone.frequency.exponentialRampToValueAtTime(380, now + 0.075)
+      gain.gain.setValueAtTime(0.09, now)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09)
+      tone.connect(gain).connect(context.destination)
+      tone.start()
+      tone.stop(now + 0.09)
+    } catch {
+      // Restricted audio must not block menu actions.
+    }
   }
 
   function toggleMute() {
