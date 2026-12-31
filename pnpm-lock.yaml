@@ -14,6 +14,12 @@ importers:
       '@fontsource-variable/geist':
         specifier: ^6.0.2
         version: 6.0.2
+      '@fontsource-variable/jetbrains-mono':
+        specifier: ^6.0.2
+        version: 6.0.2
+      '@fontsource/jersey-10':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@tanstack/react-router':
         specifier: 1.172.1
         version: 1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -255,6 +261,12 @@ packages:
 
   '@fontsource-variable/geist@6.0.2':
     resolution: {integrity: sha512-3yIXCMJPy8zaLUpfw8CryHR5iM+QsVJ56BkYwpU603p3d/9m8IigayEo14uWswYzgs13+pZ3Z22BHyWCj/AdXA==}
+
+  '@fontsource-variable/jetbrains-mono@6.0.2':
+    resolution: {integrity: sha512-ZtMKYw/1Ls+hGmccjoLraPvM+sYCSMZx5A57ULC6aQJ+ppp1QWZGbas/7rz6a9FOJb6f/FvQBf3rKf/N90eWxw==}
+
+  '@fontsource/jersey-10@6.0.1':
+    resolution: {integrity: sha512-wOEqcyNmFGeqoTxPw0B+rmSFqJa2Xw/FRNJjMP8a57of4Fq5JYOBuQXc1DuHe6p2x1SD6AjzjhTxqrWSSOvB1Q==}
 
   '@isaacs/nonrecursive-glob-match@1.1.15':
     resolution: {integrity: sha512-k5L4bTNYePBv0vodIwXOLYyhJRHKI+V0imNgqVNZSAPf7m7Lsrt+4LwmiPAUAkFeNl/d5/V9c59S/IPSreedNg==}
@@ -2008,6 +2020,10 @@ snapshots:
   '@floating-ui/utils@0.2.13': {}
 
   '@fontsource-variable/geist@6.0.2': {}
+
+  '@fontsource-variable/jetbrains-mono@6.0.2': {}
+
+  '@fontsource/jersey-10@6.0.1': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.15': {}
 
