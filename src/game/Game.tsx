@@ -140,7 +140,6 @@ export default function Game({ slot, save, onExit }: GameProps) {
   const [logs, setLogs] = useState<Log[]>(welcome)
   const [line, setLine] = useState(0)
   const [active, setActive] = useState<Step>()
-  const [fraction, setFraction] = useState(0)
   const [overview, setOverview] = useState(progress?.follow === false)
   const [wide, setWide] = useState(false)
   const [ready, setReady] = useState(false)
@@ -159,18 +158,62 @@ export default function Game({ slot, save, onExit }: GameProps) {
   const [saved, setSaved] = useState(true)
   const canvas = useRef<HTMLCanvasElement>(null)
   const world = useRef<World | null>(null)
+  const meterFill = useRef<HTMLDivElement>(null)
   const logArea = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
-  const job = useRef<{ worker?: Worker; frame?: number; timeout?: number }>({})
+  const pyWorker = useRef<Worker | null>(null)
+  const runSeq = useRef(0)
+  const job = useRef<{ compiling?: boolean; frame?: number; timeout?: number }>({})
   const rate = useRef(speed),
     paused = useRef(false),
-    current = useRef(farm)
+    current = useRef(farm),
+    fraction = useRef(0)
   const autoFollow = useRef(follow)
   const request = useRef(0)
+  const progressRef = useRef({ slot, farm, code, speed, follow })
+  progressRef.current = { slot, farm, code, speed, follow }
+  const saveTimer = useRef<number | undefined>(undefined)
+  const dirtySave = useRef(false)
+  const savedNonCode = useRef<{ slot: Slot; farm: Farm; speed: number; follow: boolean } | null>(
+    null,
+  )
   const running = mode !== 'idle'
   const objective = mission(farm)
   const working = active?.kind === 'work'
   const money = '$' + farm.balance.toLocaleString('en-US')
+  function percentFor(f: Farm, step: Step | undefined, frac: number) {
+    const obj = mission(f)
+    const add = step?.kind === 'work' && f.rows[Number(step.value)] === obj.stage ? frac : 0
+    return Math.round((100 * (obj.count + add)) / obj.total)
+  }
+  function dropWorker() {
+    pyWorker.current?.terminate()
+    pyWorker.current = null
+  }
+  function getWorker() {
+    if (!pyWorker.current) {
+      pyWorker.current = new Worker(new URL('../game/python.worker.ts', import.meta.url), {
+        type: 'module',
+      })
+    }
+    return pyWorker.current
+  }
+  function persist() {
+    window.clearTimeout(saveTimer.current)
+    saveTimer.current = undefined
+    dirtySave.current = false
+    const { slot: s, farm: f, code: c, speed: sp, follow: fl } = progressRef.current
+    try {
+      const next = { ...latest.current, progress: { farm: f, code: c, speed: sp, follow: fl } }
+      writeFarm(s, latest.current, next)
+      latest.current = next
+      setSaved(true)
+      return true
+    } catch {
+      setSaved(false)
+      return false
+    }
+  }
   function append(text: string, tone?: Log['tone']) {
     setLogs((l) => [...l.slice(-100), { text, tone }])
   }
@@ -181,14 +224,16 @@ export default function Game({ slot, save, onExit }: GameProps) {
   }
   function stop(silent = false) {
     const j = job.current
-    j.worker?.terminate()
+    if (j.compiling) dropWorker()
     window.clearTimeout(j.timeout)
     cancelAnimationFrame(j.frame ?? 0)
     job.current = {}
     paused.current = false
+    fraction.current = 0
+    if (meterFill.current)
+      meterFill.current.style.width = percentFor(current.current, undefined, 0) + '%'
     setMode('idle')
     setActive(undefined)
-    setFraction(0)
     setLine(0)
     if (!silent) {
       world.current?.draw(current.current)
@@ -220,20 +265,53 @@ export default function Game({ slot, save, onExit }: GameProps) {
     return () => {
       alive = false
       stop(true)
+      dropWorker()
       world.current?.dispose()
       world.current = null
     }
   }, [])
   useEffect(() => {
-    try {
-      const next = { ...latest.current, progress: { farm, code, speed, follow } }
-      writeFarm(slot, latest.current, next)
-      latest.current = next
-      setSaved(true)
-    } catch {
-      setSaved(false)
+    const cur = latest.current.progress
+    if (
+      cur &&
+      cur.farm === farm &&
+      cur.code === code &&
+      cur.speed === speed &&
+      cur.follow === follow &&
+      savedNonCode.current?.slot === slot
+    ) {
+      return
     }
+    const prev = savedNonCode.current
+    const immediate =
+      !prev ||
+      prev.slot !== slot ||
+      prev.farm !== farm ||
+      prev.speed !== speed ||
+      prev.follow !== follow
+    savedNonCode.current = { slot, farm, speed, follow }
+    if (immediate) {
+      persist()
+      return
+    }
+    dirtySave.current = true
+    window.clearTimeout(saveTimer.current)
+    saveTimer.current = window.setTimeout(() => {
+      persist()
+    }, 350)
   }, [slot, farm, code, speed, follow])
+  useEffect(() => {
+    const flush = () => {
+      if (dirtySave.current) persist()
+    }
+    window.addEventListener('beforeunload', flush)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.removeEventListener('beforeunload', flush)
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [])
   useEffect(() => {
     if (logArea.current) logArea.current.scrollTop = logArea.current.scrollHeight
   }, [logs, assistant, finished])
@@ -260,6 +338,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
       setMode(paused.current ? 'paused' : 'running')
       return
     }
+    if (dirtySave.current) persist()
     request.current++
     setThinking(false)
     setMissed([])
@@ -271,24 +350,26 @@ export default function Game({ slot, save, onExit }: GameProps) {
     setFinished(false)
     append('Running farm.py…', 'success')
     setMode('loading')
-    const j: typeof job.current = (job.current = {})
-    const worker = (j.worker = new Worker(new URL('../game/python.worker.ts', import.meta.url), {
-      type: 'module',
-    }))
+    const id = ++runSeq.current
+    const j: typeof job.current = (job.current = { compiling: true })
+    const worker = getWorker()
     j.timeout = window.setTimeout(() => fail('Python failed to load. Try again.'), 15000)
-    worker.onerror = () => fail('Python could not start. Reload the page and try again.')
-    worker.onmessage = ({ data }) => {
+    worker.onerror = () => {
       if (job.current !== j) return
+      fail('Python could not start. Reload the page and try again.')
+    }
+    worker.onmessage = ({ data }) => {
+      if (job.current !== j || data.id !== id) return
       clearTimeout(j.timeout)
       if (data.ready) {
         j.timeout = window.setTimeout(() => fail('Time limit reached. Check your loops.'), 2200)
         return
       }
-      worker.terminate()
       if (data.error) {
         fail(data.error)
         return
       }
+      j.compiling = false
       const steps: Step[] = data.steps
       setMode('running')
       let i = 0,
@@ -332,6 +413,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
             return
           }
           if (last !== i) {
+            fraction.current = 0
             setActive(step)
             setLine(step.line)
             last = i
@@ -347,12 +429,18 @@ export default function Game({ slot, save, onExit }: GameProps) {
                 ? 40
                 : 420
           const t = Math.min(1, elapsed / ms)
-          if (step.kind === 'work') world.current?.draw(current.current, step, t)
-          if (Math.floor(t * 40) !== shown) {
-            shown = Math.floor(t * 40)
-            setFraction(t)
+          if (step.kind === 'work') {
+            world.current?.draw(current.current, step, t)
+            fraction.current = t
+            if (Math.floor(t * 40) !== shown) {
+              shown = Math.floor(t * 40)
+              if (meterFill.current) {
+                meterFill.current.style.width = percentFor(current.current, step, t) + '%'
+              }
+            }
           }
           if (t >= 1) {
+            fraction.current = 0
             commit(step.state)
             append(step.message, step.kind === 'print' ? 'success' : undefined)
             elapsed = 0
@@ -364,19 +452,21 @@ export default function Game({ slot, save, onExit }: GameProps) {
       }
       j.frame = requestAnimationFrame(tick)
     }
-    worker.postMessage({ code, farm })
+    worker.postMessage({ id, code, farm })
   }
+  const keyState = useRef({ modal, run })
+  keyState.current = { modal, run }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !modal) setWide(false)
-      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !modal) {
+      if (e.key === 'Escape' && !keyState.current.modal) setWide(false)
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !keyState.current.modal) {
         e.preventDefault()
-        run()
+        keyState.current.run()
       }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  })
+  }, [])
   function replace(value: string) {
     request.current++
     setThinking(false)
@@ -426,12 +516,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
         : mode === 'loading'
           ? 'Starting…'
           : 'Run script'
-  const percent = Math.round(
-    (100 *
-      (objective.count +
-        (working && farm.rows[Number(active.value)] === objective.stage ? fraction : 0))) /
-      objective.total,
-  )
+  const percent = percentFor(farm, active, fraction.current)
   const label = mode === 'paused' ? 'Paused' : working ? 'Working' : running ? 'Running' : 'Idle'
   const title = modal
     ? {
@@ -520,7 +605,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
           <b>{objective.title}</b>
           <div className="progress">
             <div className="meter">
-              <div style={{ width: percent + '%' }} />
+              <div ref={meterFill} style={{ width: percent + '%' }} />
             </div>
             <span>
               {objective.count} / {objective.total} rows
@@ -895,7 +980,10 @@ export default function Game({ slot, save, onExit }: GameProps) {
               <button
                 className="example"
                 disabled={running}
-                onClick={() => onExit(saved ? latest.current : null)}
+                onClick={() => {
+                  const ok = dirtySave.current ? persist() : saved
+                  onExit(ok ? latest.current : null)
+                }}
               >
                 <FolderOpen />
                 {saved ? 'Manage save & exit' : 'Leave without saving'}

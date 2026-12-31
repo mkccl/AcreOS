@@ -173,12 +173,11 @@
   }
   .glass {
     position: absolute;
-    background: rgba(17, 23, 22, 0.89);
+    background: rgba(17, 23, 22, 0.94);
     border: 1px solid #ffffff20;
     box-shadow:
       0 4px 16px #0f090023,
       0 1px 3px #0f090013;
-    backdrop-filter: blur(16px);
     border-radius: 13px;
   }
   button.glass:hover:not(:disabled) {
@@ -231,7 +230,6 @@
   .meter div {
     background: var(--leaf);
     height: 100%;
-    transition: width 0.18s;
   }
   .expand {
     right: 22px;
