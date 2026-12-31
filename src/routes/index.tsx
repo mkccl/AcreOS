@@ -65,9 +65,11 @@ function Home() {
       ) : (
         <>
           <SavePicker
+            dialogOpen={action !== null}
             selected={selected}
             setSelected={setSelected}
             onSelect={(slot, farm) => {
+              setError(null)
               if (farm) save(slot, farm, { ...farm, lastPlayedAt: Date.now() })
               else setAction({ kind: 'create', slot, farm })
             }}
