@@ -74,6 +74,7 @@ test('corrupt game data cannot be silently replaced by a fresh field', () => {
   for (const invalid of [
     null,
     { ...progress, speed: 0 },
+    { ...progress, farm: { ...initial(), stubble: [6] } },
     { ...progress, farm: { ...initial(), rows: ['soil'] } },
   ]) {
     const raw = JSON.stringify({ ...farm, progress: invalid })

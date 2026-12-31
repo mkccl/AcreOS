@@ -13,7 +13,8 @@ const end = (i: number) => (i < 0 ? startX : i % 2 === 0 ? length + 4 : -4)
 const ease = (t: number) => t * t * (3 - 2 * t)
 export type View = 'follow' | 'overview' | 'in' | 'out' | 'reset'
 export interface World {
-  draw: (farm: Farm, step?: Step, t?: number) => void
+  // True while driving to a row with the implement raised.
+  draw: (farm: Farm, step?: Step, t?: number) => boolean
   view: (mode: View) => void
   capture: () => string
   dispose: () => void
@@ -38,8 +39,10 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
   orbit.maxPolarAngle = 1.22
   orbit.minPolarAngle = 0.09
   const loader = new T.TextureLoader()
-  const [gltf, soil, tilled] = await Promise.all([
+  const [gltf, equipment, yard, soil, tilled] = await Promise.all([
     new GLTFLoader().loadAsync('/models/a84.glb'),
+    new GLTFLoader().loadAsync('/models/implements.glb'),
+    new GLTFLoader().loadAsync('/models/farmyard.glb'),
     loader.loadAsync('/farm/soil.jpg'),
     loader.loadAsync('/farm/tilled.jpg'),
   ])
@@ -81,62 +84,15 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     if (g.attributes.uv) g.deleteAttribute('uv')
     return g
   }
-  function partBox(
-    parts: T.BufferGeometry[],
-    col: number,
-    x: number,
-    y: number,
-    z: number,
-    a: number,
-    h: number,
-    w: number,
-    rotZ = 0,
-  ) {
-    const g = new T.BoxGeometry(a, h, w).toNonIndexed()
-    if (rotZ) g.rotateZ(rotZ)
-    g.translate(x, y, z)
-    parts.push(paint(g, col))
-  }
-  function mergedRigPart(parts: T.BufferGeometry[], parent: T.Object3D) {
-    const merged = mergeGeometries(parts)
-    const mesh = new T.Mesh(merged, new T.MeshStandardMaterial({ vertexColors: true }))
-    parent.add(mesh)
-    parts.forEach((g) => g.dispose())
-    return mesh
-  }
-  // Seed hopper and rear collection header share the A84's hitch.
-  const drill = new T.Group(),
-    header = new T.Group()
-  rig.add(drill, header)
-  const drillParts: T.BufferGeometry[] = []
-  for (const z of [-2.4, 0, 2.4]) {
-    partBox(drillParts, 0xc03c10, -3.69, 1.23, z, 0.81, 0.72, 2.23)
-    partBox(drillParts, 0xeccd80, -3.69, 1.62, z, 0.91, 0.11, 2.28)
-  }
-  mergedRigPart(drillParts, drill)
-  // The reel turns independently above the cutter.
-  const reel = new T.Group()
+  const drill = equipment.scene.getObjectByName('Seeder')!
+  const header = equipment.scene.getObjectByName('Harvester')!
+  const reel = equipment.scene.getObjectByName('Reel')!
   header.add(reel)
-  reel.position.set(-3.38, 0.685, 0)
-  const reelParts: T.BufferGeometry[] = []
-  const shaft = new T.CylinderGeometry(0.085, 0.085, 7.23, 12).toNonIndexed()
-  shaft.rotateX(Math.PI / 2)
-  reelParts.push(paint(shaft, 0x283135))
-  for (let i = 0; i < 5; i++) {
-    const a = (2 * Math.PI * i) / 5
-    partBox(reelParts, 0x353c32, 0.424 * Math.cos(a), 0.424 * Math.sin(a), 0, 0.05, 0.058, 7.15)
-    for (const z of [-3.52, -1.19, 1.19, 3.52]) {
-      partBox(reelParts, 0xd3a433, 0.21 * Math.cos(a), 0.21 * Math.sin(a), z, 0.46, 0.046, 0.048, a)
-    }
-  }
-  mergedRigPart(reelParts, reel)
-  const headerParts: T.BufferGeometry[] = []
-  for (const s of [-1, 1]) partBox(headerParts, 0x356344, -3.18, 0.71, s * 0.47, 2.48, 0.21, 0.23)
-  partBox(headerParts, 0x447a48, -4.37, 0.53, 0, 1.13, 0.91, 7.23)
-  partBox(headerParts, 0xe0aa33, -4.32, 1, 0, 0.84, 0.15, 7.28)
-  for (let i = 0; i < 26; i++)
-    partBox(headerParts, 0x293034, -3.3, 0.146, (i - 12.5) * 0.274, 0.74, 0.15, 0.13)
-  mergedRigPart(headerParts, header)
+  rig.add(drill, header)
+  scene.add(yard.scene)
+  yard.scene.traverse((m) => {
+    if (m instanceof T.Mesh) m.castShadow = m.receiveShadow = true
+  })
   rig.traverse((m) => {
     if (m instanceof T.Mesh) {
       m.castShadow = true
@@ -149,6 +105,25 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
   })
   let seed = 501
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  // Cut straw over the same soil, aligned with the direction of travel.
+  const straw = document.createElement('canvas')
+  straw.width = straw.height = 768
+  const cut = straw.getContext('2d')!
+  cut.drawImage(soil.image, 0, 0, 768, 768)
+  for (let i = 0; i < 7200; i++) {
+    const x = rand() * 768,
+      y = (((i % 43) + rand() ** 2) * 768) / 43
+    cut.strokeStyle = ['#d3994c', '#f5c670', '#a36227', '#ffdf8d'][i % 4]
+    cut.lineWidth = 1 + rand() * 2
+    cut.beginPath()
+    cut.moveTo(x, y)
+    cut.lineTo(x + rand() * 12, y + rand() * 9 - 4)
+    cut.stroke()
+  }
+  const stubble = new T.CanvasTexture(straw)
+  stubble.wrapS = stubble.wrapT = T.MirroredRepeatWrapping
+  stubble.colorSpace = T.SRGBColorSpace
+  stubble.anisotropy = soil.anisotropy
   function tile(a: number, b: number, x: number, z: number, y: number, map: T.Texture, c: number) {
     const geo = new T.PlaneGeometry(a, b)
     const pos = geo.attributes.position,
@@ -206,7 +181,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     const x = -16 + i * 3
     block(x, 0.665, -6.12, 0.185, 1.37, 0.19, 0x74502d)
     if (i < 24) for (const y of [0.42, 1.014]) block(x + 1.5, y, -6.05, 3, 0.135, 0.084, 0x9b7041)
-    if (i % 3 === 0) {
+    if (i % 3 === 0 && (x < -5 || x > 34)) {
       const r = 1.35 + rand() * 0.73
       const z = -10 - rand() * 3
       block(x, 1.18, z, 0.37, 2.78, 0.38, 0x594129)
@@ -229,7 +204,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     )
   }
   scenery(sceneryParts, scene).position.z = -3.76
-  function blades(n: number, w: number, d: number, grass: boolean) {
+  function blades(n: number, w: number, d: number, grass: boolean, ripe = false) {
     const palette = (
       grass
         ? [0x436221, 0x7a8827, 0x738b22, 0x9ea93b, 0x3c501c]
@@ -237,16 +212,16 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     ).map((hex) => new T.Color(hex))
     const flowerA = new T.Color(0xffdb53),
       flowerB = new T.Color(0xfff5e1)
-    const tris = n * 2 + (grass ? Math.ceil(n / 5) : 0)
+    const tris = n * (ripe ? 5 : 2) + (grass ? Math.ceil(n / 5) : 0)
     const vertices = new Float32Array(tris * 9),
       cols = new Float32Array(tris * 9)
     let vi = 0
-    const add = (x: number, z: number, a: number, h: number, dx: number, c: T.Color) => {
+    const add = (x: number, z: number, a: number, h: number, dx: number, c: T.Color, y = 0) => {
       vertices[vi] = x - a
-      vertices[vi + 1] = 0
+      vertices[vi + 1] = y
       vertices[vi + 2] = z
       vertices[vi + 3] = x + a
-      vertices[vi + 4] = 0.005
+      vertices[vi + 4] = y + 0.005
       vertices[vi + 5] = z + 0.018
       vertices[vi + 6] = x + dx
       vertices[vi + 7] = h
@@ -267,8 +242,16 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
         z = grass ? -rand() * d : (((i % 26) + 0.5) * gap) / 26 - gap / 2 + (rand() - 0.5) * 0.118
       const h = grass ? 0.085 + rand() ** 2 * 0.42 : 0.518 + rand() * 0.44
       const c = palette[i % 5]
-      for (let k = 0; k < 2; k++)
-        add(x, z, grass ? 0.055 : 0.085, h * (1 - k * 0.14), (rand() - 0.54) * 0.35, c)
+      const lean = (rand() - 0.54) * 0.35
+      add(x, z, grass ? 0.055 : 0.085, h, lean, c)
+      add(x, z, grass ? 0.055 : 0.085, h * 0.86, (rand() - 0.54) * 0.35, c)
+      if (ripe) {
+        // Stagger the kernels on either side of the tip of the stem.
+        for (let j = 0; j < 3; j++) {
+          const y = h - 0.05 + j * 0.05
+          add(x + lean, z + 0.075, 0.04, y + 0.14, j === 1 ? -0.055 : 0.055, c, y)
+        }
+      }
       if (grass && i % 5 === 0)
         add(x, z, 0.068, h + 0.091, 0.05, i % 3 ? flowerA : flowerB)
     }
@@ -284,11 +267,11 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
   )
   grass.position.set(-11, -0.032, -7.25)
   scene.add(grass)
-  const grain = blades(1200, length, gap, false)
+  const grain = blades(1200, length, gap, false, true)
   const wheat = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   const sprouts = wheat.clone()
   // Replace gold vertex colors for the young crop.
-  const young = grain.clone()
+  const young = blades(1200, length, gap, false)
   const attr = young.attributes.color
   for (let i = 0; i < attr.count; i++) attr.setXYZ(i, attr.getX(i) * 0.27, attr.getY(i) * 1.6, 0.026)
   // A flecked canopy fills the spaces between stems in aerial views.
@@ -391,7 +374,24 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     farm = initial,
     anim: Step | undefined,
     progress = 0
-  const render = () => renderer.render(scene, camera)
+  const render = () => {
+    // Keep the yard in shadow coverage when zooming out from the tractor.
+    const extent = T.MathUtils.clamp((camera.right / camera.zoom) * 1.5, 16, 110)
+    const shadow = sun.shadow.camera
+    if (extent !== shadow.right) {
+      Object.assign(shadow, {
+        top: extent,
+        right: extent,
+        bottom: -extent,
+        left: -extent,
+        far: 300,
+      })
+      shadow.updateProjectionMatrix()
+      renderer.shadowMap.needsUpdate = true
+    }
+    sun.position.copy(rig.position).addScaledVector(sunOffset, Math.max(1, extent / 20))
+    renderer.render(scene, camera)
+  }
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas
     if (!w || !h) return
@@ -421,7 +421,6 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     orbit.target.copy(center)
     camera.position.add(delta)
     sun.target.position.copy(rig.position)
-    sun.position.copy(rig.position).add(sunOffset)
   }
   function view(mode: View) {
     if (mode === 'in' || mode === 'out') {
@@ -501,8 +500,8 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     }
     rig.position.set(x, 0, z)
     rig.rotation.y = -angle
-    tool.visible = f.tool !== 'harvester'
-    header.visible = !tool.visible
+    tool.visible = f.tool === 'cultivator'
+    header.visible = f.tool === 'harvester'
     drill.visible = f.tool === 'seeder'
     tool.rotation.z = -turn * 0.17
     drill.position.y = header.position.y = 0.36 * turn
@@ -510,7 +509,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     wheels.forEach((w, i) => (w.rotation.z = -travel / (i < 2 ? 0.655 : 0.945)))
     steer.forEach((a) => (a.rotation.y = -turn * 0.45 * direction))
     roller.rotation.z = -travel / 0.244
-    reel.rotation.z = travel / 0.443
+    reel.rotation.z = -travel / 0.485
     headlands.forEach((s) => {
       s.scale.z = (f.rows.length * gap) / 100
       s.position.z = ((f.rows.length - 1) * gap) / 2
@@ -527,15 +526,16 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
       patch.visible = false
       crop.visible = false
       if (!before) continue
-      base.material.map = before === 'soil' ? soil : tilled
-      base.material.color.setHex(before === 'soil' ? colors[i % 4] : 0xffffff)
+      const harvested = f.stubble?.includes(i)
+      base.material.map = before === 'soil' ? (harvested ? stubble : soil) : tilled
+      base.material.color.setHex(before === 'soil' && !harvested ? colors[i % 4] : 0xffffff)
       const parked = !working && i === 0 && f.last < 0 && before === 'soil'
       if (current || parked) {
         const frac = parked ? 0.225 : u
         patch.visible = frac > 0
         patch.scale.x = frac
         patch.position.x = parked || direction === 1 ? frac * 20 : 40 - frac * 20
-        patch.material.map = after === 'soil' && !parked ? soil : tilled
+        patch.material.map = after === 'soil' && !parked ? stubble : tilled
         patch.material.color.setHex(after === 'growing' ? 0xad9379 : 0xffffff)
         const uv = patch.geometry.attributes.uv
         for (let j = 0; j < 4; j++) uv.setX(j, (patch.position.x + (j % 2 ? 20 : -20) * frac) / 12)
@@ -581,6 +581,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     aim()
     renderer.shadowMap.needsUpdate = true
     render()
+    return working && u === 0
   }
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
@@ -610,7 +611,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
       })
       gold.map?.dispose()
       green.map?.dispose()
-      ;[grain, young, green, gold, wheat, sprouts, shadeMap, soil, tilled, meadow].forEach((m) =>
+      ;[grain, young, green, gold, wheat, sprouts, shadeMap, soil, tilled, meadow, stubble].forEach((m) =>
         m.dispose(),
       )
       renderer.dispose()
