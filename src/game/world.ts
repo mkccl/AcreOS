@@ -25,9 +25,10 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     alpha: false,
     powerPreference: 'high-performance',
   })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
+  renderer.shadowMap.autoUpdate = false
   const scene = new T.Scene()
   const camera = new T.OrthographicCamera(-12, 12, 10, -10, 0.1, 350)
   const orbit = new OrbitControls(camera, canvas)
@@ -45,7 +46,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
   for (const tex of [soil, tilled]) {
     tex.wrapS = tex.wrapT = T.MirroredRepeatWrapping
     tex.colorSpace = T.SRGBColorSpace
-    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+    tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
   }
   const rig = gltf.scene
   scene.add(rig)
@@ -56,20 +57,32 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
   const roller = node('Cage_roller')
   const sun = new T.DirectionalLight(0xffedce, 3.04)
   sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.mapSize.set(1024, 1024)
   Object.assign(sun.shadow.camera, { top: 16, bottom: -16, left: -16, right: 16, near: 0.5, far: 90 })
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = 0.012
   sun.shadow.bias = -0.00013
-  sun.shadow.radius = 2
+  sun.shadow.radius = 1.5
   scene.add(sun, sun.target, new T.HemisphereLight(0xeff4ff, 0xd4cdcd, 1.16))
   const rim = new T.DirectionalLight(0xcce6ff, 0.5)
   rim.position.set(-5, 5, -4)
   scene.add(rim)
-  const boxGeo = new T.BoxGeometry()
-  const mats = new Map<number, T.MeshStandardMaterial>()
-  function box(
-    parent: T.Object3D,
+  const tmpColor = new T.Color()
+  function paint(g: T.BufferGeometry, col: number) {
+    tmpColor.setHex(col)
+    const count = g.attributes.position.count
+    const colors = new Float32Array(count * 3)
+    for (let i = 0; i < count; i++) {
+      colors[i * 3] = tmpColor.r
+      colors[i * 3 + 1] = tmpColor.g
+      colors[i * 3 + 2] = tmpColor.b
+    }
+    g.setAttribute('color', new T.BufferAttribute(colors, 3))
+    if (g.attributes.uv) g.deleteAttribute('uv')
+    return g
+  }
+  function partBox(
+    parts: T.BufferGeometry[],
     col: number,
     x: number,
     y: number,
@@ -77,42 +90,53 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     a: number,
     h: number,
     w: number,
+    rotZ = 0,
   ) {
-    if (!mats.has(col)) mats.set(col, new T.MeshStandardMaterial({ color: col }))
-    const m = new T.Mesh(boxGeo, mats.get(col))
-    m.position.set(x, y, z)
-    m.scale.set(a, h, w)
-    parent.add(m)
-    return m
+    const g = new T.BoxGeometry(a, h, w).toNonIndexed()
+    if (rotZ) g.rotateZ(rotZ)
+    g.translate(x, y, z)
+    parts.push(paint(g, col))
+  }
+  function mergedRigPart(parts: T.BufferGeometry[], parent: T.Object3D) {
+    const merged = mergeGeometries(parts)
+    const mesh = new T.Mesh(merged, new T.MeshStandardMaterial({ vertexColors: true }))
+    parent.add(mesh)
+    parts.forEach((g) => g.dispose())
+    return mesh
   }
   // Seed hopper and rear collection header share the A84's hitch.
   const drill = new T.Group(),
     header = new T.Group()
   rig.add(drill, header)
+  const drillParts: T.BufferGeometry[] = []
   for (const z of [-2.4, 0, 2.4]) {
-    box(drill, 0xc03c10, -3.69, 1.23, z, 0.81, 0.72, 2.23)
-    box(drill, 0xeccd80, -3.69, 1.62, z, 0.91, 0.11, 2.28)
+    partBox(drillParts, 0xc03c10, -3.69, 1.23, z, 0.81, 0.72, 2.23)
+    partBox(drillParts, 0xeccd80, -3.69, 1.62, z, 0.91, 0.11, 2.28)
   }
+  mergedRigPart(drillParts, drill)
   // The reel turns independently above the cutter.
   const reel = new T.Group()
   header.add(reel)
   reel.position.set(-3.38, 0.685, 0)
-  const shaft = new T.CylinderGeometry(0.085, 0.085, 7.23, 12)
+  const reelParts: T.BufferGeometry[] = []
+  const shaft = new T.CylinderGeometry(0.085, 0.085, 7.23, 12).toNonIndexed()
   shaft.rotateX(Math.PI / 2)
-  const hub = new T.Mesh(shaft, new T.MeshStandardMaterial({ color: 0x283135 }))
-  reel.add(hub)
+  reelParts.push(paint(shaft, 0x283135))
   for (let i = 0; i < 5; i++) {
     const a = (2 * Math.PI * i) / 5
-    box(reel, 0x353c32, 0.424 * Math.cos(a), 0.424 * Math.sin(a), 0, 0.05, 0.058, 7.15)
+    partBox(reelParts, 0x353c32, 0.424 * Math.cos(a), 0.424 * Math.sin(a), 0, 0.05, 0.058, 7.15)
     for (const z of [-3.52, -1.19, 1.19, 3.52]) {
-      const arm = box(reel, 0xd3a433, 0.21 * Math.cos(a), 0.21 * Math.sin(a), z, 0.46, 0.046, 0.048)
-      arm.rotation.z = a
+      partBox(reelParts, 0xd3a433, 0.21 * Math.cos(a), 0.21 * Math.sin(a), z, 0.46, 0.046, 0.048, a)
     }
   }
-  for (const s of [-1, 1]) box(header, 0x356344, -3.18, 0.71, s * 0.47, 2.48, 0.21, 0.23)
-  box(header, 0x447a48, -4.37, 0.53, 0, 1.13, 0.91, 7.23)
-  box(header, 0xe0aa33, -4.32, 1, 0, 0.84, 0.15, 7.28)
-  for (let i = 0; i < 26; i++) box(header, 0x293034, -3.3, 0.146, (i - 12.5) * 0.274, 0.74, 0.15, 0.13)
+  mergedRigPart(reelParts, reel)
+  const headerParts: T.BufferGeometry[] = []
+  for (const s of [-1, 1]) partBox(headerParts, 0x356344, -3.18, 0.71, s * 0.47, 2.48, 0.21, 0.23)
+  partBox(headerParts, 0x447a48, -4.37, 0.53, 0, 1.13, 0.91, 7.23)
+  partBox(headerParts, 0xe0aa33, -4.32, 1, 0, 0.84, 0.15, 7.28)
+  for (let i = 0; i < 26; i++)
+    partBox(headerParts, 0x293034, -3.3, 0.146, (i - 12.5) * 0.274, 0.74, 0.15, 0.13)
+  mergedRigPart(headerParts, header)
   rig.traverse((m) => {
     if (m instanceof T.Mesh) {
       m.castShadow = true
@@ -131,7 +155,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
       uv = geo.attributes.uv
     for (let i = 0; i < pos.count; i++) uv.setXY(i, (x + pos.getX(i)) / 12, (pos.getY(i) - z) / 12)
     geo.rotateX(-Math.PI / 2)
-    const plane = new T.Mesh(geo, new T.MeshStandardMaterial({ map, color: c, roughness: 1 }))
+    const plane = new T.Mesh(geo, new T.MeshLambertMaterial({ map, color: c }))
     plane.position.set(x, y, z)
     plane.receiveShadow = true
     scene.add(plane)
@@ -140,15 +164,15 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
   const ground = tile(500, 500, 18, 18, -0.055, soil, 0x75b256)
   // Paint a mottled meadow texture in world units.
   const grassCanvas = document.createElement('canvas')
-  grassCanvas.width = grassCanvas.height = 512
+  grassCanvas.width = grassCanvas.height = 256
   const ctx = grassCanvas.getContext('2d')!
   ctx.fillStyle = '#748035'
-  ctx.fillRect(0, 0, 512, 512)
-  for (let j = 0; j < 62000; j++) {
+  ctx.fillRect(0, 0, 256, 256)
+  for (let j = 0; j < 6000; j++) {
     const h = rand() * rand()
     ctx.fillStyle = ['#a2ac49', '#748338', '#475323', '#d6b863', '#374421'][Math.floor(rand() * 5)]
-    ctx.globalAlpha = 0.22 + rand() * 0.45
-    ctx.fillRect(rand() * 512, rand() * 512, 1 + h * 4, 2 + h * 6)
+    ctx.globalAlpha = 0.24 + rand() * 0.45
+    ctx.fillRect(rand() * 256, rand() * 256, 1 + h * 3, 1.5 + h * 4)
   }
   const meadow = new T.CanvasTexture(grassCanvas)
   meadow.wrapS = meadow.wrapT = T.RepeatWrapping
@@ -168,24 +192,12 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     const merged = mergeGeometries(geos)
     const m = new T.Mesh(
       merged,
-      new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide }),
+      new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
     )
     m.castShadow = m.receiveShadow = true
     parent.add(m)
     geos.forEach((g) => g.dispose())
     return m
-  }
-  function paint(g: T.BufferGeometry, col: number) {
-    const base = new T.Color(col)
-    g.setAttribute(
-      'color',
-      new T.Float32BufferAttribute(
-        Array.from({ length: g.attributes.position.count }, () => base.toArray()).flat(),
-        3,
-      ),
-    )
-    g.deleteAttribute('uv')
-    return g
   }
   const sceneryParts: T.BufferGeometry[] = []
   const block = (x: number, y: number, z: number, w: number, h: number, d: number, c: number) =>
@@ -198,15 +210,15 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
       const r = 1.35 + rand() * 0.73
       const z = -10 - rand() * 3
       block(x, 1.18, z, 0.37, 2.78, 0.38, 0x594129)
-      for (let k = 0; k < 16; k++) {
-        const g = new T.IcosahedronGeometry(0.63 + rand() * 0.71, 1)
+      for (let k = 0; k < 12; k++) {
+        const g = new T.IcosahedronGeometry(0.68 + rand() * 0.72, 0)
         g.translate(x + (rand() - 0.5) * r * 1.6, 2.5 + rand() * 2.2, z + (rand() - 0.5) * r * 1.5)
         sceneryParts.push(paint(g, [0x485a25, 0x819539, 0x687d30, 0x415522][k % 4]))
       }
     }
   }
-  for (let i = 0; i < 240; i++) {
-    const r = 0.055 + rand() ** 3 * 0.55
+  for (let i = 0; i < 120; i++) {
+    const r = 0.065 + rand() ** 3 * 0.55
     sceneryParts.push(
       paint(
         new T.IcosahedronGeometry(r, 0)
@@ -218,41 +230,62 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
   }
   scenery(sceneryParts, scene).position.z = -3.76
   function blades(n: number, w: number, d: number, grass: boolean) {
-    const vertices: number[] = [],
-      cols: number[] = []
-    const add = (x: number, _y: number, z: number, a: number, h: number, dx: number, c: T.Color) => {
-      vertices.push(x - a, 0, z, x + a, 0.005, z + 0.018, x + dx, h, z + a)
-      for (const m of [0.48, 0.67, 1.21]) cols.push(c.r * m, c.g * m, c.b * m)
+    const palette = (
+      grass
+        ? [0x436221, 0x7a8827, 0x738b22, 0x9ea93b, 0x3c501c]
+        : [0xe9a72c, 0xf8c447, 0xc5901a, 0xffda73, 0xd58422]
+    ).map((hex) => new T.Color(hex))
+    const flowerA = new T.Color(0xffdb53),
+      flowerB = new T.Color(0xfff5e1)
+    const tris = n * 2 + (grass ? Math.ceil(n / 5) : 0)
+    const vertices = new Float32Array(tris * 9),
+      cols = new Float32Array(tris * 9)
+    let vi = 0
+    const add = (x: number, z: number, a: number, h: number, dx: number, c: T.Color) => {
+      vertices[vi] = x - a
+      vertices[vi + 1] = 0
+      vertices[vi + 2] = z
+      vertices[vi + 3] = x + a
+      vertices[vi + 4] = 0.005
+      vertices[vi + 5] = z + 0.018
+      vertices[vi + 6] = x + dx
+      vertices[vi + 7] = h
+      vertices[vi + 8] = z + a
+      cols[vi] = c.r * 0.48
+      cols[vi + 1] = c.g * 0.48
+      cols[vi + 2] = c.b * 0.48
+      cols[vi + 3] = c.r * 0.67
+      cols[vi + 4] = c.g * 0.67
+      cols[vi + 5] = c.b * 0.67
+      cols[vi + 6] = c.r * 1.21
+      cols[vi + 7] = c.g * 1.21
+      cols[vi + 8] = c.b * 1.21
+      vi += 9
     }
     for (let i = 0; i < n; i++) {
       const x = rand() * w,
         z = grass ? -rand() * d : (((i % 26) + 0.5) * gap) / 26 - gap / 2 + (rand() - 0.5) * 0.118
-      const h = grass ? 0.075 + rand() ** 2 * 0.42 : 0.518 + rand() * 0.44
-      const c = new T.Color(
-        (grass
-          ? [0x436221, 0x7a8827, 0x738b22, 0x9ea93b, 0x3c501c]
-          : [0xe9a72c, 0xf8c447, 0xc5901a, 0xffda73, 0xd58422])[i % 5],
-      )
-      for (let k = 0; k < 3; k++)
-        add(x, k, z, grass ? 0.027 : 0.048, h * (1 - k * 0.13), (rand() - 0.54) * 0.35, c)
-      if (grass && i % 13 === 0)
-        add(x, 0, z, 0.059, h + 0.091, 0.05, new T.Color(i % 3 ? 0xffdb53 : 0xfff5e1))
+      const h = grass ? 0.085 + rand() ** 2 * 0.42 : 0.518 + rand() * 0.44
+      const c = palette[i % 5]
+      for (let k = 0; k < 2; k++)
+        add(x, z, grass ? 0.055 : 0.085, h * (1 - k * 0.14), (rand() - 0.54) * 0.35, c)
+      if (grass && i % 5 === 0)
+        add(x, z, 0.068, h + 0.091, 0.05, i % 3 ? flowerA : flowerB)
     }
     const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-    g.setAttribute('color', new T.Float32BufferAttribute(cols, 3))
+    g.setAttribute('position', new T.BufferAttribute(vertices, 3))
+    g.setAttribute('color', new T.BufferAttribute(cols, 3))
     g.computeVertexNormals()
     return g
   }
   const grass = new T.Mesh(
-    blades(26000, 65, 6, true),
-    new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }),
+    blades(5000, 65, 6, true),
+    new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
   )
   grass.position.set(-11, -0.032, -7.25)
-  grass.receiveShadow = true
   scene.add(grass)
-  const grain = blades(4600, length, gap, false)
-  const wheat = new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true })
+  const grain = blades(1200, length, gap, false)
+  const wheat = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   const sprouts = wheat.clone()
   // Replace gold vertex colors for the young crop.
   const young = grain.clone()
@@ -261,22 +294,26 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
   // A flecked canopy fills the spaces between stems in aerial views.
   function canopy(ripe: boolean) {
     const buffer = document.createElement('canvas')
-    buffer.width = 1024
-    buffer.height = 512
+    buffer.width = 512
+    buffer.height = 256
     const c = buffer.getContext('2d')!
     c.fillStyle = ripe ? '#986324' : '#503b1f'
-    c.fillRect(0, 0, 1024, 512)
+    c.fillRect(0, 0, 512, 256)
+    const flecks = ripe
+      ? ['#c98e2e', '#ffd464', '#e2a53a', '#875619', '#dea533']
+      : ['#7c9a2c', '#93aa30', '#94b439', '#344b1a', '#62791b']
     for (let j = 0; j < 26; j++) {
-      const y = ((j + 0.5) * 512) / 26
+      const y = ((j + 0.5) * 256) / 26
       c.fillStyle = ripe ? '#bb7f26' : '#486522'
-      c.fillRect(0, y - 7, 1024, 14)
-      for (let k = 0; k < 2000; k++) {
-        c.fillStyle = (
-          ripe
-            ? ['#c98e2e', '#ffd464', '#e2a53a', '#875619', '#dea533']
-            : ['#7c9a2c', '#93aa30', '#94b439', '#344b1a', '#62791b']
-        )[k % 5]
-        c.fillRect(rand() * 1024, y + (rand() - 0.5) * (ripe ? 18 : 12), 2 + rand() * 5, 1 + rand() * 4)
+      c.fillRect(0, y - 3.5, 512, 7)
+      for (let k = 0; k < 300; k++) {
+        c.fillStyle = flecks[k % 5]
+        c.fillRect(
+          rand() * 512,
+          y + (rand() - 0.5) * (ripe ? 9 : 6),
+          1.5 + rand() * 3.5,
+          1 + rand() * 2.5,
+        )
       }
     }
     const map = new T.CanvasTexture(buffer)
@@ -284,7 +321,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     map.repeat.x = 2
     map.colorSpace = T.SRGBColorSpace
     map.anisotropy = 4
-    return new T.MeshStandardMaterial({ map, roughness: 1 })
+    return new T.MeshLambertMaterial({ map })
   }
   const gold = canopy(true),
     green = canopy(false)
@@ -298,7 +335,6 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
   const crops = passes.map((_, i) => {
     const m = new T.Mesh(grain, wheat)
     m.position.z = i * gap
-    m.receiveShadow = true
     scene.add(m)
     return m
   })
@@ -341,7 +377,16 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
   contact(-4.3, 0, 3.4, 9, 0.53)
   for (const x of [-1.05, 1.48]) for (const side of [-0.98, 0.98]) contact(x, side, 2.25, 1.1, 0.83)
   const center = new T.Vector3(),
-    delta = new T.Vector3()
+    delta = new T.Vector3(),
+    sunOffset = new T.Vector3(8, 19, 23),
+    overviewOffset = new T.Vector3(0, 95, 9),
+    followOffset = new T.Vector3(-34, 55, 52),
+    curvePoint = new T.Vector3(),
+    curveTan = new T.Vector3()
+  let curveKey = '',
+    cachedCurve: T.CubicBezierCurve3 | null = null
+  const lastCanopyX = Array<number>(passes.length).fill(NaN),
+    lastCanopySize = Array<number>(passes.length).fill(NaN)
   let overview = false,
     farm = initial,
     anim: Step | undefined,
@@ -376,7 +421,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     orbit.target.copy(center)
     camera.position.add(delta)
     sun.target.position.copy(rig.position)
-    sun.position.copy(rig.position).add(new T.Vector3(8, 19, 23))
+    sun.position.copy(rig.position).add(sunOffset)
   }
   function view(mode: View) {
     if (mode === 'in' || mode === 'out') {
@@ -384,7 +429,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
     } else {
       overview = mode === 'overview'
       aim()
-      camera.position.copy(center).add(overview ? new T.Vector3(0, 95, 9) : new T.Vector3(-34, 55, 52))
+      camera.position.copy(center).add(overview ? overviewOffset : followOffset)
       camera.zoom = overview ? fit() : 1
     }
     camera.updateProjectionMatrix()
@@ -430,17 +475,21 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
           z = cz - (((idx - from) * gap) / 2) * Math.cos(arc * Math.PI)
           angle = Math.atan2((idx - from) * turn, sign * Math.cos(Math.PI * arc))
         } else {
-          const curve = new T.CubicBezierCurve3(
-            new T.Vector3(x, 0, z),
-            new T.Vector3(x + sign * 10, 0, z),
-            new T.Vector3(tx - direction * 10, 0, idx * gap),
-            new T.Vector3(tx, 0, idx * gap),
-          )
-          const p = curve.getPointAt(v),
-            tan = curve.getTangentAt(v)
-          x = p.x
-          z = p.z
-          angle = Math.atan2(tan.z, tan.x)
+          const nextKey = `${x},${z},${sign},${tx},${direction},${idx}`
+          if (curveKey !== nextKey || !cachedCurve) {
+            curveKey = nextKey
+            cachedCurve = new T.CubicBezierCurve3(
+              new T.Vector3(x, 0, z),
+              new T.Vector3(x + sign * 10, 0, z),
+              new T.Vector3(tx - direction * 10, 0, idx * gap),
+              new T.Vector3(tx, 0, idx * gap),
+            )
+          }
+          cachedCurve.getPointAt(v, curvePoint)
+          cachedCurve.getTangentAt(v, curveTan)
+          x = curvePoint.x
+          z = curvePoint.z
+          angle = Math.atan2(curveTan.z, curveTan.x)
         }
         if (v > 0.82)
           angle += Math.atan2(Math.sin(a - angle), Math.cos(a - angle)) * ease((v - 0.82) / 0.18)
@@ -507,9 +556,13 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
         canopyPlane.scale.x = size
         canopyPlane.position.x = crop.position.x + 20 * size
         canopyPlane.position.y = ripe ? 0.405 : 0.082
-        const uv = canopyPlane.geometry.attributes.uv
-        for (let j = 0; j < 4; j++) uv.setX(j, crop.position.x / length + (j % 2) * size)
-        uv.needsUpdate = true
+        if (lastCanopyX[i] !== crop.position.x || lastCanopySize[i] !== size) {
+          lastCanopyX[i] = crop.position.x
+          lastCanopySize[i] = size
+          const uv = canopyPlane.geometry.attributes.uv
+          for (let j = 0; j < 4; j++) uv.setX(j, crop.position.x / length + (j % 2) * size)
+          uv.needsUpdate = true
+        }
       }
     }
     dust.visible = working && u > 0
@@ -526,6 +579,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: Farm): Promi
       dustPos.needsUpdate = true
     }
     aim()
+    renderer.shadowMap.needsUpdate = true
     render()
   }
   const observer = new ResizeObserver(resize)
