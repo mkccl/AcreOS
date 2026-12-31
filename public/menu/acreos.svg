@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 90 28" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="cream" x2="0" y2="1">
+      <stop stop-color="#fffdec"/><stop offset=".68" stop-color="#fff5ce"/>
+      <stop offset=".68" stop-color="#ffebb0"/><stop offset=".88" stop-color="#ffebb0"/>
+      <stop offset=".88" stop-color="#f8c785"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff495"/><stop offset=".12" stop-color="#fff495"/>
+      <stop offset=".12" stop-color="#ffdb57"/><stop offset=".63" stop-color="#ffbf3e"/>
+      <stop offset=".63" stop-color="#ffa431"/><stop offset=".88" stop-color="#ffa431"/>
+      <stop offset=".88" stop-color="#ff812b"/>
+    </linearGradient>
+    <path id="acre" fill-rule="evenodd" d="M1 24V11H2V9H4V8H12V9H14V11H15V24H11V19H5V24ZM5 16H11V12H10V11H6V12H5Z
+      M19 24V23H17V14H19V12H28V15H22V16H21V20H22V21H28V24Z
+      M30 24V12H34V14H35V13H36V12H40V16H36V17H34V24Z
+      M44 24V23H42V14H44V12H52V13H54V19H46V21H53V24ZM46 17H50V15H46Z"/>
+    <path id="os" fill-rule="evenodd" d="M59 24V23H57V21H56V11H57V9H59V8H67V9H69V11H70V21H69V23H67V24ZM61 21H65V20H66V12H65V11H61V12H60V20H61Z
+      M72 24V21H81V20H82V18H81V17H74V16H72V10H73V9H75V8H86V11H77V12H76V14H77V15H84V16H86V22H85V23H83V24Z"/>
+    <g id="title">
+      <use xlink:href="#acre"/><use xlink:href="#os"/>
+    </g>
+    <path id="sprout" d="M34 12V9H30V8H28V6H27V3H32V4H34V6H35V5H36V3H38V2H40V1H45V4H44V6H43V7H41V8H38V9H36V12Z"/>
+  </defs>
+  <g fill="#14132a" stroke="#14132a" stroke-width="2">
+    <use xlink:href="#title" y="2"/><use xlink:href="#title" y="1"/>
+    <use xlink:href="#title"/><use xlink:href="#sprout"/>
+  </g>
+  <use xlink:href="#acre" fill="#91584b" y="1.5"/>
+  <use xlink:href="#os" fill="#a34c2d" y="1.5"/>
+  <use xlink:href="#acre" fill="url(#cream)"/>
+  <use xlink:href="#os" fill="url(#gold)"/>
+  <use xlink:href="#sprout" fill="#47843c"/>
+  <path fill="#92d343" d="M28 4H32V5H34V8H31V7H29V6H28ZM36 6H37V4H39V3H41V2H44V4H43V6H41V7H37V8H36Z"/>
+  <path fill="#d0f565" d="M27 3H32V4H33V5H30V4H27ZM36 5H37V3H38V2H40V1H45V2H42V3H40V4H38V5H37V6H36Z"/>
+  <path fill="#fff3a2" d="M19 6H20V7H21V8H20V9H19V8H18V7H19ZM81 2H82V4H84V5H82V7H81V5H79V4H81Z"/>
+  <path fill="#ffcb4b" d="M87 1H88V2H87ZM73 5H74V6H73Z"/>
+</svg>
