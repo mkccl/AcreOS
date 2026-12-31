@@ -30,6 +30,11 @@ test('skipped strips can be diagnosed and worked without repeating finished rows
 test('a stopped harvest can resume from its first completed row', () => {
   const f = play([samples.Cultivate, samples['Plant wheat'], samples.Grow].join('\n'))
   const one = compile(mp, samples.Harvest, f).find((s) => s.kind === 'work').state
+  assert.deepEqual(one.stubble, [0])
+  assert.equal(one.rows[0], 'soil')
+  const cultivated = play(samples.Cultivate, one)
+  assert.deepEqual(cultivated.stubble, [])
+  assert.deepEqual(one.stubble, [0])
   assert.equal(mission(one).stage, 'ripe')
   assert.equal(mission(one).count, 1)
   assert.equal(play(scriptFor(mission(one).stage), one).balance, 1850)

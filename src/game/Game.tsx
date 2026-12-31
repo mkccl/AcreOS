@@ -1,5 +1,6 @@
 import { writeFarm, type Farm as Save, type Slot } from '@/lib/saves'
 import './simulation.css'
+import { useFarmAudio } from './useFarmAudio'
 import { lazy, Suspense, useState, useEffect, useRef } from 'react'
 import {
   BookOpen,
@@ -8,6 +9,9 @@ import {
   ChevronRight,
   Check,
   Coins,
+  Volume2,
+  VolumeX,
+  Music,
   Maximize2,
   Minimize2,
   Minus,
@@ -140,6 +144,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
   const [logs, setLogs] = useState<Log[]>(welcome)
   const [line, setLine] = useState(0)
   const [active, setActive] = useState<Step>()
+  const [driving, setDriving] = useState(false)
   const [overview, setOverview] = useState(progress?.follow === false)
   const [wide, setWide] = useState(false)
   const [ready, setReady] = useState(false)
@@ -180,6 +185,10 @@ export default function Game({ slot, save, onExit }: GameProps) {
   const running = mode !== 'idle'
   const objective = mission(farm)
   const working = active?.kind === 'work'
+
+  const sound = useFarmAudio(
+    mode === 'paused' ? 'off' : !working ? 'idle' : driving ? 'drive' : farm.tool,
+  )
   const money = '$' + farm.balance.toLocaleString('en-US')
   function percentFor(f: Farm, step: Step | undefined, frac: number) {
     const obj = mission(f)
@@ -430,7 +439,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
                 : 420
           const t = Math.min(1, elapsed / ms)
           if (step.kind === 'work') {
-            world.current?.draw(current.current, step, t)
+            setDriving(world.current?.draw(current.current, step, t) ?? false)
             fraction.current = t
             if (Math.floor(t * 40) !== shown) {
               shown = Math.floor(t * 40)
@@ -976,6 +985,23 @@ export default function Game({ slot, save, onExit }: GameProps) {
               >
                 <Crosshair />
                 Follow tractor during runs<span>{follow ? 'On' : 'Off'}</span>
+              </button>
+              <button
+                className="example"
+                aria-pressed={!sound.muted}
+                onClick={() => sound.toggle('muted')}
+              >
+                {sound.muted ? <VolumeX /> : <Volume2 />}
+                Game sound<span>{sound.muted ? 'Off' : 'On'}</span>
+              </button>
+              <button
+                className="example"
+                disabled={sound.muted}
+                aria-pressed={sound.music}
+                onClick={() => sound.toggle('music')}
+              >
+                <Music />
+                Background music<span>{sound.music ? 'On' : 'Off'}</span>
               </button>
               <button
                 className="example"

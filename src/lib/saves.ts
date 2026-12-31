@@ -13,6 +13,9 @@ function validProgress(data: Progress) {
     Array.isArray(f?.rows) &&
     [6, 8, 10, 12].includes(f.rows.length) &&
     f.rows.every((row) => stages.includes(row)) &&
+    (f.stubble === undefined ||
+      (Array.isArray(f.stubble) &&
+        f.stubble.every((i) => Number.isInteger(i) && f.rows[i] === 'soil'))) &&
     tools.includes(f.tool) &&
     typeof f.turbo === 'boolean' &&
     Number.isInteger(f.last) &&

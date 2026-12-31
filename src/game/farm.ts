@@ -4,6 +4,7 @@ export type Tool = (typeof tools)[number]
 export const names = { cultivator: 'Cultivator', seeder: 'Seeder', harvester: 'Harvester' }
 export interface Farm {
   rows: Stage[]
+  stubble?: number[]
   day: number
   balance: number
   harvests: number
@@ -119,7 +120,10 @@ export function plan(state: Farm, kind: Step['kind'], value: string, line: numbe
       const need: Record<Tool, Stage> = { cultivator: 'soil', seeder: 'tilled', harvester: 'ripe' }
       if (stage !== need[f.tool])
         throw Error('Row ' + (index + 1) + ' is ' + stage + '. ' + jobs[stage].description)
-      if (stage === 'soil') f.rows[index] = 'tilled'
+      if (stage === 'soil') {
+        f.rows[index] = 'tilled'
+        if (f.stubble) f.stubble = f.stubble.filter((row) => row !== index)
+      }
       if (stage === 'tilled') {
         if (f.balance < 25) throw Error('Not enough cash for seed. Harvest a ripe row first.')
         f.balance -= 25
@@ -128,6 +132,7 @@ export function plan(state: Farm, kind: Step['kind'], value: string, line: numbe
       if (stage === 'ripe') {
         f.rows[index] = 'soil'
         f.balance += 125
+        f.stubble = [...(f.stubble ?? []), index]
         f.harvests++
       }
       message =
