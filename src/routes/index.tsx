@@ -24,15 +24,15 @@ function Home() {
       setSelected(slot)
       setActive(next)
       setPlaying(next !== null && action?.kind !== 'rename')
-      closeDialog()
+      changeDialog(null)
     } catch {
       setError('Couldn’t update this save. Check browser storage and reload to try again.')
     }
   }
 
-  function closeDialog() {
+  function changeDialog(next: FarmAction | null) {
     setError(null)
-    setAction(null)
+    setAction(next)
   }
 
   function confirm(name: string) {
@@ -80,17 +80,24 @@ function Home() {
           </PixelButton>
           <div className="panel-actions">
             <PixelButton
-              onClick={() => setAction({ kind: 'rename', farm: active, slot: selected })}
+              onClick={() => changeDialog({ kind: 'rename', farm: active, slot: selected })}
             >
               Rename
             </PixelButton>
             <PixelButton
-              onClick={() => setAction({ kind: 'delete', farm: active, slot: selected })}
+              onClick={() => changeDialog({ kind: 'delete', farm: active, slot: selected })}
             >
               Delete save
             </PixelButton>
           </div>
-          <PixelButton onClick={() => setActive(null)}>Back to menu</PixelButton>
+          <PixelButton
+            onClick={() => {
+              setError(null)
+              setActive(null)
+            }}
+          >
+            Back to menu
+          </PixelButton>
         </section>
       ) : (
         <>
@@ -101,7 +108,7 @@ function Home() {
             onSelect={(slot, farm) => {
               setError(null)
               if (farm) save(slot, farm, { ...farm, lastPlayedAt: Date.now() })
-              else setAction({ kind: 'create', slot, farm })
+              else changeDialog({ kind: 'create', slot, farm })
             }}
           />
           <div className="menu-hints" aria-hidden="true">
@@ -125,7 +132,12 @@ function Home() {
         Local saves
       </div>
       {action && (
-        <FarmDialog action={action} onCancel={closeDialog} onConfirm={confirm} error={error} />
+        <FarmDialog
+          action={action}
+          onCancel={() => changeDialog(null)}
+          onConfirm={confirm}
+          error={error}
+        />
       )}
       {!action && error && <p role="alert">{error}</p>}
     </TitleScreen>
