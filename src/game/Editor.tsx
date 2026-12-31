@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { EditorState, Compartment, StateEffect, StateField } from '@codemirror/state'
 import {
   EditorView,
@@ -35,7 +35,7 @@ const theme = HighlightStyle.define([
 ])
 const readOnly = new Compartment()
 const config = (locked: boolean) => [EditorState.readOnly.of(locked), EditorView.editable.of(!locked)]
-export default function Editor({
+export default memo(function Editor({
   code,
   change,
   locked,
@@ -114,4 +114,4 @@ export default function Editor({
     })
   }, [line])
   return <div ref={ref} className="editor" />
-}
+})
