@@ -1,5 +1,7 @@
 type Mode = 'idle' | 'drive' | 'cultivator' | 'seeder' | 'harvester' | 'off'
 
+export const fadeOutSeconds = 0.25
+
 export function createFarmAudio(ctx: AudioContext) {
   const hz = 16000,
     tau = 2 * Math.PI
@@ -141,7 +143,7 @@ export function createFarmAudio(ctx: AudioContext) {
       const now = ctx.currentTime
       for (const { src, level } of voices) {
         level.setTargetAtTime(0, now, 0.025)
-        src.stop(now + 0.25)
+        src.stop(now + fadeOutSeconds)
       }
     },
   }
