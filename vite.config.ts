@@ -1,13 +1,18 @@
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig } from 'vite'
-
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
-
 import viteReact from '@vitejs/plugin-react'
+import { defineConfig, loadEnv } from 'vite'
 
-const config = defineConfig({
-  resolve: { tsconfigPaths: true },
-  plugins: [tailwindcss(), tanstackStart(), viteReact()],
+export default defineConfig(({ mode }) => {
+  // Only the server function reads these. Never expose the key as a VITE_ variable.
+  const env = loadEnv(mode, process.cwd(), ['GEMINI_', 'GOOGLE_API_KEY'])
+  for (const name of ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GEMINI_MODEL']) {
+    if (env[name]) process.env[name] ??= env[name]
+  }
+  return {
+    optimizeDeps: { include: ['@lezer/python'] },
+    worker: { format: 'es' },
+    resolve: { tsconfigPaths: true },
+    plugins: [tailwindcss(), tanstackStart(), viteReact()],
+  }
 })
-
-export default config

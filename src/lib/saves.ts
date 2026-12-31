@@ -1,3 +1,31 @@
+import { stages, tools, type Farm as Field } from '../game/farm.ts'
+
+export type Progress = {
+  farm: Field
+  code: string
+  speed: number
+  follow: boolean
+}
+
+function validProgress(data: Progress) {
+  const f = data?.farm
+  return (
+    Array.isArray(f?.rows) &&
+    [6, 8, 10, 12].includes(f.rows.length) &&
+    f.rows.every((row) => stages.includes(row)) &&
+    tools.includes(f.tool) &&
+    typeof f.turbo === 'boolean' &&
+    Number.isInteger(f.last) &&
+    f.last >= -1 &&
+    f.last < f.rows.length &&
+    [f.day, f.balance, f.harvests, f.distance].every((n) => Number.isSafeInteger(n) && n >= 0) &&
+    f.day > 0 &&
+    typeof data.code === 'string' &&
+    [1, 2, 5, 10].includes(data.speed) &&
+    typeof data.follow === 'boolean'
+  )
+}
+
 export const slots = ['sprout', 'carrot', 'wheat'] as const
 export type Slot = (typeof slots)[number]
 
@@ -5,6 +33,7 @@ export type Farm = {
   name: string
   createdAt: number
   lastPlayedAt: number
+  progress?: Progress
 }
 
 export function slotLabel(slot: Slot) {
@@ -28,7 +57,8 @@ export function readFarm(slot: Slot): Farm | null {
     typeof farm?.name !== 'string' ||
     !farm.name.trim() ||
     !isTimestamp(farm.createdAt) ||
-    !isTimestamp(farm.lastPlayedAt)
+    !isTimestamp(farm.lastPlayedAt) ||
+    (farm.progress !== undefined && !validProgress(farm.progress))
   ) {
     throw new Error('Invalid save')
   }

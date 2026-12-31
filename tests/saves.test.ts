@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 
+import { initial } from '../src/game/farm.ts'
 import { readFarm, slots, writeFarm } from '../src/lib/saves.ts'
 
 const storage = new Map<string, string>()
@@ -48,4 +49,37 @@ test('unreadable saves stay intact while other slots remain available', () => {
   }
   writeFarm(second, null, farm)
   assert.deepEqual(readFarm(second), farm)
+})
+
+test('existing slots accept game progress and retain it across renames', () => {
+  writeFarm(first, null, farm)
+  writeFarm(second, null, farm)
+  const progress = { farm: initial(), code: 'farm.wait(2)', speed: 5, follow: false }
+  const played = { ...farm, progress }
+  writeFarm(first, farm, played)
+  writeFarm(first, played, { ...played, name: 'Foxglove' })
+  assert.deepEqual(readFarm(first)?.progress, progress)
+  assert.deepEqual(readFarm(second), farm)
+  assert.throws(
+    () => writeFarm(first, played, { ...played, progress: { ...progress, speed: 10 } }),
+    /Save changed/,
+  )
+  assert.equal(readFarm(first)?.name, 'Foxglove')
+})
+
+test('corrupt game data cannot be silently replaced by a fresh field', () => {
+  writeFarm(first, null, farm)
+  const [key] = storage.keys()
+  const progress = { farm: initial(), code: '', speed: 1, follow: true }
+  for (const invalid of [
+    null,
+    { ...progress, speed: 0 },
+    { ...progress, farm: { ...initial(), rows: ['soil'] } },
+  ]) {
+    const raw = JSON.stringify({ ...farm, progress: invalid })
+    storage.set(key, raw)
+    assert.throws(() => readFarm(first), /Invalid save/)
+    assert.throws(() => writeFarm(first, null, farm), /Invalid save/)
+    assert.equal(storage.get(key), raw)
+  }
 })
