@@ -9,15 +9,24 @@
   "scripts": {
     "dev": "vite dev --port 3000",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.ts",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.ts tests/*.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
     "@fontsource-variable/geist": "^6.0.2",
     "@fontsource-variable/jetbrains-mono": "^6.0.2",
     "@fontsource/jersey-10": "^6.0.1",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/python": "^1.1.22",
+    "@micropython/micropython-webassembly-pyscript": "1.29.0-6",
     "@tanstack/react-router": "1.172.1",
     "@tanstack/react-start": "1.170.3",
     "class-variance-authority": "^0.7.1",
@@ -26,6 +35,7 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "shadcn": "^4.24.1",
+    "three": "^0.188.0",
     "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
@@ -33,7 +43,9 @@
     "@types/node": "^22.10.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.0.1",
+    "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.2",
     "vite": "^8.0.0"

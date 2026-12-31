@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 
 import { PixelButton } from '@/components/ui/pixel-button'
 import { TitleScreen } from '@/components/start-menu/title-screen'
@@ -7,27 +7,32 @@ import { FarmDialog, type FarmAction } from '@/components/start-menu/farm-dialog
 import { SavePicker } from '@/components/start-menu/save-picker'
 import { slotLabel, slots, writeFarm, type Farm, type Slot } from '@/lib/saves'
 
+const Game = lazy(() => import('@/game/Game'))
+
 export const Route = createFileRoute('/')({ component: Home })
 
 function Home() {
   const [selected, setSelected] = useState<Slot>(slots[0])
   const [active, setActive] = useState<Farm | null>(null)
+  const [playing, setPlaying] = useState(false)
   const [action, setAction] = useState<FarmAction | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   function save(slot: Slot, previous: Farm | null, next: Farm | null) {
     try {
       writeFarm(slot, previous, next)
+      setSelected(slot)
       setActive(next)
-      closeDialog()
+      setPlaying(next !== null && action?.kind !== 'rename')
+      changeDialog(null)
     } catch {
       setError('Couldn’t update this save. Check browser storage and reload to try again.')
     }
   }
 
-  function closeDialog() {
+  function changeDialog(next: FarmAction | null) {
     setError(null)
-    setAction(null)
+    setAction(next)
   }
 
   function confirm(name: string) {
@@ -38,6 +43,27 @@ function Home() {
     else save(slot, farm, kind === 'delete' ? null : { ...farm, name })
   }
 
+  if (playing && active) {
+    return (
+      <Suspense
+        fallback={
+          <TitleScreen>
+            <p>Loading farm…</p>
+          </TitleScreen>
+        }
+      >
+        <Game
+          slot={selected}
+          save={active}
+          onExit={(latest) => {
+            setPlaying(false)
+            setActive(latest)
+          }}
+        />
+      </Suspense>
+    )
+  }
+
   return (
     <TitleScreen>
       {active ? (
@@ -46,19 +72,30 @@ function Home() {
           <span className="pixel-label">{slotLabel(selected)}</span>
           <h1>{active.name}</h1>
           <p>Created {new Date(active.createdAt).toLocaleDateString()}</p>
+          <PixelButton
+            tone="primary"
+            onClick={() => save(selected, active, { ...active, lastPlayedAt: Date.now() })}
+          >
+            Resume game
+          </PixelButton>
           <div className="panel-actions">
             <PixelButton
-              onClick={() => setAction({ kind: 'rename', farm: active, slot: selected })}
+              onClick={() => changeDialog({ kind: 'rename', farm: active, slot: selected })}
             >
               Rename
             </PixelButton>
             <PixelButton
-              onClick={() => setAction({ kind: 'delete', farm: active, slot: selected })}
+              onClick={() => changeDialog({ kind: 'delete', farm: active, slot: selected })}
             >
               Delete save
             </PixelButton>
           </div>
-          <PixelButton tone="primary" onClick={() => setActive(null)}>
+          <PixelButton
+            onClick={() => {
+              setError(null)
+              setActive(null)
+            }}
+          >
             Back to menu
           </PixelButton>
         </section>
@@ -71,7 +108,7 @@ function Home() {
             onSelect={(slot, farm) => {
               setError(null)
               if (farm) save(slot, farm, { ...farm, lastPlayedAt: Date.now() })
-              else setAction({ kind: 'create', slot, farm })
+              else changeDialog({ kind: 'create', slot, farm })
             }}
           />
           <div className="menu-hints" aria-hidden="true">
@@ -95,7 +132,12 @@ function Home() {
         Local saves
       </div>
       {action && (
-        <FarmDialog action={action} onCancel={closeDialog} onConfirm={confirm} error={error} />
+        <FarmDialog
+          action={action}
+          onCancel={() => changeDialog(null)}
+          onConfirm={confirm}
+          error={error}
+        />
       )}
       {!action && error && <p role="alert">{error}</p>}
     </TitleScreen>
