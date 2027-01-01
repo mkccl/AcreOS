@@ -296,11 +296,15 @@ export type Mission = {
 function hasTime(field: Field, tool: Tool) {
   const changing = field.tool !== tool
   const leaving = changing || field.last === -1
-  const start = field.minutes + (changing ? changeMinutes(field) : 0) +
+  const start =
+    field.minutes +
+    (changing ? changeMinutes(field) : 0) +
     (leaving ? tractors[field.tractor].travel : 0)
   return field.rows.some(
     (row, last) =>
-      jobs[row.state].tool === tool && start + routeMinutes({ ...field, last, position: leaving ? 0 : position(field) }) <= SHIFT_MINUTES,
+      jobs[row.state].tool === tool &&
+      start + routeMinutes({ ...field, last, position: leaving ? 0 : position(field) }) <=
+        SHIFT_MINUTES,
   )
 }
 

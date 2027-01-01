@@ -74,7 +74,7 @@ const library = String.raw`
     move(target) {
       if (typeof target === "object" && target !== null) {
         const index = indexOf(target)
-        if (index !== tractor.row.index) send("move", index)
+        if (tractor.inGarage || index !== tractor.row.index) send("move", index)
       } else if (Object.values(Direction).includes(target)) {
         send("move", target)
       } else {

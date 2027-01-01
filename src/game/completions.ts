@@ -86,7 +86,7 @@ export function farmCompletions(language: Language): CompletionSource {
       const [, object, label, detail] = match
       const options = members.get(object) ?? []
       // Overloads share one completion, with the simplest call listed first.
-      if (options.some(option => option.label === label)) continue
+      if (options.some((option) => option.label === label)) continue
       options.push(
         detail
           ? { label, detail, info, type: 'method', apply: insertMethod }
@@ -115,7 +115,10 @@ export function farmCompletions(language: Language): CompletionSource {
       if (receiver) {
         const name = receiver.text.slice(0, receiver.text.lastIndexOf('.'))
         options = members.get(name)
-        if (!options && (name === 'tractor.row' || name.startsWith('field.rows[') || name === loopRow(context)))
+        if (
+          !options &&
+          (name === 'tractor.row' || name.startsWith('field.rows[') || name === loopRow(context))
+        )
           options = members.get('row')
       } else if (row) {
         const type = row === 'field.rows[0]' ? 'property' : 'variable'

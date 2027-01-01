@@ -20,13 +20,15 @@ export const directions = ['right', 'left', 'up', 'down'] as const
 export const ROW_LENGTH = 40
 export const SECTIONS = 5
 export const STEP_LENGTH = ROW_LENGTH / SECTIONS
-export const currentRow = (field: Field) => field.last === 'entrance' ? 0 : Math.max(0, field.last)
+export const currentRow = (field: Field) =>
+  field.last === 'entrance' ? 0 : Math.max(0, field.last)
 // Old saves parked at alternating ends of a row after each 40 m pass.
 export const position = (field: Field) =>
   field.position ?? (passDirection(field) === -1 ? SECTIONS : 0)
 export const atRight = (field: Field) => position(field) === SECTIONS
 export const facesRight = (field: Field) =>
-  field.facesRight ?? (field.last === 'entrance' || field.last === -1 || atRight(field) !== !!field.aligned)
+  field.facesRight ??
+  (field.last === 'entrance' || field.last === -1 || atRight(field) !== !!field.aligned)
 
 export const stages = ['soil', 'tilled', 'growing', 'ripe'] as const
 export type Stage = (typeof stages)[number]
@@ -116,7 +118,17 @@ export interface Farm extends Market {
 export type Program = { language?: Language; name: string; code: string; fields: number[] }
 export type Step = {
   kind:
-    'work' | 'move' | 'drive' | 'park' | 'attach' | 'wait' | 'buy' | 'print' | 'deliver' | 'sell' | 'notice'
+    | 'work'
+    | 'move'
+    | 'drive'
+    | 'park'
+    | 'attach'
+    | 'wait'
+    | 'buy'
+    | 'print'
+    | 'deliver'
+    | 'sell'
+    | 'notice'
   field: number
   value: string
   line: number
@@ -360,16 +372,20 @@ function checkTime(field: Field, minutes: number) {
     throw Error('Shift ends at 18:00. Use farm.wait(1) or run a shorter route.')
 }
 
+function requireField(field: Field) {
+  if (field.last === -1)
+    throw Error(
+      'Drive to the field first with tractor.drive_to_field() in Python or tractor.driveToField() in TypeScript.',
+    )
+}
+
 // A row can be ineligible during a normal scan. A direct pass still raises the full hint.
 export class IneligibleRow extends Error {}
 
 // Preview and execution use the same checks, including both rows of a wide pass.
 export function workRows(farm: Farm, field: Field, index: number, crop: Crop, pair: boolean) {
   if (!Number.isInteger(index) || !field.rows[index]) throw Error('Choose a row in field.rows.')
-  if (field.last === -1)
-    throw Error(
-      'Drive to the field first with tractor.drive_to_field() in Python or tractor.driveToField() in TypeScript.',
-    )
+  requireField(field)
   if (pair && !tractors[field.tractor].wide)
     throw Error('The C65 cannot use wide implements. Use tractor.work(row) or switch models.')
   if (pair && !field.wide) throw Error('Buy wide implements to work two rows at once.')
@@ -453,7 +469,7 @@ function advance(field: Field, direction: 'left' | 'right'): Field {
     ...field,
     last: currentRow(field),
     position: to,
-    lastDirection: direction === "right" ? 1 : -1,
+    lastDirection: direction === 'right' ? 1 : -1,
     pendingSection: Math.min(from, to),
     facesRight: facesRight(field),
     distance: field.distance + STEP_LENGTH,
@@ -469,7 +485,7 @@ export function routeMinutes(field: Field) {
 }
 
 function move(farm: Farm, field: Field, value: string) {
-  if (field.last === -1) throw Error('Drive to the field first with tractor.drive_to_field() in Python or tractor.driveToField() in TypeScript.')
+  requireField(field)
   const row = currentRow(field)
   if (value === 'right' || value === 'left') {
     const after = advance(field, value)
@@ -493,6 +509,7 @@ function move(farm: Farm, field: Field, value: string) {
     state: updateField(farm, {
       ...field,
       last: target,
+      position: position(field),
       lastPair: false,
       pendingSection: undefined,
       facesRight: position(field) === 0 || (!atRight(field) && facesRight(field)),

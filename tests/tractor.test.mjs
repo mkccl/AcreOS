@@ -5,7 +5,19 @@ import { Group } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { tractorRig } from '../src/game/tractorRig.ts'
 import { initial, plan } from '../src/game/farm.ts'
-import { drivePath, garage, entrance, fromEntrance, fromGarage, toGarage, gap, length, route, sectionSpans, tractorPose } from '../src/game/fieldWorld.ts'
+import {
+  drivePath,
+  garage,
+  entrance,
+  fromEntrance,
+  fromGarage,
+  toGarage,
+  gap,
+  length,
+  route,
+  sectionSpans,
+  tractorPose,
+} from '../src/game/fieldWorld.ts'
 
 test('a pass stops on its row and each explicit move ends at the next saved pose', () => {
   let farm = plan(initial(), 'drive', '', 1).state

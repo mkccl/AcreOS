@@ -66,7 +66,7 @@ class _Tractor:
     row = property(lambda self: _Row(_get("tractor_row")))
     def move(self, target):
         if isinstance(target, _Row):
-            if target.index != self.row.index:
+            if self.in_garage or target.index != self.row.index:
                 _send("move", target.index)
         elif target in (Direction.Right, Direction.Left, Direction.Up, Direction.Down):
             _send("move", target)

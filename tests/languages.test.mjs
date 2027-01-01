@@ -80,6 +80,46 @@ for (const language of ['python', 'typescript']) {
     assert.deepEqual(next.at(-1).state.fields[0].rows[1].progress.sections, [2])
   })
 
+  test(
+    language + ' delivers the bakery order from the one-step starter and the next scripts',
+    () => {
+      let farm = execute(samplesFor(language)['One step'], initial()).at(-1).state
+      for (let i = 0; i < 5; i++) {
+        const job = mission(farm, 0, language)
+        const steps = execute(job.code, farm)
+        const clips = timeline(farm, steps)
+        assert.ok(
+          steps.every((s) => !s.error),
+          job.title,
+        )
+        farm = clips.at(-1).step.state
+      }
+      assert.equal(farm.day, 2)
+      assert.equal(farm.deliveries, 1)
+      assert.equal(farm.balance, 1900)
+    },
+  )
+
+  test(language + ' schedules resume the starter section and deliver on day three', () => {
+    const farm = execute(samplesFor(language)['One step'], initial()).at(-1).state
+    const code = samplesFor(language)['Daily routine']
+    const programs = [{ name: 'Morning', fields: [0], language, code }]
+    const steps = run('farm.wait(2)', farm, { programs, language })
+    assert.deepEqual(
+      steps.filter((s) => s.error).map((s) => s.message),
+      [],
+    )
+    const after = timeline(farm, steps).at(-1).step.state
+    assert.deepEqual(after, steps.at(-1).state)
+    assert.equal(after.deliveries, 1)
+    assert.equal(after.missed, 0)
+  })
+
+  test(language + ' movement requires departure, including selecting row zero', () => {
+    for (const target of ['Direction.Right', 'Direction.Down', 'field.rows[0]'])
+      assert.throws(() => execute('tractor.move(' + target + ')', initial()), /drive_to_field/)
+  })
+
   test(language + ' gaps and reversals only count each crossed section once', () => {
     const steps = execute(
       [
