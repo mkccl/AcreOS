@@ -1,0 +1,221 @@
+.gallery {
+  min-height: 100svh;
+  color: var(--game-light);
+  padding: clamp(20px, 4vw, 48px) 4vw 64px;
+  background:
+    linear-gradient(180deg, #0e102335, var(--game-ink) 430px),
+    linear-gradient(90deg, #0e1023ab, transparent),
+    url('/menu/sunset.png') center -15vw / max(100%, 980px) auto no-repeat,
+    var(--game-ink);
+}
+
+.gallery-content {
+  max-width: 1280px;
+  margin: auto;
+}
+
+.gallery :is(header, footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gallery header img {
+  width: min(36vw, 152px);
+}
+
+.gallery h1 {
+  margin-block: 36px 20px;
+  font: 400 clamp(3.5rem, 6vw, 5rem)/0.94 var(--font-heading);
+  text-shadow: 0 4px var(--game-ink);
+}
+
+.gallery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 22px;
+}
+
+.gallery-filters span {
+  color: var(--game-light);
+  text-shadow: 0 2px var(--game-ink);
+  margin-left: auto;
+}
+
+.gallery :is([role='alert'], p[role='status']) {
+  background: var(--game-panel);
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.model-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 1.4vw, 22px);
+}
+
+.model-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  text-align: left;
+  padding: 6px 6px 9px;
+  min-width: 0;
+}
+
+.model-stage {
+  width: 100%;
+  background-color: #e6e2d4;
+  background-image:
+    linear-gradient(#4354690c 1px, transparent 1px),
+    linear-gradient(90deg, #4354690c 1px, transparent 1px),
+    linear-gradient(160deg, #d6e5ec, #fff4d8);
+  background-size:
+    24px 24px,
+    24px 24px,
+    cover;
+  background-position: center;
+}
+
+.model-card .model-stage {
+  grid-column: 1 / -1;
+  clip-path: polygon(
+    0 4px,
+    4px 4px,
+    4px 0,
+    calc(100% - 4px) 0,
+    calc(100% - 4px) 4px,
+    100% 4px,
+    100% 100%,
+    0 100%
+  );
+  aspect-ratio: 3 / 2;
+}
+
+.model-label {
+  display: grid;
+  gap: 3px;
+  padding: 15px 0 13px 15px;
+  font-size: clamp(1.7rem, 2.2vw, 2rem);
+  overflow-wrap: anywhere;
+}
+
+.model-label .pixel-label {
+  font-size: 0.6875rem;
+}
+
+.model-card svg {
+  color: var(--game-muted);
+  margin-inline: 8px 16px;
+}
+
+.model-card:is(:hover, :focus-visible) :is(.pixel-label, svg) {
+  color: var(--game-gold);
+}
+
+body:has(.model-dialog[open]) {
+  overflow: hidden;
+}
+
+.model-dialog {
+  width: min(1000px, 96vw);
+  margin: auto;
+  background: transparent;
+  color: var(--game-light);
+}
+
+.model-dialog::backdrop {
+  background: #070a1bd9;
+}
+
+.model-dialog .game-panel {
+  padding: clamp(14px, 2.5vw, 24px);
+  gap: 14px;
+}
+
+.model-dialog .model-stage {
+  height: clamp(140px, 100dvh - 230px, 620px);
+  cursor: grab;
+}
+
+.model-dialog .model-stage:active {
+  cursor: grabbing;
+}
+
+.model-stage canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.model-dialog .pixel-button {
+  padding-inline: 12px;
+}
+
+.model-dialog footer span {
+  flex: 1;
+  margin-left: 8px;
+  color: var(--game-muted);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 1000px) {
+  .model-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 740px) {
+  .model-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gallery-filters {
+    gap: 2px;
+  }
+  .gallery-filters button {
+    padding-inline: 12px;
+    font-size: 1.375rem;
+  }
+  .model-card svg,
+  .model-dialog footer span {
+    display: none;
+  }
+  .model-label {
+    font-size: 1.375rem;
+    padding: 11px 6px 10px 9px;
+  }
+  .model-label .pixel-label {
+    font-size: 0.625rem;
+  }
+  .model-dialog .pixel-label {
+    font-size: 0.625rem;
+  }
+  .model-dialog h2 {
+    font-size: 2.25rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .model-dialog .pixel-button {
+    padding-inline: 8px;
+  }
+  .gallery header .pixel-button {
+    padding-inline: 12px;
+    font-size: 1.375rem;
+  }
+}
+
+@media (max-height: 480px) {
+  .model-dialog .game-panel {
+    padding: 10px 14px;
+    gap: 6px;
+  }
+  .model-dialog h2 {
+    font-size: 1.875rem;
+  }
+  .model-dialog .model-stage {
+    height: max(100px, 100dvh - 160px);
+  }
+}
