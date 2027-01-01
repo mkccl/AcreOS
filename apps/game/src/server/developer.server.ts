@@ -3,6 +3,7 @@ import { crops, seasonDays, seasons, yearDays } from '../game/crops.ts'
 import { beginEvents } from '../game/events.ts'
 import {
   initial,
+  irrigatedRow,
   MAX_PROGRAMS,
   newField,
   resetFarm,
@@ -15,6 +16,7 @@ import { bareRow, sown } from '../game/growing.ts'
 import { newPlant, processing, products } from '../game/industry.ts'
 import { estates, fieldNames, newDepot, room, storeCrop } from '../game/logistics.ts'
 import { offers } from '../game/market.ts'
+import { findStressRoutine, stressRoutine } from '../game/stressRoutine.ts'
 import {
   developerFunds,
   developerUpgrades,
@@ -71,7 +73,7 @@ function unlock(farm: Farm, equipment: boolean) {
       picker: true,
       cutter: true,
     })
-    for (const row of field.rows) if (row.state === 'growing') row.moisture = 100
+    field.rows = field.rows.map(irrigatedRow)
   }
 }
 
@@ -112,26 +114,14 @@ function start(progress: Progress, preset?: Preset) {
     field.rows = field.rows.map((row) => sown(row, 'wheat', farm.day, true))
   }
   const programs = (progress.programs ??= [])
-  const code = [
-    'if not tractor.in_garage:',
-    '    tractor.park()',
-    'tractor.attach(Attachment.Harvester)',
-    'tractor.drive_to_field()',
-    'for row in field.rows:',
-    '    if row.state == RowState.Ripe and farm.local_left >= row.crates:',
-    '        tractor.move(row)',
-    '        for direction in tractor.route:',
-    '            tractor.move(direction)',
-    '            tractor.work(row)',
-  ].join('\n')
-  const existing = programs.find((p) => p.code === code && p.language === 'python' && !p.helper)
+  const existing = findStressRoutine(programs)
   const fields = farm.fields.map((field) => field.id)
   if (existing) existing.fields = fields
   else {
     if (programs.length >= MAX_PROGRAMS) throw Error('No room for the stress routine')
     let name = 'Fleet stress test'
     for (let i = 2; programs.some((p) => p.name === name); i++) name = 'Fleet stress test ' + i
-    programs.push({ name, fields, code, language: 'python' })
+    programs.push({ name, fields, code: stressRoutine, language: 'python' })
   }
 }
 

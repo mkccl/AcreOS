@@ -22,6 +22,7 @@ import {
 import { calendar, cropInfo, crops, seasons, type Crop } from './crops'
 import { processing } from './industry'
 import { room } from './logistics'
+import { findStressRoutine } from './stressRoutine'
 
 const scenarios: Record<Preset, [string, string]> = {
   fresh: ['Fresh start', 'Day one, six rows, $1,250 and the bakery order.'],
@@ -347,7 +348,8 @@ export function DeveloperTools({
           </p>
           {presets.map((preset) => {
             const [title, detail] = scenarios[preset]
-            const full = preset === 'stress' && programs.length >= MAX_PROGRAMS
+            const full =
+              preset === 'stress' && programs.length >= MAX_PROGRAMS && !findStressRoutine(programs)
             return (
               <button
                 key={preset}
