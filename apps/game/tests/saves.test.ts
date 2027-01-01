@@ -9,6 +9,7 @@ import {
   passDirection,
   equipTractor,
   initial,
+  MAX_PROGRAMS,
   plan,
   purchase,
   SHIFT_MINUTES,
@@ -340,7 +341,11 @@ test('broken schedules and invalid farm states never replace a playable save', (
     { programs: [{ ...program, name: ' ' }] },
     { programs: [{ ...program, name: 'a'.repeat(41) }] },
     {
-      programs: Array.from({ length: 25 }, (_, i) => ({ ...program, name: String(i), fields: [] })),
+      programs: Array.from({ length: MAX_PROGRAMS + 1 }, (_, i) => ({
+        ...program,
+        name: String(i),
+        fields: [],
+      })),
     },
     { farm: { ...f, stock: { ...f.stock, corn: -1 } } },
     { farm: { ...f, stock: { ...f.stock, wheat: 25 } } },

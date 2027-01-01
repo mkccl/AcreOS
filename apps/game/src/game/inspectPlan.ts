@@ -39,6 +39,7 @@ export function inspectPlan(farm: Farm, clips: Clip[], index: number) {
   const { first, last } = momentAt(clips, index)
   const before = clips[first - 1]?.step.state ?? farm
   const after = clips[last].step.state
+  const moment = clips.slice(first, last + 1)
   function total(label: string, was: number, now: number, format: (n: number) => string): Total {
     const change = now - was
     return {
@@ -78,20 +79,25 @@ export function inspectPlan(farm: Farm, clips: Clip[], index: number) {
     day: after.day,
     previousDay: before.day,
     totals,
-    fields: after.fields.map((field, id) => {
-      const vehicle = clips.slice(first, last + 1).find((c) => c.step.field === id)?.step.vehicle
-      const previous = vehicle?.from ?? before.fields[id]
-      if (vehicle) field = vehicle.to
-      return {
-        name: field.name,
-        active: clips.slice(first, last + 1).some(({ step }) => step.field === id),
-        added: !previous,
-        values: facts.map(([label, read]): Value => {
-          const now = read(field)
-          const was = previous && read(previous)
-          return { label, now, was: was === now ? undefined : was }
-        }),
-      }
+    fields: after.fields.flatMap((field, id) => {
+      // One clock and pose per machine. Using just the first action hides
+      // simultaneous passes on the same field and can show the wrong fuel.
+      const active = moment.filter((c) => c.step.field === id)
+      const machines = active.filter((c) => c.step.machineId)
+      return (machines.length ? machines : [active[0]]).map((clip) => {
+        const { vehicle, machineName } = clip?.step ?? {}
+        const previous = vehicle?.from ?? before.fields[id]
+        return {
+          name: machineName ? field.name + ' · ' + machineName : field.name,
+          active: !!clip,
+          added: !previous,
+          values: facts.map(([label, read]): Value => {
+            const now = read(vehicle?.to ?? field)
+            const was = previous && read(previous)
+            return { label, now, was: was === now ? undefined : was }
+          }),
+        }
+      })
     }),
   }
 }

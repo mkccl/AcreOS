@@ -1,3 +1,5 @@
+import { parser as javascript } from '@lezer/javascript'
+import { parser as python } from '@lezer/python'
 import { MAX_CODE, MAX_NAME, MAX_PROGRAMS, type Program } from './farm.ts'
 import type { Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
@@ -21,12 +23,18 @@ export function editFile(programs: Program[], name: string, code: string): Progr
 }
 
 export function saveFile(program: Program, code: string, language: Language): Program {
-  prepare(code, program.fields.length > 0, language)
+  prepare(code, !!program.role || program.fields.length > 0, language)
   const { draft, ...saved } = program
   return { ...saved, code, language }
 }
 
 export function assignProgram(programs: Program[], fieldId: number, name: string): Program[] {
+  if (name) {
+    const target = programs.find((p) => p.name === name)
+    if (!target || (target.role && target.role !== 'field'))
+      throw Error('Choose a field plan or a tractor routine.')
+    prepare(target.code, true, target.language)
+  }
   return programs.map((p) => ({
     ...p,
     fields:
@@ -34,6 +42,47 @@ export function assignProgram(programs: Program[], fieldId: number, name: string
         ? [...new Set([...p.fields, fieldId])]
         : p.fields.filter((id) => id !== fieldId),
   }))
+}
+
+export function enableFarmPlan(programs: Program[], name: string): Program[] {
+  if (name) {
+    const target = programs.find((p) => p.name === name && p.role === 'farm')
+    if (!target) throw Error('Choose a farm plan.')
+    prepare(target.code, true, target.language)
+  }
+  return programs.map((p) => (p.role === 'farm' ? { ...p, enabled: p.name === name } : p))
+}
+
+const typescript = javascript.configure({ dialect: 'ts' })
+
+// Keep saved plans working across rename/delete. Only inspect literal arguments
+// in actual calls. A comment or a log quoting an example is not a dependency.
+export function checkMachineCallers(programs: Program[], script: Program) {
+  if (script.role !== 'machine') return
+  for (const program of programs) {
+    if (!program.helper && program.role !== 'field' && program.role !== 'farm') continue
+    const parser = program.language === 'typescript' ? typescript : python
+    const { code } = program
+    parser.parse(code).iterate({
+      enter({ name, node }) {
+        if (name !== 'ArgList') return
+        const method = node.prevSibling?.lastChild
+        let argument = node.getChild('(')?.nextSibling
+        while (argument?.name.endsWith('Comment')) argument = argument.nextSibling
+        if (
+          !method ||
+          method.name !== 'PropertyName' ||
+          code.slice(method.from, method.to) !== 'run' ||
+          !argument ||
+          (argument.name !== 'String' && argument.name !== 'TemplateString')
+        )
+          return
+        const literal = code.slice(argument.from + 1, argument.to - 1)
+        if (literal.replace(/\\(['"\\])/g, '$1') === script.name)
+          throw Error('Update the call to “' + script.name + '” in “' + program.name + '” first.')
+      },
+    })
+  }
 }
 
 export function validateProgramName(
@@ -88,6 +137,7 @@ export function renameProgram(
   if (index === -1) throw new Error('Saved script not found.')
   const title = validateProgramName(programs, nextName, { currentName })
   const source = programs[index]
+  checkMachineCallers(programs, source)
   const renamed: Program = { ...source, name: title, fields: [...source.fields] }
   const next = programs.map((p, i) => (i === index ? renamed : p))
   return {
@@ -110,7 +160,13 @@ export function duplicateProgram(
   if (source.code.length > MAX_CODE) throw new Error('Keep your script under 12,000 characters.')
   const title = validateProgramName(programs, nextName)
   const { draft, ...saved } = source
-  const copy: Program = { ...saved, name: title, fields: [] }
+  const copy: Program = {
+    ...saved,
+    name: title,
+    fields: [],
+    ...(saved.role === 'machine' && { machines: [] }),
+    ...(saved.enabled && { enabled: false }),
+  }
   const next = [...programs.slice(0, index + 1), copy, ...programs.slice(index + 1)]
   return {
     programs: next,
@@ -120,6 +176,7 @@ export function duplicateProgram(
 }
 
 export function dailyReplacement(program: Program): Program | undefined {
+  if (program.role) return
   const seed = legacySeed(program)
   if (seed === undefined) return
   const daily = samplesFor(programLanguage(program))['Daily routine']

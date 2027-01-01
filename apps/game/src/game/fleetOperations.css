@@ -1,0 +1,322 @@
+.app.gameMenu .fleetOperations {
+  overflow-wrap: anywhere;
+  .operationHeading,
+  .operationHeading h2,
+  .operationTools,
+  .operationField,
+  .operationRoute {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .operationHeading {
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .operationHeading h2,
+  .operationHeading .actions,
+  .operationFarm h3 {
+    margin: 0;
+  }
+  .operationHeading h2 svg,
+  .operationRoute svg {
+    color: var(--leaf);
+    flex-shrink: 0;
+  }
+  .operationHeading + small {
+    margin-top: 6px;
+  }
+  .operationPlan {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(120px, 1fr) 208px;
+    align-items: center;
+    gap: 7px 12px;
+    border-bottom: 1px solid var(--border);
+    padding-block: 12px;
+  }
+  .operationFarm {
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .operationTools {
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .operationTools .icon {
+    color: var(--game-light);
+    width: 40px;
+    height: 40px;
+  }
+  .operationTools .smallButton {
+    min-width: 155px;
+  }
+  .operationField label {
+    display: grid;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--game-muted);
+  }
+  .operationField input {
+    width: 60px;
+    font-family: var(--mono);
+  }
+  .operationField b {
+    font-weight: 600;
+  }
+  .operationRoute {
+    grid-column: 1 / -1;
+    gap: 6px;
+  }
+  .operationUnused {
+    margin-top: 14px;
+  }
+  .operationUnused summary {
+    cursor: pointer;
+    color: var(--leaf);
+    width: fit-content;
+    padding-block: 6px;
+  }
+  .operationUnused button {
+    display: flex;
+    width: 100%;
+    justify-content: flex-start;
+    min-height: 36px;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .operationUnused small {
+    margin-left: auto;
+  }
+  @container (max-width: 690px) {
+    .operationPlan {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .operationPlan select {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    .operationTools .smallButton {
+      min-width: 0;
+    }
+  }
+  @container (max-width: 445px) {
+    .operationPlan {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .operationTools {
+      justify-content: flex-start;
+    }
+    .operationHeading .actions {
+      flex: 1 1 100%;
+      gap: 5px;
+      button {
+        flex: 1 1 auto;
+        padding-inline: 8px;
+        gap: 5px;
+        font-size: 19px;
+      }
+    }
+  }
+}
+
+.app.gameMenu .machineTimeline {
+  --tractor-job: #ffce73;
+  --harvester-job: #77dcbb;
+  --queue-job: repeating-linear-gradient(
+    -45deg,
+    #53597f,
+    #53597f 3px,
+    var(--screen) 3px,
+    var(--screen) 6px
+  );
+  margin-top: 20px;
+  overflow-wrap: anywhere;
+  &:first-child {
+    margin: 0 0 18px;
+  }
+  .liveQueue {
+    width: 100%;
+    table-layout: fixed;
+    margin-block: 8px;
+    text-align: left;
+    font-size: 13px;
+  }
+  .liveQueue th,
+  .liveQueue td {
+    padding: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .liveQueue thead th {
+    color: var(--game-muted);
+    font-weight: 500;
+  }
+  .liveQueue tbody th {
+    font-weight: 580;
+  }
+  .timelineKey {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    color: var(--game-muted);
+    margin-top: 8px;
+    font-size: 12px;
+  }
+  .timelineKey span::before {
+    content: '';
+    display: inline-block;
+    width: 14px;
+    height: 10px;
+    margin-right: 5px;
+    background: var(--tractor-job);
+  }
+  .timelineKey span:nth-child(2)::before {
+    background: var(--harvester-job);
+  }
+  .timelineKey span:nth-child(3)::before {
+    background: var(--queue-job);
+  }
+  .timelineTitle,
+  .timelineAxis > span,
+  .timelineInfo > div:first-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .timelineTitle h3 {
+    margin: 0;
+  }
+  .timelineAxis,
+  .timelineLane {
+    display: grid;
+    grid-template-columns: clamp(80px, 24%, 180px) minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 3px 0;
+  }
+  .timelineAxis {
+    margin-top: 7px;
+    color: var(--game-muted);
+    font: 11px/1.4 var(--mono);
+  }
+  .timelineAxis small {
+    font:
+      12px/1.3 'Geist Variable',
+      sans-serif;
+  }
+  .timelineLane b {
+    font-size: 13px;
+    font-weight: 540;
+    line-height: 1.3;
+  }
+  .laneTrack {
+    position: relative;
+    height: 32px;
+    background:
+      linear-gradient(
+        90deg,
+        transparent calc(50% - 1px),
+        var(--border) 50%,
+        transparent calc(50% + 1px)
+      ),
+      var(--screen);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .laneTrack button {
+    --job-color: var(--tractor-job);
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    min-width: 2px;
+    overflow: hidden;
+    display: block;
+    text-align: left;
+    background: var(--queue-job);
+    border-right: 1px solid var(--screen);
+    color: var(--game-ink);
+    padding: 0;
+    font-size: 12px;
+    font-weight: 640;
+    white-space: nowrap;
+    &[data-harvester='true'] {
+      --job-color: var(--harvester-job);
+    }
+    &[data-error='true'] {
+      --job-color: #ffa289;
+    }
+    &:hover,
+    &[aria-pressed='true'],
+    &:focus-visible {
+      outline: 2px solid white;
+      outline-offset: -2px;
+      z-index: 1;
+    }
+    &:focus-visible {
+      outline-offset: 1px;
+    }
+    &[data-active='true'],
+    &:hover {
+      filter: brightness(1.2);
+    }
+  }
+  .laneTrack i {
+    position: absolute;
+    inset-block: 0;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    font-style: normal;
+    background: var(--job-color);
+  }
+  .laneTrack button span {
+    display: block;
+    position: relative;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    margin-inline: 8px;
+    color: var(--game-ink);
+  }
+  .timelineInfo {
+    background: var(--screen);
+    padding: 10px;
+    margin-top: 7px;
+  }
+  select {
+    min-width: 0;
+    background: var(--panel);
+    border: 1px solid var(--game-line);
+    color: var(--game-light);
+    min-height: 36px;
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  .timelineInfo select {
+    flex: 1;
+  }
+  .timelineInfo > div[role='status'] {
+    margin-top: 5px;
+  }
+  .timelineInfo .timelineQueue {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--game-gold);
+  }
+  .timelineQueue svg {
+    flex-shrink: 0;
+  }
+  @container (max-width: 450px) {
+    .timelineInfo > div:first-child {
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .timelineInfo select {
+      flex-basis: 100%;
+    }
+    .timelineAxis > span span:nth-child(2) {
+      display: none;
+    }
+  }
+}

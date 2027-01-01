@@ -1,6 +1,6 @@
 import runtimeUrl from '@micropython/micropython-webassembly-pyscript/micropython.mjs?url'
 import wasm from '@micropython/micropython-webassembly-pyscript/micropython.wasm?url'
-import { compilePlan, type Runner, type Runners, type RunOptions } from './planner'
+import { compilePlan, runLanguages, type Runner, type Runners, type RunOptions } from './planner'
 import { pythonRunner } from './python'
 import type { Trace } from './debug'
 import type { Farm } from './farm'
@@ -14,16 +14,12 @@ type Job = RunOptions & {
   code: string
   farm: Farm
   debug?: boolean
-  debugHelpers?: string[]
   manual?: boolean
 }
 
 self.onmessage = async ({ data }: MessageEvent<Job>) => {
-  const { id, code, farm, language = 'python', programs = [] } = data
-  const required = new Set([
-    language,
-    ...programs.filter((p) => p.fields.length).map((p) => p.language ?? 'python'),
-  ])
+  const { id, code, farm, language = 'python' } = data
+  const required = runLanguages(data)
   try {
     const runners: Runners = {}
     if (required.has('python')) {
@@ -36,11 +32,13 @@ self.onmessage = async ({ data }: MessageEvent<Job>) => {
       runners.typescript = await typescript
     }
     self.postMessage({ id, ready: true })
-    let debug = data.debug
-    const helpers = data.debugHelpers
-    if (helpers?.length)
-      data.onBundle = (script) => {
-        debug = helpers.some(script.uses)
+    const watched = data.debugHelpers
+    // A nonempty list means the open file has no stops of its own. Match
+    // the files actually called, even if a later job has no breakpoints.
+    let debug = data.debug && !watched?.length
+    if (data.manual && watched?.length)
+      data.onBundle = (script, file) => {
+        debug ||= watched.some((name) => name === file || script.uses(name))
       }
     let steps, error
     try {
@@ -48,7 +46,7 @@ self.onmessage = async ({ data }: MessageEvent<Job>) => {
     } catch (e) {
       error = (e as Error).message
     }
-    const tracing = debug || (data.manual && error?.includes('Line '))
+    const tracing = data.manual && (debug || error?.includes('Line '))
     self.postMessage({ id, steps, error, tracing })
     if (!tracing) return
 
@@ -57,6 +55,7 @@ self.onmessage = async ({ data }: MessageEvent<Job>) => {
     const trace: Trace = { frames: [], failure: error }
     try {
       const replay = compilePlan(runners, code, farm, data, trace)
+      const languages = new Map(data.programs?.map((p) => [p.name, p.language ?? 'python']))
       if (
         !steps ||
         replay.length !== steps.length ||
@@ -65,7 +64,7 @@ self.onmessage = async ({ data }: MessageEvent<Job>) => {
           // MicroPython includes heap addresses in default object displays.
           // Compare printed text without those volatile addresses.
           const stable = (text: string) =>
-            s.kind === 'print' && language === 'python'
+            s.kind === 'print' && (languages.get(s.program ?? '') ?? language) === 'python'
               ? text.replace(/ object at (?:0x)?[0-9a-f]+>/gi, ' object>')
               : text
           return (
@@ -73,6 +72,11 @@ self.onmessage = async ({ data }: MessageEvent<Job>) => {
             stable(s.value) !== stable(r.value) ||
             s.field !== r.field ||
             s.line !== r.line ||
+            s.program !== r.program ||
+            s.planName !== r.planName ||
+            s.machineId !== r.machineId ||
+            s.jobId !== r.jobId ||
+            s.planLine !== r.planLine ||
             stable(s.message) !== stable(r.message) ||
             s.crop !== r.crop ||
             s.care !== r.care
@@ -84,7 +88,10 @@ self.onmessage = async ({ data }: MessageEvent<Job>) => {
     } catch (e) {
       const last = trace.frames.at(-1)
       const label = last && (last.script ? last.script + ' · ' : '') + 'Line ' + last.line + ' · '
-      const match = label && error?.startsWith(label) && error === (e as Error).message
+      const match =
+        label &&
+        error === (e as Error).message &&
+        (last.fieldId === undefined ? error.startsWith(label) : error.includes(label))
       self.postMessage({
         id,
         trace: { frames: match ? [last] : [], truncated: !match },

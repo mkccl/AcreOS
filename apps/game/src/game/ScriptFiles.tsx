@@ -26,7 +26,7 @@ export function ScriptFiles({
   locked: boolean
   busy: boolean
   open: (name?: string, scratch?: Language) => void
-  newFile: () => void
+  newFile?: () => void
   update: (file: Program) => void
 }) {
   const [failure, setFailure] = useState<{ file: Program; message: string }>()
@@ -69,20 +69,25 @@ export function ScriptFiles({
                   {p.draft !== undefined ? '● ' : ''}
                   {p.name} · {languages[programLanguage(p)].name}
                   {p.helper && ' · Helper'}
+                  {p.role === 'machine' && ' · Machine'}
+                  {p.role === 'field' && ' · Field plan'}
+                  {p.role === 'farm' && ' · Farm plan'}
                   {p.fields.map((id) => ' · ' + farm.fields[id].name)}
                 </option>
               ))}
             </optgroup>
           )}
         </select>
-        <button
-          disabled={busy}
-          onClick={newFile}
-          aria-label="New script file"
-          title="New script file"
-        >
-          <FilePlus2 /> New
-        </button>
+        {newFile && (
+          <button
+            disabled={busy}
+            onClick={newFile}
+            aria-label="New script file"
+            title="New script file"
+          >
+            <FilePlus2 /> New
+          </button>
+        )}
         {active && (
           <>
             {dirty && (

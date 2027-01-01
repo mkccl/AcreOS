@@ -17,9 +17,13 @@ import {
 } from './harvesters'
 import type { Language } from './language'
 import { member } from './pythonValues'
+import { harvesterId } from './machines'
+import type { Program } from './farm'
 import './harvesterGarage.css'
 
 type Props = BusinessProps & {
+  programs: Program[]
+  manage: (id: string) => void
   initial?: string
   language: Language
   choose: (id: number) => void
@@ -28,6 +32,8 @@ type Props = BusinessProps & {
 }
 
 export function HarvesterGarage({
+  programs,
+  manage,
   farm,
   field,
   busy,
@@ -61,12 +67,14 @@ export function HarvesterGarage({
     .join('\n')
   const left = SHIFT_MINUTES - log.minutes
   const fits = ripe.some((row) => canDispatch(farm, row))
-  const name = harvesterNames[kind]
+  const name = farm.machineNames?.[harvesterId(kind)] ?? harvesterNames[kind]
   const assigned = log.morning === undefined ? undefined : farm.fields[log.morning]
+  const plan =
+    assigned && programs.find((p) => p.role === 'field' && p.fields.includes(assigned.id))
   return (
     <div className="machineGarage">
       <div className="lineTitle">
-        <h3>Owned machines · {farm.ownedHarvesters.length}</h3>
+        <h3>Primary harvesters · {farm.ownedHarvesters.length}</h3>
         <button
           className="smallButton"
           onClick={() =>
@@ -88,7 +96,7 @@ export function HarvesterGarage({
             >
               <img src={'/farm/harvesters/' + k + '.webp'} alt="" />
               <span>Bay {String(harvesterIds.indexOf(k) + 1).padStart(2, '0')}</span>
-              <b>{harvesterNames[k]}</b>
+              <b>{farm.machineNames?.[harvesterId(k)] ?? harvesterNames[k]}</b>
             </button>
           ))}
       </div>
@@ -154,6 +162,9 @@ export function HarvesterGarage({
           <button className="smallButton" disabled={busy} onClick={() => load(script)}>
             Load script
           </button>
+          <button className="link" onClick={() => manage(harvesterId(kind))}>
+            Machine scripts &amp; extra units <ArrowRight />
+          </button>
         </div>
         {!ripe.length && <small>No matching ripe rows on {field.name}.</small>}
         {!!ripe.length && !fits && (
@@ -191,9 +202,17 @@ export function HarvesterGarage({
           </button>
         </div>
         <small>
-          {assigned
-            ? 'Collects all matching ripe rows on ' + assigned.name + ' before the tractor starts.'
-            : 'Assign a field to harvest automatically before tractor scripts run.'}{' '}
+          {plan
+            ? 'Automatic collection is paused while “' +
+              plan.name +
+              '” controls ' +
+              assigned!.name +
+              '.'
+            : assigned
+              ? 'Collects all matching ripe rows on ' +
+                assigned.name +
+                ' before the tractor starts.'
+              : 'Assign a field to harvest automatically before tractor scripts run.'}{' '}
           The machine returns to its bay after each trip.
         </small>
       </section>

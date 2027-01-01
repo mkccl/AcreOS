@@ -15,12 +15,14 @@ import {
   type ApiTopic,
 } from './apiSearch'
 import type { Field } from './farm'
+import type { FleetRole } from './machineExamples'
 import { isLanguage, languages, type Language } from './language'
 import './apiReference.css'
 
 const topics: Record<ApiTopic | 'all', string> = {
   all: 'All topics',
   tractor: 'Tractor',
+  fleet: 'Machines & plans',
   field: 'Fields & rows',
   crop: 'Crops & products',
   farm: 'Farm & trade',
@@ -33,6 +35,23 @@ const kinds: Record<ApiFilter, string> = {
   function: 'Functions',
   property: 'Properties',
   enum: 'Enums',
+}
+
+const scopeNames: Record<FleetRole, string> = {
+  tractor: 'Tractor job',
+  harvester: 'Harvester job',
+  field: 'Field plan',
+  farm: 'Farm plan',
+}
+
+const instructions: Record<FleetRole, string> = {
+  tractor:
+    'Drive this tractor one section at a time. Park to change tools. Use a field plan to send a harvester or another tractor.',
+  harvester:
+    'Choose ripe rows for this machine. A single list lets it collect several rows in one trip, leaving the tractor free.',
+  field:
+    'Check the rows and weather here. Choose a machine and call a saved job by name. Type .run(" to see its linked scripts.',
+  farm: 'Choose which fields get shared machinery first. At dawn the farm runs any remaining scheduled fields in priority order.',
 }
 
 function Highlighted({ text, query }: { text: string; query: string }) {
@@ -51,7 +70,7 @@ function ReferenceEntry({ entry, query }: { entry: ApiReferenceEntry; query: str
       <div className="apiNames">
         {entry.snippets.map((snippet, index) => {
           // Explain inputs separately so the reference teaches the parts of a call.
-          const start = snippet.indexOf('(')
+          const start = snippet.lastIndexOf('(')
           const name = start < 0 ? snippet : snippet.slice(0, start)
           const inputs = start < 0 ? null : snippet.slice(start + 1, -1)
           return (
@@ -97,10 +116,12 @@ function ReferenceEntry({ entry, query }: { entry: ApiReferenceEntry; query: str
 export function ApiReference({
   language: editorLanguage,
   field,
+  role,
   onClose,
 }: {
   language: Language
   field: Field
+  role?: FleetRole
   onClose: () => void
 }) {
   const search = useRef<HTMLInputElement>(null)
@@ -112,8 +133,10 @@ export function ApiReference({
   const [filter, setFilter] = useState<ApiFilter>('all')
 
   const trimmed = query.trim()
-  const lessons = searchLessons(lessonsFor(language), trimmed)
-  const all = apiReferenceFor(language)
+  // The driving lessons use the original all-in-one tractor API. For jobs
+  // and plans, show the selected machine's own commands and examples first.
+  const lessons = role ? [] : searchLessons(lessonsFor(language), trimmed)
+  const all = apiReferenceFor(language, role)
   const entries = useMemo(() => (topic === 'all' ? all : entriesForTopic(all, topic)), [all, topic])
   const counts = useMemo(() => countByKind(entries, trimmed), [entries, trimmed])
   const results = useMemo(
@@ -234,7 +257,7 @@ export function ApiReference({
             aria-label="API reference"
           >
             <div className="apiFilters">
-              <h2>API reference</h2>
+              <h2>{role ? scopeNames[role] + ' API' : 'API reference'}</h2>
               <select
                 aria-label="Reference topic"
                 value={topic}
@@ -243,11 +266,13 @@ export function ApiReference({
                   setFilter('all')
                 }}
               >
-                {Object.entries(topics).map(([id, label]) => (
-                  <option value={id} key={id}>
-                    {label}
-                  </option>
-                ))}
+                {Object.entries(topics)
+                  .filter(([id]) => id === 'all' || entriesForTopic(all, id as ApiTopic).length)
+                  .map(([id, label]) => (
+                    <option value={id} key={id}>
+                      {label}
+                    </option>
+                  ))}
               </select>
               <select
                 aria-label="Reference type"
@@ -264,9 +289,15 @@ export function ApiReference({
             {results.length > 0 ? (
               <>
                 <p className="apiIntro">
-                  Functions perform a task or answer a question. Put inputs inside parentheses after
-                  the name. Properties describe what’s true now. Enums give you named choices, like{' '}
-                  <code>Crop.Wheat</code>.
+                  {role ? (
+                    instructions[role]
+                  ) : (
+                    <>
+                      Functions perform a task or answer a question. Put inputs inside parentheses
+                      after the name. Properties describe what’s true now. Enums give you named
+                      choices, like <code>Crop.Wheat</code>.
+                    </>
+                  )}
                 </p>
                 <ul>
                   {results.map((entry) => (

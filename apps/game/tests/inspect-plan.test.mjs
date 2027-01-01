@@ -5,13 +5,16 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import { demoProgress } from '../src/game/demo.ts'
-import { initial, plan, purchase } from '../src/game/farm.ts'
+import { assignHarvester, initial, plan, purchase } from '../src/game/farm.ts'
 import { describe, inspectPlan, jump, momentAt } from '../src/game/inspectPlan.ts'
 import { storeCrop } from '../src/game/logistics.ts'
+import { buyMachine, machines, renameMachine } from '../src/game/machines.ts'
+import { machineQueue, operationTimeline } from '../src/game/operationTimeline.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { createPlayer, timeline } from '../src/game/playback.ts'
 import { build } from '../src/game/production.ts'
 import { pythonRunner } from '../src/game/python.ts'
+import { newReport, recordCommit, reportTotals } from '../src/game/runReport.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
 
 const vite = await createServer({
@@ -25,6 +28,8 @@ const vite = await createServer({
 })
 after(() => vite.close())
 const { RunPreview } = await vite.ssrLoadModule('/src/game/RunPreview.tsx')
+const { Operations } = await vite.ssrLoadModule('/src/game/Operations.tsx')
+const { RunReportPanel } = await vite.ssrLoadModule('/src/game/RunReportPanel.tsx')
 const { RunBar } = await vite.ssrLoadModule('/src/game/ScriptPane.tsx')
 
 test('Step stays in the tab order until its animation finishes', () => {
@@ -279,4 +284,117 @@ test('a harvester preview follows the machine clock without changing the tractor
   assert.match(html, /<time>06:21<\/time>/)
   assert.match(html, /Grain combine · 69 L remaining/)
   assert.equal(farm.fields[0].minutes, 710)
+})
+
+test('two tractors using the same job on one field keep both clocks, positions and call sites', () => {
+  const farm = buyMachine({ ...initial(), balance: 9000 }, 'a84', 0)
+  farm.fields[0].last = 0
+  farm.extraTractors[0].last = 1
+  const tractors = machines(farm).filter((m) => m.kind === 'tractor')
+  const job = {
+    name: 'Cultivate',
+    role: 'machine',
+    fields: [],
+    machines: tractors.map((t) => t.id),
+    code: [
+      'index = 0 if machine.id == "' + tractors[0].id + '" else 1',
+      'tractor.move(Direction.Right)',
+      'tractor.work(field.rows[index])',
+    ].join('\n'),
+  }
+  const program = {
+    name: 'Prepare North',
+    role: 'field',
+    fields: [],
+    code: tractors.map((t) => 'machines.tractor("' + t.id + '").run("Cultivate")').join('\n'),
+  }
+  const clips = timeline(
+    farm,
+    compilePlan(runners, program.code, farm, { programs: [job], program }),
+  )
+  const inspected = inspectPlan(farm, clips, 0)
+  assert.deepEqual(inspected, inspectPlan(farm, clips, 1))
+  assert.deepEqual(
+    inspected.fields.map((f) => f.name),
+    tractors.map((t) => 'North Field · ' + t.name),
+  )
+  assert.deepEqual(
+    inspected.fields.map((f) => f.values[2].now),
+    ['Row 1 · 8 m', 'Row 2 · 8 m'],
+  )
+  const report = newReport()
+  clips.forEach(({ step }, i) => recordCommit(report, clips[i - 1]?.step.state ?? farm, step))
+  assert.equal(report.days[0].day, farm.day)
+  assert.deepEqual(
+    report.days[0].tractors.map((t) => [t.machineId, t.planLine, t.work[0].sections]),
+    tractors.map((t, i) => [t.id, i + 1, 1]),
+  )
+  const html = renderToStaticMarkup(createElement(RunReportPanel, { report }))
+  for (const [i, t] of tractors.entries()) {
+    assert.ok(html.includes('North Field · ' + t.name + ' · Cultivate'))
+    assert.ok(html.includes('Prepare North · Line ' + (i + 1)))
+  }
+})
+
+test('a shared combine queues in field priority order and replaces a legacy morning route', () => {
+  let farm = purchase({ ...initial(), balance: 9000, served: ['bakery', 'stand'] }, 0, 'field')
+  farm = assignHarvester(renameMachine(farm, 'harvester-grain', 'Goldfinch'), 'grain', 0)
+  farm.fields[0].priority = 5
+  for (const f of farm.fields)
+    Object.assign(f.rows[0], { state: 'ripe', crop: 'wheat', readyDay: 1 })
+  const programs = [
+    {
+      name: 'Cut wheat',
+      role: 'machine',
+      fields: [],
+      machines: ['harvester-grain'],
+      language: 'typescript',
+      code: 'harvester.harvest(field.rows[0]);',
+    },
+    {
+      name: 'Morning grain',
+      role: 'field',
+      fields: [0, 1],
+      code: 'machines.harvester("grain").run("Cut wheat")',
+    },
+  ]
+  const clips = timeline(farm, compilePlan(runners, 'farm.wait()', farm, { programs }))
+  const [day] = operationTimeline(clips)
+  const lane = day.lanes.get('harvester-grain')
+  assert.deepEqual(
+    lane.map((j) => [j.field, j.machine, j.minutes]),
+    [
+      ['East Field', 'Goldfinch', 21],
+      ['North Field', 'Goldfinch', 21],
+    ],
+  )
+  assert.equal(lane[0].end, lane[1].start)
+  assert.equal(lane[0].end, lane[1].queuedFrom)
+  assert.match(lane[1].waits[0].reason, /Goldfinch · East Field/)
+  assert.equal(machineQueue(lane, lane[0].start).next, lane[1])
+  assert.equal(machineQueue(lane, lane[1].start).current, lane[1])
+  assert.deepEqual(machineQueue(lane, lane[1].end), {})
+  const report = newReport()
+  clips.forEach(({ step }, i) => recordCommit(report, clips[i - 1]?.step.state ?? farm, step))
+  assert.equal(reportTotals(report.days).crates, 2)
+  const preview = renderToStaticMarkup(
+    createElement(RunPreview, { farm, clips, fieldId: 0, error: '' }),
+  )
+  assert.match(preview, /Machine timeline/)
+  assert.match(preview, /Queued [^<]+Goldfinch · East Field/)
+  assert.match(preview, /North Field · Goldfinch · Cut wheat ← Morning grain L1/)
+  const active = clips[lane[0].first].step
+  const live = renderToStaticMarkup(
+    createElement(Operations, {
+      farm,
+      programs,
+      clips,
+      busy: true,
+      activities: [{ step: active, progress: 0.1, line: active.line }],
+    }),
+  )
+  assert.match(live, /Goldfinch<\/th><td>East Field · Cut wheat<\/td><td>North Field · Cut wheat/)
+  assert.match(live, /Garage route paused by field plan/)
+  assert.ok(live.indexOf('Priority for East Field') < live.indexOf('Priority for North Field'))
+  assert.doesNotMatch(live, /<option[^>]*>Cut wheat<\/option>/)
 })

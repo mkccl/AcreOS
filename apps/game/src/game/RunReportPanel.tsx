@@ -10,9 +10,7 @@ export function RunReportPanel({ report }: { report: Report }) {
   const total = reportTotals(report.days)
   return (
     <div className="runReport">
-      <small>
-        {report.stopped ? 'Stopped early · ' : ''}Last schedule · Completed actions only
-      </small>
+      <small>{report.stopped ? 'Stopped early · ' : ''}Last run · Completed actions only</small>
       {report.omitted > 0 && <p>Showing the latest {report.days.length} mornings.</p>}
       <dl>
         <div>
@@ -50,13 +48,20 @@ export function RunReportPanel({ report }: { report: Report }) {
               <p key={event}>{event}</p>
             ))}
             {day.warning && <p className="reportError">{day.warning}</p>}
-            {!day.tractors.length && <p>No tractor actions finished.</p>}
+            {!day.tractors.length && <p>No machine actions finished.</p>}
             {day.tractors.map((t, i) => (
               <div key={i}>
                 <h4>
-                  {t.field} · {t.model}
-                  {t.program !== t.model && ' · ' + (t.program ?? 'Manual script')}
+                  {t.field}
+                  {(t.machineId || !t.planName) && ' · ' + t.model}
+                  {(t.planName || t.program !== t.model) && ' · ' + (t.program ?? 'Manual script')}
                 </h4>
+                {t.planName && t.program !== t.planName && (
+                  <small>
+                    {t.planName}
+                    {!!t.planLine && ' · Line ' + t.planLine}
+                  </small>
+                )}
                 {t.work.map((w) => (
                   <p key={w.label}>
                     {w.label} · {w.sections} {w.sections === 1 ? 'section' : 'sections'} · {w.rows}{' '}

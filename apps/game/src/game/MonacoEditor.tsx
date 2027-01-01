@@ -8,6 +8,7 @@ import EditorWorker from 'monaco-editor/editor/editor.worker?worker'
 import type { EditorHandle } from './Editor'
 import { scriptKey, type Language } from './language'
 import type { Program } from './farm'
+import type { FleetContext } from './fleetCompletions'
 import type { Snapshot } from './debug'
 import { diagnostic, suggestions } from './workspaceLanguage'
 
@@ -43,6 +44,7 @@ type Props = {
   tab: string
   filename?: string
   helpers?: string[]
+  fleet?: FleetContext
   openTabs: string[]
   programs: Program[]
   change: (code: string) => void
@@ -66,7 +68,7 @@ function providers(language: Language, current: () => Props) {
       async provideCompletionItems(model, position) {
         const code = model.getValue()
         const pos = model.getOffsetAt(position)
-        const options = await suggestions(code, pos, language, current().helpers)
+        const options = await suggestions(code, pos, language, current().helpers, current().fleet)
         return {
           suggestions: options.map(({ from, to, label, info, detail, type, text }) => {
             const method = type === 'method' || type === 'function'
@@ -112,7 +114,13 @@ function providers(language: Language, current: () => Props) {
           code[start - 1] !== '.' &&
           debug?.variables.find(([name]) => name === word.word)
         if (variable) return { range, contents: [{ value: '    ' + variable.join(' = ') }] }
-        const options = await suggestions(code, start + word.word.length, language)
+        const options = await suggestions(
+          code,
+          start + word.word.length,
+          language,
+          current().helpers,
+          current().fleet,
+        )
         const item = options.find((o) => o.label === word.word)
         if (!item?.info) return
         return {
@@ -300,7 +308,7 @@ export default function MonacoEditor(props: Props) {
   useEffect(() => {
     const model = instance.current!.getModel()!
     const timer = window.setTimeout(() => {
-      const error = diagnostic(code, language, programs)
+      const error = diagnostic(code, language, programs, !!props.fleet)
       editor.setModelMarkers(
         model,
         'acre',
@@ -319,7 +327,7 @@ export default function MonacoEditor(props: Props) {
       )
     }, 250)
     return () => window.clearTimeout(timer)
-  }, [code, tab, language, programs])
+  }, [code, tab, language, programs, props.fleet?.role])
 
   useLayoutEffect(() => {
     const view = instance.current!

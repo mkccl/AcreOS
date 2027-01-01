@@ -1,4 +1,3 @@
-import { harvesterNames } from './harvesters'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   ArrowRight,
@@ -19,7 +18,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { copySnippet } from './apiSearch'
-import { MAX_NAME, MAX_PROGRAMS, tractorName, type Farm, type Field, type Program } from './farm'
+import { MAX_NAME, MAX_PROGRAMS, type Farm, type Field, type Program } from './farm'
+import { harvesterId, machines, tractorId } from './machines'
 import { languages, type Language } from './language'
 import { bundledCodeSize, prepare } from './prepare'
 import { codeLimit } from './seasons'
@@ -28,6 +28,7 @@ import { SavedScriptsImport } from './SavedScriptsImport'
 import { buildScriptShareUrl } from './scriptShare'
 import {
   assignProgram,
+  checkMachineCallers,
   countLines,
   dailyReplacement,
   duplicateProgram,
@@ -56,6 +57,8 @@ type Props = {
   advance: (days: number) => void
   preview: (days: number) => void
   garage?: () => void
+  onOpenMachines?: () => void
+  onOpenOperations?: () => void
   clearMemory: () => void
   busy: boolean
 }
@@ -80,10 +83,19 @@ export function Programs({
   advance,
   preview,
   garage,
+  onOpenMachines,
+  onOpenOperations,
   clearMemory,
   busy,
 }: Props) {
   const file = activeFile ?? languages[language].file
+  const active = programs.find((p) => p.name === activeFile)
+  const routines = programs.filter((p) => !p.role)
+  const machineNames = new Map(machines(farm).map((m) => [m.id, m.name]))
+  const [filter, setFilter] = useState('')
+  const scoped = routines.length < programs.length
+  const visible =
+    scoped && filter ? programs.filter((p) => (p.role ?? 'routine') === filter) : programs
   const idPrefix = useId()
   const [name, setName] = useState('')
   const [days, setDays] = useState(1)
@@ -100,8 +112,10 @@ export function Programs({
   const returnFocus = useRef<HTMLButtonElement | null>(null)
   const assigned = (id: number) => programs.find((p) => p.fields.includes(id))
   const keyCount = Object.keys(farm.memory ?? {}).length
-  const routes = farm.ownedHarvesters.filter(k=>farm.fleet?.[k]?.morning!==undefined)
-  const scheduled = !!routes.length || programs.some((p) => p.fields.length > 0)
+  const routes = farm.ownedHarvesters.filter((k) => farm.fleet?.[k]?.morning !== undefined)
+  const farmPlan = programs.find((p) => p.enabled)
+  const scheduled = !!routes.length || !!farmPlan || programs.some((p) => p.fields.length > 0)
+  const canSchedule = !active?.role && assigned(field.id)?.role !== 'field'
 
   useEffect(() => () => window.clearTimeout(copyCardTimer.current), [])
 
@@ -143,23 +157,34 @@ export function Programs({
   }, [edit?.mode, edit?.source])
 
   function create(schedule: boolean) {
-    if (busy) return
+    if (busy || (schedule && !canSchedule)) return
     let title: string
     try {
       title = validateProgramName(programs, name, {
-        duplicateMessage: 'This name is taken. Use Update below to replace the saved code.',
+        duplicateMessage: 'This name is taken. Choose a different name for the copy.',
       })
       if (programs.length >= MAX_PROGRAMS) throw new Error('Delete an unused script to make room.')
-      prepare(code, schedule, language)
+      prepare(code, schedule || !!active?.role, language)
     } catch (e) {
       return setError((e as Error).message)
     }
-    const next = [...programs, { name: title, fields: [], code, language }]
+    const next = [
+      ...programs,
+      {
+        name: title,
+        fields: [],
+        code,
+        language,
+        ...(active?.role && { role: active.role }),
+        ...(active?.role === 'machine' && { machines: [] }),
+      },
+    ]
     save(
       schedule ? assignProgram(next, field.id, title) : next,
       title + (schedule ? ' scheduled on ' + field.name + ' from day ' + (farm.day + 1) : ' saved'),
     )
     setName('')
+    setFilter('')
     setError('')
     setCardError(undefined)
   }
@@ -230,7 +255,9 @@ export function Programs({
         </h3>
         <p>
           {action === 'Update'
-            ? `Replace this saved ${languages[programLanguage(program)].name} script with ${file}? Assigned tractors will use the new code tomorrow.`
+            ? program.role
+              ? 'Publish this draft? The next run uses your saved changes.'
+              : `Replace this saved ${languages[programLanguage(program)].name} script with ${file}? Assigned tractors will use the new code tomorrow.`
             : program.draft !== undefined
               ? 'Remove this saved script, its draft and its assignments.'
               : 'Remove this saved script and its assignments.'}
@@ -297,15 +324,15 @@ export function Programs({
           Farm memory · {keyCount} {keyCount === 1 ? 'key' : 'keys'}
         </summary>
         <p>
-          Shared by every tractor and both languages. Limit 8 KiB. Read with memory.get("day") and
-          write with memory.set("day", farm.day).
+          Shared by all machines and plans in both languages. Limit 8 KiB. Read with
+          memory.get("day") and write with memory.set("day", farm.day).
         </p>
         <div className="programCode">
           <pre tabIndex={0}>{JSON.stringify(farm.memory ?? {}, null, 2)}</pre>
         </div>
         {clearing ? (
           <section aria-label="Clear farm memory">
-            <p>Clear all stored values for every tractor?</p>
+            <p>Clear all stored values for every machine and plan?</p>
             <div className="actions">
               <button className="smallButton" onClick={() => setClearing(false)}>
                 Cancel
@@ -332,59 +359,84 @@ export function Programs({
           </button>
         )}
       </details>
-      <div className="lineTitle"><h3>Morning schedule</h3>
-        {garage && <button className="smallButton" onClick={garage}>Harvester garage <ArrowRight/></button>}
+      <h3>Morning schedule</h3>
+      <div className="actions">
+        {onOpenOperations && (
+          <button className="smallButton" onClick={onOpenOperations}>
+            Operations <ArrowRight />
+          </button>
+        )}
+        {onOpenMachines && (
+          <button className="smallButton" onClick={onOpenMachines}>
+            Machines <ArrowRight />
+          </button>
+        )}
+        {garage && (
+          <button className="smallButton" onClick={garage}>
+            Harvester garage <ArrowRight />
+          </button>
+        )}
       </div>
-      {routes.map(k=><p key={k}>{harvesterNames[k]} · {farm.fields[farm.fleet![k]!.morning!].name} · before tractors</p>)}
-      {openFile && (
-        <p>
-          Tractors and helpers use the saved code. Open a file and choose Save to apply its draft.
-        </p>
-      )}
+      {routes.map((k) => {
+        const id = farm.fleet![k]!.morning!
+        return (
+          <p key={k}>
+            {machineNames.get(harvesterId(k))} · {farm.fields[id].name} ·{' '}
+            {assigned(id)?.role === 'field'
+              ? 'paused while a field plan is active'
+              : 'before plans and tractors'}
+          </p>
+        )
+      })}
+      {farmPlan && <p>Farm plan · {farmPlan.name} · before field routines</p>}
       <p>
-        Each tractor can run one saved script at 06:00. Advance the day to start. Leave farm.wait()
-        out of daily scripts.
+        Assign a tractor routine here or a field plan in Operations. Each field runs one saved
+        program at 06:00. Leave farm.wait() out of daily scripts.
       </p>
-      {farm.fields.map((f) => (
-        <label key={f.id} className="listing assignment">
-          <CalendarClock aria-hidden="true" />
-          <span className="listingBody">
-            <b>{f.name}</b>
-            <small>
-              {siteName(f.id)} · {tractorName(f)}
-            </small>
-          </span>
-          <select
-            aria-label={'Schedule for ' + f.name}
-            disabled={busy || !programs.length}
-            value={assigned(f.id)?.name ?? ''}
-            onChange={(e) => {
-              if (busy) return
-              const title = e.target.value
-              const target = programs.find((p) => p.name === title)
-              try {
-                if (target) prepare(target.code, true, target.language)
-              } catch (e) {
-                return setError((e as Error).message)
-              }
-              setError('')
-              setCardError(undefined)
-              save(
-                assignProgram(programs, f.id, title),
-                f.name +
-                  (title ? ' · ' + title + ' from day ' + (farm.day + 1) : ' · Manual control'),
-              )
-            }}
-          >
-            <option value="">Manual</option>
-            {programs.map((p) => (
-              <option value={p.name} key={p.name}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      ))}
+      {farm.fields.map((f) => {
+        const current = assigned(f.id)
+        const planned = current?.role === 'field'
+        return (
+          <label key={f.id} className="listing assignment">
+            <CalendarClock aria-hidden="true" />
+            <span className="listingBody">
+              <b>{f.name}</b>
+              <small>
+                {siteName(f.id)} · {planned ? 'Field plan' : machineNames.get(tractorId(f))}
+              </small>
+            </span>
+            <select
+              aria-label={'Schedule for ' + f.name}
+              disabled={busy || (!planned && !routines.length)}
+              value={current?.name ?? ''}
+              onChange={(e) => {
+                if (busy) return
+                const title = e.target.value
+                try {
+                  save(
+                    assignProgram(programs, f.id, title),
+                    f.name +
+                      (title ? ' · ' + title + ' from day ' + (farm.day + 1) : ' · Manual control'),
+                  )
+                } catch (e) {
+                  return setError((e as Error).message)
+                }
+                setError('')
+                setCardError(undefined)
+              }}
+            >
+              <option value="">Manual</option>
+              {planned && <option value={current.name}>{current.name}</option>}
+              {!planned &&
+                routines.map((p) => (
+                  <option value={p.name} key={p.name}>
+                    {p.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )
+      })}
       {updates.length > 0 && (
         <p className="warning" role="status">
           Daily routines now need scripted movement. Review each update or switch to Manual before
@@ -482,7 +534,9 @@ export function Programs({
         </button>
       </div>
       <small>
-        Start on your home field. Buy the carrot top-lifter for the grocer and the corn combine for the full Farm manager rotation. Try adding soybeans or peas to restore fertility, timing sales or taking more orders.
+        Start on your home field. Buy the carrot top-lifter for the grocer and the corn combine for
+        the full Farm manager rotation. Try adding soybeans or peas to restore fertility, timing
+        sales or taking more orders.
       </small>
       <h3>
         {activeFile ? 'Save a copy of ' : 'Save '}
@@ -510,14 +564,30 @@ export function Programs({
         <button className="smallButton" type="submit" disabled={busy}>
           <Save /> Save
         </button>
-        <button className="smallButton" type="button" disabled={busy} onClick={() => create(true)}>
-          Save & schedule
-        </button>
+        {canSchedule && (
+          <button
+            className="smallButton"
+            type="button"
+            disabled={busy}
+            onClick={() => create(true)}
+          >
+            Save & schedule
+          </button>
+        )}
       </form>
-      <small>
-        Save & schedule assigns the new script to {field.name}
-        {assigned(field.id) ? ', replacing ' + assigned(field.id)!.name : ''}.
-      </small>
+      {canSchedule ? (
+        <small>
+          Save & schedule assigns the new script to {field.name}
+          {assigned(field.id) ? ', replacing ' + assigned(field.id)!.name : ''}.
+        </small>
+      ) : (
+        <small>
+          Copies start unassigned.{' '}
+          {active?.role === 'machine'
+            ? 'Link a machine script in Machines.'
+            : 'Manage field and farm plans in Operations.'}
+        </small>
+      )}
       {error && (
         <p className="warning" role="alert">
           {error}
@@ -532,18 +602,47 @@ export function Programs({
           setEdit(undefined)
           setCardError(undefined)
           setError('')
+          setFilter('')
         }}
       />
-      {programs.length > 0 && (
+      {scoped && (
+        <label className="lineTitle">
+          Show
+          <select
+            aria-label="Filter saved scripts"
+            value={filter}
+            onChange={(e) => {
+              setFilter(e.target.value)
+              setEdit(undefined)
+            }}
+          >
+            <option value="">All scripts</option>
+            <option value="routine">Tractor routines and helpers</option>
+            <option value="machine">Machine scripts</option>
+            <option value="field">Field plans</option>
+            <option value="farm">Farm plans</option>
+          </select>
+        </label>
+      )}
+      {!!programs.length && !visible.length && <p>No scripts match this filter.</p>}
+      {visible.length > 0 && (
         <ul className="programLibrary">
-          {programs.map((p, index) => {
+          {visible.map((p, index) => {
             const lang = programLanguage(p)
             const lines = countLines(p.code)
+            const open = openFile && (farm.workspace || p.role) ? openFile : undefined
             const limit = codeLimit(farm, lang)
             const tokens = limit !== null ? bundledCodeSize(p.code, lang, programs) : null
             const assignedFields = p.fields.length
               ? p.fields.map((i) => farm.fields[i].name).join(', ')
               : ''
+            const assignments =
+              p.role === 'farm'
+                ? 'Farm plan · ' + (p.enabled ? 'Every morning' : 'Manual')
+                : p.role === 'machine'
+                  ? 'Machine script · ' +
+                    (p.machines?.map((id) => machineNames.get(id)).join(', ') || 'Unlinked')
+                  : (p.role === 'field' ? 'Field plan · ' : '') + (assignedFields || 'Unassigned')
             const isExpanded = expanded.includes(p.name)
             const isEditing = edit?.source === p.name
             const isRenaming = isEditing && edit.mode === 'rename'
@@ -562,7 +661,7 @@ export function Programs({
                   <div className="listingBody">
                     <b>{p.name}</b>
                     <small>
-                      {languages[lang].name} · {assignedFields || 'Unassigned'} · {lines}{' '}
+                      {languages[lang].name} · {assignments} · {lines}{' '}
                       {lines === 1 ? 'line' : 'lines'}
                       {p.draft !== undefined && ' · Draft edits'}
                       {limit !== null && tokens !== null && (
@@ -577,30 +676,32 @@ export function Programs({
                     type="button"
                     className="smallButton"
                     disabled={busy}
-                    aria-label={(openFile ? 'Open ' : 'Load ') + p.name}
-                    onClick={() => (openFile ? openFile(p.name) : load(p.code, lang))}
+                    aria-label={(open ? 'Open ' : 'Load ') + p.name}
+                    onClick={() => (open ? open(p.name) : load(p.code, lang))}
                   >
-                    {openFile ? 'Open' : 'Load'}
+                    {open ? 'Open' : 'Load'}
                   </button>
                 </div>
                 <div className="programCardActions">
-                  <label>
-                    <input
-                      type="checkbox"
-                      aria-label={'Use ' + p.name + ' as helper'}
-                      checked={!!p.helper}
-                      disabled={busy}
-                      onChange={() =>
-                        save(
-                          programs.map((item) =>
-                            item === p ? { ...item, helper: !p.helper } : item,
-                          ),
-                          p.name + (p.helper ? ' helper disabled' : ' enabled as a helper'),
-                        )
-                      }
-                    />
-                    Helper {p.helper && <code>use({JSON.stringify(p.name)})</code>}
-                  </label>
+                  {!p.role && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        aria-label={'Use ' + p.name + ' as helper'}
+                        checked={!!p.helper}
+                        disabled={busy}
+                        onChange={() =>
+                          save(
+                            programs.map((item) =>
+                              item === p ? { ...item, helper: !p.helper } : item,
+                            ),
+                            p.name + (p.helper ? ' helper disabled' : ' enabled as a helper'),
+                          )
+                        }
+                      />
+                      Helper {p.helper && <code>use({JSON.stringify(p.name)})</code>}
+                    </label>
+                  )}
                   <button
                     type="button"
                     className="quiet"
@@ -616,29 +717,31 @@ export function Programs({
                     )}
                     {isExpanded ? 'Hide code' : 'Code'}
                   </button>
-                  <button
-                    type="button"
-                    className="quiet"
-                    disabled={
-                      busy ||
-                      (code === p.code && language === lang) ||
-                      (p.draft !== undefined && p.name !== activeFile)
-                    }
-                    title={
-                      p.draft !== undefined && p.name !== activeFile
-                        ? 'Open this file to save or discard its draft first.'
-                        : undefined
-                    }
-                    aria-label={'Update ' + p.name}
-                    onClick={() => {
-                      setEdit(undefined)
-                      setCardError(undefined)
-                      setConfirm({ program: p, action: 'Update' })
-                      setError('')
-                    }}
-                  >
-                    Update
-                  </button>
+                  {((!active?.role && !p.role) || active === p) && (
+                    <button
+                      type="button"
+                      className="quiet"
+                      disabled={
+                        busy ||
+                        (code === p.code && language === lang) ||
+                        (p.draft !== undefined && p.name !== activeFile)
+                      }
+                      title={
+                        p.draft !== undefined && p.name !== activeFile
+                          ? 'Open this file to save or discard its draft first.'
+                          : undefined
+                      }
+                      aria-label={'Update ' + p.name}
+                      onClick={() => {
+                        setEdit(undefined)
+                        setCardError(undefined)
+                        setConfirm({ program: p, action: 'Update' })
+                        setError('')
+                      }}
+                    >
+                      {p.role ? 'Publish' : 'Update'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="quiet"
@@ -670,6 +773,11 @@ export function Programs({
                     disabled={busy}
                     onClick={() => {
                       setEdit(undefined)
+                      try {
+                        checkMachineCallers(programs, p)
+                      } catch (error) {
+                        return setCardError({ source: p.name, text: (error as Error).message })
+                      }
                       setCardError(undefined)
                       setConfirm({ program: p, action: 'Delete' })
                       setError('')
@@ -726,6 +834,9 @@ export function Programs({
                       {isRenaming &&
                         p.helper &&
                         ' Update use() in every file that calls this helper.'}
+                      {isRenaming &&
+                        p.role === 'machine' &&
+                        ' Update plans that call this script by name first.'}
                       {isDuplicating && p.draft !== undefined && ' Only saved code is copied.'}
                     </small>
                     {edit.error && (

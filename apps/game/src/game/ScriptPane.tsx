@@ -36,6 +36,8 @@ import { ScriptIcon } from './ScriptIcon'
 import { EditorMode } from './Workspace'
 import { AdvancedWorkspace } from './AdvancedWorkspace'
 import { programLanguage } from './programLibrary'
+import { machines } from './machines'
+import type { FleetContext } from './fleetCompletions'
 import type { Program } from './farm'
 
 const emptyPrograms: Program[] = []
@@ -72,6 +74,7 @@ export function useRunKeys(blocked: boolean, run: () => void, leaveFullView: () 
 export function ScriptPane({
   programs = emptyPrograms,
   filename,
+  machineId,
   fileBar,
   helpers,
   openFile,
@@ -93,9 +96,10 @@ export function ScriptPane({
 }: {
   programs?: Program[]
   filename?: string
+  machineId?: string
   fileBar?: ReactNode
   helpers?: string[]
-  openFile?: (name?: string) => void
+  openFile?: (name?: string, machineId?: string) => void
   choose?: (id: number) => void
   save?: () => void
   run: () => void
@@ -117,6 +121,21 @@ export function ScriptPane({
   children: ReactNode
 }) {
   const file = filename ?? languages[language].file
+  const active = programs.find((p) => p.name === filename)
+  const hasFilePicker = fileBar && (active?.role || sim.farm.workspace)
+  let fleet: FleetContext | undefined
+  if (active?.role) {
+    const units = machines(sim.farm)
+    const unit =
+      units.find((m) => m.id === machineId) ?? units.find((m) => active.machines?.includes(m.id))
+    fleet = {
+      role: active.role === 'machine' ? (unit?.kind ?? 'tractor') : active.role,
+      machines: units,
+      field: sim.field,
+      fields: sim.farm.fields,
+      programs,
+    }
+  }
   const { advanced, toggle } = useContext(EditorMode)
   const debug = sim.snapshot
   useEffect(() => {
@@ -179,14 +198,14 @@ export function ScriptPane({
         ) : (
           <button aria-pressed={!reference} onClick={() => setReference(false)}>
             <ScriptIcon language={language} />
-            {fileBar ? languages[language].name : file}
+            {hasFilePicker ? languages[language].name : file}
           </button>
         )}
         <button aria-expanded={reference} onClick={() => setReference(true)}>
           <Code2 />
           API
         </button>
-        {!advanced && !fileBar && (
+        {!advanced && !hasFilePicker && (
           <select
             className="language"
             aria-label="Script language"
@@ -245,7 +264,8 @@ export function ScriptPane({
           {fileBar}
           {advanced ? (
             <AdvancedWorkspace
-              fields={sim.farm.fields}
+              farm={sim.farm}
+              machineId={machineId}
               programs={programs}
               filename={filename}
               openFile={openFile}
@@ -256,6 +276,7 @@ export function ScriptPane({
               <Suspense fallback={<p role="status">Loading Monaco…</p>}>
                 <MonacoEditor
                   ref={editorRef}
+                  fleet={fleet}
                   tab={filename ? language + ':' + filename : language}
                   filename={filename}
                   helpers={helpers}
@@ -290,6 +311,7 @@ export function ScriptPane({
             <Suspense fallback={null}>
               <Editor
                 key={filename ?? ''}
+                fleet={fleet}
                 filename={filename}
                 helpers={helpers}
                 ref={editorRef}
@@ -338,7 +360,12 @@ export function ScriptPane({
         </div>
       </div>
       {reference && (
-        <ApiReference language={language} field={sim.field} onClose={() => setReference(false)} />
+        <ApiReference
+          language={language}
+          field={sim.field}
+          role={fleet?.role}
+          onClose={() => setReference(false)}
+        />
       )}
     </>
   )
@@ -356,19 +383,22 @@ export function runLabel(mode: Simulation['mode']) {
 
 export function RunBar({
   sim,
+  runText,
   previewing,
   canStep = true,
   run,
   preview,
 }: {
   sim: Simulation
+  runText?: string
   previewing: boolean
   canStep?: boolean
   run: () => void
   preview: () => void
 }) {
   const { mode, speed, running, ready, stepping } = sim
-  const action = sim.snapshot && running ? 'Continue' : runLabel(mode)
+  const action =
+    sim.snapshot && running ? 'Continue' : mode === 'idle' && runText ? runText : runLabel(mode)
   const bar = useRef<HTMLDivElement>(null)
   const wasOpen = useRef(false)
   // Step and Stop go away on completion. Only replace focus when one of

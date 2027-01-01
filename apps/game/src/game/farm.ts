@@ -9,6 +9,7 @@ import {
   serviceMinutes,
   serviceCost,
   type Fleet,
+  type MachineLog,
   harvesterNames,
   harvesterPrices,
   isHarvester,
@@ -103,7 +104,7 @@ export const STEP_LENGTH = ROW_LENGTH / SECTIONS
 export const currentRow = (field: Field) =>
   field.last === 'entrance' ? 0 : Math.max(0, field.last)
 // Old saves parked at alternating ends of a row after each 40 m pass.
-export const position = (field: Field) =>
+export const position = (field: TractorState) =>
   field.position ?? (passDirection(field) === -1 ? SECTIONS : 0)
 export const atRight = (field: Field) => position(field) === SECTIONS
 export const tileLabel = (row: number, column: number) => `R${row + 1} C${column + 1}`
@@ -178,21 +179,12 @@ export const tractors = {
     preview: '/farm/h180.png',
   },
 }
-export type Field = {
+// A field's original tractor is still stored inline for older saves. Only this
+// part of the field moves with a physical unit when two garages trade tractors.
+export type TractorState = {
   tractor: TractorModel
-  activeHarvester?: Harvester
   fuel: number
-  id: number
-  name: string
-  rows: Row[]
-  stubble: number[]
   tool: Tool
-  turbo: boolean
-  sensor: boolean
-  wide: boolean
-  drill: boolean
-  irrigation: boolean
-  greenhouse: boolean
   last: number | 'entrance' // -1 in the garage, otherwise the last row or the field entrance
   lastDirection?: 1 | -1
   lastPair: boolean
@@ -203,6 +195,21 @@ export type Field = {
   distance: number
   minutes: number
 }
+export type Field = TractorState & {
+  tractorNumber?: number // Defaults to id + 1 until the first transfer.
+  priority?: number
+  activeHarvester?: Harvester
+  id: number
+  name: string
+  rows: Row[]
+  stubble: number[]
+  turbo: boolean
+  sensor: boolean
+  wide: boolean
+  drill: boolean
+  irrigation: boolean
+  greenhouse: boolean
+}
 export type RunLimits = { fuel: boolean; shift: boolean }
 export interface Farm extends Market {
   // Applied only to a verified developer's simulation, never read from a saved farm.
@@ -212,10 +219,16 @@ export interface Farm extends Market {
   ownedTractors: TractorModel[]
   ownedHarvesters: Harvester[]
   fleet?: Fleet
+  machineNames?: Record<string, string>
+  extraTractors?: (TractorState & { fieldId: number })[]
+  extraHarvesters?: { kind: Harvester; log: MachineLog }[]
   fields: Field[]
   harvests: number
 }
 export type Program = {
+  role?: 'machine' | 'field' | 'farm'
+  machines?: string[]
+  enabled?: boolean
   // Only the last explicitly saved code runs as a helper or morning routine.
   draft?: string
   helper?: boolean
@@ -258,6 +271,13 @@ export type Step = {
   crop?: Crop
   care?: Care
   program?: string
+  machineId?: string
+  machineName?: string
+  jobId?: number
+  planName?: string
+  planLine?: number
+  // Earliest start measured from the machine’s own 06:00 shift.
+  startAt?: number
   error?: boolean
   // What last night's events did to the farm.
   night?: string[]
@@ -273,14 +293,16 @@ export function worksDuringMove(move?: Step, work?: Step) {
     !!move &&
     isSectionMove(move) &&
     work?.kind === 'work' &&
-    !work.vehicle &&
-    !move.vehicle &&
+    (!work.vehicle || (!!work.machineId && !work.vehicle.to.activeHarvester)) &&
+    (!move.vehicle || (!!move.machineId && !move.vehicle.to.activeHarvester)) &&
+    work.machineId === move.machineId &&
+    work.jobId === move.jobId &&
     work.field === move.field &&
     work.program === move.program
   )
 }
 
-export const MAX_PROGRAMS = 24
+export const MAX_PROGRAMS = 80
 export const MAX_NAME = 40
 export const MAX_CODE = 12000
 export const SHIFT_MINUTES = 12 * 60
@@ -291,7 +313,7 @@ export function changeMinutes(field: Field) {
   return model.attach + (field.last === -1 ? 0 : model.travel)
 }
 // Older saves alternated ends continuously, before tractors could park between passes.
-export function passDirection(field: Field) {
+export function passDirection(field: TractorState) {
   if (field.last === 'entrance' || field.last === -1) return 1
   const previous = field.lastDirection ?? (Math.floor(field.distance / 40) % 2 ? 1 : -1)
   return previous === 1 ? -1 : 1
@@ -316,10 +338,14 @@ export const clockTime = (minutes: number) =>
 export const money = (dollars: number) => '$' + dollars.toLocaleString('en-US')
 export const cashChange = (amount: number) =>
   (amount < 0 ? '−' : amount > 0 ? '+' : '') + money(Math.abs(amount))
-export const tractorName = (field: Field) =>
+export const tractorName = (
+  field: Pick<Field, 'id' | 'tractorNumber' | 'tractor' | 'activeHarvester'>,
+) =>
   field.activeHarvester
     ? harvesterNames[field.activeHarvester]
-    : tractors[field.tractor].code + '–0' + (field.id + 1)
+    : tractors[field.tractor].code +
+      '–' +
+      String(field.tractorNumber ?? field.id + 1).padStart(2, '0')
 
 export function newField(id: number, seed: Seed): Field {
   return {
@@ -427,7 +453,7 @@ export const fieldBuyers = (owned: number) => owned * 2
 
 export { seedReserve } from './growing.ts'
 
-function budgetWarning(farm: Farm, price: number, added = 0) {
+export function budgetWarning(farm: Farm, price: number, added = 0) {
   const reserve = seedReserve(farm, added)
   const short = price + reserve - farm.balance
   return short > 0 ? 'Keep ' + money(reserve) + ' for seed. Need ' + money(short) + ' more.' : ''
@@ -540,25 +566,30 @@ export function quote(farm: Farm, field: Field, item: Purchase) {
 
 export function withRunLimits(farm: Farm, limits?: RunLimits): Farm {
   if (!limits?.shift && !limits?.fuel) return farm
+  const replenish = <T extends { minutes: number; fuel: number }>(unit: T, tank: number) => ({
+    ...unit,
+    ...(limits.shift && { minutes: 0 }),
+    ...(limits.fuel && { fuel: tank }),
+  })
   const fleet = { ...farm.fleet }
   for (const kind of farm.ownedHarvesters) {
     const log = fleet[kind]
-    if (log)
-      fleet[kind] = {
-        ...log,
-        ...(limits.shift && { minutes: 0 }),
-        ...(limits.fuel && { fuel: machineSpecs[kind].tank }),
-      }
+    if (log) fleet[kind] = replenish(log, machineSpecs[kind].tank)
   }
   return {
     ...farm,
     ...(farm.fleet && { fleet }),
     runLimits: limits,
-    fields: farm.fields.map((field) => ({
-      ...field,
-      ...(limits.shift && { minutes: 0 }),
-      ...(limits.fuel && { fuel: TANK_LITRES }),
-    })),
+    fields: farm.fields.map((field) => replenish(field, TANK_LITRES)),
+    ...(farm.extraTractors && {
+      extraTractors: farm.extraTractors.map((t) => replenish(t, TANK_LITRES)),
+    }),
+    ...(farm.extraHarvesters && {
+      extraHarvesters: farm.extraHarvesters.map(({ kind, log }) => ({
+        kind,
+        log: replenish(log, machineSpecs[kind].tank),
+      })),
+    }),
   }
 }
 
@@ -657,11 +688,14 @@ export function tomorrow(farm: Farm, weather?: 'rain' | 'frost' | 'gale'): Farm 
   let spoiled = next.spoiled
   const frost = weather ? weather === 'frost' : eventTonight(farm, 'frost')
   const gale = weather ? weather === 'gale' : eventTonight(farm, 'gale')
-  const fields = farm.fields.map((f) => ({
-    ...f,
+  const startShift = <T extends TractorState>(tractor: T) => ({
+    ...tractor,
     // Repairs after a gale take the first hours of the shift.
-    minutes: gale && f.last !== -1 && !farm.runLimits?.shift ? GALE_REPAIR : 0,
+    minutes: gale && tractor.last !== -1 && !farm.runLimits?.shift ? GALE_REPAIR : 0,
     fuel: TANK_LITRES,
+  })
+  const fields = farm.fields.map((f) => ({
+    ...startShift(f),
     rows: f.rows.map((r) => {
       if (gale && r.state === 'ripe') return picked(r, next.day, f.irrigation)
       if (r.state === 'ripe' && pickBy(r) === farm.day) {
@@ -671,7 +705,19 @@ export function tomorrow(farm: Farm, weather?: 'rain' | 'frost' | 'gale'): Farm 
       return grow(r, f, farm.day, farm.seed, frost, farm, weather ? weather === 'rain' : undefined)
     }),
   }))
-  return { ...next, fields, spoiled, ...(farm.fleet && { fleet: resetFleet(farm.fleet) }) }
+  return {
+    ...next,
+    fields,
+    spoiled,
+    ...(farm.fleet && { fleet: resetFleet(farm.fleet) }),
+    ...(farm.extraTractors && { extraTractors: farm.extraTractors.map(startShift) }),
+    ...(farm.extraHarvesters && {
+      extraHarvesters: farm.extraHarvesters.map(({ kind, log }) => ({
+        kind,
+        log: { ...log, minutes: 0, cost: 0, fuel: machineSpecs[kind].tank },
+      })),
+    }),
+  }
 }
 
 // Describe what tonight's events will do. Uses the same rules as tomorrow().
@@ -688,7 +734,7 @@ function nightNews(farm: Farm) {
     const lost = farm.fields
       .flatMap((f) => f.rows.map((r) => (r.state === 'ripe' ? rowYield(r, f) : 0)))
       .reduce((a, b) => a + b, 0)
-    const out = farm.fields.filter((f) => f.last !== -1).length
+    const out = [...farm.fields, ...(farm.extraTractors ?? [])].filter((f) => f.last !== -1).length
     const damage = [
       lost && plural(lost, 'ripe crate') + ' lost',
       out && plural(out, 'tractor') + ' under repair until 09:00',
@@ -1121,7 +1167,14 @@ export function canDispatch(farm: Farm, row: Row, travelling = true) {
 
 // Only the renderer sees the vehicle pose. The tractor keeps its actual
 // tool, shift, tank and location even if playback stops mid-row.
-export function dispatchHarvester(start: Farm, id: number, kind: Harvester, line = 0, crop?: Crop) {
+export function dispatchHarvester(
+  start: Farm,
+  id: number,
+  kind: Harvester,
+  line = 0,
+  crop?: Crop,
+  rows?: number[],
+) {
   if (!start.fields[id]) throw Error('Choose an owned field.')
   if (!start.ownedHarvesters.includes(kind))
     throw Error('Buy the ' + harvesterNames[kind] + ' first.')
@@ -1130,6 +1183,22 @@ export function dispatchHarvester(start: Farm, id: number, kind: Harvester, line
   const name = harvesterNames[kind]
   const log = () => machineLog(state.fleet, kind)
   const field = start.fields[id]
+  if (rows !== undefined) {
+    if (!Array.isArray(rows) || !rows.length) throw Error('Choose at least one row to harvest.')
+    if (new Set(rows).size !== rows.length) throw Error('Choose each row only once per trip.')
+    for (const index of rows) {
+      const row = field.rows[index]
+      if (!Number.isInteger(index) || !row) throw Error('Choose rows on ' + field.name + '.')
+      if (row.state !== 'ripe' || !row.crop || row.progress?.care)
+        throw Error('Row ' + (index + 1) + ' is not ready to harvest.')
+      if (harvesterFor[row.crop] !== kind)
+        throw Error(
+          'Row ' + (index + 1) + ' needs the ' + harvesterNames[harvesterFor[row.crop]] + '.',
+        )
+      if (crop && row.crop !== crop)
+        throw Error('Row ' + (index + 1) + ' is not ' + cropInfo[crop].name.toLowerCase() + '.')
+    }
+  }
   let pose: Field = {
     ...field,
     tool: 'harvester',
@@ -1160,7 +1229,8 @@ export function dispatchHarvester(start: Farm, id: number, kind: Harvester, line
     pose = next
   }
   let blocked = ''
-  for (const [index, row] of field.rows.entries()) {
+  for (const index of rows ?? field.rows.keys()) {
+    const row = field.rows[index]
     if (
       row.state !== 'ripe' ||
       !row.crop ||

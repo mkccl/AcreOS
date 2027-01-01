@@ -179,7 +179,9 @@ export function rowUpkeep(farm: Farm, field: Field) {
 }
 
 export function upkeep(farm: Farm) {
-  const costs = Object.values(farm.fleet ?? {}).reduce((sum, machine) => sum + machine.cost, 0)
+  const costs =
+    Object.values(farm.fleet ?? {}).reduce((sum, machine) => sum + machine.cost, 0) +
+    (farm.extraHarvesters ?? []).reduce((sum, machine) => sum + machine.log.cost, 0)
   const due = costs + farm.fields.reduce((sum, f) => sum + f.rows.length * rowUpkeep(farm, f), 0)
   return Math.min(due, Math.max(0, farm.balance - seedReserve(farm)))
 }

@@ -16,6 +16,8 @@ import {
   type Step,
 } from './farm'
 import { eventTonight } from './events'
+import { harvesterNames } from './harvesters'
+import { machineView, machines } from './machines'
 import { buyer, offers } from './market'
 import { activeRules, formatRuleList, seasonNumber } from './seasons'
 import { createPlayer, scheduleStop, type Activity, type Clip } from './playback'
@@ -64,6 +66,7 @@ export function useSimulation(
   kind: 'farm' | 'demo' | 'practice',
   seed?: string,
   events?: number,
+  pickMachine?: (id: string) => void,
 ) {
   const practiceStart = kind === 'practice' ? progress?.farm : undefined
   const [farm, setFarm] = useState(() => progress?.farm ?? initial(seed, events))
@@ -72,6 +75,7 @@ export function useSimulation(
   const stepping = phase === 'stepping'
   const mode = stepping ? 'running' : phase
   const [preview, setPreview] = useState<Clip[] | null>(null)
+  const [lastClips, setLastClips] = useState<Clip[]>([])
   const [activities, setActivities] = useState<Activity[]>([])
   const [report, setReport] = useState<Report>()
   const recording = useRef<Report | null>(null)
@@ -131,9 +135,20 @@ export function useSimulation(
   const [driving, setDriving] = useState(false)
   const current = useRef(farm)
   const selected = useRef(fieldId)
+  const focused = useRef(progress?.machineId)
+  const [focusedId, setFocusedId] = useState(progress?.machineId)
+  const onPick = useRef(pickMachine)
+  onPick.current = pickMachine
   const frame = useRef<Activity[]>([])
   const rate = useRef(speed)
-  const active = activities.find((a) => a.step.field === fieldId)?.step
+  function operation(actions: Activity[], id: number) {
+    return (
+      (focused.current &&
+        actions.find((a) => a.step.field === id && a.step.machineId === focused.current)) ||
+      actions.find((a) => a.step.field === id)
+    )
+  }
+  const active = operation(activities, fieldId)?.step
   const sound = useFarmAudio(
     !ready || mode === 'paused'
       ? 'off'
@@ -148,10 +163,34 @@ export function useSimulation(
           : 'idle',
   )
 
+  // Animation draws many frames of the same committed farm. Project parked
+  // tractors only when that snapshot or the visible field changes.
+  function fleetState(f: Farm, id: number) {
+    const roster = machines(f)
+    const tractorPoses = Object.fromEntries(
+      roster
+        .filter((m) => m.kind === 'tractor' && m.fieldId === id)
+        .map((m) => [m.id, machineView(f, m.id, id).fields[id]]),
+    )
+    return { machines: roster, tractorPoses }
+  }
+  const fleetCache = useRef<{ farm: Farm; id: number; view: ReturnType<typeof fleetState> }>(null)
+  function visibleFleet() {
+    if (kind === 'practice') return
+    const f = current.current
+    const id = selected.current
+    const last = fleetCache.current
+    if (last && last.farm === f && last.id === id) return last.view
+    const view = fleetState(f, id)
+    fleetCache.current = { farm: f, id, view }
+    return view
+  }
   function sceneField() {
     const f = current.current
     return {
       ...f.fields[selected.current],
+      ...visibleFleet(),
+      selectedMachineId: focused.current,
       event: eventTonight(f, 'frost')
         ? ('frost' as const)
         : eventTonight(f, 'gale')
@@ -171,17 +210,19 @@ export function useSimulation(
 
   function draw() {
     const id = selected.current
-    const action = frame.current.find((a) => a.step.field === id)
-    setDriving(world.current?.draw(sceneField(), action?.step, action?.progress) ?? false)
+    const action = operation(frame.current, id)
+    setDriving(
+      world.current?.draw(sceneField(), action?.step, action?.progress, frame.current) ?? false,
+    )
   }
 
   function updateClock() {
-    const action = frame.current.find((a) => a.step.field === selected.current)
-    const minutes = shiftTime(
-      current.current.fields[selected.current],
-      action?.step,
-      action?.progress,
-    )
+    const action = operation(frame.current, selected.current)
+    const unit = focused.current && visibleFleet()?.machines.find((m) => m.id === focused.current)
+    const minutes =
+      !action && unit
+        ? unit.minutes
+        : shiftTime(current.current.fields[selected.current], action?.step, action?.progress)
     const text = clockTime(Math.floor(minutes))
     if (clock.current && clock.current.textContent !== text) clock.current.textContent = text
   }
@@ -193,11 +234,21 @@ export function useSimulation(
     updateClock()
   }
 
+  function focusMachine(id?: string) {
+    focused.current = id
+    setFocusedId(id)
+    draw()
+    updateClock()
+  }
+
   function commit(f: Farm) {
     current.current = f
     setFarm(f)
     if (!f.fields[selected.current]) choose(0)
-    else world.current?.draw(sceneField())
+    else {
+      draw()
+      updateClock()
+    }
   }
 
   function stop(silent = false) {
@@ -206,7 +257,9 @@ export function useSimulation(
       setReport(recording.current)
     }
     recording.current = null
-    const scheduled = automatic || frame.current.some((a) => !!a.step.program)
+    const scheduled =
+      automatic ||
+      frame.current.some((a) => !!a.step.program && !a.step.machineId && !a.step.planName)
     job.current?.stop()
     job.current = null
     frame.current = []
@@ -238,6 +291,7 @@ export function useSimulation(
           cameraMode === 'overview',
           kind !== 'practice',
           setCameraMode,
+          kind === 'practice' ? undefined : (id) => onPick.current?.(id),
         )
         if (!alive) {
           w.dispose()
@@ -276,6 +330,7 @@ export function useSimulation(
     inspect = false,
     filename?: string,
     limits?: RunLimits,
+    machineId?: string,
   ) {
     if (job.current || !ready) return
     // Reset an actual attempt before planning so even a script that fails to
@@ -284,9 +339,12 @@ export function useSimulation(
     if (practiceStart && !inspect) commit(practiceStart)
     const before = practiceStart ?? current.current
     const target = practiceStart ? 0 : selected.current
+    const program =
+      !days && filename ? programs.find((p) => p.name === filename && p.role) : undefined
     const all: Step[] = []
     recording.current =
-      programs.some((p) => p.fields.length) ||
+      program ||
+      programs.some((p) => p.fields.length || p.enabled) ||
       farm.ownedHarvesters.some((k) => farm.fleet?.[k]?.morning !== undefined)
         ? newReport()
         : null
@@ -300,13 +358,23 @@ export function useSimulation(
           : 'Running ' + (filename ?? languages[language].file) + '…',
         'success',
       )
-    const helpers = programs.filter((p) => p.helper && (p.language ?? 'python') === language)
-    const lines = (code: string, name = filename) =>
-      breakpoints.get(scriptKey(language, code, before.workspace ? name : undefined))
-    const debugHelpers = helpers.filter((p) => lines(p.code, p.name)).map((p) => p.name)
-    const debugging = !days && (lines(source) || debugHelpers.length)
+    const rootLines = breakpoints.get(scriptKey(language, source, filename))
+    const fileLines = new Map<string, number[]>()
+    if (!days) {
+      for (const p of programs) {
+        if (!p.helper && p.role !== 'machine' && !p.fields.length) continue
+        const key = scriptKey(
+          p.language ?? 'python',
+          p.code,
+          before.workspace || p.role ? p.name : undefined,
+        )
+        const lines = breakpoints.get(key)
+        if (lines?.length) fileLines.set(p.name, lines)
+      }
+    }
+    const debugging = !days && (rootLines?.length || fileLines.size)
     const script = (s: Snapshot) =>
-      s.script ? helpers.find((p) => p.name === s.script)?.code : source
+      s.script ? programs.find((p) => p.name === s.script)?.code : source
     function inspectLine(s: Snapshot) {
       highlight(s.script ? 0 : s.line)
       setSnapshot({ ...s, text: script(s)?.split('\n')[s.line - 1] })
@@ -328,18 +396,23 @@ export function useSimulation(
           code: days ? 'farm.wait(1)' : source,
           farm: withRunLimits(start, limits),
           fieldId: target,
-          programs: programs.filter((p) => p.fields.length || p.helper).map(({ draft, ...p }) => p),
+          program,
+          machineId: program?.role === 'machine' ? machineId : undefined,
+          programs: programs
+            .filter((p) => p.fields.length || p.helper || p.role === 'machine' || p.enabled)
+            .map(({ draft, ...p }) => p),
           speed: () => rate.current,
           fast,
           preview: inspect,
           manual: !days,
-          fromGarage: !days && !practiceStart,
-          debugHelpers: !days && !lines(source) ? debugHelpers : [],
+          fromGarage: !days && !practiceStart && !program,
+          debugHelpers: !rootLines?.length ? [...fileLines.keys()] : [],
           breakpoint: debugging
-            ? (s) => !!lines(script(s) ?? '', s.script)?.includes(s.line)
+            ? (s) => !!(s.script ? fileLines.get(s.script) : rootLines)?.includes(s.line)
             : undefined,
           inspectLine(s) {
-            if (selected.current !== target) choose(target)
+            const id = s.fieldId ?? target
+            if (selected.current !== id) choose(id)
             inspectLine(s)
             setPhase('paused')
           },
@@ -351,6 +424,7 @@ export function useSimulation(
           previewMornings: inspect ? days : 0,
           ready(clips) {
             if (inspect) setPreview(clips)
+            if (!practiceStart) setLastClips(clips)
             setPhase(inspect ? 'paused' : 'running')
           },
           stepped: () => setPhase('paused'),
@@ -390,8 +464,13 @@ export function useSimulation(
             )
               return
             setActivities(actions)
-            const first = actions[0]
-            if (!days) setLine(first?.step.program ? 0 : (first?.line ?? 0))
+            const first = operation(actions, target) ?? actions[0]
+            if (!days)
+              setLine(
+                first?.step.program && first.step.program !== program?.name
+                  ? (first.step.planLine ?? 0)
+                  : (first?.line ?? 0),
+              )
           },
           commit(step) {
             const prior = current.current
@@ -413,8 +492,15 @@ export function useSimulation(
             )
               dirty = true
             const label = step.program
-              ? f.fields[step.field].name + ' · ' + step.program + ' · '
+              ? [f.fields[step.field].name, step.machineName, step.program]
+                  .filter(Boolean)
+                  .join(' · ') + ' · '
               : ''
+            const model = step.vehicle?.from.activeHarvester
+            const message =
+              model && step.machineName
+                ? step.message.replace(harvesterNames[model] + ' · ', '')
+                : step.message
             if (fast) {
               const sales = f.deliveries - prior.deliveries
               append(
@@ -431,7 +517,7 @@ export function useSimulation(
               updateClock()
             } else
               append(
-                label + step.message,
+                label + message,
                 step.error
                   ? 'error'
                   : ['print', 'deliver', 'rush', 'sell'].includes(step.kind)
@@ -488,11 +574,14 @@ export function useSimulation(
     farm,
     fieldId,
     field: farm.fields[fieldId],
+    focusedId,
+    focusMachine,
     choose,
     commit,
     run,
     stop,
     preview,
+    lastClips,
     mode,
     activities,
     automatic,
@@ -503,7 +592,10 @@ export function useSimulation(
     setLine,
     speed,
     report,
-    clearReport: () => setReport(undefined),
+    clearReport: () => {
+      setReport(undefined)
+      setLastClips([])
+    },
     logs,
     setLogs,
     append,

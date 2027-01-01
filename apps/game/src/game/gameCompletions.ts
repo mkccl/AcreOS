@@ -1,10 +1,8 @@
 import { completeFromList, ifNotIn, type CompletionContext } from '@codemirror/autocomplete'
 import { rowArgument } from './completions.ts'
 import { member, pythonValues } from './pythonValues.ts'
+import type { FleetRole } from './machineExamples.ts'
 
-const namespaces = completeFromList(
-  Object.keys(pythonValues).map((label) => ({ label, type: 'enum', detail: 'enum', boost: 10 })),
-)
 const contexts = [
   ['Buyer', /\bfarm\.buyer\s*[!=]==?\s*\w*$/],
   ['RowState', /\.state\s*[!=]==?\s*\w*$/],
@@ -12,6 +10,8 @@ const contexts = [
   ['Direction', /\btractor\.move\(\s*\w*$/],
   ['Attachment', /(?:\btractor\.attach\(\s*|\btractor\.tool\s*[!=]==?\s*)\w*$/],
   ['Crop', /\.(?:crop|seed)\s*[!=]==?\s*\w*$/],
+  ['Crop', /\bfield\.(?:has_ripe|hasRipe)\(\s*\w*$/],
+  ['Crop', /\.run\(\s*"[^"]+"\s*,\s*\w*$/],
   [
     'Crop',
     /\bfarm\.(?:harvest|ship|ship_limit|shipLimit|haul|haul_limit|haulLimit|local_stock|localStock|margin|shortage|sow_by|sowBy|sowing_need|sowingNeed|can_plant|canPlant|affordable_rows|affordableRows|in_season|inSeason|expires|water_use|waterUse)\(\s*\w*$/,
@@ -33,48 +33,66 @@ const contexts = [
 ] as const
 
 export function valueContext(context: CompletionContext) {
+  if (context.matchBefore(/\bmachine\.kind\s*[!=]==?\s*\w*$/)) return undefined
   return contexts.find(([, pattern]) => context.matchBefore(pattern))?.[0]
 }
 
-export const gameCompletions = ifNotIn(
-  ['String', 'FormatString', 'Comment', 'TemplateString', 'LineComment', 'BlockComment'],
-  (context) => {
-    const prefix = context.matchBefore(/\b\w+\.\w*$/)
-    if (prefix) {
-      const [name] = prefix.text.split('.')
-      if (!Object.hasOwn(pythonValues, name)) return null
-      const ids = pythonValues[name as keyof typeof pythonValues]
-      return {
-        from: prefix.from + name.length + 1,
-        options: ids.map((id) => ({ label: member(id), type: 'constant' })),
-        validFor: /^\w*$/,
+export function gameCompletionsFor(role?: FleetRole) {
+  const visible = (name: string) =>
+    !role || role === 'tractor' || !['Attachment', 'Direction', 'TractorModel'].includes(name)
+  const choices = (group: keyof typeof pythonValues) => {
+    const values = pythonValues[group]
+    return role === 'tractor' && group === 'Attachment'
+      ? values.filter((id) => id !== 'harvester')
+      : values
+  }
+  const namespaces = completeFromList(
+    Object.keys(pythonValues)
+      .filter(visible)
+      .map((label) => ({ label, type: 'enum', detail: 'enum', boost: 10 })),
+  )
+  return ifNotIn(
+    ['String', 'FormatString', 'Comment', 'TemplateString', 'LineComment', 'BlockComment'],
+    (context) => {
+      const prefix = context.matchBefore(/\b\w+\.\w*$/)
+      if (prefix) {
+        const [name] = prefix.text.split('.')
+        if (!Object.hasOwn(pythonValues, name) || !visible(name)) return null
+        const ids = choices(name as keyof typeof pythonValues)
+        return {
+          from: prefix.from + name.length + 1,
+          options: ids.map((id) => ({ label: member(id), type: 'constant' })),
+          validFor: /^\w*$/,
+        }
       }
-    }
-    if (context.matchBefore(/\.\w*$/)) return null
-    const name = valueContext(context)
-    if (!name) return rowArgument(context) ? null : namespaces(context)
+      if (context.matchBefore(/\.\w*$/)) return null
+      const name = valueContext(context)
+      if (!name) return rowArgument(context, role) ? null : namespaces(context)
+      if (!visible(name)) return null
 
-    // Match either half of Attachment.Seeder. CodeMirror's default filter
-    // would drop the qualified name on the first "S".
-    const word = context.matchBefore(/\w+$/)
-    const typed = word?.text.toLowerCase() ?? ''
-    const groups = name === 'Item' ? (['Crop', 'Product'] as const) : [name]
-    return {
-      from: word?.from ?? context.pos,
-      filter: false,
-      getMatch: ({ label }) => {
-        if (!typed) return []
-        const start = label.toLowerCase().startsWith(typed) ? 0 : label.indexOf('.') + 1
-        return [start, start + typed.length]
-      },
-      options: groups.flatMap((group) =>
-        pythonValues[group]
-          .filter(
-            (id) =>
-              member(id).toLowerCase().startsWith(typed) || group.toLowerCase().startsWith(typed),
-          )
-          .map((id) => ({ label: group + '.' + member(id), type: 'constant' })),
-      ),
-    }
-  },
-)
+      // Match either half of Attachment.Seeder. CodeMirror's default filter
+      // would drop the qualified name on the first "S".
+      const word = context.matchBefore(/\w+$/)
+      const typed = word?.text.toLowerCase() ?? ''
+      const groups = name === 'Item' ? (['Crop', 'Product'] as const) : [name]
+      return {
+        from: word?.from ?? context.pos,
+        filter: false,
+        getMatch: ({ label }) => {
+          if (!typed) return []
+          const start = label.toLowerCase().startsWith(typed) ? 0 : label.indexOf('.') + 1
+          return [start, start + typed.length]
+        },
+        options: groups.flatMap((group) =>
+          choices(group)
+            .filter(
+              (id) =>
+                member(id).toLowerCase().startsWith(typed) || group.toLowerCase().startsWith(typed),
+            )
+            .map((id) => ({ label: group + '.' + member(id), type: 'constant' })),
+        ),
+      }
+    },
+  )
+}
+export const gameCompletions = gameCompletionsFor()

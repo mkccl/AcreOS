@@ -92,6 +92,97 @@ class _Field:
     @property
     def rows(self):
         return [_Row(i) for i in range(_get("count"))]
+    def has_ripe(self, crop=None):
+        return any(r.is_ready and (crop is None or r.crop == crop) for r in self.rows)
+    needs_water = property(lambda self: any(r.needs_water for r in self.rows))
+    has_soil = property(lambda self: any(r.state == RowState.Soil for r in self.rows))
+    has_tilled = property(lambda self: any(r.state == RowState.Tilled for r in self.rows))
+class _FieldPlan:
+    def __init__(self, index):
+        self.index = index
+    name = property(lambda self: _get("field_name", self.index))
+    scheduled = property(lambda self: _get("field_scheduled", self.index))
+    @property
+    def priority(self):
+        return _get("field_priority", self.index)
+    @priority.setter
+    def priority(self, value):
+        if type(value) != int or not 1 <= value <= 99:
+            raise ValueError("Choose a whole number from 1 to 99 for priority.")
+        _send("priority", _json.dumps([self.index, value]))
+    def run_plan(self):
+        _send("run_field", self.index)
+        return _get("job_result")
+class _Fields:
+    def get(self, index):
+        if type(index) != int or not 0 <= index < _get("field_count"):
+            raise ValueError("Choose an owned field from fields.all.")
+        return _FieldPlan(index)
+    @property
+    def all(self):
+        return [_FieldPlan(i) for i in range(_get("field_count"))]
+    def __getattr__(self, name):
+        for item in self.all:
+            if item.name.split()[0].lower() == name:
+                return item
+        raise AttributeError("Choose an owned field from fields.all.")
+class _MachinePlan:
+    def __init__(self, kind, name):
+        if type(name) != str:
+            raise ValueError("Choose a machine by name or ID.")
+        self.kind, self.name = kind, name
+    def run(self, script, crop=None, at=None):
+        if type(script) != str or not script.strip():
+            raise ValueError("Choose a saved machine script by name.")
+        request = [self.kind, self.name, script]
+        if at is not None:
+            if type(at) != str:
+                raise ValueError("Choose a start time like 09:30.")
+            if crop is None:
+                crop = Crop.Wheat
+        if crop is not None:
+            if type(crop) != str:
+                raise ValueError("Choose Crop.Wheat or another crop from the Crops panel.")
+            request.append(crop)
+        if at is not None:
+            request.append(at)
+        _send("run_machine", _json.dumps(request))
+        return _get("job_result")
+class _Machines:
+    def tractor(self, name=""):
+        return _MachinePlan("tractor", name)
+    def harvester(self, name):
+        return _MachinePlan("harvester", name)
+class _Job:
+    crop = property(lambda self: _get("job_crop"))
+class _Machine:
+    id = property(lambda self: _get("machine_id"))
+    name = property(lambda self: _get("machine_name"))
+    kind = property(lambda self: _get("machine_kind"))
+    fuel = property(lambda self: _get("machine_fuel"))
+    minutes_left = property(lambda self: _get("machine_minutes_left"))
+    metres = property(lambda self: _get("machine_metres"))
+    tank = property(lambda self: _get("machine_tank"))
+def _row_index(row):
+    if not isinstance(row, _Row) or type(row.index) != int:
+        raise ValueError("Choose a row in field.rows.")
+    return row.index
+def _harvester_value(what):
+    if _get("machine_kind") != "harvester":
+        raise ValueError("Read harvester details in a harvester script.")
+    return _get(what)
+class _Harvester:
+    crops = property(lambda self: _json.loads(_harvester_value("machine_crops")))
+    fuel = property(lambda self: _harvester_value("machine_fuel"))
+    minutes_left = property(lambda self: _harvester_value("machine_minutes_left"))
+    metres = property(lambda self: _harvester_value("machine_metres"))
+    def can_harvest(self, row):
+        return _get("can_harvest", _row_index(row))
+    def harvest(self, rows):
+        if not isinstance(rows, (list, tuple)):
+            rows = [rows]
+        _send("harvest_rows", _json.dumps([_row_index(row) for row in rows]))
+        return _get("job_result")
 # MicroPython's int operators don't unwrap an int subclass on the right.
 def _column(value):
     return int(value) if type(value) is _Position else value
@@ -166,6 +257,8 @@ class _Tractor:
             raise ValueError("Cultivate the row first, then park, attach the seeder and drive back.")
         self._use(Attachment.Seeder, row, crop)
     def harvest(self, row):
+        if _get("role"):
+            raise ValueError("A tractor cannot harvest. Run a compatible harvester script from a field plan.")
         self._use(Attachment.Harvester, row)
     def water(self, row):
         self._use(Attachment.Sprayer, row)
@@ -221,6 +314,7 @@ class _Farm:
         return _get("water_use", str(crop))
     minutes_left = property(lambda self: _get("minutes_left"))
     storage_left = property(lambda self: _get("storage_left"))
+    storage_percent = property(lambda self: _get("storage_percent"))
     buyer = property(lambda self: _get("buyer") or None)
     def supplied(self, buyer):
         return _get("supplied", str(buyer))
@@ -296,9 +390,7 @@ class _Farm:
         if type(days) != int or not 1 <= days <= 30:
             raise ValueError("Wait between 1 and 30 days.")
         for day in range(days):
-            original = _line
             _send("wait", 1)
-            _mark(original)
 def _print(*words, sep=" "):
     _send("print", sep.join(str(x) for x in words))
 def _plain(value, depth=1):
@@ -330,8 +422,21 @@ class _Memory:
 def _env():
     return {
         "memory": _Memory(), "weather": _Weather(), "field": _Field(), "tractor": _Tractor(), "farm": _Farm(), "print": _print, "_mark": _mark,
+        "fields": _Fields(), "machines": _Machines(), "machine": _Machine(), "job": _Job(), "harvester": _Harvester(),
         ${namespaces.map(([name]) => `"${name}": ${name}()`).join(', ')}
     }
+# A farm plan can call a field plan which calls another MicroPython script.
+# Share the farm bridge, but never leak user variables or the last marked line.
+def _execute(source, scope):
+    original = _line
+    _mark(0)
+    try:
+        exec(source, scope)
+        entry = scope.get("run")
+        if callable(entry) and _get("role") == "machine":
+            entry(_get("job_crop"))
+    finally:
+        _mark(original)
 `
 
 const inspector = `
@@ -413,8 +518,8 @@ export function pythonRunner(mp: Runtime): Runner {
     try {
       mp.runPython(
         bridge.trace
-          ? '_mark(0); exec(_source(), dict(_env(), _trace=_trace))'
-          : '_mark(0); exec(_source(), _env())',
+          ? '_execute(_source(), dict(_env(), _trace=_trace))'
+          : '_execute(_source(), _env())',
       )
     } catch (error) {
       throw Error(scriptError(String(error)))

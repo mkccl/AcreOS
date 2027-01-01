@@ -11,6 +11,8 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { EditorView } from '@codemirror/view'
 import { apiFor } from './api.ts'
 import { MAX_CODE } from './farm.ts'
+import { machineHandle, type FleetContext } from './fleetCompletions.ts'
+import type { FleetRole } from './machineExamples.ts'
 import type { Language } from './language.ts'
 
 // Use the editor's bracket pairing so typing ")" skips the closing bracket.
@@ -39,8 +41,8 @@ function insertMethod(view: EditorView, option: Completion, from: number, to: nu
   })
 }
 
-// Only infer custom row names inside the loop that binds them.
-function loopRow({ state, pos }: CompletionContext) {
+// Only infer row and field names inside the loop that binds them.
+function loopItem({ state, pos }: CompletionContext, kind: 'row' | 'field' = 'row') {
   // Farm manager extends past CodeMirror's initial viewport. For runnable
   // scripts, bound parsing by the 12k code limit instead of a wall-clock race.
   const parsed = state.doc.length <= MAX_CODE && ensureSyntaxTree(state, pos, Infinity)
@@ -49,23 +51,33 @@ function loopRow({ state, pos }: CompletionContext) {
     if (node.name !== 'ForStatement') continue
     const header = state.sliceDoc(node.from, Math.min(pos, state.doc.lineAt(node.from).to))
     const match =
-      /^for\s+(\w+)\s+in\s+field\.rows(?:\[[^\]]*:[^\]]*\])?\s*:/.exec(header) ??
-      /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+field\.rows\s*\)/.exec(header)
+      kind === 'field'
+        ? (/^for\s+(\w+)\s+in\s+(?:sorted\()?fields\.all\b/.exec(header) ??
+          /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+fields\.all\s*\)/.exec(header))
+        : (/^for\s+(\w+)\s+in\s+field\.rows(?:\[[^\]]*:[^\]]*\])?\s*:/.exec(header) ??
+          /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+field\.rows\s*\)/.exec(header))
     if (match) return match[1]
   }
 }
 
-const rowMethods = new Set(
-  [...apiFor('python'), ...apiFor('typescript')]
-    .flatMap(([heading]) => heading.split(' · '))
-    .filter((entry) => entry.includes('(row'))
-    .map((entry) => entry.split('(')[0]),
-)
+function rowMethods(role?: FleetRole) {
+  return new Set(
+    [...apiFor('python', role), ...apiFor('typescript', role)]
+      .flatMap(([heading]) => heading.split(' · '))
+      .filter((entry) => entry.includes('(row'))
+      .map((entry) => entry.split('(')[0]),
+  )
+}
+const freeRows = rowMethods()
+const tractorRows = rowMethods('tractor')
+const harvesterRows = rowMethods('harvester')
 
-export function rowArgument(context: CompletionContext) {
+export function rowArgument(context: CompletionContext, role?: FleetRole) {
   const call = context.matchBefore(/\b\w+\.\w+\(\s*\w*$/)
-  if (!call || !rowMethods.has(call.text.split('(')[0])) return null
-  return loopRow(context) ?? 'field.rows[0]'
+  if (!call || role === 'farm' || role === 'field') return null
+  const methods = role === 'tractor' ? tractorRows : role === 'harvester' ? harvesterRows : freeRows
+  if (!methods.has(call.text.split('(')[0])) return null
+  return loopItem(context) ?? 'field.rows[0]'
 }
 
 // CodeMirror already handles missing letters, but skips adjacent swaps like "tractro".
@@ -82,11 +94,15 @@ function swapped(typed: string, label: string) {
 }
 
 // Use the same names, call examples and descriptions as the API tab.
-export function farmCompletions(language: Language): CompletionSource {
+export function farmCompletions(
+  language: Language,
+  role?: FleetRole,
+  current?: () => FleetContext | undefined,
+): CompletionSource {
   const members = new Map<string, Completion[]>()
-  for (const [heading, info] of apiFor(language)) {
+  for (const [heading, info] of apiFor(language, role)) {
     for (const entry of heading.split(' · ')) {
-      const match = /^([a-z]\w*(?:\.\w+)*)\.(\w+)(\(.*\))?$/.exec(entry)
+      const match = /^([a-z]\w*(?:\.\w+)*)(?:\([^)]*\))?\.(\w+)(\(.*\))?$/.exec(entry)
       if (!match) continue
       const [, object, label, detail] = match
       const options = members.get(object) ?? []
@@ -122,14 +138,41 @@ export function farmCompletions(language: Language): CompletionSource {
     (context) => {
       const word = context.matchBefore(/\w*$/)!
       const receiver = context.matchBefore(/\b(?:field\.rows\[[^\]\n]+\]|\w+(?:\.\w+)*)\.\w*$/)
-      const row = rowArgument(context)
+      const row = rowArgument(context, role)
       let options: Completion[] | undefined
-      if (receiver) {
+      if (role === 'field' && context.matchBefore(/\.\w*$/)) {
+        const { state, pos } = context
+        const handle = machineHandle(
+          context,
+          state.sliceDoc(state.doc.lineAt(pos).from, word.from - 1),
+        )
+        if (handle) options = members.get('machines.' + handle.kind)
+      }
+      if (role === 'farm' && context.matchBefore(/\bfields\.(?:get\(\d+\)|all\[\d+\])\.\w*$/))
+        options = members.get('fields.north')
+      if (!options && receiver) {
         const name = receiver.text.slice(0, receiver.text.lastIndexOf('.'))
         options = members.get(name)
+        if (role === 'farm') {
+          const names = current?.()?.fields.map((f) => f.name.split(' ')[0].toLowerCase()) ?? []
+          if (name === 'fields' && options) {
+            options = options.concat(
+              names
+                .filter((label) => label !== 'north')
+                .map((label) => ({ label, type: 'property' })),
+            )
+          } else if (
+            (name.startsWith('fields.') && names.includes(name.slice(7))) ||
+            name === loopItem(context, 'field')
+          ) {
+            options = members.get('fields.north')
+          }
+        }
         if (
           !options &&
-          (name === 'tractor.row' || name.startsWith('field.rows[') || name === loopRow(context))
+          ((name === 'tractor.row' && members.has('tractor')) ||
+            name.startsWith('field.rows[') ||
+            name === loopItem(context))
         )
           options = members.get('row')
       } else if (row) {

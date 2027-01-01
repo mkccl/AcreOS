@@ -152,14 +152,16 @@ function Menu({
         ? prepareRestore(backup, keepSchedules)
         : restoreBackup(slot, backup, keepSchedules)
       if (store.player) await store.write(slot, null, farm)
-      const scheduled = farm.progress?.programs?.some((p) => p.fields.length)
+      const scheduled =
+        farm.progress?.programs?.some((p) => p.fields.length || p.enabled) ||
+        Object.values(farm.progress?.farm.fleet ?? {}).some((log) => log.morning !== undefined)
       setBackup(null)
       // Stop at the farm panel. Only the player opens the farm.
       setSelected({ slot, farm })
       const destination = section === 'account' ? 'Farm copied to your account.' : 'Farm restored.'
       setNotice(
         scheduled
-          ? destination + ' Scheduled scripts run when the next day starts.'
+          ? destination + ' Scheduled work runs when the next day starts.'
           : destination + ' No scripts are scheduled.',
       )
     } catch (e) {

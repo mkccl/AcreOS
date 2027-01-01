@@ -14,5 +14,7 @@ export const stressRoutine = [
 ].join('\n')
 
 export function findStressRoutine(programs: Program[]) {
-  return programs.find((p) => p.code === stressRoutine && p.language === 'python' && !p.helper)
+  return programs.find(
+    (p) => !p.role && p.code === stressRoutine && p.language === 'python' && !p.helper,
+  )
 }

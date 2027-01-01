@@ -110,11 +110,23 @@
   padding-block: 14px;
 }
 .fileTree h3 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 1.3px;
   font-weight: 650;
   padding: 0 14px 10px;
+}
+.fileTree h3 svg {
+  flex: none;
+}
+.fileTree section + section {
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+  padding-top: 14px;
 }
 .app .fileTree button {
   width: 100%;

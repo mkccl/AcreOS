@@ -599,25 +599,42 @@ export function harvesterFleet(
 ) {
   const parked = new T.Group()
   parked.name = 'Parked harvesters'
-  const cache = new Map<Harvester, ReturnType<typeof createHarvester>[]>()
-  function machine(kind: Harvester, duplicate: boolean) {
-    const models = cache.get(kind) ?? []
-    const index = duplicate ? 1 : 0
-    if (!models[index]) {
-      const model = createHarvester(kind)
-      models.push(model)
-      cache.set(kind, models)
+  const cache = new Map<string, ReturnType<typeof createHarvester>>()
+  function machine(kind: Harvester, id: string, host: T.Group) {
+    let model = cache.get(id)
+    if (!model) {
+      model = createHarvester(kind)
+      cache.set(id, model)
       onCreate(model.body, kind)
     }
-    return models[index]
-  }
-  function deploy(kind: Harvester, duplicate = false) {
-    const model = machine(kind, duplicate)
     const { body } = model
-    if (body.parent !== parent) parent.add(body)
+    if (body.parent !== host) host.add(body)
     body.visible = true
-    body.rotation.y = 0
     return model
+  }
+  function park(kind: Harvester, id: string, bay: ReturnType<typeof parkingBay>) {
+    const model = machine(kind, id, parked)
+    model.body.position.set(bay.x, 0, bay.z)
+    model.body.rotation.y = -bay.angle
+    model.drive(0, 0, 0, false)
+    return model.body
+  }
+  function deploy(
+    primary: Harvester,
+    secondary: Harvester | undefined,
+    forward: boolean,
+    host: T.Group,
+    id: string,
+    otherId: string,
+  ) {
+    const lead = machine(primary, id, host)
+    lead.body.position.set(0, 0, 0)
+    lead.body.rotation.y = 0
+    if (!secondary) return [lead]
+    const other = machine(secondary, otherId, host)
+    other.body.position.set(intake(primary) - intake(secondary), 0, forward ? gap : -gap)
+    other.body.rotation.y = 0
+    return [lead, other]
   }
   function show(
     primary?: Harvester,
@@ -626,28 +643,21 @@ export function harvesterFleet(
     owned: readonly Harvester[] = [],
     away: readonly Harvester[] = [],
   ) {
-    for (const models of cache.values()) for (const model of models) model.body.visible = false
+    for (const model of cache.values()) model.body.visible = false
     for (const kind of owned) {
       if (kind === primary || kind === secondary || away.includes(kind)) continue
-      // Move the same body between the world and the moving vehicle group.
-      const model = machine(kind, false)
-      const { body } = model
-      if (body.parent !== parked) {
-        const bay = parkingBay(kind)
-        parked.add(body)
-        body.position.set(bay.x, 0, bay.z)
-        body.rotation.y = -bay.angle
-        model.drive(0, 0, 0, false)
-      }
-      body.visible = true
+      park(kind, kind, parkingBay(kind))
     }
-    if (!primary) return []
-    const lead = deploy(primary)
-    lead.body.position.set(0, 0, 0)
-    if (!secondary) return [lead]
-    const other = deploy(secondary, secondary === primary)
-    other.body.position.set(intake(primary) - intake(secondary), 0, forward ? gap : -gap)
-    return [lead, other]
+    return primary
+      ? deploy(
+          primary,
+          secondary,
+          forward,
+          parent,
+          primary,
+          secondary === primary ? primary + '-pair' : (secondary ?? primary),
+        )
+      : []
   }
-  return { show, parked }
+  return { show, parked, park, deploy }
 }

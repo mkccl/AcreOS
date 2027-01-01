@@ -1,0 +1,132 @@
+# Machine scripts and plans
+
+On a new farm, open **Operations**, choose **New plan** for North Field and select **Wheat rotation · 5 files**. Check **Run every morning at 06:00** and choose **Create wheat rotation**. If a script already has one of the example names, AcreOS picks a new name and updates the calls in the new plan. Check the schedule before replacing an existing assignment.
+
+Choose **Preview → Run all** to plant today. Tomorrow's work is in **Operations → Preview morning**. The combine collects the wheat, the plan delivers the bakery order and the tractor replants. Accept another order or sell surplus before the store fills. The rotation leaves those decisions to you.
+
+## Choose what to run
+
+| Select in the editor | Run | What happens |
+| --- | --- | --- |
+| A tractor or harvester | **Run job** | Test one job on one machine. Pick a linked file above the code. |
+| A field plan | **Run field** | Read the current field, then call jobs on its tractors and shared harvesters. |
+| A farm plan | **Run farm** | Change priorities or call assigned field plans across the farm. |
+| Free script | **Run script** | Use the original scripting API, including `farm.wait()` and `farm.harvest(Crop.Wheat)`. |
+
+The editor runs your draft. A plan calls the last **saved** version of each job. Scheduled mornings use saved code throughout. **Preview** shows the result without committing changes. To debug inside a job, save it and set a breakpoint. Run the job or its calling plan manually. The debugger shows the file, line and variables, even when the caller uses a different language. Scheduled mornings skip breakpoints.
+
+Select a machine on the map or in **Machines**. On the map, a tap follows the unit and opens a linked job when no run is active. Tap again to release the camera. Choose **New script** or link a saved job to another compatible machine. Linking shares one copy. Saving a change updates every machine using that file. Unlinking keeps the code.
+
+## Program the machines
+
+The example tractor has three jobs. **Cultivate** prepares bare soil. **Plant** uses `job.crop`, which defaults to `Crop.Wheat`. Interrupted rows keep their paid seed. **Water** considers moisture, tonight’s rain and frost. Each job parks before changing tools and leaves time for the return trip. A direct drill lets the seeder work fresh soil in one pass.
+
+The grain combine has a **Harvest** job. In a harvester script, collect rows in the order you want. Passing the list makes one round trip. Calling once for each row spends travel time on every call. Here is a wheat-only version.
+
+```python
+rows = []
+for row in field.rows:
+    if row.crop == Crop.Wheat and harvester.can_harvest(row):
+        rows.append(row)
+if rows:
+    harvester.harvest(rows)
+```
+
+```typescript
+const rows = field.rows.filter(row =>
+  row.crop === Crop.Wheat && harvester.canHarvest(row)
+);
+if (rows.length) harvester.harvest(rows);
+```
+
+A check tests one row against current space and shift time. The machine checks again as it works and leaves blocked rows standing. The bundled **Harvest** example also tracks remaining space as it builds the list and can handle any compatible crop. Check `harvester.crops` for the machine’s crop list. See the [harvester guide](harvesters.md) for fuel, service and travel rules.
+
+Open **API** with a job selected to see its commands. Both kinds of machine expose `machine.id`, `machine.name`, `machine.kind`, `machine.fuel`, `machine.tank`, `machine.metres` and `machine.minutes_left` (`machine.minutesLeft` in TypeScript). You can write top-level commands or define `def run(crop):` or `function run(crop) { ... }` to receive the requested crop automatically.
+
+## Write a field plan
+
+Here is a short version of **North rotation**. Each call sees the changes made by the previous job. The combine can clear soil for the tractor to cultivate and plant the same day.
+
+```python
+driver = machines.tractor()
+if field.has_ripe(Crop.Wheat):
+    machines.harvester("grain").run("Harvest")
+if farm.can_deliver:
+    farm.deliver()
+if field.needs_water or farm.event_tonight(FarmEvent.Frost):
+    driver.run("Water")
+if field.has_soil:
+    driver.run("Cultivate")
+if field.has_tilled or (field.drill and field.has_soil):
+    driver.run("Plant", Crop.Wheat)
+```
+
+```typescript
+const driver = machines.tractor();
+if (field.hasRipe(Crop.Wheat)) {
+  machines.harvester("grain").run("Harvest");
+}
+if (farm.canDeliver) farm.deliver();
+if (field.needsWater || farm.eventTonight(FarmEvent.Frost)) driver.run("Water");
+if (field.hasSoil) driver.run("Cultivate");
+if (field.hasTilled || (field.drill && field.hasSoil)) driver.run("Plant", Crop.Wheat);
+```
+
+Use the exact saved names from **Machines**. Type `.run("` on a machine handle to see its linked scripts. A job can be Python even when its plan is TypeScript. The call returns true if the machine did work. Machine scripts operate their own vehicle. Return to the field plan to start another job.
+
+### Time a job or respond to a change
+
+The plan runs when you press **Run field** or when the next scheduled morning starts. Check conditions again after a job. For example, after harvesting, sell surplus wheat when home storage reaches 80%. Reserve the tractor for planting at 09:30 if the bakery has an active order.
+
+```python
+if farm.storage_percent >= 80 and farm.surplus(Crop.Wheat) > 0:
+    farm.sell(Crop.Wheat, farm.surplus(Crop.Wheat))
+if farm.buyer == Buyer.Bakery and field.has_tilled:
+    machines.tractor().run("Plant", Crop.Wheat, at="09:30")
+```
+
+```typescript
+if (farm.storagePercent >= 80 && farm.surplus(Crop.Wheat) > 0) {
+  farm.sell(Crop.Wheat, farm.surplus(Crop.Wheat));
+}
+if (farm.buyer === Buyer.Bakery && field.hasTilled) {
+  machines.tractor().run("Plant", Crop.Wheat, "09:30");
+}
+```
+
+The optional third argument sets the earliest start on that machine’s shift. Use 24-hour times from 06:00 through 17:59. An early machine waits without spending fuel. A machine already past that time starts as soon as it is available. Waiting uses shift minutes even when the job finds no matching rows, so check the field first. Other machines can keep working. Playback skips empty gaps.
+
+### Give planting to a second tractor
+
+Open **Machines → Buy extra unit**. Choose an unlocked model and its garage. An extra A84 costs $1,200 and an extra grain combine costs $1,500. The yard has room for 11 extra machines across all models. Each gets its own shift and fuel.
+
+1. Choose the second tractor and name it **Planter**. Link the existing **Plant** script.
+2. In the field plan, change the last call to `machines.tractor("Planter").run("Plant", Crop.Wheat)`.
+3. Preview again. The second tractor can follow the cultivator as rows become available. **Operations** shows each job and what it waited for. The timeline measures playback at 1×. Check the machine’s shift separately.
+
+`machines.tractor()` selects the field’s primary tractor. A name or stable ID selects a specific unit. Copy its ID from **Machines** if you plan to rename it. `machines.harvester("grain")` selects the original grain combine. Choose a second combine by name or ID.
+
+To change fields, park the tractors first. **Swap garages** exchanges two primary tractors. **Transfer tractor** moves an extra tractor. Its name, scripts, attachment, fuel and shift follow it. Field upgrades and morning assignments stay with the land. Recheck the plan’s machine links after a swap. Harvesters can serve any field from their bays.
+
+## Decide which field goes first
+
+In **Operations**, choose a morning assignment for each field. Lower priority numbers go first, from 1 to 99. A tie uses field order. The same combine can visit several fields, drawing on a single shift. If East needs it first, open **New farm plan** and try the following after purchasing East Field.
+
+```python
+fields.east.priority = 1
+fields.north.priority = 2
+if fields.east.scheduled:
+    fields.east.run_plan()
+```
+
+```typescript
+fields.east.priority = 1;
+fields.north.priority = 2;
+if (fields.east.scheduled) fields.east.runPlan();
+```
+
+Use `fields.all` to loop over owned fields or `fields.get(0)` to select the first. **Run farm** executes only the plans you explicitly call. At 06:00, after overnight growth and any eligible automatic garage routes, the enabled farm plan runs. Each remaining assignment then runs once in priority order. A scheduled field plan pauses separate automatic harvester routes on its field so it controls the order of work.
+
+**Run morning** advances the day. Jobs and plans cannot call `farm.wait()`. A failed morning routine leaves its own planned work uncommitted. Other fields can still run. During playback, **Stop** keeps completed steps. Preview the field plan again to finish the remaining sections.
+
+A new season keeps your files, clears the links to the old fleet and turns off schedules. Link the jobs to your new machines and reassign plans in **Operations**.

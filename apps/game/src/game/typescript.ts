@@ -3,8 +3,7 @@ import variant from '@jitl/quickjs-singlefile-browser-release-sync'
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core'
 import { transform } from 'sucrase'
 import type { Care } from './growing.ts'
-import type { Step } from './farm.ts'
-import type { Runner } from './planner.ts'
+import type { Bridge, Runner } from './planner.ts'
 import { member, pythonValues } from './pythonValues.ts'
 
 const constants = Object.fromEntries(
@@ -119,7 +118,93 @@ const library = String.raw`
     get sensor() { return get("sensor") },
     get irrigation() { return get("irrigation") },
     get cratesPerRow() { return get("crates_per_row") },
-    get greenhouse() { return get("greenhouse") }
+    get greenhouse() { return get("greenhouse") },
+    hasRipe(crop) { return field.rows.some(r => r.isReady && (crop == null || r.crop === crop)) },
+    get needsWater() { return this.rows.some(r => r.needsWater) },
+    get hasSoil() { return this.rows.some(r => r.state === "soil") },
+    get hasTilled() { return this.rows.some(r => r.state === "tilled") }
+  }
+  const fieldChoice = "Choose an owned field from fields.all."
+  function fieldPlan(index) {
+    return {
+      index,
+      get name() { return get("field_name", index) },
+      get scheduled() { return get("field_scheduled", index) },
+      get priority() { return get("field_priority", index) },
+      set priority(value) {
+        if (!Number.isInteger(value) || value < 1 || value > 99)
+          throw Error("Choose a whole number from 1 to 99 for priority.")
+        send("priority", JSON.stringify([index, value]))
+      },
+      runPlan() {
+        send("run_field", index)
+        return get("job_result")
+      }
+    }
+  }
+  const fields = new Proxy({
+    get(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= get("field_count")) throw Error(fieldChoice)
+      return fieldPlan(index)
+    },
+    get all() { return Array.from({length: get("field_count")}, (_, i) => fieldPlan(i)) }
+  }, {
+    get(target, name) {
+      if (typeof name !== "string" || name in target) return target[name]
+      const handle = target.all.find(item => item.name.split(/\s+/)[0].toLowerCase() === name)
+      if (!handle) throw Error(fieldChoice)
+      return handle
+    }
+  })
+  function machinePlan(kind, name) {
+    if (typeof name !== "string") throw Error("Choose a machine by name or ID.")
+    return {
+      kind, name,
+      run(script, crop, at) {
+        if (typeof script !== "string" || !script.trim()) throw Error("Choose a saved machine script by name.")
+        const request = [kind, name, script]
+        if (at != null) {
+          if (typeof at !== "string") throw Error("Choose a start time like 09:30.")
+          crop ??= Crop.Wheat
+        }
+        if (crop != null) {
+          if (typeof crop !== "string") throw Error("Choose Crop.Wheat or another crop from the Crops panel.")
+          request.push(crop)
+        }
+        if (at != null) request.push(at)
+        send("run_machine", JSON.stringify(request))
+        return get("job_result")
+      }
+    }
+  }
+  const machines = {
+    tractor(name = "") { return machinePlan("tractor", name) },
+    harvester(name) { return machinePlan("harvester", name) }
+  }
+  const job = { get crop() { return get("job_crop") } }
+  const machine = {
+    get id() { return get("machine_id") },
+    get name() { return get("machine_name") },
+    get kind() { return get("machine_kind") },
+    get fuel() { return get("machine_fuel") },
+    get minutesLeft() { return get("machine_minutes_left") },
+    get metres() { return get("machine_metres") },
+    get tank() { return get("machine_tank") }
+  }
+  function harvesterValue(what) {
+    if (get("machine_kind") !== "harvester") throw Error("Read harvester details in a harvester script.")
+    return get(what)
+  }
+  const harvester = {
+    get crops() { return JSON.parse(harvesterValue("machine_crops")) },
+    get fuel() { return harvesterValue("machine_fuel") },
+    get minutesLeft() { return harvesterValue("machine_minutes_left") },
+    get metres() { return harvesterValue("machine_metres") },
+    canHarvest(row) { return get("can_harvest", indexOf(row)) },
+    harvest(rows) {
+      send("harvest_rows", JSON.stringify((Array.isArray(rows) ? rows : [rows]).map(indexOf)))
+      return get("job_result")
+    }
   }
   function indexOf(row) {
     if (!Number.isInteger(row?.index)) throw Error("Choose a row in field.rows.")
@@ -172,7 +257,11 @@ const library = String.raw`
       if (row.state === "soil" && !field.drill) throw Error("Cultivate the row first, then park, attach the seeder and drive back.")
       use("seeder", row, crop)
     },
-    harvest(row) { use("harvester", row) },
+    harvest(row) {
+      if (get("role"))
+        throw Error("A tractor cannot harvest. Run a compatible harvester script from a field plan.")
+      use("harvester", row)
+    },
     fertilize(row) { use("sprayer", row, undefined, "fertilize") },
     weed(row) { use("sprayer", row, undefined, "weed") },
     clear(row) { use("cultivator", row, undefined, "clear") },
@@ -214,6 +303,7 @@ const library = String.raw`
     waterUse(crop) { return get("water_use", crop) },
     get minutesLeft() { return get("minutes_left") },
     get storageLeft() { return get("storage_left") },
+    get storagePercent() { return get("storage_percent") },
     get buyer() { return get("buyer") || null },
     supplied(buyer) { return get("supplied", buyer) },
     canAccept(buyer) { return get("can_accept", buyer) },
@@ -260,7 +350,10 @@ const library = String.raw`
     }
   }
   function print(...words) { send("print", words.map(String).join(" ")) }
-  Object.assign(globalThis, {memory, field, tractor, farm, weather, print, console: {log: print}})
+  Object.assign(globalThis, {
+    memory, field, fields, tractor, farm, machines, job, machine, harvester,
+    weather, print, console: {log: print}
+  })
 })(_read, _emit, _canWork)
 `
 
@@ -327,7 +420,7 @@ export async function loadTypeScript(): Promise<Runner> {
       const emit = vm.newFunction('_emit', (kind, value, line, crop, pair, care) =>
         vm.newString(
           bridge.emit(
-            vm.getString(kind) as Step['kind'],
+            vm.getString(kind) as Parameters<Bridge['emit']>[0],
             vm.getString(value),
             vm.getNumber(line),
             vm.getString(crop),
@@ -355,10 +448,26 @@ export async function loadTypeScript(): Promise<Runner> {
         snapshot.dispose()
         vm.unwrapResult(vm.evalCode(inspector, 'inspect.js')).dispose()
       }
-      const result = vm.evalCode(code, 'farm.ts', {
+      // Return the optional entry point without exposing a host callback or
+      // shifting any user line. Each invocation gets its own QuickJS context.
+      let result = vm.evalCode(code + '\n;typeof run === "function" ? run : undefined', 'farm.ts', {
         type: 'global',
         strict: true,
       })
+      if (
+        !result.error &&
+        vm.typeof(result.value) === 'function' &&
+        bridge.read('role', 0) === 'machine'
+      ) {
+        const entry = result.value
+        const crop = vm.newString(String(bridge.read('job_crop', 0)))
+        try {
+          result = vm.callFunction(entry, vm.undefined, crop)
+        } finally {
+          crop.dispose()
+          entry.dispose()
+        }
+      }
       if (result.error) {
         const error = result.error.consume((handle) => vm.dump(handle))
         const line = String(error?.stack).match(/farm\.ts:(\d+)/)?.[1]

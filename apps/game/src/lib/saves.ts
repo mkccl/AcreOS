@@ -1,4 +1,5 @@
-import { machineSpecs, harvesterFor, isHarvester, type Harvester } from '../game/harvesters.ts'
+import { harvesterFor, isHarvester, type Harvester } from '../game/harvesters.ts'
+import { machines, validMachineLog, validMachines, validTractorState } from '../game/machines.ts'
 import { checkMemory } from '../game/memory.ts'
 import { isLanguage } from '../game/language.ts'
 import { validCashFlow, cashStatement } from '../game/cashFlow.ts'
@@ -9,13 +10,10 @@ import {
   MAX_CODE,
   MAX_NAME,
   MAX_PROGRAMS,
-  SHIFT_MINUTES,
   SECTIONS,
-  position,
   stages,
   TANK_LITRES,
   tractorModels,
-  tools,
   type Farm as FieldFarm,
   type Field,
   type Program,
@@ -46,6 +44,7 @@ export type Progress = EditorDrafts & {
   fieldId?: number
   programs?: Program[]
   activeFile?: string
+  machineId?: string
 }
 
 type LegacyFarm = Pick<FieldFarm, 'day' | 'balance' | 'harvests'> &
@@ -147,28 +146,10 @@ function validField(f: Field, id: number, day: number, buyers: number, machines:
           : row.readyDay > day)
       )
     }) &&
-    tools.includes(f.tool) &&
-    [f.turbo, f.wide, f.drill, f.sensor, f.irrigation, f.greenhouse, f.lastPair].every(
+    [f.turbo, f.wide, f.drill, f.sensor, f.irrigation, f.greenhouse].every(
       (v) => typeof v === 'boolean',
     ) &&
-    (!f.lastPair ||
-      (f.wide && typeof f.last === 'number' && f.last >= 0 && f.last + 1 < f.rows.length)) &&
-    (f.lastDirection === undefined || f.lastDirection === 1 || f.lastDirection === -1) &&
-    (f.last === 'entrance' ||
-      (Number.isInteger(f.last) && f.last >= -1 && f.last < f.rows.length)) &&
-    (f.aligned === undefined || typeof f.aligned === 'boolean') &&
-    (f.position === undefined || (isCount(f.position) && f.position <= SECTIONS)) &&
-    (f.facesRight === undefined || typeof f.facesRight === 'boolean') &&
-    (f.pendingSection === undefined ||
-      (isCount(f.pendingSection) &&
-        f.pendingSection < SECTIONS &&
-        [position(f) - 1, position(f)].includes(f.pendingSection))) &&
-    typeof f.fuel === 'number' &&
-    isCount(f.fuel * 10) &&
-    f.fuel <= TANK_LITRES &&
-    isCount(f.distance) &&
-    isCount(f.minutes) &&
-    f.minutes <= SHIFT_MINUTES
+    validTractorState(f, f)
   )
 }
 
@@ -176,11 +157,16 @@ function validPrograms(programs: Program[], farm: FieldFarm) {
   if (!Array.isArray(programs) || programs.length > MAX_PROGRAMS) return false
   const names = new Set<string>()
   const assigned = new Set<number>()
+  const kinds = new Map(machines(farm).map((m) => [m.id, m.kind]))
+  let farmPlan = false
   for (const p of programs) {
     if (
       typeof p?.name !== 'string' ||
-      (p.draft !== undefined && (!farm.workspace || typeof p.draft !== 'string')) ||
+      (p.role !== undefined && !['field', 'farm', 'machine'].includes(p.role)) ||
+      (p.draft !== undefined && ((!farm.workspace && !p.role) || typeof p.draft !== 'string')) ||
       (p.helper !== undefined && typeof p.helper !== 'boolean') ||
+      (p.helper && p.role) ||
+      (p.enabled !== undefined && (p.role !== 'farm' || typeof p.enabled !== 'boolean')) ||
       !p.name ||
       p.name !== p.name.trim() ||
       p.name.length > MAX_NAME ||
@@ -189,9 +175,27 @@ function validPrograms(programs: Program[], farm: FieldFarm) {
       typeof p.code !== 'string' ||
       !p.code.trim() ||
       p.code.length > MAX_CODE ||
-      !Array.isArray(p.fields)
+      !Array.isArray(p.fields) ||
+      (p.fields.length && (p.role === 'machine' || p.role === 'farm'))
     )
       return false
+    if (p.enabled) {
+      if (farmPlan) return false
+      farmPlan = true
+    }
+    // Machine scripts may be unlinked after a season reset. Every live link
+    // points to a distinct physical unit with the same set of commands.
+    if (p.role === 'machine' || p.machines !== undefined) {
+      const links = p.machines
+      if (
+        p.role !== 'machine' ||
+        !Array.isArray(links) ||
+        links.length > kinds.size ||
+        new Set(links).size !== links.length ||
+        links.some((id) => !kinds.has(id) || kinds.get(id) !== kinds.get(links[0]))
+      )
+        return false
+    }
     names.add(p.name)
     for (const id of p.fields) {
       if (!isCount(id) || id >= farm.fields.length || assigned.has(id)) return false
@@ -253,6 +257,7 @@ function validPlants(f: FieldFarm) {
 
 function validProgress(data: Progress) {
   const f = data?.farm
+  const machineId = data?.machineId
   if (f?.memory !== undefined) checkMemory(f.memory)
   return (
     Array.isArray(f?.fields) &&
@@ -276,15 +281,7 @@ function validProgress(data: Progress) {
           ([kind, log]) =>
             isHarvester(kind) &&
             f.ownedHarvesters.includes(kind) &&
-            log &&
-            typeof log.fuel === 'number' &&
-            isCount(log.fuel * 10) &&
-            log.fuel <= machineSpecs[kind].tank &&
-            isCount(log.minutes) &&
-            log.minutes <= SHIFT_MINUTES &&
-            isCount(log.metres) &&
-            log.metres % 8 === 0 &&
-            isCount(log.cost) &&
+            validMachineLog(log, kind) &&
             (log.morning === undefined || (isCount(log.morning) && log.morning < f.fields.length)),
         ))) &&
     Array.isArray(f.ownedTractors) &&
@@ -296,6 +293,7 @@ function validProgress(data: Progress) {
         validField(field, id, f.day, f.served?.length, f.ownedHarvesters) &&
         f.ownedTractors.includes(field.tractor),
     ) &&
+    validMachines(f) &&
     [f.day, f.balance, f.harvests, f.deliveries, f.missed].every(isCount) &&
     validCashFlow(f) &&
     f.day > 0 &&
@@ -357,7 +355,9 @@ function validProgress(data: Progress) {
     (f.workspace === undefined || typeof f.workspace === 'boolean') &&
     (data.programs === undefined || validPrograms(data.programs, f)) &&
     (data.activeFile === undefined ||
-      (f.workspace && data.programs?.some((p) => p.name === data.activeFile))) &&
+      data.programs?.some((p) => p.name === data.activeFile && (f.workspace || p.role))) &&
+    (machineId === undefined ||
+      data.programs?.some((p) => p.name === data.activeFile && p.machines?.includes(machineId))) &&
     validDraft(data) &&
     (data.language === undefined || isLanguage(data.language)) &&
     (data.otherDrafts === undefined ||
@@ -513,6 +513,17 @@ export function writeFarm(slot: Slot, previous: Farm | null, next: Farm | null) 
   } else localStorage.removeItem(key(slot))
 }
 
+// Backups can keep the same physical fleet. A new farm must never inherit
+// links just because its starter tractor happens to have the same ID.
+export function disableSchedules(programs: Program[], fleet: 'same' | 'new'): Program[] {
+  return programs.map((p) => ({
+    ...p,
+    fields: [],
+    ...(p.enabled && { enabled: false }),
+    ...(fleet === 'new' && p.machines && { machines: [] }),
+  }))
+}
+
 export function createNewSeasonSave(
   current: Farm,
   progress: Progress,
@@ -550,7 +561,7 @@ export function createNewSeasonSave(
     ...(progress.loadedScript !== undefined && { loadedScript: progress.loadedScript }),
     ...(progress.otherDrafts !== undefined && { otherDrafts: progress.otherDrafts }),
     ...(progress.programs !== undefined && {
-      programs: progress.programs.map((p) => ({ ...p, fields: [] })),
+      programs: disableSchedules(progress.programs, 'new'),
     }),
     speed: progress.speed,
     follow: progress.follow,
