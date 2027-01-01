@@ -107,7 +107,7 @@ Each row yields one crate, or two with a greenhouse. A dry row pauses growth unt
 
 ## Choose a tractor
 
-Select a field, open **Shop** and choose **Buy & equip**. A purchase unlocks the model for the whole farm. Use **Equip** to switch any field for free, including back to its starter A84. The field keeps its attached tool, upgrades, remaining fuel, shift progress and schedule.
+Select a field, open **Shop** and inspect a tractor. Choose an engine upgrade or compatible wide implements in the workshop, check the total and select **Buy & equip**. Use **Buy upgrades** on your equipped tractor. Escape returns to the catalog, then to the farm. A purchase unlocks the model for the whole farm. Use **Equip** to switch any field for free, including back to its starter A84. The field keeps its attached tool, upgrades, remaining fuel, shift progress and schedule.
 
 | Model | Price | HP | Minutes per 40 m pass | With engine upgrade | Minutes per trip / hitch | Fuel per pass | Wide implements |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
