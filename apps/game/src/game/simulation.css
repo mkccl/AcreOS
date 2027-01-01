@@ -346,6 +346,7 @@
   }
   .workspace {
     position: relative;
+    width: clamp(416px, 35vw, 640px);
     container-type: inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -952,6 +953,7 @@
       width: 24px;
     }
     .workspace {
+      width: auto;
       grid-template-rows: 43px minmax(238px, 1fr) 62px 207px;
       border: 0;
     }
