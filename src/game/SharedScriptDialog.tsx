@@ -2,7 +2,8 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PixelButton } from '@/components/ui/pixel-button'
-import { slotLabel, writeFarm, type SavedFarm, type Slot } from '@/lib/saves'
+import type { FarmStore } from '@/lib/farmStore'
+import { slotLabel, type SavedFarm, type Slot } from '@/lib/saves'
 import { MAX_NAME, MAX_PROGRAMS, type Program } from './farm'
 import { languages, type Language } from './language'
 import { FULL_LIBRARY_IMPORT_ERROR, importProgram } from './programFiles'
@@ -420,6 +421,7 @@ export function PracticeSharedScriptDialog({
 export function TitleSharedScriptDialog({
   incoming,
   saves,
+  store,
   onSaved,
   onOpenFarm,
   onTryDemo,
@@ -427,6 +429,7 @@ export function TitleSharedScriptDialog({
 }: {
   incoming: ParsedScriptShare
   saves: SavedFarm[]
+  store: FarmStore
   onSaved: (updated?: SavedFarm) => void
   onOpenFarm: (save: SavedFarm) => void
   onTryDemo: (script: SharedScript) => void
@@ -447,6 +450,7 @@ export function TitleSharedScriptDialog({
     script ? suggestSharedScriptName(targetPrograms, script) : '',
   )
   const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const [added, setAdded] = useState<{ savedFarm: SavedFarm; message: string } | null>(null)
   const targetProgramsRef = useRef(targetPrograms)
   targetProgramsRef.current = targetPrograms
@@ -473,13 +477,14 @@ export function TitleSharedScriptDialog({
     }
   }
 
-  function submitSave() {
-    if (!script || !target) return
+  async function submitSave() {
+    if (!script || !target || saving) return
+    setSaving(true)
     setError(null)
     try {
       const result = addSharedScriptToSave(target.farm, script, name)
       const savedFarm: SavedFarm = { slot: target.slot, farm: result.save }
-      writeFarm(target.slot, target.farm, result.save)
+      await store.write(target.slot, target.farm, result.save)
       onSaved(savedFarm)
       setAdded({ savedFarm, message: result.message })
     } catch (e) {
@@ -490,6 +495,8 @@ export function TitleSharedScriptDialog({
           : message,
       )
       onSaved()
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -503,7 +510,7 @@ export function TitleSharedScriptDialog({
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault()
-        onClose()
+        if (!saving) onClose()
       }}
     >
       <div className="game-panel">
@@ -591,6 +598,7 @@ export function TitleSharedScriptDialog({
               {saves.length > 0 && target ? (
                 <form
                   className="backup-scripts"
+                  inert={saving}
                   onSubmit={(e) => {
                     e.preventDefault()
                     submitSave()
@@ -646,7 +654,7 @@ export function TitleSharedScriptDialog({
                       Open in demo editor
                     </PixelButton>
                     <PixelButton type="submit" tone="primary" disabled={targetFull}>
-                      Add to saved scripts
+                      {saving ? 'Saving…' : 'Add to saved scripts'}
                     </PixelButton>
                   </div>
                 </form>

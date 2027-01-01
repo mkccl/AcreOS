@@ -20,12 +20,13 @@ export type FarmAction =
 
 type DialogProps = {
   action: FarmAction
+  busy: boolean
   onCancel: () => void
   onConfirm: (name: string, seed: string, events?: number, level?: TutorialLevel) => void
   error: string | null
 }
 
-export function FarmDialog({ action, onCancel, onConfirm, error }: DialogProps) {
+export function FarmDialog({ action, busy, onCancel, onConfirm, error }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(action.farm?.name ?? '')
   const [events, setEvents] = useState(true)
@@ -48,10 +49,11 @@ export function FarmDialog({ action, onCancel, onConfirm, error }: DialogProps) 
       ref={dialog}
       className={creating ? 'farm-dialog new-farm-dialog' : 'farm-dialog'}
       aria-labelledby="dialog-title"
-      onCancel={onCancel}
+      onCancel={(e) => (busy ? e.preventDefault() : onCancel())}
     >
       <form
         className="game-panel"
+        inert={busy}
         onSubmit={(event) => {
           event.preventDefault()
           if (ready) {
@@ -159,7 +161,7 @@ export function FarmDialog({ action, onCancel, onConfirm, error }: DialogProps) 
             tone={deleting ? 'danger' : 'primary'}
             disabled={!ready}
           >
-            {deleting ? 'Delete' : creating ? 'Start Game' : 'Save name'}
+            {busy ? 'Saving…' : deleting ? 'Delete' : creating ? 'Start Game' : 'Save name'}
           </PixelButton>
         </div>
       </form>

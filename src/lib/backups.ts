@@ -1,5 +1,13 @@
 import { languages } from '../game/language.ts'
-import { isCurrent, MAX_FARM_NAME, parseFarm, writeFarm, type Farm, type Slot } from './saves.ts'
+import {
+  isCurrent,
+  MAX_FARM_NAME,
+  parseFarm,
+  readFarm,
+  writeFarm,
+  type Farm,
+  type Slot,
+} from './saves.ts'
 
 const FORMAT = 'acreos-farm-backup'
 const VERSION = 1
@@ -9,10 +17,10 @@ export const MAX_BACKUP_BYTES = 5 * 1024 * 1024
 const invalid = 'This backup is damaged or incomplete. Choose another file.'
 const tooLarge = 'This file is too large for a farm backup. The limit is 5 MB.'
 
-export function createBackup(slot: Slot, farm: Farm) {
+export function createBackup(slot: Slot, farm: Farm, read = readFarm) {
   let current = false
   try {
-    current = isCurrent(slot, farm)
+    current = isCurrent(slot, farm, read)
   } catch {
     // An unreadable save no longer matches the farm shown here.
   }
@@ -91,9 +99,9 @@ export function parseBackup(text: string): Farm {
   }
 }
 
-export function restoreBackup(slot: Slot, backup: Farm, keepSchedules: boolean) {
+export function prepareRestore(backup: Farm, keepSchedules: boolean): Farm {
   const { progress } = backup
-  const farm: Farm = {
+  return {
     ...backup,
     // A fresh timestamp also stops a tab still playing the original from saving over this copy.
     lastPlayedAt: Date.now(),
@@ -105,6 +113,10 @@ export function restoreBackup(slot: Slot, backup: Farm, keepSchedules: boolean) 
       },
     }),
   }
+}
+
+export function restoreBackup(slot: Slot, backup: Farm, keepSchedules: boolean) {
+  const farm = prepareRestore(backup, keepSchedules)
   try {
     writeFarm(slot, null, farm)
   } catch (e) {

@@ -72,6 +72,8 @@ export function ImportBackup({
 }
 
 type RestoreDialogProps = {
+  busy: boolean
+  copyTo?: string
   backup: Farm
   entries: ReturnType<typeof readMenuSaves>['entries']
   onCancel: () => void
@@ -79,7 +81,15 @@ type RestoreDialogProps = {
   error: string | null
 }
 
-export function RestoreDialog({ backup, entries, onCancel, onRestore, error }: RestoreDialogProps) {
+export function RestoreDialog({
+  backup,
+  busy,
+  copyTo,
+  entries,
+  onCancel,
+  onRestore,
+  error,
+}: RestoreDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const empty = entries.filter(({ farm }) => farm === null).map(({ slot }) => slot)
@@ -109,19 +119,25 @@ export function RestoreDialog({ backup, entries, onCancel, onRestore, error }: R
       aria-labelledby="restore-title"
       onCancel={(event) => {
         event.preventDefault()
-        onCancel()
+        if (!busy) onCancel()
       }}
     >
       <form
         className="game-panel"
+        inert={busy}
         onSubmit={(event) => {
           event.preventDefault()
           if (slot) onRestore(slot, keepSchedules)
         }}
       >
         <h2 id="restore-title" ref={heading} tabIndex={-1}>
-          Restore {backup.name}?
+          {copyTo ? 'Copy' : 'Restore'} {backup.name}?
         </h2>
+        {copyTo && (
+          <p>
+            This will copy the farm and its scripts to <strong>{copyTo}</strong>.
+          </p>
+        )}
         <dl className="backup-summary">
           <div>
             <dt>Day</dt>
@@ -192,10 +208,13 @@ export function RestoreDialog({ backup, entries, onCancel, onRestore, error }: R
 
         {scripts.length > 0 && (
           <section className="backup-scripts" aria-labelledby="backup-scripts">
-            <h3 id="backup-scripts">Scripts in this backup</h3>
+            <h3 id="backup-scripts">
+              {copyTo ? 'Scripts in this farm' : 'Scripts in this backup'}
+            </h3>
             <p>
-              Only run code from people you trust. Nothing runs during import. Read each script here
-              before you restore.
+              {copyTo
+                ? 'Review these scripts before copying. Nothing runs during the copy.'
+                : 'Only run code from people you trust. Nothing runs during import. Read each script here before you restore.'}
             </p>
             {scripts.map(({ title, language, code, fields }, index) => (
               <details key={index}>
@@ -215,7 +234,7 @@ export function RestoreDialog({ backup, entries, onCancel, onRestore, error }: R
         )}
 
         <fieldset className="backup-slots">
-          <legend>Restore to</legend>
+          <legend>{copyTo ? 'Copy to cloud slot' : 'Restore to'}</legend>
           {empty.map((id) => (
             <label key={id}>
               <input
@@ -242,7 +261,7 @@ export function RestoreDialog({ backup, entries, onCancel, onRestore, error }: R
             Cancel
           </PixelButton>
           <PixelButton type="submit" tone="primary" disabled={!slot}>
-            Restore farm
+            {busy ? 'Saving…' : copyTo ? 'Copy farm' : 'Restore farm'}
           </PixelButton>
         </div>
       </form>
