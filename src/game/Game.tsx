@@ -1064,7 +1064,11 @@ export default function Game(props: GameProps) {
           {modal === 'guide' && (
             <>
               {!demo && (
-                <button className="example" onClick={() => show('tutorial')} disabled={running}>
+                <button
+                  className="example"
+                  onClick={() => show('tutorial')}
+                  disabled={running && mode !== 'paused'}
+                >
                   <BookOpen /> Replay farm tutorial <ChevronRight />
                 </button>
               )}

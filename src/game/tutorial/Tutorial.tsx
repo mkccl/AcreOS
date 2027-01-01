@@ -112,7 +112,7 @@ export function Tutorial({ level, setLevel, language, close }: Props) {
         </span>
       </div>
       <progress value={step + 1} max={frames.length + 2} aria-label="Tutorial progress" />
-      <div aria-live="polite" aria-atomic="true">
+      <div aria-live="polite" aria-atomic={!shop}>
         {frame ? (
           <>
             <h3>{frame.title}</h3>
