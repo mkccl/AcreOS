@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { workspaceWidthForKey } from './workspaceKeys'
 
 const widthKey = 'acreos:editorWidth'
 const minWidth = 416
@@ -76,13 +77,10 @@ export function Workspace({ children }: { children: ReactNode }) {
         }}
         onDoubleClick={() => commit()}
         onKeyDown={(event) => {
-          if (event.key === 'ArrowLeft') commit(clamp(width + 16))
-          else if (event.key === 'ArrowRight') commit(clamp(width - 16))
-          else if (event.key === 'Home') commit(minWidth)
-          else if (event.key === 'End') commit(maxWidth)
-          else if (event.key === 'Enter') commit()
-          else return
+          const next = workspaceWidthForKey(event, width, minWidth, maxWidth)
+          if (next === undefined) return
           event.preventDefault()
+          commit(next === 'reset' ? undefined : next)
         }}
       />
       {children}
