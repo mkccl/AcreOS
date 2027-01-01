@@ -4,6 +4,7 @@ import {
   maxSaveBytes,
   type AccountState,
   type DeveloperAction,
+  type CloudSave,
   type Player,
 } from './account.ts'
 import {
@@ -61,7 +62,7 @@ export const signOut = (player: Player): Promise<void> => accountApi('DELETE', p
 // memory here, never in the guest slots or a shared browser cache.
 export class FarmStore {
   readonly player: Player | null
-  private readonly saves = new Map<Slot, { data: string; revision: string }>()
+  private readonly saves = new Map<Slot, Omit<CloudSave, 'slot'>>()
 
   constructor(state: AccountState = guest) {
     this.player = state.player
@@ -74,6 +75,10 @@ export class FarmStore {
     return save ? parseFarm(save.data) : null
   }
 
+  checkpointDay(slot: Slot) {
+    return this.saves.get(slot)?.checkpointDay
+  }
+
   async developerAction(slot: Slot, action: DeveloperAction) {
     const current = this.saves.get(slot)
     if (!this.player?.developer || !current) throw Error('Developer access is unavailable.')
@@ -84,7 +89,10 @@ export class FarmStore {
     })
     const updated = parseFarm(result.data)
     if (!updated.progress) throw Error('Missing farm progress.')
-    this.saves.set(slot, result)
+    this.saves.set(slot, {
+      ...result,
+      checkpointDay: action === 'checkpoint' ? updated.progress.farm.day : current.checkpointDay,
+    })
     return updated
   }
 
@@ -96,7 +104,12 @@ export class FarmStore {
     if (data === current?.data) return
     const revision = current?.revision ?? null
     return accountApi('PUT', this.player.session, { slot, revision, farm }).then((result) => {
-      if (data) this.saves.set(slot, { data, revision: result.revision })
+      if (data)
+        this.saves.set(slot, {
+          data,
+          revision: result.revision,
+          checkpointDay: current?.checkpointDay,
+        })
       else this.saves.delete(slot)
     })
   }

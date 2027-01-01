@@ -89,7 +89,18 @@ The server [verifies Google ID tokens](https://developers.google.com/identity/gs
 
 Set `ACREOS_DEV_EMAIL` to one Google email in `apps/game/.env.local` or the hosted server environment, then restart the server. Leave it blank to disable developer tools. The server checks the signed-in account’s verified email on every developer action.
 
-Sign in with that account, open a cloud farm and go to **Settings → Developer tools** while the tractor is idle. Add $50,000, refill the selected tractor and restart its shift without advancing the day, or toggle the engine upgrade, moisture sensor and greenhouse on that field. **Changes save immediately to the current slot.** Keep a separate slot for a regular playthrough.
+Sign in with that account, open a cloud farm and go to **Settings → Developer tools** while the tractor is idle. **Changes save immediately to the current slot.** Keep a separate slot for a regular playthrough.
+
+Use **Save checkpoint** before experimenting. Each cloud slot has one checkpoint, including the field selection, scripts, drafts, schedules and developer settings. **Restore day …** replaces the current save with that snapshot. Deleting the slot also deletes its checkpoint. Download a backup first if you need a separate copy.
+
+| Section | What you can test |
+| --- | --- |
+| Farm | Reset the current season to day one, unlock equipment or buyers, expand fields to 12 rows, ripen crops or clear fields. Toggle the selected field’s engine, sensor and greenhouse. Buyer unlocks add the required farms, storage, plants and delivery milestones, leaving the season trophy to earn. |
+| Time | Advance 1, 7 or 30 days, jump to the next start of a season, or apply rain, frost or a gale for one night. These jumps process normal overnight changes and skip scheduled scripts. Use the regular next-day controls to run schedules. |
+| Resources | Add $50,000, set a whole-dollar balance, fill unused home storage with a crop or finish queued production. Refill the selected tractor and restart the shift, or freeze the whole fleet’s fuel or clock during runs. |
+| Presets | Start fresh, try two fields in early game, run five plants in mid game, explore all three farms in late game or stress-test seven scheduled tractors on 84 rows. |
+
+Reset and presets keep your scripts and drafts but clear their field assignments. Presets start a new season history on the same seed. **Stress test** adds a harvest routine. Advance one day with the regular controls to watch the fleet work.
 
 ### Deployment
 
