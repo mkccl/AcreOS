@@ -250,6 +250,13 @@ function Menu({
               >
                 Challenges
               </Link>
+              <Link
+                className="menu-choice"
+                to="/practice"
+                onClick={sound.muted ? undefined : playSound}
+              >
+                Coding practice
+              </Link>
               <PixelButton className="menu-choice" onClick={() => openSection('guide')}>
                 How to Play
               </PixelButton>
