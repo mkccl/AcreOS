@@ -224,7 +224,7 @@ export const daily = [
   '# Save and assign this to a tractor',
   'crop = Crop.Wheat',
   '',
-  tendPython,
+  tendPython(),
   '',
   'tend(Attachment.Harvester, RowState.Ripe)',
   'if farm.can_deliver:',
