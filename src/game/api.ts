@@ -75,6 +75,10 @@ function makeApi(language: Language) {
       'Check the natural planting window, or check season, greenhouse, buyer and attachment requirements on this field. Check shift, cash and row eligibility separately.',
     ],
     [
+      ts ? 'farm.affordableRows(Crop.Tomato)' : 'farm.affordable_rows(Crop.Tomato)',
+      'New rows you can pay for now. Leaves $25 for wheat when buying perishable seed. Check planting rules and field space separately.',
+    ],
+    [
       'farm.expires(Crop.Lettuce)',
       'Day when the oldest stored lot spoils at dawn, or empty. Sell or deliver before that day.',
     ],
@@ -115,6 +119,10 @@ function makeApi(language: Language) {
     [
       'row.completed · field.sections',
       'Number of sections worked in the current stage and total per row. The stage changes after all five sections are worked.',
+    ],
+    [
+      ts ? 'row.workMinutes' : 'row.work_minutes',
+      'Minutes to finish this row’s next pass, including interrupted work, tool changes, travel and fuel stops. Assumes the usual tool for the row’s stage or the tool for its unfinished care.',
     ],
     [
       'tractor.move(row)',
@@ -236,6 +244,10 @@ function makeApi(language: Language) {
       `Active buyer ID or ${ts ? 'null' : 'None'} when free. Compare with ` +
         pythonValues.Buyer.map((id) => 'Buyer.' + member(id)).join(', ') +
         '.',
+    ],
+    [
+      'farm.supplied(Buyer.Bakery)',
+      'True once you have delivered to this buyer at least once. Repeat deliveries do not unlock another milestone.',
     ],
     [
       ts ? 'farm.canAccept(Buyer.Bakery)' : 'farm.can_accept(Buyer.Bakery)',

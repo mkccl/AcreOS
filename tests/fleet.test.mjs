@@ -29,6 +29,7 @@ import {
   canDeliver,
   capacity,
   demand,
+  deliver,
   marketPrice,
   offers,
   saleValue,
@@ -441,6 +442,48 @@ test('batches cannot mix two odd lots of alternative ingredients', () => {
 })
 
 for (const language of ['python', 'typescript']) {
+  test(language + ' manager finds a new buyer after the bakery and village grocer', () => {
+    const bakery = deliver(storeCrop(initial(), 'wheat', 6))
+    let farm = deliver(storeCrop(accept(bakery, 'grocer'), 'carrot', 10))
+    for (let n = 0; n < 14 && farm.served.length < 3; n++) farm = morning(farm, language)
+    assert.deepEqual(farm.served, ['bakery', 'grocer', 'stand'])
+    assert.equal(farm.missed, 0)
+  })
+  test(
+    language + ' manager can fund the third buyer after buying a drill or a second field',
+    () => {
+      const start = fields(2)
+      for (let farm of [
+        buy({ ...start, balance: 2250 }, 'drill'),
+        buy({ ...start, balance: 2700 }, 'field'),
+        storeCrop({ ...start, balance: 0 }, 'carrot', 3),
+      ]) {
+        const cash = farm.balance
+        for (let n = 0; n < 20; n++) farm = morning(farm, language)
+        assert.ok(farm.served.includes('grocer'))
+        assert.ok(farm.balance > cash)
+        assert.equal(farm.missed, 0)
+      }
+    },
+  )
+  test(language + ' scripts see seed budgets, perishable reserves and unique buyer history', () => {
+    const rows = language === 'python' ? 'affordable_rows' : 'affordableRows'
+    const budget = (cash) =>
+      run(
+        { ...fields(4), balance: cash },
+        'print(farm.' + rows + '(Crop.Wheat))\nprint(farm.' + rows + '(Crop.Tomato))',
+        { language },
+      ).map((s) => s.message)
+    assert.deepEqual(budget(99), ['3', '0'])
+    assert.deepEqual(budget(100), ['4', '1'])
+    const farm = storeCrop(initial(), 'wheat', 6)
+    const supplied = 'print(farm.supplied(Buyer.Bakery))'
+    const steps = run(farm, supplied + '\nfarm.deliver()\n' + supplied, { language })
+    assert.deepEqual(
+      steps.filter((s) => s.kind === 'print').map((s) => s.message.toLowerCase()),
+      ['false', 'true'],
+    )
+  })
   test(language + ' manager postpones an excess harvest until the next depot pickup', () => {
     const contract = accept(build(fleet(), 'flour'), 'port')
     const farm = setRoute(storeCrop(contract, 'soybean', depotCapacity, 3), 0, true)

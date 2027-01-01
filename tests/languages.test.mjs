@@ -1036,6 +1036,43 @@ test('the crop planner keeps cultivation when the next attachment needs a fresh 
 })
 
 for (const language of ['python', 'typescript']) {
+  test(
+    language + ' crop planner can finish the last paid section just before the shift ends',
+    () => {
+      for (const planting of [false, true]) {
+        const farm = initial()
+        const field = farm.fields[0]
+        Object.assign(field, {
+          last: 0,
+          position: 4,
+          distance: 32,
+          tool: planting ? 'seeder' : 'cultivator',
+        })
+        field.rows[0].state = planting ? 'tilled' : 'soil'
+        field.rows[0].progress = { sections: [0, 1, 2, 3], ...(planting && { seed: 'wheat' }) }
+        const code = plantingScript('wheat', false, language, field)
+        field.minutes = SHIFT_MINUTES - routeMinutes(field) + 1
+        assert.equal(run(code, farm, { language }).length, 0)
+        field.minutes--
+        const end = run(code, farm, { language }).at(-1)?.state
+        assert.ok(end)
+        assert.equal(end.fields[0].minutes, SHIFT_MINUTES)
+        assert.equal(end.fields[0].rows[0].state, planting ? 'growing' : 'tilled')
+        assert.equal(end.balance, farm.balance)
+      }
+    },
+  )
+  test(language + ' suggests funding interrupted fertilizer when a new shift cannot help', () => {
+    const farm = initial()
+    farm.balance = 30
+    farm.stock.wheat = 1
+    for (const row of farm.fields[0].rows) row.progress = { sections: [0], care: 'fertilize' }
+    const goal = mission(farm, 0, language)
+    assert.equal(goal.action, 'stock')
+    assert.match(goal.description, /fertiliz/i)
+    farm.balance = 45
+    assert.equal(mission(farm, 0, language).title, 'Finish fertilizing')
+  })
   test(language + ' care checks the route from the tractor position before crossing a row', () => {
     const farm = initial()
     const field = farm.fields[0]

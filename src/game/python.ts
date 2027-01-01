@@ -36,6 +36,7 @@ def _send(kind, value="", crop=Crop.Wheat, pair=False, care=""):
         raise ValueError(error)
 class _Row:
     care = property(lambda self: _get("care", self.index) or None)
+    work_minutes = property(lambda self: _get("work_minutes", self.index))
     completed = property(lambda self: _get("completed", self.index))
     def __init__(self, i):
         self.index = i
@@ -166,6 +167,8 @@ class _Farm:
     minutes_left = property(lambda self: _get("minutes_left"))
     storage_left = property(lambda self: _get("storage_left"))
     buyer = property(lambda self: _get("buyer") or None)
+    def supplied(self, buyer):
+        return _get("supplied", str(buyer))
     def can_accept(self, buyer):
         return _get("can_accept", str(buyer))
     def accept(self, buyer):
@@ -174,6 +177,8 @@ class _Farm:
     due = property(lambda self: _get("due") or None)
     def in_season(self, crop):
         return _get("in_season", str(crop))
+    def affordable_rows(self, crop):
+        return _get("affordable_rows", str(crop))
     def can_plant(self, crop):
         return _get("can_plant", str(crop))
     def expires(self, crop):
