@@ -1,0 +1,265 @@
+.app .fieldMap {
+  --height: 32px;
+  --gap: 3px;
+  --number: 20px;
+  --status: 188px;
+  container-type: inline-size;
+  margin-top: 10px;
+
+  .mapTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .mapTop button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .mapTop button[aria-pressed='true'] {
+    background: #b2f36d1f;
+    color: var(--leaf);
+  }
+  svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  .mapYard,
+  .mapYard span,
+  .mapKey,
+  .mapKey span,
+  .mapStatus {
+    display: flex;
+    align-items: center;
+  }
+  .mapYard {
+    margin: 8px 0;
+    font-size: 12px;
+    color: #becac3;
+  }
+  .mapYard span {
+    gap: 6px;
+    min-height: 30px;
+    padding: 0 10px;
+    border: 1px solid #44504a;
+    border-radius: 6px;
+  }
+  .mapYard i {
+    width: 28px;
+    border-top: 2px dotted #74806f;
+  }
+
+  .mapScale,
+  .mapRow,
+  .mapLane {
+    display: grid;
+    grid-template-columns: var(--number) minmax(0, 1fr) var(--status);
+    align-items: center;
+    column-gap: 6px;
+    padding: 0 6px;
+  }
+  .mapScale {
+    font-size: 12px;
+    color: #aab8b2;
+  }
+  .mapTrack {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    /* Headlands leave room for the tractor at either end. */
+    padding: 0 12px;
+    text-align: center;
+  }
+
+  fieldset {
+    position: relative;
+    display: grid;
+    gap: var(--gap);
+    min-width: 0;
+    margin: 2px 0 0;
+    padding: 0;
+    border: 0;
+  }
+  .mapRow {
+    position: relative;
+    height: var(--height);
+    border-radius: 7px;
+    font-size: 12px;
+    color: #c6d1ca;
+    cursor: pointer;
+  }
+  .mapRow b {
+    font-weight: 600;
+    text-align: center;
+  }
+  .mapRow:hover {
+    background: #242d29;
+  }
+  .mapRow:has(input:checked) {
+    background: #b2f36d1f;
+    color: #f0f7f1;
+  }
+  .mapRow:has(input:focus-visible) {
+    outline: 2px solid var(--leaf);
+    outline-offset: -1px;
+  }
+  .mapRow input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .mapStatus {
+    gap: 6px;
+    line-height: 1.2;
+    min-width: 0;
+  }
+  img {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    image-rendering: pixelated;
+  }
+
+  [data-ground],
+  [data-gap='true'] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    border-radius: 3px;
+    color: #fff;
+  }
+  [data-ground='soil'] {
+    background: #815133;
+  }
+  [data-ground='tilled'] {
+    background: repeating-linear-gradient(#533624 0 4px, #3b2518 4px 6px);
+  }
+  [data-ground='growing'] {
+    background: #496531;
+  }
+  [data-ground='ripe'] {
+    background: #a47b28;
+  }
+  [data-gap='true'] {
+    outline: 2px dashed #ffda84;
+    outline-offset: -2px;
+  }
+
+  .mapTractor {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid var(--panel);
+    background: var(--leaf);
+    color: #10180b;
+  }
+  .mapYard .mapTractor {
+    display: grid;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .mapTractor[data-left='true'] svg {
+    transform: scaleX(-1);
+  }
+  .mapLane {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--height);
+    pointer-events: none;
+    transform: translateY(calc(var(--row) * (var(--height) + var(--gap))));
+    transition: transform 0.25s ease-out;
+  }
+  .mapLane .mapTrack {
+    display: block;
+  }
+  .mapLane .mapTrack div {
+    position: relative;
+    height: 24px;
+  }
+  .mapLane .mapTractor {
+    position: absolute;
+    left: calc(var(--at) * 100% - 12px);
+    transition: left 0.25s ease-out;
+  }
+
+  .mapKey {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 8px;
+    font-size: 12px;
+    color: #aab8b2;
+  }
+  .mapKey span {
+    gap: 5px;
+  }
+  .mapKey i {
+    width: 16px;
+    height: 12px;
+  }
+
+  .mapReport {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #202c24;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #d4dfd8;
+  }
+  .mapReport .lineTitle {
+    margin: 0 0 4px;
+  }
+  .mapReport h4,
+  .mapReport h5 {
+    font-weight: 600;
+    color: #eff5f0;
+  }
+  .mapReport h4 {
+    font-size: 14px;
+  }
+  .mapReport h5 {
+    margin-top: 10px;
+  }
+  .mapReport p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: inherit;
+  }
+  .mapReport p.warning {
+    margin-top: 8px;
+    color: #ffc48d;
+  }
+  .mapReport ol {
+    margin: 2px 0 0;
+    padding-left: 20px;
+    list-style: decimal;
+  }
+
+  @container (max-width: 430px) {
+    .mapScale,
+    .mapRow,
+    .mapLane {
+      --status: 104px;
+      --number: 16px;
+      column-gap: 4px;
+      padding: 0 3px;
+    }
+    .mapCrop {
+      display: none;
+    }
+  }
+}
