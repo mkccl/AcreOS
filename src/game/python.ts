@@ -16,9 +16,25 @@ import {
   type Step,
 } from './farm.ts'
 import { canDeliver, capacity, cropInfo, marketPrice, stored } from './market.ts'
+import { member, pythonValues } from './pythonValues.ts'
+
+// String-backed constants keep old saves and the bridge compatible. Give each
+// script its own namespace instances, just like field, tractor and farm.
+const namespaces = Object.entries(pythonValues)
 
 export const library = `
 from _bridge import _emit, _read, _start, _finish, _can_work
+class _Constants:
+    def __setattr__(self, name, value):
+        raise AttributeError("Game constants are read-only.")
+${namespaces
+  .map(([name, ids]) =>
+    [
+      `class ${name}(_Constants):`,
+      ...ids.map((id) => `    ${member(id)} = ${JSON.stringify(id)}`),
+    ].join('\n'),
+  )
+  .join('\n')}
 _line = 0
 def _get(what, key=0):
     value = _read(what, key)
@@ -28,7 +44,7 @@ def _get(what, key=0):
 def _mark(n):
     global _line
     _line = n
-def _send(kind, value="", crop="wheat", pair=False):
+def _send(kind, value="", crop=Crop.Wheat, pair=False):
     error = _emit(kind, str(value), _line, str(crop), pair)
     if error:
         raise ValueError(error)
@@ -38,8 +54,8 @@ class _Row:
     state = property(lambda self: _get("state", self.index))
     crop = property(lambda self: _get("crop", self.index) or None)
     ready_day = property(lambda self: _get("ready_day", self.index))
-    is_ready = property(lambda self: self.state == "ripe")
-    is_empty = property(lambda self: self.state in ("soil", "tilled"))
+    is_ready = property(lambda self: self.state == RowState.Ripe)
+    is_empty = property(lambda self: self.state in (RowState.Soil, RowState.Tilled))
     needs_water = property(lambda self: _get("dry", self.index))
     @property
     def moisture(self):
@@ -65,26 +81,26 @@ class _Tractor:
     pass_minutes = property(lambda self: _get("pass_minutes"))
     def attach(self, tool):
         _send("attach", tool)
-    def work(self, row, crop="wheat"):
+    def work(self, row, crop=Crop.Wheat):
         _send("work", row.index, crop)
-    def work_pair(self, row, crop="wheat"):
+    def work_pair(self, row, crop=Crop.Wheat):
         _send("work", row.index, crop, True)
-    def can_work(self, row, crop="wheat", pair=False):
+    def can_work(self, row, crop=Crop.Wheat, pair=False):
         return _can_work(row.index, str(crop), pair)
-    def _use(self, tool, row, crop="wheat"):
+    def _use(self, tool, row, crop=Crop.Wheat):
         if self.tool != tool:
             self.attach(tool)
         self.work(row, crop)
     def cultivate(self, row):
-        self._use("cultivator", row)
-    def plant(self, row, crop="wheat"):
-        if row.state == "soil":
+        self._use(Attachment.Cultivator, row)
+    def plant(self, row, crop=Crop.Wheat):
+        if row.state == RowState.Soil:
             self.cultivate(row)
-        self._use("seeder", row, crop)
+        self._use(Attachment.Seeder, row, crop)
     def harvest(self, row):
-        self._use("harvester", row)
+        self._use(Attachment.Harvester, row)
     def water(self, row):
-        self._use("sprayer", row)
+        self._use(Attachment.Sprayer, row)
 class _Farm:
     balance = property(lambda self: _get("balance"))
     day = property(lambda self: _get("day"))
@@ -107,9 +123,9 @@ class _Farm:
     def buy(self, item):
         _send("buy", item)
     def expand(self):
-        self.buy("expand")
+        self.buy(Gear.Expand)
     def upgrade(self):
-        self.buy("turbo")
+        self.buy(Gear.Turbo)
     def wait(self, days=1):
         if type(days) != int or not 1 <= days <= 30:
             raise ValueError("Wait between 1 and 30 days.")
@@ -136,7 +152,10 @@ def _morning():
             _finish("", _line)
         _mark(original)
 def _env():
-    return {"field": _Field(), "tractor": _Tractor(), "farm": _Farm(), "print": _print, "_mark": _mark}
+    return {
+        "field": _Field(), "tractor": _Tractor(), "farm": _Farm(), "print": _print, "_mark": _mark,
+        ${namespaces.map(([name]) => `"${name}": ${name}()`).join(', ')}
+    }
 `
 
 export interface Runtime {

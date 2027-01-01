@@ -9,8 +9,13 @@ import {
   Decoration,
   drawSelection,
 } from '@codemirror/view'
-import { HighlightStyle, syntaxHighlighting, indentUnit, bracketMatching } from '@codemirror/language'
-import { python } from '@codemirror/lang-python'
+import {
+  HighlightStyle,
+  syntaxHighlighting,
+  indentUnit,
+  bracketMatching,
+} from '@codemirror/language'
+import { python, pythonLanguage } from '@codemirror/lang-python'
 import { tags } from '@lezer/highlight'
 import { history, defaultKeymap, historyKeymap, indentWithTab } from '@codemirror/commands'
 import {
@@ -19,6 +24,8 @@ import {
   closeBracketsKeymap,
   completionKeymap,
 } from '@codemirror/autocomplete'
+import { gameCompletions } from './gameCompletions.ts'
+
 const lineFx = StateEffect.define<number>()
 const current = StateField.define({
   create: () => 0,
@@ -34,7 +41,10 @@ const theme = HighlightStyle.define([
   { tag: [tags.operator, tags.bracket], color: '#c2cecc' },
 ])
 const readOnly = new Compartment()
-const config = (locked: boolean) => [EditorState.readOnly.of(locked), EditorView.editable.of(!locked)]
+const config = (locked: boolean) => [
+  EditorState.readOnly.of(locked),
+  EditorView.editable.of(!locked),
+]
 export default memo(function Editor({
   code,
   change,
@@ -61,6 +71,7 @@ export default memo(function Editor({
         indentUnit.of('    '),
         bracketMatching(),
         python(),
+        pythonLanguage.data.of({ autocomplete: gameCompletions }),
         syntaxHighlighting(theme),
         EditorView.theme({}, { dark: true }),
         EditorView.contentAttributes.of({ 'aria-label': 'Python script', spellcheck: 'false' }),
