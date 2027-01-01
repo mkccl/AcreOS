@@ -6,6 +6,7 @@ import { defineConfig, loadEnv } from 'vite'
 export default defineConfig(({ mode }) => {
   // Only server handlers read these. Never expose secrets as VITE_ variables.
   const names = [
+    'ACREOS_GEMINI_ENABLED',
     'GEMINI_API_KEY',
     'GOOGLE_API_KEY',
     'GEMINI_MODEL',

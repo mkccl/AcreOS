@@ -52,6 +52,12 @@ export function openAccounts(path: string) {
       subject TEXT, email TEXT
     ) STRICT;
     CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
+    CREATE TABLE IF NOT EXISTS gemini_confirmations (
+      subject TEXT PRIMARY KEY, confirmed_at INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS gemini_usage (
+      subject TEXT PRIMARY KEY, day TEXT NOT NULL, calls INTEGER NOT NULL, last_call INTEGER NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS farms (
       subject TEXT NOT NULL, slot TEXT NOT NULL, revision TEXT NOT NULL, data TEXT NOT NULL,
       PRIMARY KEY (subject, slot)
@@ -84,7 +90,7 @@ function database() {
 const secret = () => randomBytes(32).toString('base64url')
 const digest = (token: string) => createHash('sha256').update(token).digest('hex')
 
-function reply(data: unknown, status = 200, cookie?: string) {
+export function reply(data: unknown, status = 200, cookie?: string) {
   const headers = new Headers({ 'Cache-Control': 'private, no-store' })
   if (cookie) headers.set('Set-Cookie', cookie)
   return Response.json(data, { status, headers })
@@ -165,7 +171,7 @@ function writeSlot(
   return reply({ revision: next, ...(includeData && { data }) })
 }
 
-type Options = {
+export type AccountOptions = {
   clientId?: string
   devEmail?: string
   origin?: string
@@ -176,18 +182,8 @@ type Session = { nonce: string; expires: number } & (
   { subject: null; email: null } | { subject: string; email: string }
 )
 
-export async function accountRequest(
-  request: Request,
-  options: Options = {
-    clientId: process.env.GOOGLE_CLIENT_ID,
-    devEmail: process.env.ACREOS_DEV_EMAIL,
-    origin: process.env.ACREOS_ORIGIN,
-  },
-): Promise<Response> {
+export async function readSession(request: Request, options: AccountOptions, bodyLimit: number) {
   const { method, headers } = request
-  const { clientId } = options
-  if (!clientId) return method === 'GET' ? reply(guest) : reply(null, 503)
-
   const site = new URL(options.origin || request.url)
   const secure = site.protocol === 'https:'
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(site.hostname)
@@ -216,11 +212,48 @@ export async function accountRequest(
   // a session while a large save is still arriving.
   const body =
     method === 'POST' || method === 'PUT' || method === 'PATCH'
-      ? await readJson(request, method === 'PUT' ? maxSaveBytes : 16_384).catch(() => null)
+      ? await readJson(request, bodyLimit).catch(() => null)
       : null
   const session = db
     .prepare('SELECT nonce, subject, email, expires FROM sessions WHERE digest = ? AND expires > ?')
     .get(tokenHash, Date.now()) as Session | undefined
+
+  return { db, session, tokenHash, body, cookie }
+}
+
+export function loginChallenge(
+  db: DatabaseSync,
+  session: Session | undefined,
+  clientId: string,
+  cookie: (token: string, maxAge: number) => string,
+) {
+  if (session) return reply({ player: null, google: { clientId, nonce: session.nonce } })
+  const token = secret()
+  const nonce = secret()
+  db.prepare('DELETE FROM sessions WHERE expires <= ?').run(Date.now())
+  db.prepare('INSERT INTO sessions (digest, nonce, expires) VALUES (?, ?, ?)').run(
+    digest(token),
+    nonce,
+    Date.now() + loginSeconds * 1000,
+  )
+  return reply({ player: null, google: { clientId, nonce } }, 200, cookie(token, loginSeconds))
+}
+
+export async function accountRequest(
+  request: Request,
+  options: AccountOptions = {
+    clientId: process.env.GOOGLE_CLIENT_ID,
+    devEmail: process.env.ACREOS_DEV_EMAIL,
+    origin: process.env.ACREOS_ORIGIN,
+  },
+): Promise<Response> {
+  const { method, headers } = request
+  const { clientId } = options
+  if (!clientId) return method === 'GET' ? reply(guest) : reply(null, 503)
+
+  const context = await readSession(request, options, method === 'PUT' ? maxSaveBytes : 16_384)
+  if (context instanceof Response) return context
+  const { db, session, tokenHash, body, cookie } = context
 
   if (method === 'GET') {
     if (session?.subject)
@@ -234,16 +267,7 @@ export async function accountRequest(
           options.devEmail,
         ),
       )
-    if (session) return reply({ player: null, google: { clientId, nonce: session.nonce } })
-    const token = secret()
-    const nonce = secret()
-    db.prepare('DELETE FROM sessions WHERE expires <= ?').run(Date.now())
-    db.prepare('INSERT INTO sessions (digest, nonce, expires) VALUES (?, ?, ?)').run(
-      digest(token),
-      nonce,
-      Date.now() + loginSeconds * 1000,
-    )
-    return reply({ player: null, google: { clientId, nonce } }, 200, cookie(token, loginSeconds))
+    return loginChallenge(db, session, clientId, cookie)
   }
 
   if (method === 'POST') {

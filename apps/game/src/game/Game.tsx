@@ -28,7 +28,6 @@ import {
   Terminal,
   Trash2,
   X,
-  Send,
   FolderOpen,
   ArrowRight,
   MapPin,
@@ -56,7 +55,8 @@ import { demoProgress } from './demo'
 import { ScriptIcon } from './ScriptIcon'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
 import { Workspace } from './Workspace'
-import { coach } from './coach'
+import { coach, coachAccess, CoachError, type CoachAccess } from './coach'
+import { GeminiAccess } from './GeminiAccess'
 import { coachReport } from './coachReport'
 import { Shop } from './Shop'
 import { Tutorial } from './tutorial/Tutorial'
@@ -86,6 +86,7 @@ const graphicsLabels = {
   unknown: 'Unknown',
 }
 const titles = {
+  gemini: 'Enable Gemini assistance',
   guide: 'Field guide',
   tutorial: 'Farm tutorial',
   settings: 'Settings',
@@ -249,8 +250,11 @@ export default function Game(props: GameProps) {
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
   const [reference, setReference] = useState(false)
   const [assistant, setAssistant] = useState(false)
-  const [question, setQuestion] = useState('')
-  const [answer, setAnswer] = useState<{ note: string; code: string; label: string }>()
+  const [gate, setGate] = useState<CoachAccess>()
+  const [coachSession, setCoachSession] = useState<string | null>()
+  const [checking, setChecking] = useState(false)
+  const [coachMessage, setCoachMessage] = useState('')
+  const [answer, setAnswer] = useState<{ note: string; code: string; label: string; source: string }>()
   const [thinking, setThinking] = useState(false)
   const [err, setErr] = useState('')
   const [finished, setFinished] = useState(false)
@@ -262,6 +266,12 @@ export default function Game(props: GameProps) {
   const logArea = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const request = useRef(0)
+  useEffect(
+    () => () => {
+      request.current++
+    },
+    [],
+  )
   const objective = mission(farm, fieldId, language)
   const offer = activeOffer(farm)
   const { sound } = sim
@@ -347,6 +357,7 @@ export default function Game(props: GameProps) {
   }, [modal])
 
   function show(next: typeof panel) {
+    if (checking && next !== 'gemini') clearReply()
     if ((modal === 'preview' || sim.preview) && running) sim.stop(true)
     // Release native dialog focus before the shop mounts its back button.
     if (next === 'shop' || next === 'silo') dialog.current?.close()
@@ -439,10 +450,18 @@ export default function Game(props: GameProps) {
       report((e as Error).message, true)
     }
   }
-  function invalidateHint() {
+  function cancelCoachRequest() {
     request.current++
+    setChecking(false)
     setThinking(false)
+  }
+  function clearReply() {
+    cancelCoachRequest()
     setAnswer(undefined)
+    setCoachMessage('')
+  }
+  function invalidateHint() {
+    clearReply()
     setErr('')
     setMissed(false)
     sim.setLine(0)
@@ -462,6 +481,8 @@ export default function Game(props: GameProps) {
   }
   const edit = useCallback(
     (value: string) => {
+      // Keep finished advice readable while the player types a fix.
+      cancelCoachRequest()
       if (activeFile) {
         setPrograms((current) => editFile(current, activeFile, value))
         return
@@ -641,33 +662,69 @@ export default function Game(props: GameProps) {
     if (shopping) return () => shopTrigger.current?.focus()
   }, [shopping])
   useRunKeys(!ready || shopping || !!modal || !!shared.incoming, run, () => setWide(false))
-  async function ask(prompt = '') {
-    if (thinking || running) return
-    setThinking(true)
-    setAnswer(undefined)
+  function localHint() {
+    return { ...advise(farm, code, err, fieldId, language), label: 'Local hint', source: code }
+  }
+
+  // Opening the tab checks access only. Capture and send the field exclusively
+  // on a diagnosis request from a confirmed account.
+  async function openCoach(diagnose: boolean) {
+    if (running) return
+    setAssistant(true)
+    if (checking || thinking) return
+    const local = localHint()
+    if (!answer || diagnose) setAnswer(local)
+    setChecking(true)
+    setCoachMessage('')
     const id = ++request.current
-    const local = advise(farm, code, err, fieldId, language)
     try {
-      const reply = await coach({
-        data: {
-          language,
-          code,
-          question:
-            prompt.trim() || 'Explain the current field, any mistakes and the best next script.',
-          image: sim.capture(),
-          report: coachReport(farm, field, err, logs),
-        },
+      const access = await coachAccess(player?.session ?? coachSession ?? undefined)
+      if (request.current !== id) return
+      if (!access) {
+        setCoachSession(null)
+        setAnswer(local)
+        setCoachMessage('Live Gemini assistance is off.')
+        return
+      }
+      if (!access.player || !access.confirmed) {
+        setAnswer(local)
+        setCoachSession(undefined)
+        // Once dismissed, leave local hints accessible until the player requests live help.
+        if (diagnose || !gate) {
+          setGate(access)
+          show('gemini')
+        }
+        return
+      }
+      const session = access.player.session
+      setCoachSession(session)
+      if (!diagnose) return
+      setChecking(false)
+      setThinking(true)
+      setAnswer(undefined)
+      const reply = await coach(session, {
+        language,
+        code,
+        image: sim.capture(),
+        report: coachReport(farm, field, err, logs),
       })
-      if (request.current === id)
-        setAnswer(
-          reply
-            ? { ...reply, label: 'Gemini' }
-            : { ...local, label: 'Local hint · Gemini key missing' },
-        )
-    } catch {
-      if (request.current === id) setAnswer({ ...local, label: 'Local hint · Gemini unavailable' })
+      if (request.current === id) setAnswer({ ...reply, label: 'Gemini', source: code })
+    } catch (error) {
+      if (request.current !== id) return
+      setCoachSession(undefined)
+      setAnswer(local)
+      setCoachMessage(
+        error instanceof CoachError
+          ? error.status === 401 && player
+            ? 'Your sign-in changed. Back up unsaved changes, then reload and sign in again.'
+            : error.message
+          : 'Gemini is unavailable.',
+      )
     } finally {
-      if (request.current === id) setThinking(false)
+      if (request.current === id) {
+        setChecking(false)
+        setThinking(false)
+      }
     }
   }
 
@@ -889,11 +946,21 @@ export default function Game(props: GameProps) {
         />
         <div className="bottom">
           <nav className="tabs consoleTabs">
-            <button aria-pressed={!assistant} onClick={() => setAssistant(false)}>
+            <button
+              aria-pressed={!assistant}
+              onClick={() => {
+                if (checking) clearReply()
+                setAssistant(false)
+              }}
+            >
               <Terminal />
               Console
             </button>
-            <button aria-pressed={assistant} onClick={() => setAssistant(true)}>
+            <button
+              aria-pressed={assistant}
+              disabled={running}
+              onClick={() => void openCoach(false)}
+            >
               <Star />
               Gemini
             </button>
@@ -909,8 +976,7 @@ export default function Game(props: GameProps) {
               title={assistant ? 'Clear response' : 'Clear console'}
               onClick={() => {
                 if (assistant) {
-                  setAnswer(undefined)
-                  setQuestion('')
+                  clearReply()
                 } else {
                   sim.setLogs([])
                   setFinished(false)
@@ -923,54 +989,54 @@ export default function Game(props: GameProps) {
           </nav>
           {assistant ? (
             <section className="ai">
-              <div className="reply">
+              <div className="reply" aria-live="polite">
                 {thinking ? (
                   <p>Checking your code and field…</p>
                 ) : answer ? (
                   <>
                     <strong>{answer.label}</strong>
+                    {coachMessage && <p>{coachMessage}</p>}
                     <p>{answer.note}</p>
                     <pre>{answer.code}</pre>
-                    <button
-                      disabled={running}
-                      className="link"
-                      onClick={() => replace(answer.code)}
-                    >
-                      <Copy />
-                      Use this script
-                    </button>
+                    {answer.source === code ? (
+                      <button
+                        disabled={running}
+                        className="link"
+                        onClick={() => replace(answer.code)}
+                      >
+                        <Copy />
+                        Use this script
+                      </button>
+                    ) : (
+                      <p>Your script has changed since this hint. Request a new hint to update it.</p>
+                    )}
                   </>
                 ) : (
-                  <>
-                    <strong>Ask Gemini about your field</strong>
-                    <p>
-                      Send your current view, script and farm state for a diagnosis. Without a
-                      server key, you’ll get a local hint.
-                    </p>
-                  </>
+                  <p>Select a hint for your current field and script.</p>
                 )}
               </div>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  ask(question)
-                }}
-              >
-                <input
-                  aria-label="Ask Gemini"
-                  maxLength={600}
-                  value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
-                  placeholder="Why did I miss some rows?"
-                />
+              <div className="coachAction">
+                {coachSession !== null && (
+                  <button
+                    className="link"
+                    disabled={thinking || running || checking}
+                    onClick={() => void openCoach(true)}
+                  >
+                    <Star />
+                    {checking ? 'Checking access…' : 'Diagnose with Gemini'}
+                  </button>
+                )}
                 <button
-                  aria-label="Analyze field"
-                  title="Analyze field"
-                  disabled={thinking || running}
+                  className="link"
+                  disabled={running}
+                  onClick={() => {
+                    clearReply()
+                    setAnswer(localHint())
+                  }}
                 >
-                  <Send size={16} />
+                  Local hint
                 </button>
-              </form>
+              </div>
             </section>
           ) : (
             <div className="logs" ref={logArea} role="log">
@@ -991,13 +1057,11 @@ export default function Game(props: GameProps) {
               {(err || (finished && missed)) && !running && (
                 <button
                   className="link"
-                  onClick={() => {
-                    setAssistant(true)
-                    ask()
-                  }}
+                  disabled={checking || thinking}
+                  onClick={() => void openCoach(coachSession !== null)}
                 >
                   <Star />
-                  Diagnose with Gemini
+                  {coachSession === null ? 'Show local hint' : 'Diagnose with Gemini'}
                 </button>
               )}
               {!running && !active && backup !== undefined && backup !== code && (
@@ -1063,6 +1127,18 @@ export default function Game(props: GameProps) {
             >
               {notice.text}
             </div>
+          )}
+          {modal === 'gemini' && gate && (
+            <GeminiAccess
+              initial={gate}
+              localFarm={!demo && !player}
+              onReady={(session) => {
+                setCoachSession(session)
+                setCoachMessage('Gemini is ready. Select Diagnose with Gemini to share this run.')
+                show(null)
+              }}
+              onCancel={() => show(null)}
+            />
           )}
           {modal === 'report' && sim.report && <RunReportPanel report={sim.report} />}
           {modal === 'preview' && (
@@ -1529,8 +1605,8 @@ export default function Game(props: GameProps) {
                   : player
                     ? 'Your scripts and farm are saved to your AcreOS account.'
                     : 'Your scripts and farm stay in this browser.'}{' '}
-                Asking Gemini sends your current field, editor and recent log to the server for
-                diagnosis.
+                Local hints stay on this device. Requesting a Gemini diagnosis shares your script,
+                farm state, recent log and available field image with Google.
               </p>
             </>
           )}

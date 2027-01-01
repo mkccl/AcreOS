@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
+import { coachRequest } from '../src/server/coach.server.ts'
 import { accountRequest, openAccounts } from '../src/server/accounts.server.ts'
 import { initial, TANK_LITRES } from '../src/game/farm.ts'
 import { todayNet } from '../src/game/cashFlow.ts'
@@ -405,4 +406,180 @@ test('a checkpoint survives edits and reloads, rejects stale saves and disappear
   await account.write({ slot, revision: restored.revision, farm: null })
   const recreated = await (await account.write({ slot, revision: null, farm })).json()
   assert.equal((await edit(recreated.revision, 'restore')).status, 400)
+})
+
+const diagnosis = { language: 'python', code: 'tractor.work()', image: '', report: '{}' } as const
+const advice = { note: 'Drive to the field first.', code: 'tractor.drive_to_field()' }
+function coachFixture() {
+  let calls = 0
+  const send: typeof fetch = async (_, init) => {
+    calls++
+    const payload = JSON.parse(String(init?.body))
+    assert.ok(payload.generationConfig.maxOutputTokens > 0)
+    assert.deepEqual(JSON.parse(payload.contents[0].parts[0].text), {
+      script: diagnosis.code,
+      game: diagnosis.report,
+    })
+    return Response.json({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(advice) }] } }],
+    })
+  }
+  const options = { clientId, enabled: true, key: 'test-key', send }
+  function call(
+    method: string,
+    account?: { cookie: string; player: { session: string } },
+    data?: unknown,
+    extra = {},
+  ) {
+    const headers = {
+      origin,
+      'X-AcreOS': '1',
+      'Content-Type': 'application/json',
+      ...(account && { cookie: account.cookie, 'X-AcreOS-Session': account.player.session }),
+      ...extra,
+    }
+    const req = new Request(origin + '/api/coach', { method, headers, body: JSON.stringify(data) })
+    return coachRequest(req, { ...options, db })
+  }
+  return { call, options, calls: () => calls }
+}
+
+test('Gemini stays off without explicit configuration, even for a confirmed account', async () => {
+  const account = await login()
+  const { call, calls, options } = coachFixture()
+  assert.equal((await call('PUT', account, { confirmed: true })).status, 200)
+  for (const missing of [{ enabled: false }, { clientId: '' }, { key: '' }]) {
+    const previous = { ...options }
+    Object.assign(options, missing)
+    assert.equal(await (await call('GET', account)).json(), null)
+    assert.equal((await call('PUT', account, { confirmed: true })).status, 503)
+    assert.equal((await call('POST', account, diagnosis)).status, 503)
+    Object.assign(options, previous)
+  }
+  assert.equal(calls(), 0)
+})
+
+test('Gemini sign-in and confirmation are separate and do not send a diagnosis', async () => {
+  const { call, calls } = coachFixture()
+  const access = await call('GET')
+  const { player, google } = await access.json()
+  assert.equal(player, null)
+  const response = await request('POST', readCookie(access), '', {
+    credential: await credential(google.nonce),
+  })
+  const { player: signedIn } = await response.json()
+  const account = { cookie: readCookie(response), player: signedIn }
+  const status = await (await call('GET', account)).json()
+  assert.deepEqual(status, {
+    player: { email: signedIn.email, session: signedIn.session },
+    confirmed: false,
+  })
+  for (const confirmed of [false, null, 'true', 1]) {
+    assert.equal((await call('PUT', account, { confirmed })).status, 400)
+  }
+  assert.equal((await call('POST', account, { ...diagnosis, confirmed: true })).status, 403)
+  assert.equal((await call('POST', account, diagnosis)).status, 403)
+  assert.equal((await call('PUT', account, { confirmed: true })).status, 200)
+  assert.equal((await call('PUT', account, { confirmed: true })).status, 200)
+  assert.equal((await (await call('GET', account)).json()).confirmed, true)
+  assert.equal(calls(), 0)
+  assert.equal((await call('POST', account, { ...diagnosis, question: 'custom' })).status, 400)
+  assert.equal((await call('POST', account, { ...diagnosis, code: 'x'.repeat(12001) })).status, 400)
+  assert.deepEqual(await (await call('POST', account, diagnosis)).json(), advice)
+  assert.equal(calls(), 1)
+})
+
+test('Gemini remembers the Google subject across logins, email changes and server restarts', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'acreos-coach-'))
+  const path = join(folder, 'data.sqlite')
+  try {
+    db.close()
+    db = openAccounts(path)
+    const { call, calls } = coachFixture()
+    const first = await login()
+    await call('PUT', first, { confirmed: true })
+    await first.logout()
+    db.close()
+    db = openAccounts(path)
+    const returning = await login({ email: 'new@example.org' })
+    assert.equal((await (await call('GET', returning)).json()).confirmed, true)
+    const other = await login({ sub: 'other' })
+    assert.equal((await (await call('GET', other)).json()).confirmed, false)
+    assert.equal((await call('POST', other, diagnosis)).status, 403)
+    assert.equal((await call('POST', returning, diagnosis)).status, 200)
+    assert.equal(calls(), 1)
+  } finally {
+    db.close()
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('Gemini blocks missing, stale, cross-site, expired and revoked sessions', async () => {
+  const { call, calls } = coachFixture()
+  const first = await login()
+  const second = await login()
+  for (const [method, body] of [
+    ['PUT', { confirmed: true }],
+    ['POST', diagnosis],
+  ] as const) {
+    assert.equal((await call(method, undefined, body)).status, 401)
+    assert.equal(
+      (await call(method, first, body, { 'X-AcreOS-Session': second.player.session })).status,
+      401,
+    )
+    assert.equal((await call(method, first, body, { origin: 'https://other.example' })).status, 403)
+    assert.equal((await call(method, first, body, { 'Sec-Fetch-Site': 'cross-site' })).status, 403)
+    if (method === 'PUT') assert.equal((await call(method, first, body)).status, 200)
+  }
+  await first.logout()
+  assert.equal((await call('POST', first, diagnosis)).status, 401)
+  db.exec('UPDATE sessions SET expires = 0')
+  assert.equal((await call('POST', second, diagnosis)).status, 401)
+  assert.equal(calls(), 0)
+})
+
+test('two sessions share Gemini limits, and the site limit also applies to a new player', async () => {
+  const { call, calls } = coachFixture()
+  const first = await login()
+  const second = await login()
+  await call('PUT', first, { confirmed: true })
+  const results = await Promise.all([first, second].map((login) => call('POST', login, diagnosis)))
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 429])
+  db.exec('UPDATE gemini_usage SET calls = 10, last_call = 0')
+  assert.equal((await call('POST', first, diagnosis)).status, 429)
+  db.exec('UPDATE gemini_usage SET calls = 150')
+  const other = await login({ sub: 'other' })
+  await call('PUT', other, { confirmed: true })
+  assert.equal((await call('POST', other, diagnosis)).status, 429)
+  db.exec("UPDATE gemini_usage SET day = '2000-01-01'")
+  assert.equal((await call('POST', first, diagnosis)).status, 200)
+  assert.equal(calls(), 2)
+})
+
+test('opening Gemini and confirming send no game data, even when a session already exists', async (t) => {
+  const { coachAccess, confirmCoach, coach } = await import('../src/game/coach.ts')
+  const account = await login()
+  const { call, calls } = coachFixture()
+  const actions: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, '/api/coach')
+    const method = init.method!
+    const session = new Headers(init.headers).get('X-AcreOS-Session')
+    assert.equal(session, account.player.session)
+    actions.push(method)
+    if (method === 'GET') assert.equal(init.body, undefined)
+    if (method === 'PUT') assert.equal(init.body, JSON.stringify({ confirmed: true }))
+    return call(method, account, init.body && JSON.parse(String(init.body)))
+  })
+  const before = await coachAccess(account.player.session)
+  assert.ok(before?.player && !before.confirmed)
+  await confirmCoach(before.player.session)
+  const after = await coachAccess(account.player.session)
+  assert.ok(after?.player && after.confirmed)
+  assert.deepEqual(actions, ['GET', 'PUT', 'GET'])
+  assert.equal(calls(), 0)
+  assert.deepEqual(await coach(after.player.session, diagnosis), advice)
+  assert.equal(calls(), 1)
+  await assert.rejects(coach(after.player.session, diagnosis), /limit reached/)
+  assert.equal(calls(), 1)
 })

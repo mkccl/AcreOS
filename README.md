@@ -4,7 +4,7 @@ Built for the [Gemini New Year Virtual Hackathon](https://cerebralvalley.ai/e/ge
 
 Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and schedule seven tractors across three farms. Supply 19 buyers, from the local bakery to the national retailers with their 320-crate order.
 
-If your tractor skips a row, try **Diagnose with Gemini** in the console to see what went wrong and review a suggested fix.
+If your tractor skips a row, open the **Gemini** tab to see a local hint and review a suggested fix. Live Gemini assistance is optional and off by default.
 
 [Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Challenges](https://acreos.hivedale.com/challenges) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [Google sign-in](#google-sign-in-and-cloud-saves) · [First delivery](#first-delivery) · [Events](#farm-events) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
 
@@ -493,13 +493,21 @@ On a new farm, open **Example scripts** (the folder icon), choose **Debug skippe
 
 In Python, `field.rows[::2]` takes every other row. In TypeScript, `if (row.index % 2 === 1) continue;` skips the same rows because indexes start at zero. Remove the slice or the index check and run the script again. The soil check keeps the tractor on rows 2, 4 and 6.
 
-To try the built-in help instead, select **Diagnose with Gemini** in the console after the first run. Review the suggestion, select **Use this script** to load it into the editor, then run it yourself.
+Open **Gemini** in the console for a local hint after the first run. Review the suggestion, select **Use this script** to load it into the editor, then run it yourself.
 
 ### Optional Gemini setup
 
-For live advice, copy [.env.example](apps/game/.env.example) to `apps/game/.env.local`, set `GEMINI_API_KEY` and restart the server. Override `GEMINI_MODEL` with a multimodal model supporting structured output as needed. For a hosted build, supply those values to the server process. Do not expose the provider key in client code. Add access and usage limits before sharing a key-backed deployment publicly.
+Live assistance is off by default. Local hints work without Google sign-in, age confirmation or an API key. Opening the Gemini tab checks availability and account status without uploading the script or capturing a field image.
 
-Analysis sends the current field image (when WebGL is available), script, question and game report to the server. When configured, the server forwards them to Gemini. With a missing key or unavailable provider, labeled local hints use the game state and script. No suggestion runs automatically.
+When enabled, the first visit asks guests to sign in with Google. The current browser farm stays local. Players must then confirm they are at least 18 and select **Enable Gemini**. Cancelling leaves local hints available. AcreOS stores the confirmation timestamp against the verified Google account ID in SQLite, without collecting a birth date. It remembers the choice across sessions and devices. Signing in or confirming alone never requests a diagnosis.
+
+**Diagnose with Gemini** sends the current script, farm report (including recent log entries and errors) and a field image when WebGL is available to the server for analysis by Google Gemini. Use only scripts and logs you are comfortable sharing. The server defines the question. No suggestion runs automatically.
+
+Before enabling live assistance, review the [Gemini API terms](https://ai.google.dev/gemini-api/terms), including audience eligibility and regional billing requirements. Self-declaration records a player's statement. It does not verify age or establish that a mixed-age application qualifies. Leave the feature disabled until eligibility is resolved.
+
+For an eligible installation, configure [Google sign-in](#google-sign-in-and-cloud-saves) and the shared persistent database, then set `ACREOS_GEMINI_ENABLED=true` and `GEMINI_API_KEY` in the server environment or in `apps/game/.env.local` for development. Restart the server. Optionally set `GEMINI_MODEL` to a multimodal model supporting structured output. Keep keys on the server. Set the flag to `false` and restart to disable live calls without affecting saves.
+
+The server allows 10 requests per Google account and 150 across the site per UTC day, with 20 seconds between requests per account. It counts dispatched requests even if the provider fails. The SQLite usage record holds the most recent usage day, count and last request time for each account. At the limit or during an outage, players can still use local hints.
 
 ## Main menu
 
