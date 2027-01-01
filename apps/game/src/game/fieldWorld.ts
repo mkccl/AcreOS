@@ -1,4 +1,11 @@
-import type { Matrix4 } from 'three'
+import type {
+  Matrix4,
+  Mesh,
+  MeshLambertMaterial,
+  OrthographicCamera,
+  PlaneGeometry,
+  Vector3,
+} from 'three'
 import { cropInfo } from './crops.ts'
 import {
   facesRight,
@@ -20,6 +27,33 @@ export function harvestHeader(field: Field, working?: number) {
 
 export const gap = 7.3,
   length = ROW_LENGTH
+
+export function fitMeadow(
+  camera: OrthographicCamera,
+  target: Vector3,
+  ground: Mesh<PlaneGeometry, MeshLambertMaterial>,
+) {
+  // At a shallow angle, a screen-space metre spans more than a metre of ground.
+  const distance = camera.position.distanceTo(target)
+  const cosTilt = (camera.position.y - target.y) / distance
+  const reach = (camera.top / camera.zoom + Math.abs(target.y - ground.position.y)) / cosTilt
+
+  // The bottom of an orthographic view can reach behind the camera.
+  const near = Math.min(0, Math.floor(distance - reach))
+  const far = Math.ceil(distance + reach)
+  if (camera.near !== near || camera.far !== far) {
+    camera.near = near
+    camera.far = far
+    camera.updateProjectionMatrix()
+  }
+
+  // Cover every heading with an origin-centred square. Keep the texture in world units.
+  const radius =
+    Math.hypot(camera.right / camera.zoom, reach) + Math.max(Math.abs(target.x), Math.abs(target.z))
+  const scale = Math.ceil((2 * radius) / ground.geometry.parameters.width)
+  ground.scale.set(scale, 1, scale)
+  ground.material.map?.repeat.setScalar(scale)
+}
 
 // With an orthographic camera the whole ground plane has one affine transform.
 // One grid unit spans one section across or one row down. Row 1 is centred on z = 0.
