@@ -36,6 +36,57 @@ for (const language of ['python', 'typescript']) {
   const arrived = run('tractor.driveToField()').at(-1).state
   const execute = (code, farm = arrived) => run(code, farm, { language })
 
+  const sowBy = language === 'python' ? 'sow_by' : 'sowBy'
+  const yieldName = language === 'python' ? 'crates_per_row' : 'cratesPerRow'
+  const absent = language === 'python' ? 'None' : 'null'
+  const inspect = (crop) =>
+    `print(farm.need(Crop.${crop}), farm.shortage(Crop.${crop}), farm.${sowBy}(Crop.${crop}), field.${yieldName})`
+
+  test(language + ' forecasts mixed orders across fields without counting partly sown rows', () => {
+    const farm = purchase(purchase(accept(unlocked(), 'bistro'), 0, 'field'), 1, 'greenhouse')
+    farm.stock.wheat = 1
+    farm.fields[0].rows[0] = { state: 'ripe', crop: 'wheat', readyDay: 1, moisture: 50 }
+    farm.fields[1].rows[0] = { state: 'growing', crop: 'wheat', readyDay: 2, moisture: 50 }
+    farm.fields[1].rows[1] = { state: 'growing', crop: 'carrot', readyDay: 3, moisture: 50 }
+    const before = structuredClone(farm)
+    assert.equal(execute(inspect('Wheat'), farm)[0].message, '5 2 4 1')
+    assert.equal(execute(inspect('Corn'), farm)[0].message, '0 0 ' + absent + ' 1')
+    const steps = execute(samplesFor(language)['Check demand'], farm)
+    assert.deepEqual(steps.map((s) => s.message), [
+      'wheat 2 short, plant by day 4',
+      'carrot 2 short, plant by day 3',
+    ])
+    assert.deepEqual(steps.at(-1).state, before)
+    const partial = interruptedPlanting(145)
+    assert.equal(execute(inspect('Carrot'), partial)[0].message, '4 4 3 1')
+  })
+
+  test(language + ' scheduled forecasts follow dry delays and an expired order', () => {
+    const farm = purchase(purchase(accept(unlocked(), 'supermarket'), 0, 'field'), 1, 'greenhouse')
+    farm.fields[0].rows[0] = { state: 'growing', crop: 'corn', readyDay: 4, moisture: 25 }
+    const programs = [{ name: 'Forecast', fields: [1], language, code: inspect('Corn') }]
+    const steps = run('farm.wait(4)', farm, { language, programs })
+    assert.deepEqual(steps.filter((s) => s.kind === 'print').map((s) => s.message), [
+      '5 4 1 2',
+      '5 5 1 2',
+      '5 5 1 2',
+      '0 0 ' + absent + ' 2',
+    ])
+    assert.equal(steps.at(-1).state.missed, 1)
+  })
+
+  test(language + ' refreshes forecasts after delivery and validates crops without a buyer', () => {
+    const farm = initial()
+    farm.stock.wheat = 6
+    const read = inspect('Wheat')
+    const steps = execute([read, 'farm.deliver()', read].join('\n'), farm)
+    assert.equal(steps[0].message, '0 0 2 1')
+    assert.equal(steps.at(-1).message, '0 0 ' + absent + ' 1')
+    for (const method of ['shortage', sowBy]) {
+      assert.throws(() => execute(`farm.${method}("rye")`, unlocked()), /Choose Crop.Wheat/)
+    }
+  })
+
   function interruptedPlanting(balance) {
     const farm = purchase(accept(unlocked(), 'bistro'), 0, 'wide')
     farm.stock.wheat = 4
