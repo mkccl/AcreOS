@@ -20,6 +20,10 @@ function makeApi(language: Language) {
       'Cultivate soil, plant a tilled row and let it grow. Harvesting a ripe row returns it to soil.',
     ],
     [
+      'row.seed',
+      `Seed already paid for on a partly sown row, or ${ts ? 'null' : 'None'}. Finish with this crop. Once planted, read row.crop instead.`,
+    ],
+    [
       ts ? 'row.crop · row.readyDay' : 'row.crop · row.ready_day',
       `The planted crop (e.g. Crop.Wheat) or ${ts ? 'null' : 'None'}, and its expected harvest day (0 if empty). A dry day delays the crop.`,
     ],

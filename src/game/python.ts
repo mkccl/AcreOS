@@ -39,6 +39,7 @@ class _Row:
     def __init__(self, i):
         self.index = i
     state = property(lambda self: _get("state", self.index))
+    seed = property(lambda self: _get("seed", self.index) or None)
     crop = property(lambda self: _get("crop", self.index) or None)
     ready_day = property(lambda self: _get("ready_day", self.index))
     is_ready = property(lambda self: self.state == RowState.Ripe)

@@ -6,7 +6,7 @@ import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 
 import { gameCompletions } from '../src/game/gameCompletions.ts'
 import { farmCompletions } from '../src/game/completions.ts'
-import { equipTractor, initial, purchase } from '../src/game/farm.ts'
+import { equipTractor, initial, purchase, routeMinutes, SHIFT_MINUTES } from '../src/game/farm.ts'
 import { accept, canDeliver } from '../src/game/market.ts'
 import { timeline } from '../src/game/playback.ts'
 import { compilePlan } from '../src/game/planner.ts'
@@ -14,6 +14,7 @@ import { prepare } from '../src/game/prepare.ts'
 import { pythonRunner } from '../src/game/python.ts'
 import { advise, mission, samplesFor } from '../src/game/scripts.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
+import { parseFarm } from '../src/lib/saves.ts'
 import { getAdvice } from '../src/game/gemini.server.ts'
 
 const runners = {
@@ -34,6 +35,103 @@ const unlocked = () => ({
 for (const language of ['python', 'typescript']) {
   const arrived = run('tractor.driveToField()').at(-1).state
   const execute = (code, farm = arrived) => run(code, farm, { language })
+
+  function interruptedPlanting(balance) {
+    const farm = purchase(accept(unlocked(), 'bistro'), 0, 'wide')
+    farm.stock.wheat = 4
+    farm.balance = balance + 65
+    const prepared = execute(mission(farm, 0, language).code, farm).at(-1).state
+    const drive = language === 'python' ? 'drive_to_field' : 'driveToField'
+    const steps = execute(
+      [
+        'tractor.park()',
+        'tractor.attach(Attachment.Seeder)',
+        'tractor.' + drive + '()',
+        'tractor.move(Direction.Right)',
+        'tractor.work(field.rows[0], Crop.Carrot)',
+        'tractor.move(Direction.Left)',
+        'tractor.move(field.rows[1])',
+        'tractor.move(Direction.Right)',
+        'tractor.work(field.rows[1], Crop.Wheat)',
+      ].join('\n'),
+      prepared,
+    )
+    const saved = timeline(prepared, steps).at(-1).step.state
+    assert.equal(saved.balance, balance)
+    return parseFarm(
+      JSON.stringify({
+        name: 'Meadow',
+        createdAt: 1,
+        lastPlayedAt: 2,
+        progress: { farm: saved, code: '', speed: 5, follow: true },
+      }),
+    ).progress.farm
+  }
+
+  test(
+    language + ' resumes mismatched paid wide rows and delivers a mixed order on exact cash',
+    () => {
+      let farm = interruptedPlanting(145)
+      const steps = execute(mission(farm, 0, language).code, farm)
+      assert.ok(steps.every((step) => !step.error))
+      farm = steps.at(-1).state
+      assert.deepEqual(
+        farm.fields[0].rows.map((r) => r.crop),
+        ['carrot', 'wheat', 'carrot', 'carrot', 'carrot', 'wheat'],
+      )
+      assert.equal(farm.balance, 0)
+      for (let turn = 0; turn < 10 && !canDeliver(farm); turn++) {
+        farm = execute(mission(farm, 0, language).code, farm).at(-1).state
+      }
+      assert.ok(canDeliver(farm))
+      assert.equal(execute(mission(farm, 0, language).code, farm).at(-1).state.deliveries, 3)
+    },
+  )
+
+  test(language + ' reloads paid seeds at zero cash in hints, examples and daily runs', () => {
+    const farm = interruptedPlanting(0)
+    const examples = samplesFor(language)
+    const programs = [
+      {
+        name: 'Morning',
+        fields: [0],
+        language,
+        code: examples['Daily routine'],
+      },
+    ]
+    const read = 'print(field.rows[0].seed == Crop.Carrot)'
+    assert.match(execute(read, farm)[0].message, /^true$/i)
+    for (const steps of [
+      execute(mission(farm, 0, language).code, farm),
+      execute(examples['Mixed planting'], farm),
+      execute(examples['Plant wheat'], farm),
+      run('farm.wait(1)', farm, { programs, language }),
+    ]) {
+      assert.ok(steps.every((s) => !s.error))
+      const after = steps.at(-1).state
+      assert.equal(after.balance, 0)
+      assert.deepEqual(
+        after.fields[0].rows.map((r) => r.crop),
+        ['carrot', 'wheat', null, null, null, null],
+      )
+      assert.match(execute(read, after)[0].message, /^false$/i)
+    }
+  })
+
+  test(language + ' finishes a paid partial route in the last minutes without a contract', () => {
+    const farm = interruptedPlanting(100)
+    farm.contract = null
+    const field = farm.fields[0]
+    field.minutes = SHIFT_MINUTES - routeMinutes(field)
+    for (const code of [mission(farm, 0, language).code, samplesFor(language)['Daily routine']]) {
+      const after = execute(code, farm).at(-1).state
+      assert.equal(after.fields[0].minutes, SHIFT_MINUTES)
+      assert.equal(after.fields[0].rows[0].crop, 'carrot')
+      assert.equal(after.fields[0].rows[1].progress.seed, 'wheat')
+      assert.equal(after.balance, 100)
+      assert.equal(mission(after, 0, language).title, 'Start the next shift')
+    }
+  })
 
   test(language + ' alternates explicit movement and work without finishing a row', () => {
     const starter = samplesFor(language)['One step']
@@ -352,6 +450,8 @@ test('editor suggestions match the farm API for the selected language', () => {
     ['python', 'can_work'],
     ['typescript', 'canWork'],
   ]) {
+    const row = new CompletionContext(EditorState.create({ doc: 'row.se' }), 6, false)
+    assert.ok(farmCompletions(language)(row).options.some((o) => o.label === 'seed'))
     const result = farmCompletions(language)(context)
     assert.equal(result.from, doc.indexOf('ca'))
     const method = result.options.find((o) => o.label === name)
