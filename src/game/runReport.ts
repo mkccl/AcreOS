@@ -1,0 +1,94 @@
+import { tractorName, type Farm, type Step } from './farm.ts'
+import { cropInfo } from './market.ts'
+
+type Work = { label: string; sections: number; rows: number; crates: number }
+type TractorReport = {
+  fieldId: number
+  field: string
+  model: string
+  program?: string
+  earned: number
+  spent: number
+  deliveries: number
+  work: Work[]
+  events: string[]
+  errors: string[]
+}
+type Morning = { day: number; tractors: TractorReport[]; warning?: string }
+export type Report = { days: Morning[]; omitted: number; stopped: boolean }
+
+export function newReport(): Report {
+  return { days: [], omitted: 0, stopped: false }
+}
+
+// Consume only playback commits. A merged move/work clip can finish ahead of
+// another field's earlier planned commands, so compare adjacent live states.
+export function recordCommit(report: Report, before: Farm, step: Step) {
+  const after = step.state
+  if (step.kind === 'wait') {
+    if (report.days.length === 30) {
+      report.days.shift()
+      report.omitted++
+    }
+    report.days.push({
+      day: after.day,
+      tractors: [],
+      warning: step.error ? step.message : undefined,
+    })
+    return
+  }
+  const day = report.days.at(-1)
+  if (!day) return
+  const field = before.fields[step.field]
+  const program = step.program
+  let entry = day.tractors.find((t) => t.fieldId === field.id && t.program === program)
+  if (!entry) {
+    entry = {
+      fieldId: field.id,
+      field: field.name,
+      model: tractorName(field),
+      program,
+      earned: 0,
+      spent: 0,
+      deliveries: 0,
+      work: [],
+      events: [],
+      errors: [],
+    }
+    day.tractors.push(entry)
+  }
+  if (step.error) {
+    const line = step.line && !/^Line \d+/.test(step.message) ? 'Line ' + step.line + ' · ' : ''
+    if (entry.errors.length < 5) entry.errors.push(line + step.message.slice(0, 300))
+    return
+  }
+  const delta = after.balance - before.balance
+  entry.earned += Math.max(0, delta)
+  entry.spent += Math.max(0, -delta)
+  entry.deliveries += after.deliveries - before.deliveries
+  if (['accept', 'deliver', 'notice'].includes(step.kind) && entry.events.length < 6)
+    entry.events.push(step.message.slice(0, 300))
+  if (step.kind !== 'work' || step.section === undefined) return
+  for (const index of step.worked ?? []) {
+    const row = field.rows[index]
+    if (row.progress?.sections.includes(step.section)) continue
+    const crop = field.tool === 'seeder' ? step.crop : row.crop
+    const action = {
+      cultivator: 'Cultivate',
+      seeder: 'Plant',
+      harvester: 'Harvest',
+      sprayer: 'Water',
+    }
+    const label = action[field.tool] + (crop ? ' · ' + cropInfo[crop].name : '')
+    let work = entry.work.find((w) => w.label === label)
+    if (!work) {
+      work = { label, sections: 0, rows: 0, crates: 0 }
+      entry.work.push(work)
+    }
+    work.sections++
+    if (!after.fields[step.field].rows[index].progress) {
+      work.rows++
+      if (field.tool === 'harvester') work.crates += field.greenhouse ? 2 : 1
+    }
+  }
+}
