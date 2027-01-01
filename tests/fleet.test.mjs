@@ -1,3 +1,4 @@
+import { campaign } from './campaign.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
@@ -27,6 +28,7 @@ import {
 import {
   accept,
   canDeliver,
+  cancel,
   capacity,
   demand,
   deliver,
@@ -106,7 +108,7 @@ test('daily demand is shared across sales, independent of order stock, and reset
   const next = tomorrow(split)
   assert.ok(demand(next, 'wheat') > 0)
   assert.equal(run(next, 'print(farm.net_today)')[0].message, '0')
-  assert.deepEqual(next.net, [split.balance - fields().balance])
+  assert.deepEqual(next.net, [next.balance - fields().balance])
   assert.equal(ready.sold.wheat, undefined)
   const plant = build(ready, 'flour')
   plant.plants.flour.stock = 15
@@ -268,13 +270,13 @@ test('large supply orders require farms, a warehouse and the right plants, with 
   assert.equal(sowingNeed(inDepot, 'sugar_beet'), 24)
 })
 
-function morning(farm, language = 'python') {
+function morning(farm, language = 'python', code = campaign(language)) {
   const programs = [
     {
       name: 'Manager',
       fields: farm.fields.map((f) => f.id),
       language,
-      code: samplesFor(language)['Farm manager'],
+      code,
     },
   ]
   const steps = run(farm, 'farm.wait(1)', { programs, language })
@@ -287,6 +289,9 @@ function morning(farm, language = 'python') {
   assert.deepEqual(timeline(farm, steps).at(-1).step.state, end)
   return end
 }
+
+const starter = (farm, language = 'python') =>
+  morning(farm, language, samplesFor(language)['Farm manager'])
 
 test('all seven expanded tractors can work a busy morning without sharing one command limit', () => {
   let farm = { ...fleet(), balance: 350000 }
@@ -344,21 +349,22 @@ test('the tutor sees the current order, depot and incomplete rows even with a fu
   assert.equal(JSON.parse(coachReport(farm, field, '', [])).rows[0][3], 19)
 })
 
-test('the two Farm manager scripts make the same seasonal decisions for 28 mornings', () => {
+test('the two Farm manager scripts agree on the first three buyers for 28 mornings', () => {
   let farm = initial()
   const harvests = new Set()
   for (let n = 0; n < 28; n++) {
-    const next = morning(farm)
-    assert.deepEqual(morning(farm, 'typescript'), next)
+    const next = starter(farm)
+    if (next.day === 14) assert.equal(next.served.length, 3)
+    assert.deepEqual(starter(farm, 'typescript'), next)
     farm = next
     const crop = farm.fields[0].rows[0].crop
     if (crop) harvests.add(crop)
   }
   assert.equal(calendar(farm.day).year, 2)
   assert.equal(farm.missed, 0)
-  assert.ok(farm.deliveries >= 3)
+  assert.equal(farm.deliveries, 3)
   assert.ok(farm.balance > initial().balance)
-  assert.ok(harvests.has('soybean') && harvests.has('pea'))
+  assert.deepEqual([...harvests].sort(), ['carrot', 'wheat'])
   assert.equal(farm.net.length, 28)
   assert.equal(
     farm.net.reduce((a, b) => a + b, 0),
@@ -366,7 +372,7 @@ test('the two Farm manager scripts make the same seasonal decisions for 28 morni
   )
 })
 
-test('a fresh save can earn all three farms and deliver both national orders using the example schedule', () => {
+test('a custom schedule funds three farms and serves all 19 buyers from scratch', () => {
   let farm = initial()
   function days(count) {
     for (let i = 0; i < count; i++) farm = morning(farm)
@@ -378,7 +384,9 @@ test('a fresh save can earn all three farms and deliver both national orders usi
   function order(id) {
     farm = accept(farm, id)
     const due = farm.contract.due
-    while (farm.contract?.id === id && farm.day < due) days(1)
+    const before = farm.deliveries
+    while (farm.deliveries === before && farm.day < due) days(1)
+    if (id === 'supermarket' && farm.served.includes(id)) farm = cancel(farm)
     assert.ok(farm.served.includes(id), 'Day ' + farm.day + ' · ' + id)
     assert.equal(farm.contract, null)
   }
@@ -396,7 +404,7 @@ test('a fresh save can earn all three farms and deliver both national orders usi
   earn(18000)
   equip('wide', 'irrigation')
   order('distributor')
-  earn(23000)
+  earn(39000)
   farm = buy(farm, 'farm', 'warehouse')
   order('port')
   earn(30000)
@@ -408,6 +416,27 @@ test('a fresh save can earn all three farms and deliver both national orders usi
   equip('wide', 'irrigation', 'greenhouse', 'picker', 'lifter')
   for (const p of ['fabric', 'oil', 'sugar']) farm = build(farm, p)
   order('network')
+  for (const id of [
+    'cooperative',
+    'maltster',
+    'paddy',
+    'pantry',
+    'tailor',
+    'salad',
+    'supermarket',
+    'orchard',
+    'hotel',
+  ]) {
+    if (id === 'supermarket') {
+      // Pre-plant before the supermarket's short delivery window.
+      const corn = campaign('python', true)
+      for (let i = 0; i < 3; i++) farm = morning(farm, 'python', corn)
+    }
+    if (id === 'hotel') farm = build(farm, 'wine')
+    if (!farm.served.includes(id)) order(id)
+  }
+  assert.equal(farm.served.length, 19)
+  assert.ok(farm.day <= 225)
   assert.equal(farm.fields.length, 7)
   assert.equal(farm.net.length, 28)
   assert.equal(farm.missed, 0)
@@ -445,7 +474,7 @@ for (const language of ['python', 'typescript']) {
   test(language + ' manager finds a new buyer after the bakery and village grocer', () => {
     const bakery = deliver(storeCrop(initial(), 'wheat', 6))
     let farm = deliver(storeCrop(accept(bakery, 'grocer'), 'carrot', 10))
-    for (let n = 0; n < 14 && farm.served.length < 3; n++) farm = morning(farm, language)
+    for (let n = 0; n < 14 && farm.served.length < 3; n++) farm = starter(farm, language)
     assert.deepEqual(farm.served, ['bakery', 'grocer', 'stand'])
     assert.equal(farm.missed, 0)
   })
@@ -459,7 +488,7 @@ for (const language of ['python', 'typescript']) {
         storeCrop({ ...start, balance: 0 }, 'carrot', 3),
       ]) {
         const cash = farm.balance
-        for (let n = 0; n < 20; n++) farm = morning(farm, language)
+        for (let n = 0; n < 20; n++) farm = starter(farm, language)
         assert.ok(farm.served.includes('grocer'))
         assert.ok(farm.balance > cash)
         assert.equal(farm.missed, 0)
@@ -519,7 +548,7 @@ for (const language of ['python', 'typescript']) {
       assert.equal(mission(noPeas, 0, language).target, 1)
     },
   )
-  test(language + ' manager sells expiring surplus after full-price demand runs out', () => {
+  test(language + ' campaign sells expiring surplus after full-price demand runs out', () => {
     const home = storeCrop(buy(fields(4), 'silo'), 'lettuce', 30)
     Object.assign(home.fields[0].rows[0], {
       state: 'growing',
@@ -574,7 +603,7 @@ for (const language of ['python', 'typescript']) {
       const discounted = Math.round(full * 0.65)
       assert.deepEqual(
         steps.filter((s) => s.kind === 'print').map((s) => Number(s.message)),
-        [quota, 0, discounted, discounted, marketPrice('flour', farm.day + 1)],
+        [quota, 0, discounted, discounted, Math.round(marketPrice('flour', farm.day + 1) * 0.6)],
       )
       const sold = steps.at(-1).state
       assert.equal(sold.balance, farm.balance + quota * full)
@@ -582,7 +611,7 @@ for (const language of ['python', 'typescript']) {
     },
   )
 
-  test(language + ' manager postpones an excess harvest until the next depot pickup', () => {
+  test(language + ' campaign postpones an excess harvest until the next depot pickup', () => {
     const contract = accept(build(fleet(), 'flour'), 'port')
     const farm = setRoute(storeCrop(contract, 'soybean', depotCapacity, 3), 0, true)
     for (const field of farm.fields.slice(3, 5)) {
@@ -597,14 +626,14 @@ for (const language of ['python', 'typescript']) {
     const second = morning(first, language)
     assert.ok(second.fields[4].rows.every((r) => r.previous === 'soybean'))
   })
-  test(language + ' manager releases surplus after shipments already cover the order', () => {
+  test(language + ' campaign releases surplus after shipments already cover the order', () => {
     const farm = storeCrop(accept(build(fields(), 'flour'), 'baker'), 'wheat', 24)
     const next = morning(farm, language)
     assert.equal(next.plants.flour.incoming, 8)
     assert.equal(next.stock.wheat, 0)
     assert.equal(next.sold.wheat, 8)
   })
-  test(language + ' manager frees storage and retries the ripe rows in the same morning', () => {
+  test(language + ' campaign frees storage and retries the ripe rows in the same morning', () => {
     const farm = storeCrop({ ...initial(), contract: null }, 'wheat', 24)
     farm.fields[0].rows = farm.fields[0].rows.map((r) => ({
       ...r,

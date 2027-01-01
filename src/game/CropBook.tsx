@@ -15,7 +15,7 @@ import {
 } from './growing'
 import type { Language } from './language'
 import { member } from './pythonValues'
-import { demand, saleValue } from './market'
+import { discount, demand, saleValue } from './market'
 import { careScript, plantingScript, scriptFor } from './scripts'
 import './planning.css'
 
@@ -67,7 +67,7 @@ export function CropBook({
     .map((c) => ({ id: c, ...cropPlan(farm, field, c) }))
     .filter((p) => p.free.length && p.free.length <= affordableRows(farm, p.id))
     .sort((a, b) => b.margin - a.margin)[0]
-  const { free, output, cost, net, margin } = cropPlan(farm, field, crop)
+  const { free, output, cost, maintenance, net, margin } = cropPlan(farm, field, crop)
   return (
     <>
       <WeatherStrip day={farm.day} />
@@ -161,8 +161,9 @@ export function CropBook({
           <p className="warning">{reason}</p>
         ) : free.length ? (
           <p>
-            {free.length} open rows · {money(cost)} seed → {output} crates. At today’s demand (
-            {demand(farm, crop)} full price), {money(net)} after seed · {money(margin)}/night.
+            {free.length} open rows · {money(cost)} seed → {output} crates. Today’s rate covers{' '}
+            {demand(farm, crop)} crates after a {discount(farm, crop)}% cut from past sales.{' '}
+            {money(net)} after seed and {money(maintenance)} standard upkeep · {money(margin)}/night.
           </p>
         ) : (
           <p>No open rows. Harvest annual crops or clear perennial rows first.</p>

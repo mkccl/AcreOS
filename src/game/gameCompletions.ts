@@ -18,7 +18,7 @@ const contexts = [
   ['Crop', /\btractor\.(?:work|work_pair|workPair|can_work|canWork|plant)\(\s*[^,()]+,\s*\w*$/],
   [
     'Item',
-    /\bfarm\.(?:stock|surplus|price|need|unlocked|sell|target|demand|expiring_tonight|expiringTonight)\(\s*\w*$/,
+    /\bfarm\.(?:stock|surplus|price|need|unlocked|sell|target|discount|demand|expiring_tonight|expiringTonight)\(\s*\w*$/,
   ],
   ['TractorModel', /\btractor\.model\s*[!=]==?\s*\w*$/],
   [

@@ -1,9 +1,11 @@
 import type { Market } from './market.ts'
 
 export const DAYS_SHOWN = 7
-const categories = ['orders', 'sales', 'seed', 'purchases', 'operations'] as const
+const categories = ['orders', 'sales', 'seed', 'purchases', 'operations', 'aid'] as const
 type Category = (typeof categories)[number]
-export type CashDay = { day: number } & Record<Category, number>
+export type CashDay = { day: number } & Record<Exclude<Category, 'aid'>, number> & {
+    aid?: number
+  }
 
 const empty = (day: number): CashDay => ({
   day,
@@ -12,6 +14,7 @@ const empty = (day: number): CashDay => ({
   seed: 0,
   purchases: 0,
   operations: 0,
+  aid: 0,
 })
 
 // Keep the balance and its breakdown in the same immutable snapshot. A cancelled
@@ -22,11 +25,11 @@ export function postCash<T extends Market>(market: T, category: Category, amount
   const today = cashFlow.at(-1)
   const history = today?.day === day ? cashFlow.slice(0, -1) : cashFlow
   const entry = today?.day === day ? today : empty(day)
-  const income = category === 'orders' || category === 'sales'
+  const income = category === 'aid' || category === 'orders' || category === 'sales'
   return {
     ...market,
     balance: balance + (income ? amount : -amount),
-    cashFlow: [...history, { ...entry, [category]: entry[category] + amount }],
+    cashFlow: [...history, { ...entry, [category]: (entry[category] ?? 0) + amount }],
   }
 }
 
@@ -37,7 +40,13 @@ export function validCashFlow(market: Market) {
   let previous = Math.max(0, day - DAYS_SHOWN)
   for (const entry of cashFlow) {
     if (!Number.isSafeInteger(entry?.day) || entry.day <= previous || entry.day > day) return false
-    if (!categories.every((key) => Number.isSafeInteger(entry[key]) && entry[key] >= 0))
+    if (
+      !categories.every(
+        (key) =>
+          (key === 'aid' && entry.aid === undefined) ||
+          (Number.isSafeInteger(entry[key]) && entry[key]! >= 0),
+      )
+    )
       return false
     previous = entry.day
   }
@@ -47,7 +56,7 @@ export function validCashFlow(market: Market) {
 // The year chart keeps one number per completed day. Derive it from
 // the same postings as the detailed seven-day statement.
 function dailyAmounts(entry: CashDay) {
-  const income = entry.orders + entry.sales
+  const income = entry.orders + entry.sales + (entry.aid ?? 0)
   const costs = entry.seed + entry.purchases + entry.operations
   return { income, costs, net: income - costs }
 }
@@ -67,7 +76,7 @@ export function cashStatement(market: Market) {
   const first = Math.max(market.day - DAYS_SHOWN + 1, cashFlow[0]?.day ?? market.day)
   for (let day = market.day; day >= first; day--) {
     const entry = cashFlow.find((item) => item.day === day) ?? empty(day)
-    for (const key of categories) totals[key] += entry[key]
+    for (const key of categories) totals[key] = (totals[key] ?? 0) + (entry[key] ?? 0)
     const { income, costs, net } = dailyAmounts(entry)
     days.push({ ...entry, income, costs, net, closing })
     closing -= net

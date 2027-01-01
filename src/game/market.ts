@@ -25,6 +25,7 @@ export { cropInfo, crops, emptyStock, type Crop, type Stock } from './crops.ts'
 export interface Market extends Store {
   depots: Depot[]
   warehouse: boolean
+  pressure?: Partial<Record<Item, number>>
   sold: Partial<Record<Item, number>>
   net: number[]
   day: number
@@ -306,8 +307,21 @@ export function demand(m: Market, item: Item) {
   const quota = isProduct(item) ? 4 + Math.floor(daily / 2) : 12 + daily
   return Math.max(0, quota - (m.sold[item] ?? 0))
 }
+// Sales affect tomorrow's quote. An unsold item recovers over five nights.
+export function discount(m: Market, item: Item, ahead = 0) {
+  const current = m.pressure?.[item] ?? 0
+  if (!ahead) return current
+  const sold = m.sold[item] ?? 0
+  const next = sold ? Math.min(60, current + sold * (isProduct(item) ? 10 : 5)) : current - 12
+  return Math.max(0, next - 12 * (ahead - 1))
+}
+
+export function spotPrice(m: Market, item: Item, ahead = 0) {
+  return Math.round((marketPrice(item, m.day + ahead) * (100 - discount(m, item, ahead))) / 100)
+}
+
 export function saleValue(m: Market, item: Item, count: number) {
-  const price = marketPrice(item, m.day)
+  const price = spotPrice(m, item)
   const full = Math.min(demand(m, item), count)
   return price * full + Math.round(price * 0.65) * (count - full)
 }
@@ -428,8 +442,14 @@ export function nextMarketDay<T extends Market>(m: T): T {
   const day = m.day + 1
   if (m.cashFlow?.length && m.cashFlow[0].day <= day - DAYS_SHOWN)
     m = { ...m, cashFlow: m.cashFlow.filter((item) => item.day > day - DAYS_SHOWN) }
+  const pressure: Market['pressure'] = {}
+  for (const item of items) {
+    const cut = discount(m, item, 1)
+    if (cut) pressure[item] = cut
+  }
   m = {
     ...startRoutes(m, day),
+    pressure,
     plants: advancePlants(m.plants),
     sold: {},
     net: [...m.net, todayNet(m)].slice(-yearDays),

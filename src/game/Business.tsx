@@ -24,6 +24,7 @@ import {
   cropInfo,
   crops,
   deliver,
+  discount,
   demand,
   saleValue,
   buyerGoal,
@@ -349,7 +350,7 @@ function StockLine({
             {surplus} surplus
             {needed > 0 && ` · ${reserved}/${needed} reserved for order`}
           </small>
-          <small>{wanted ? wanted + ' at full price today' : 'Surplus rate · demand met'}</small>
+          <small>{wanted ? wanted + ' at today’s rate' : 'Surplus rate · demand met'}</small>
           {lot && (
             <small className="warning">
               {lot.count} expire on day {lot.expires} · oldest sold first
@@ -366,6 +367,10 @@ function StockLine({
           {info.name} · 7 days · Best next crate{' '}
           {best.day === farm.day ? 'today' : 'day ' + best.day} at {money(best.price)}
         </summary>
+        <small>
+          Price cut from sales · {discount(farm, crop)}% today · {discount(farm, crop, 1)}% tomorrow.
+          Forecast assumes no further sales. Each day off restores 12 percentage points.
+        </small>
         <ol>
           {days.map(({ day, price }) => (
             <li key={day} data-best={day === best.day}>
@@ -485,8 +490,8 @@ export function Storage(props: BusinessProps) {
         </small>
       </div>
       <p>
-        Demand resets each morning. Extra crates earn 65% of the daily price. Contracts pay a fixed
-        premium.
+        Daily quotas reset each morning. Extra crates earn 65%. Each sale cuts tomorrow’s price by 5
+        percentage points per raw crate or 10 per finished product, up to 60%. Contracts stay fixed.
       </p>
       <div className="actions">
         <button className="smallButton" onClick={() => setAll(!all)}>

@@ -62,7 +62,7 @@ test('all twenty crop IDs have a natural planting window, grow, yield and sell i
     )
     assert.equal(result.harvests, 1, crop)
     assert.equal(stored(result), 0)
-    assert.ok(result.balance > farm.balance - seed)
+    assert.ok(result.balance > farm.balance - seed - 6 * (16 + 8) * days)
     const row = result.fields[0].rows[0]
     assert.equal(row.previous, crop)
     assert.equal(row.state, regrow ? 'growing' : 'soil')
@@ -72,7 +72,7 @@ test('all twenty crop IDs have a natural planting window, grow, yield and sell i
         'farm.wait(' + regrow + ')\n' + pass('tractor.harvest(field.rows[0])'),
       )
       assert.equal(second.harvests, 2)
-      assert.equal(second.balance, result.balance)
+      assert.equal(second.balance, result.balance - 6 * (16 + 8) * regrow)
       assert.equal(play(second, careScript('clear')).fields[0].rows[0].crop, null)
     }
   }
@@ -182,7 +182,7 @@ test('two scheduled care scripts replay in parallel without dropping the care ac
   assert.ok(!steps.some((s) => s.error))
   const final = timeline(farm, steps).at(-1).step.state
   assert.deepEqual(final, steps.at(-1).state)
-  assert.equal(final.balance, farm.balance - 12 * 20)
+  assert.equal(final.balance, farm.balance - 12 * (20 + 16))
   assert.ok(final.fields.every((f) => f.rows.every((r) => r.fertility === 100)))
 })
 
@@ -242,7 +242,7 @@ test('partial sowing charges once and the paid row can finish outside its window
     /Finish this row/,
   )
   const finished = play(summer, pass('tractor.plant(tractor.row, Crop.Oats)'))
-  assert.equal(finished.balance, partial.balance)
+  assert.equal(finished.balance, summer.balance)
   assert.equal(finished.fields[0].rows[0].crop, 'oats')
   assert.equal(finished.fields[0].rows[0].progress, undefined)
   assert.throws(() => play(finished, plant('oats', 1)), /day 15/)

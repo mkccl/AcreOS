@@ -140,7 +140,7 @@ test('wide passes charge for both rows, use one pass, and harvest both or neithe
       pair +
       '\nfarm.wait()\ntractor.park()\ntractor.attach(Attachment.Harvester)\ntractor.drive_to_field()',
   )
-  assert.equal(ripe.balance, prepped.balance - 50)
+  assert.equal(ripe.balance, prepped.balance - 50 - 6 * (16 + 35))
   const full = { ...ripe, stock: { ...ripe.stock, corn: 21 } }
   assert.throws(() => play(full, pair), /Storage full/)
   assert.equal(full.harvests, 0)
@@ -278,7 +278,7 @@ test('a farm funded by playing can meet the 100-crate deadline and supply the se
     farm = deliver(farm)
   }
   assert.equal(farm.day, 9)
-  assert.equal(farm.balance, 4910)
+  assert.equal(farm.balance, 4814)
   assert.throws(() => purchase(initial(), 0, 'field'), /2 different buyers/)
   for (const item of ['silo', 'wide', 'expand']) farm = purchase(farm, 0, item)
 
@@ -289,12 +289,12 @@ test('a farm funded by playing can meet the 100-crate deadline and supply the se
     target +
     '\nif farm.stock(Crop.Wheat) > limit:\n    farm.sell(Crop.Wheat, farm.stock(Crop.Wheat) - limit)'
   programs[0].code = sellSurplus(30)
-  for (let day = 0; day < 15; day++) {
+  for (let day = 0; day < 50; day++) {
     if (day === 5) farm = purchase(purchase(farm, 0, 'expand'), 0, 'expand')
     if (!farm.contract && (farm.availableFrom.grain ?? 0) <= farm.day) farm = accept(farm, 'grain')
     next()
   }
-  assert.equal(farm.deliveries, 7)
+  assert.equal(farm.deliveries, 12)
   assert.equal(farm.served.length, 5)
   for (const item of ['field', 'field', 'expand', 'turbo']) {
     farm = purchase(farm, farm.fields.length - 1, item)
@@ -305,15 +305,15 @@ test('a farm funded by playing can meet the 100-crate deadline and supply the se
   for (let day = 1; day < 14; day++) next()
   assert.equal(farm.day, due)
   assert.equal(farm.contract, null)
-  assert.equal(farm.deliveries, 8)
-  assert.equal(farm.balance, 29322)
+  assert.equal(farm.deliveries, 13)
+  assert.equal(farm.balance, 25584)
   assert.deepEqual(farm.stock, { ...emptyStock(), carrot: 6, corn: 2 })
 
   // The new fleet can also sustain an automatic pickup every three days.
   farm = accept(farm, 'supermarket')
   for (let day = 0; day < 6; day++) next()
   assert.equal(farm.served.length, 7)
-  assert.equal(farm.deliveries, 10)
+  assert.equal(farm.deliveries, 15)
   assert.equal(farm.missed, 0)
   assert.equal(farm.contract.due, farm.day + 3)
 })

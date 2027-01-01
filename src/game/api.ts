@@ -276,7 +276,11 @@ function makeApi(language: Language) {
     ],
     [
       'farm.price(Crop.Wheat) · farm.price(Crop.Wheat, 1)',
-      `Price of the next crate today, including any demand discount. Pass a whole number from 0 to ${OUTLOOK_DAYS - 1} for the Storage outlook. Future days start at full price.`,
+      `Price of the next crate today, including any demand discount. Pass a whole number from 0 to ${OUTLOOK_DAYS - 1} for the Storage outlook. Future quotes include recovery assuming no further sales.`,
+    ],
+    [
+      'farm.discount(Crop.Wheat) · farm.upkeep',
+      'Today’s price reduction in percent from past sales, and tonight’s farm upkeep in dollars at the current balance. Sales add 5 points per raw crate or 10 per product tomorrow (max 60). Skip a day to recover 12 points.',
     ],
     [
       'farm.sell(Crop.Wheat, 2)',
@@ -284,7 +288,7 @@ function makeApi(language: Language) {
     ],
     [
       'farm.demand(Crop.Wheat) · farm.margin(Crop.Wheat)',
-      'Remaining full-price crates today (65% after that), and estimated cash after seed per night on this field’s empty rows using today’s prices. Check planting eligibility separately.',
+      'Remaining full-price crates today (65% after that), and estimated cash after seed and standard row upkeep per night on this field’s empty rows using today’s prices. Check planting eligibility separately.',
     ],
     [
       ts ? 'farm.netToday · farm.farmCount' : 'farm.net_today · farm.farm_count',

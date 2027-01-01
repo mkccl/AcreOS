@@ -143,6 +143,17 @@ export function careBlock(row: Row, care: Care) {
   return row.state === 'ripe' ? 'Fertilize before the crop ripens.' : ''
 }
 
+// The first three buyers are the tutorial. Protect a full wheat planting
+// thereafter, waiving any unpaid maintenance instead of accruing debt.
+export function rowUpkeep(farm: Farm, field: Field) {
+  return farm.served.length < 3 ? 0 : 16 + (field.greenhouse ? 35 : 0) + (field.irrigation ? 8 : 0)
+}
+
+export function upkeep(farm: Farm) {
+  const due = farm.fields.reduce((sum, f) => sum + f.rows.length * rowUpkeep(farm, f), 0)
+  return Math.min(due, Math.max(0, farm.balance - seedReserve(farm)))
+}
+
 // Compare open rows on the same basis as the crop planner. Prices, rain and
 // later care can change before harvest, so the estimate uses today's market.
 export function cropPlan(farm: Farm, field: Field, crop: Crop) {
@@ -153,6 +164,7 @@ export function cropPlan(farm: Farm, field: Field, crop: Crop) {
   )
   const info = cropInfo[crop]
   const cost = free.length * info.seed
-  const net = saleValue(farm, crop, output) - cost
-  return { free, output, cost, net, margin: Math.floor(net / info.days) }
+  const maintenance = rowUpkeep(farm, field) * free.length * info.days
+  const net = saleValue(farm, crop, output) - cost - maintenance
+  return { free, output, cost, maintenance, net, margin: Math.floor(net / info.days) }
 }

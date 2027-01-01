@@ -2,7 +2,15 @@ import type { Crop } from './crops.ts'
 import type { Farm } from './farm.ts'
 import { batchSize, type Item } from './industry.ts'
 import { ship } from './production.ts'
-import { activeOffer, inventory, marketPrice, saleValue, sell, type Market } from './market.ts'
+import {
+  activeOffer,
+  inventory,
+  marketPrice,
+  spotPrice,
+  saleValue,
+  sell,
+  type Market,
+} from './market.ts'
 
 export function allocation(market: Market, crop: Item) {
   const total = inventory(market, crop)
@@ -32,9 +40,10 @@ export function storageShipment(farm: Farm, crop: Crop, batches: number, confirm
 
 export const OUTLOOK_DAYS = 7
 
-// Only today's sales count against today's full-price demand.
+// Assume no more sales through the forecast.
 export function outlookPrice(crop: Item, day: number, market?: Market) {
-  return market?.day === day ? saleValue(market, crop, 1) : marketPrice(crop, day)
+  if (!market || day < market.day) return marketPrice(crop, day)
+  return market.day === day ? saleValue(market, crop, 1) : spotPrice(market, crop, day - market.day)
 }
 
 export function priceOutlook(crop: Item, today: number, market?: Market) {

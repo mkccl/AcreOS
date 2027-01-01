@@ -166,7 +166,10 @@ test('selling uses current day marketPrice, preserves extra fields, and rejects 
   // Price changes across days
   const day3 = nextMarketDay(nextMarketDay(afterSell))
   const afterDay3Sell = sell(day3, 'wheat', 2)
-  assert.equal(afterDay3Sell.balance, afterSell.balance + marketPrice('wheat', 3) * 2)
+  assert.equal(
+    afterDay3Sell.balance,
+    afterSell.balance + Math.round(marketPrice('wheat', 3) * 0.97) * 2,
+  )
 
   // Failure cases preserve state
   for (const badCount of [0, -1, 1.5, Number.NaN, 10]) {
