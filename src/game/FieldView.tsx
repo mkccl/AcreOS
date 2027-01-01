@@ -79,7 +79,7 @@ export function FieldView({
         aria-label={field.name + ' and ' + tractorName(field)}
         className={cn(ready && !fallback && 'shown')}
       />
-      {(!ready || fallback) && (
+      {fallback && (
         <div className="substitute">
           <div className="soilpic" />
           <img src={field.tractor === 'a84' ? '/farm/rig.png' : model.preview} alt={model.code} />
