@@ -413,3 +413,86 @@ test('a fresh save can earn all three farms and deliver both national orders usi
   assert.ok(farm.depots.every((d) => d.auto))
   assert.ok(farm.fields.every((f) => f.distance > 0))
 })
+
+test('automatic routes compete for the last warehouse slot by expiry across sites', () => {
+  let farm = storeCrop(fleet(), 'wheat', 319)
+  farm = storeCrop(farm, 'onion', 2, 3)
+  farm = storeCrop(farm, 'wheat', 5, 3)
+  farm = storeCrop(farm, 'strawberry', 1, 5)
+  const next = tomorrow(setRoute(setRoute(farm, 0, true), 1, true))
+  assert.equal(next.stock.strawberry, 1)
+  assert.equal(next.depots[1].hauled, 1)
+  assert.equal(next.depots[0].hauled, 0)
+  assert.equal(stored(next), 320)
+})
+
+test('batches cannot mix two odd lots of alternative ingredients', () => {
+  const pantry = accept(build(build(fields(), 'oil'), 'sugar'), 'pantry')
+  const stock = storeCrop(storeCrop(pantry, 'sunflower', 15), 'canola', 1)
+  for (const farm of [stock, ship(stock, 'sunflower', 7)]) {
+    for (const raw of ['canola', 'sunflower']) {
+      assert.equal(sowingNeed(farm, raw), 1)
+      assert.equal(sowingNeed(storeCrop(farm, raw, 1), 'canola'), 0)
+    }
+  }
+  const odd = storeCrop(pantry, 'sunflower', 15)
+  assert.equal(sowingNeed(odd, 'sunflower'), 1)
+  assert.equal(sowingNeed(odd, 'canola'), 2)
+})
+
+for (const language of ['python', 'typescript']) {
+  test(language + ' manager frees storage and retries the ripe rows in the same morning', () => {
+    const farm = storeCrop({ ...initial(), contract: null }, 'wheat', 24)
+    farm.fields[0].rows = farm.fields[0].rows.map((r) => ({
+      ...r,
+      state: 'ripe',
+      crop: 'wheat',
+      readyDay: 1,
+    }))
+    const next = morning(farm, language)
+    assert.equal(next.harvests, 6)
+    assert.equal(next.stock.wheat, 6)
+  })
+  for (const limit of ['cash', 'storage']) {
+    test(
+      language + ' animated replay respects the planned order of partial work at low ' + limit,
+      () => {
+        const feed = limit === 'cash'
+        const farm = buy(fields(), 'field')
+        const [north, east] = farm.fields
+        farm.balance = 55
+        const ripe = { ...north.rows[0], state: 'ripe', crop: 'wheat', readyDay: 1 }
+        if (feed) {
+          east.tool = 'seeder'
+          east.rows[0].state = 'tilled'
+        } else {
+          farm.stock.wheat = 23
+          north.rows[0] = ripe
+          east.tool = 'harvester'
+          east.rows[0] = { ...ripe, progress: { sections: [1, 2, 3, 4] } }
+        }
+        const drive = language === 'python' ? 'tractor.drive_to_field()' : 'tractor.driveToField()'
+        const pass = drive + '\ntractor.move(Direction.Right)\ntractor.work(tractor.row)'
+        const programs = [
+          {
+            name: 'North',
+            fields: [0],
+            language,
+            code:
+              'tractor.attach(Attachment.' +
+              (feed ? 'Sprayer' : 'Harvester') +
+              ')\n' +
+              (feed ? pass.replace('.work(', '.fertilize(') : pass),
+          },
+          { name: 'East', fields: [1], language, code: pass },
+        ]
+        const steps = run(farm, 'farm.wait(1)', { programs, language })
+        assert.ok(steps.every((s) => !s.error))
+        const planned = steps.at(-1).state
+        assert.equal(feed ? planned.balance : stored(planned), feed ? 30 : 24)
+        assert.deepEqual(planned.fields[0].rows[0].progress.sections, [0])
+        assert.deepEqual(timeline(farm, steps).at(-1).step.state, planned)
+      },
+    )
+  }
+}

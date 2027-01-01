@@ -130,15 +130,23 @@ export function haul<T extends Market>(m: T, site: number, crop: Crop, count: nu
 }
 
 export function collect<T extends Market>(m: T, site: number): T {
-  const depot = owned(m, site)
-  // Load urgent perishables first, then stable crops in catalogue order.
-  for (const lot of [...depot.lots].sort((a, b) => a.expires - b.expires)) {
-    const count = Math.min(lot.count, haulLimit(m, site, lot.crop))
-    if (count) m = haul(m, site, lot.crop, count)
-  }
-  for (const crop of crops) {
-    const count = haulLimit(m, site, crop)
+  return collectFrom(m, [site])
+}
+
+// Sort across all enabled sites before using scarce space at home. Manual
+// collection uses the same loading policy, restricted to the selected site.
+function collectFrom<T extends Market>(m: T, sites: number[]): T {
+  const cargo = sites.flatMap((site) => owned(m, site).lots.map((lot) => ({ site, ...lot })))
+  for (const { site, crop, count: available } of cargo.sort((a, b) => a.expires - b.expires)) {
+    const count = Math.min(available, haulLimit(m, site, crop))
     if (count) m = haul(m, site, crop, count)
+  }
+  for (const site of sites) {
+    for (const crop of crops) {
+      if (cropInfo[crop].shelfLife) continue
+      const count = haulLimit(m, site, crop)
+      if (count) m = haul(m, site, crop, count)
+    }
   }
   return m
 }
@@ -155,7 +163,6 @@ export function startRoutes<T extends Market>(m: T, day: number): T {
   }
   const depots = m.depots.map((d) => ({ ...removeExpired(d), hauled: 0 }))
   const home = removeExpired(m)
-  let next: T = { ...home, depots, spoiled }
-  for (const [site, depot] of depots.entries()) if (depot.auto) next = collect(next, site)
-  return next
+  const routes = depots.flatMap((depot, site) => (depot.auto ? [site] : []))
+  return collectFrom({ ...home, depots, spoiled }, routes)
 }

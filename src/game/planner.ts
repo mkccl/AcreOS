@@ -11,6 +11,7 @@ import {
   position,
   rowRoute,
   isSectionMove,
+  routeMinutes,
   SECTIONS,
   worksDuringMove,
   changeMinutes,
@@ -147,6 +148,8 @@ export function compilePlan(
             return position(field)
           case 'sections':
             return SECTIONS
+          case 'route_minutes':
+            return routeMinutes(field)
           case 'route':
             return rowRoute(field).join(',')
           case 'care':

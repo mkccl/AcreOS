@@ -121,6 +121,10 @@ function makeApi(language: Language) {
       'Change to a specific row at the same position. Changing rows costs no extra fuel or shift time.',
     ],
     [
+      ts ? 'tractor.routeMinutes' : 'tractor.route_minutes',
+      'Minutes to follow the current route, including repositioning and fuel stops. Check after moving to the row.',
+    ],
+    [
       'tractor.route',
       ts
         ? 'Directions to cover the unfinished sections. Use for (const d of tractor.route) { tractor.move(d); tractor.work(); }'

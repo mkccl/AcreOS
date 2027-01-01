@@ -4,6 +4,7 @@ import { canDeliver, capacity, stored } from './market.ts'
 import {
   currentRow,
   plan,
+  replayWork,
   tractors,
   worksDuringMove,
   type Farm,
@@ -49,30 +50,12 @@ function duration(step: Step, before: Farm) {
 }
 
 function mergeClip(state: Farm, { step, move }: Clip) {
-  const field = step.state.fields[step.field]
-  // An unfinished harvest only changes its own field, including the paired move.
-  // Its pass was valid when planned. A faster tractor may since have used the
-  // last crate slot, so don't reserve space a second time for these sections.
-  if (
-    step.kind === 'work' &&
-    field.tool === 'harvester' &&
-    step.worked?.every((i) => field.rows[i].state === 'ripe')
-  ) {
-    const fields = [...state.fields]
-    fields[step.field] = field
-    return { ...state, fields }
-  }
   if (move) state = plan(state, 'move', move.value, move.line, step.field).state
-  return plan(
-    state,
-    step.kind,
-    step.value,
-    step.line,
-    step.field,
-    step.crop,
-    step.worked?.length === 2,
-    step.care,
-  ).state
+  // Reuse the planned rows for every pass. A faster tractor can fill the last
+  // crate slot or spend the remaining cash while this pass is still underway.
+  return step.kind === 'work'
+    ? replayWork(state, step)
+    : plan(state, step.kind, step.value, step.line, step.field).state
 }
 
 // The planner reserves shared resources in tractor order. Replay independent passes together,

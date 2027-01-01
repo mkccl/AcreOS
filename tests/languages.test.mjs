@@ -13,7 +13,14 @@ import { timeline } from '../src/game/playback.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { prepare } from '../src/game/prepare.ts'
 import { pythonRunner } from '../src/game/python.ts'
-import { advise, mission, plantingScript, samplesFor, scriptFor } from '../src/game/scripts.ts'
+import {
+  advise,
+  careScript,
+  mission,
+  plantingScript,
+  samplesFor,
+  scriptFor,
+} from '../src/game/scripts.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
 import { parseFarm } from '../src/lib/saves.ts'
 import { getAdvice } from '../src/game/gemini.server.ts'
@@ -996,3 +1003,22 @@ test('the crop planner keeps cultivation when the next attachment needs a fresh 
     assert.ok(next.fields[0].rows.every((r) => r.crop === 'wheat'))
   }
 })
+
+for (const language of ['python', 'typescript']) {
+  test(language + ' care checks the route from the tractor position before crossing a row', () => {
+    const farm = initial()
+    const field = farm.fields[0]
+    Object.assign(field, { tool: 'sprayer', last: 0, position: 2, minutes: SHIFT_MINUTES - 40 })
+    assert.ok(routeMinutes(field) > 40)
+    const code = careScript('fertilize', language)
+    const steps = run(code, farm, { language })
+    assert.ok(steps.every((s) => s.kind !== 'work' && !s.error))
+    field.rows[0].progress = { sections: [0, 1], care: 'fertilize' }
+    assert.ok(routeMinutes(field) < 40)
+    const resumed = run(code, farm, { language }).at(-1).state
+    assert.equal(resumed.fields[0].rows[0].fertility, 100)
+    assert.equal(resumed.balance, farm.balance - 20)
+    Object.assign(field, { tool: 'cultivator', minutes: SHIFT_MINUTES - 3 })
+    assert.equal(run(code, farm, { language }).length, 0)
+  })
+}

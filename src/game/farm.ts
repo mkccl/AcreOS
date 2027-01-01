@@ -830,6 +830,14 @@ function work(farm: Farm, field: Field, worked: number[], crop: Crop, care?: Car
   })
   return { state, message, section, crop }
 }
+// A scheduled crew can finish sections in a different order than they were
+// planned. Apply the validated rows directly. Rechecking an unfinished pass
+// against a later tractor's debit or deposit can spuriously reject it.
+export function replayWork(farm: Farm, step: Step): Farm {
+  if (step.kind !== 'work' || !step.worked || !step.crop) throw Error('Expected planned work.')
+  return work(farm, farm.fields[step.field], step.worked, step.crop, step.care).state
+}
+
 export function plan(
   farm: Farm,
   kind: Step['kind'],
@@ -1050,12 +1058,18 @@ export function sowingNeed(farm: Farm, crop: Crop) {
   if (!plant || !product) return raw
   const batches = outstanding(farm, product) - plant.incoming - plant.inputs - processing(plant)
   if (batches <= 0) return raw
-  const extra = productInfo[product].crops.reduce((sum, c) => {
+  // Each shipment uses crates of a single crop. Odd lots of canola and
+  // sunflower cannot be combined, but either may need only one more crate.
+  let remaining = batches
+  let partial = 0
+  for (const c of productInfo[product].crops) {
     const { needed, ripe, growing } = forecast(farm, c)
     const stock = farm.stock[c] + farm.depots.reduce((n, d) => n + d.stock[c], 0)
-    return sum + Math.max(0, stock + ripe + growing - needed)
-  }, 0)
-  return raw + Math.max(0, batches * batchSize - extra)
+    const spare = Math.max(0, stock + ripe + growing - needed)
+    remaining -= Math.floor(spare / batchSize)
+    if (crop === c) partial = spare % batchSize
+  }
+  return raw + Math.max(0, remaining * batchSize - partial)
 }
 export function orderProgress(farm: Farm) {
   const offer = activeOffer(farm)

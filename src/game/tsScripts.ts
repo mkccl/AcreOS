@@ -95,11 +95,15 @@ export function tsCareScript(care: Care) {
     clear: 'row.perennial',
   }
   return `// ${care === 'clear' ? 'Remove every fruit planting, including unpicked fruit' : 'One pass per eligible row'}
-${prepareTool(careTools[care])}
 for (const row of field.rows) {
-  if (farm.minutesLeft < tractor.passMinutes) break;
   if ((!row.completed || row.care === "${care}") && ${tests[care]}) {
+    const changing = tractor.tool !== Attachment.${member(careTools[care])};
+    const travel = changing || tractor.inGarage ? tractor.travelMinutes : 0;
+    const cost = travel + (changing ? tractor.changeMinutes : 0);
+    if (farm.minutesLeft <= cost) break;
+${prepareTool(careTools[care]).replace(/^/gm, '    ')}
     tractor.move(row);
+    if (farm.minutesLeft < tractor.routeMinutes) continue;
     for (const direction of tractor.route) {
       tractor.move(direction);
       tractor.${care}(row);
