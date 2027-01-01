@@ -1,0 +1,169 @@
+.medal {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px dashed #8b8fa9;
+}
+.medal[data-medal] {
+  border: 2px solid #0003;
+}
+.medal[data-medal='gold'] {
+  background: #ffd064;
+}
+.medal[data-medal='silver'] {
+  background: #d3dce6;
+}
+.medal[data-medal='bronze'] {
+  background: #d98d55;
+}
+
+.challengeList {
+  .game-panel {
+    width: min(100%, 720px);
+  }
+  ol {
+    display: grid;
+    gap: 8px;
+  }
+  li a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+    background: var(--game-ink);
+    border: 2px solid var(--game-line);
+  }
+  li a:is(:hover, :focus-visible) {
+    border-color: var(--game-gold);
+    outline: none;
+  }
+  .challengeNumber {
+    min-width: 0.6em;
+    font: 400 2rem/1 var(--font-heading);
+    color: var(--game-gold);
+  }
+  .challengeInfo {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.875rem;
+    color: var(--game-muted);
+    text-wrap: pretty;
+  }
+  .challengeInfo b {
+    display: block;
+    font: 400 1.6rem/1 var(--font-heading);
+    color: var(--game-light);
+  }
+  .challengeMedals {
+    display: grid;
+    gap: 4px;
+    font-size: 0.75rem;
+  }
+  .challengeMedals > span {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+  }
+  @media (max-width: 560px) {
+    li a {
+      flex-wrap: wrap;
+      gap: 6px 12px;
+    }
+    .challengeMedals {
+      width: 100%;
+      grid-auto-flow: column;
+      justify-content: start;
+      gap: 18px;
+    }
+  }
+}
+
+.app.challenge {
+  .top h1 {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .bestMedal {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    color: #bdc9c1;
+  }
+  .scorePanel {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 12px 19px;
+    color: #b9c6be;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .scoreTitle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    color: #f3f5ef;
+  }
+  .newBest {
+    padding: 1px 8px;
+    border-radius: 9px;
+    font-size: 12px;
+    color: #152107;
+    background: var(--leaf);
+  }
+  .better,
+  .worse {
+    margin-right: 9px;
+    font-variant-numeric: tabular-nums;
+  }
+  .better,
+  .met {
+    color: var(--leaf);
+  }
+  .worse {
+    color: #ffcf91;
+  }
+  table {
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+  :is(th, td) {
+    padding: 4px 0 4px 8px;
+    text-align: right;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  :is(th, td):first-child {
+    padding-left: 0;
+    text-align: left;
+  }
+  tbody tr {
+    border-top: 1px solid var(--border);
+  }
+  thead .medal {
+    width: 10px;
+    height: 10px;
+    margin-right: 5px;
+  }
+  .current {
+    font-weight: 650;
+    color: #f3f5ef;
+  }
+  @media (max-width: 850px) {
+    .top h1 {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .bestMedal {
+      grid-column: 2/-1;
+      grid-row: 2;
+    }
+  }
+}
