@@ -215,3 +215,19 @@ test('the run report distinguishes care and credits the actual variable yield', 
   ])
   assert.equal(tractor.spent, 20)
 })
+
+test('cultivating a finished row again counts sections but no finished row', () => {
+  const farm = initial()
+  farm.fields[0].rows[0].state = 'tilled'
+  const steps = [plan(farm, 'wait', '1', 1)]
+  const add = (kind: Step['kind'], value: string) =>
+    steps.push({ ...plan(steps.at(-1)!.state, kind, value, 1), program: 'Till' })
+  add('drive', '')
+  for (let n = 0; n < 5; n++) {
+    add('move', 'right')
+    add('work', '0')
+  }
+  assert.deepEqual(replay(farm, steps).days[0].tractors[0].work, [
+    { label: 'Cultivate', sections: 5, rows: 0, crates: 0 },
+  ])
+})

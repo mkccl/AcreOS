@@ -71,8 +71,8 @@ Open [localhost:3000](http://localhost:3000) in a browser with WebGL 2. Both lan
 
 Choose **New Game**, pick an empty slot, name your farm and select **Start Game**. You can keep the suggested [farm seed](#farm-seeds). The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
 
-1. Select **Run script** in the editor. Your only tractor, the A84, drives out of the garage with its cultivator and cultivates row 1. Select **Load next script** and run the loop to finish all six rows on North Field.
-2. Select **Load next script** in the console, then run it. The tractor returns to the garage, attaches the seeder and drives back. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
+1. Select **Run script** in the editor. Your only tractor, the A84, drives out of the garage with its cultivator, cultivates row 1 and returns. Select **Load next script** and run the loop to finish all six rows on North Field.
+2. Select **Load next script** in the console, then run it. The tractor attaches the seeder in the garage and drives back out. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
 3. Choose **Next day** or run the suggested `farm.wait(1)` script. The wheat ripens on day 2.
 4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
 5. Choose another buyer in **Contracts**. The village grocer wants ten carrots in five days. With six rows, you’ll need two harvests. Plant the first batch today.
@@ -117,7 +117,7 @@ Use the language selector above the editor to switch between **Python** (farm.py
 
 To edit a long routine, use the magnifying glass or press Ctrl or ⌘ + F inside the editor. Enter and Shift + Enter move between matches. Replace one or all matches, then press Escape to return to the code. Ctrl or ⌘ + Z undoes the replacement. During manual playback you can still search the locked draft.
 
-The starter loops over `tractor.route` to cultivate row 1. Each step moves 8 m and works one section. You can also write the steps yourself. Pair each horizontal move with a work call to use the tool as the tractor moves. Leave out the work call to skip that section.
+The starter loops over `tractor.route` to cultivate row 1. Each step moves 8 m and works one section. You can also write the steps yourself. Pair each horizontal move with a work call to use the tool as the tractor moves. Leave out the work call to skip that section. You can run the starter again on a cultivated row. The pass costs time and fuel but leaves the row ready to plant.
 
 ```python
 tractor.attach(Attachment.Cultivator)
@@ -216,7 +216,7 @@ Open **Fields & tractors** to see all five sections of every row. Select a row t
 
 The clock shows the selected tractor’s shift, from 06:00 to 18:00. An A84 takes 36 minutes per 40 m pass. Each tractor has its own shift. All fields share the day, money and active order. Each farm stores its harvest locally. Editing and changing playback speed cost no game time.
 
-Every script you run starts with the tractor in its garage, so the same script takes the same path each time. If the last run left it in the field, it drives home first for the usual travel time (8 minutes for an A84), or whatever is left of the shift. Crops, cash, the clock, fuel and the attached tool stay as they are. The trip waits until the script first uses the tractor or checks its position or remaining time, so a script that only sells or calls `farm.wait()` leaves it where it is. Scheduled scripts continue from where the tractor stopped, and it keeps its position overnight.
+Every script you run starts and ends with the tractor in its garage, so the same script takes the same path each time. When a script that used the tractor finishes, it drives home for the usual travel time (8 minutes for an A84), or whatever is left of the shift. If you stopped the last run or a scheduled script left it in the field, it drives home at the start instead. Crops, cash, the clock, fuel and the attached tool stay as they are. A trip at the start waits until the script first uses the tractor or checks its position or remaining time, so a script that only sells or calls `farm.wait()` leaves it where it is. Scheduled scripts continue from where the tractor stopped, and it keeps its position overnight.
 
 Call `tractor.drive_to_field()` to reach the field entrance. Use explicit moves to change rows. Group rows by tool to save trips. To plant after cultivating, use the following sequence.
 
