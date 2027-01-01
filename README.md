@@ -150,6 +150,8 @@ Events come from the farm seed, so reloading, previewing or skipping days never 
 
 Use the language selector above the editor to switch between **Python** (farm.py) and **TypeScript** (farm.ts). Each farm keeps a separate draft and previous script for each language. Switching opens the other draft, starting with the current task on first use. Existing saves open in Python. Examples, completions, the API tab and hints follow the selection.
 
+When the farm and editor sit side by side, drag the divider left for more coding space or right for a wider farm. You can also focus the divider with Tab and use the left and right arrow keys. Your browser remembers the width across farms, practice and challenges. Double-click the divider or press Enter while it has focus to restore the default.
+
 To edit a long routine, use the magnifying glass or press Ctrl or ⌘ + F inside the editor. Enter and Shift + Enter move between matches. Replace one or all matches, then press Escape to return to the code. Ctrl or ⌘ + Z undoes the replacement. During manual playback you can still search the locked draft.
 
 The starter loops over `tractor.route` to cultivate row 1. Each step moves 8 m and works one section. You can also write the steps yourself. Pair each horizontal move with a work call to use the tool as the tractor moves. Leave out the work call to skip that section. You can run the starter again on a cultivated row. The pass costs time and fuel but leaves the row ready to plant.
