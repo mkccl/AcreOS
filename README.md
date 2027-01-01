@@ -209,7 +209,9 @@ print(size.rows, size.columns, size.tiles)    # 6 5 30
 
 `pos.row` is the index in `field.rows`, starting at 0. `pos.column` is the grid line where the tool stopped. `pos.tile` gives the label of the tile you just crossed, even after `tractor.work()`. Moving left from the right edge of row 2 crosses `"R2 C5"` and stops at column 4. Before the first crossing and after changing rows, the tile is `None` in Python or `null` in TypeScript. In the garage all three values are empty.
 
-Printing `tractor.position` shows the current row and grid line, starting at `R1 C0` at the entrance. After the left move above it prints `R2 C4` while `tractor.position.tile` still reads `R2 C5`. When parked it prints `Garage`. For numeric output or comparisons use `tractor.position.column`. In TypeScript the position object itself is always truthy and strict equality with a number returns false.
+Printing `tractor.position` shows the current row and grid line, starting at `R1 C0` at the entrance. After the left move above it prints `R2 C4` while `tractor.position.tile` still reads `R2 C5`. When parked it prints `Garage`.
+
+Use `tractor.position.column` for numeric output or comparisons. In Python, write `2 < tractor.position.column` because MicroPython cannot order a number against a position object on its right. In TypeScript the position object itself is always truthy and strict equality with a number returns false.
 
 Point at a tile to see its coordinates, or click or tap to keep it highlighted. With **Grid** or the field focused, use the arrow keys to move the highlight, Home and End to jump across the row, and Escape to clear it. Select **Grid** again to hide the overlay.
 

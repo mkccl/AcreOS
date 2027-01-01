@@ -597,15 +597,20 @@ for (const language of ['python', 'typescript']) {
     )
   })
 
-  test(language + ' positions still add and save as numeric columns', () => {
+  test(language + ' positions still compare, calculate and save as numeric columns', () => {
+    const declare = language === 'python' ? '' : 'const '
     const steps = execute(
       [
+        declare + 'start = tractor.position',
         'tractor.move(Direction.Right)',
+        declare + 'end = tractor.position',
         'memory.set("column", tractor.position)',
         'print(tractor.position, tractor.position + 1, memory.get("column"))',
+        'print(field.sections - end, 1 + end, 8 * end, end - start, start < end)',
       ].join('\n'),
     )
-    assert.equal(steps.at(-1).message, 'R1 C1 2 1')
+    assert.equal(steps.at(-2).message, 'R1 C1 2 1')
+    assert.equal(steps.at(-1).message.toLowerCase(), '4 2 8 1 true')
     assert.equal(steps.at(-1).state.memory.column, 1)
   })
 

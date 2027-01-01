@@ -92,12 +92,24 @@ class _Field:
     @property
     def rows(self):
         return [_Row(i) for i in range(_get("count"))]
-# Keep numeric position reads in existing scripts working.
+# MicroPython's int operators don't unwrap an int subclass on the right.
+def _column(value):
+    return int(value) if type(value) is _Position else value
 class _Position(int):
     def __str__(self):
         if self.row is None:
             return "Garage"
         return "R" + str(self.row + 1) + " C" + str(self.column)
+    def __radd__(self, other): return other + int(self)
+    def __rsub__(self, other): return other - int(self)
+    def __rmul__(self, other): return other * int(self)
+    def __rtruediv__(self, other): return other / int(self)
+    def __rfloordiv__(self, other): return other // int(self)
+    def __rmod__(self, other): return other % int(self)
+    def __lt__(self, other): return int(self) < _column(other)
+    def __le__(self, other): return int(self) <= _column(other)
+    def __gt__(self, other): return int(self) > _column(other)
+    def __ge__(self, other): return int(self) >= _column(other)
 class _Tractor:
     @property
     def position(self):
