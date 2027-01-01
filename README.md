@@ -10,7 +10,7 @@ I’m entering AcreOS in the [Gemini New Year Virtual Hackathon](https://cerebra
 
 ## Practice on a fresh field
 
-Open [Coding practice](https://acreos.hivedale.com/practice) or choose **How to Play → Coding practice**. Pick Python or TypeScript, run the starter and check the field. Twelve progressive exercises build from single-row loops up to multi-field coordination, and each starter leaves a job unfinished.
+Choose **Coding practice** in the main menu or open [Coding practice](https://acreos.hivedale.com/practice). Pick Python or TypeScript, run the starter and check the field. Twelve progressive exercises build from single-row loops up to multi-field coordination, and each starter leaves a job unfinished.
 
 | # | Exercise | What to change |
 | ---: | --- | --- |

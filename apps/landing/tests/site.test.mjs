@@ -9,7 +9,7 @@ afterEach(() => {
   else process.env.VITE_GAME_URL = previousURL
 })
 
-const gamePaths = ['/', '/practice', '/challenges', '/demo', '/models']
+const gamePaths = ['/', '/demo', '/models']
 const repository = 'https://github.com/mkccl/AcreOS/tree/main'
 
 function checkLinks(html, origin) {
@@ -18,6 +18,10 @@ function checkLinks(html, origin) {
   expected.add('https://cerebralvalley.ai/e/gemini-new-year-hackathon')
   expected.add(repository)
   assert.deepEqual(new Set(links), expected)
+  const skills = html.match(/<section[^>]*id="challenges"[\s\S]*?<\/section>/)?.[0]
+  assert.ok(skills)
+  const cards = [...skills.matchAll(/<a href="([^"]+)"/g)].map((match) => match[1])
+  assert.deepEqual(cards, [origin + '/', origin + '/'], 'both skill cards open the main menu')
   const hero = html.match(/<section class="hero"[\s\S]*?<\/section>/)?.[0]
   const footer = html.match(/<footer>[\s\S]*?<\/footer>/)?.[0]
   assert.ok(hero?.includes(`href="${repository}"`), 'hero links to the source')
