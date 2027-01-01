@@ -443,7 +443,6 @@ function TractorShop({ farm, field, busy, trade }: BusinessProps) {
                       field.name +
                       (owned ? '' : ' for ' + money(price))
                     }
-                    title={reason || undefined}
                     onClick={() =>
                       trade(
                         (f) => equipTractor(f, field.id, model),
@@ -455,6 +454,7 @@ function TractorShop({ farm, field, busy, trade }: BusinessProps) {
                   </button>
                 )}
               </div>
+              {reason && <small className="warning">{reason}</small>}
             </section>
           )
         })}

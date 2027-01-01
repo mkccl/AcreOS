@@ -1,4 +1,4 @@
-import type { Object3D } from 'three'
+import { Box3, Vector2, type Object3D } from 'three'
 import { tractors, type TractorModel } from './farm.ts'
 
 // The A84 file also contains the shared hitch and cultivator. Only its Tractor
@@ -33,7 +33,10 @@ export function tractorRig(rig: Object3D, bodies: Object3D, turbo: Object3D) {
       }),
     )
     const wheelbase = wheels[0].mount.position.x - wheels[2].mount.position.x
-    return { body, engine, wheels, wheelbase }
+    // Measure the nose and half-width once, before the rig moves or gets contact shadows.
+    const { max } = new Box3().setFromObject(body)
+    const footprint = new Vector2(max.x, max.z)
+    return { body, engine, wheels, wheelbase, footprint }
   }
   const fleet = { a84: assemble('a84'), compact: assemble('compact'), heavy: assemble('heavy') }
   let active = fleet.a84
