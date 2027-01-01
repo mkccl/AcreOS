@@ -1,0 +1,100 @@
+import { clockTime, money, position, STEP_LENGTH, type Farm, type Field } from './farm.ts'
+import { cropInfo, crops } from './market.ts'
+import type { Clip } from './playback.ts'
+
+// Playback commits every clip that ends at the same instant in one go, so the
+// farm never stops between them. Inspect those actions as a single moment.
+export function momentAt(clips: Clip[], index: number) {
+  const { end } = clips[index]
+  let first = index
+  let last = index
+  while (clips[first - 1]?.end === end) first--
+  while (clips[last + 1]?.end === end) last++
+  return { first, last }
+}
+
+// `was` is only set when the value changed.
+export type Value = { label: string; now: string; was?: string }
+export type Total = { label: string; now: string; change: number; difference?: string }
+
+function place(field: Field) {
+  if (field.last === -1) return 'Garage'
+  if (field.last === 'entrance') return 'Entrance'
+  const row = field.last + 1
+  const rows = field.lastPair ? 'Rows ' + row + '–' + (row + 1) : 'Row ' + row
+  return rows + ' · ' + position(field) * STEP_LENGTH + ' m'
+}
+
+const facts: [string, (field: Field) => string][] = [
+  ['Time', (field) => clockTime(field.minutes)],
+  ['Fuel', (field) => field.fuel + ' L'],
+  ['Position', place],
+]
+export const factLabels = facts.map(([label]) => label)
+
+// Read the farm from the clips' own snapshots. Nothing is planned again.
+export function inspectPlan(farm: Farm, clips: Clip[], index: number) {
+  const { first, last } = momentAt(clips, index)
+  const before = clips[first - 1]?.step.state ?? farm
+  const after = clips[last].step.state
+  function total(label: string, was: number, now: number, format: (n: number) => string): Total {
+    const change = now - was
+    return {
+      label,
+      now: format(now),
+      change,
+      difference: change ? (change < 0 ? '−' : '+') + format(Math.abs(change)) : undefined,
+    }
+  }
+  return {
+    first,
+    last,
+    day: after.day,
+    previousDay: before.day,
+    totals: [
+      total('Balance', before.balance, after.balance, money),
+      ...crops.map((crop) =>
+        total(cropInfo[crop].name, before.stock[crop], after.stock[crop], String),
+      ),
+    ],
+    fields: after.fields.map((field, id) => {
+      const previous = before.fields[id]
+      return {
+        name: field.name,
+        active: clips.slice(first, last + 1).some(({ step }) => step.field === id),
+        added: !previous,
+        values: facts.map(([label, read]): Value => {
+          const now = read(field)
+          const was = previous && read(previous)
+          return { label, now, was: was === now ? undefined : was }
+        }),
+      }
+    }),
+  }
+}
+
+// Announce only what changed. The tables hold the rest.
+export function describe({ totals, fields }: ReturnType<typeof inspectPlan>) {
+  const changes = [
+    ...totals.filter((t) => t.difference).map((t) => [t.label, t.now, t.difference].join(' ')),
+    ...fields.flatMap(({ name, added, values }) => {
+      const changed = values.filter((v) => added || v.was !== undefined).map((v) => v.now)
+      return changed.length ? [name + ' ' + changed.join(', ')] : []
+    }),
+  ]
+  return changes.length ? changes.join('. ') + '.' : 'Time, fuel, position and stock unchanged.'
+}
+
+// Arrow keys already move between radio buttons. Add jumps for long plans.
+export function jump(key: string, index: number, count: number) {
+  switch (key) {
+    case 'Home':
+      return 0
+    case 'End':
+      return count - 1
+    case 'PageUp':
+      return Math.max(0, index - 10)
+    case 'PageDown':
+      return Math.min(count - 1, index + 10)
+  }
+}
