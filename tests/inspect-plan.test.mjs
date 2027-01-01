@@ -1,0 +1,192 @@
+import assert from 'node:assert/strict'
+import { after, test } from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
+import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
+import { demoProgress } from '../src/game/demo.ts'
+import { initial, plan, purchase } from '../src/game/farm.ts'
+import { describe, inspectPlan, jump, momentAt } from '../src/game/inspectPlan.ts'
+import { compilePlan } from '../src/game/planner.ts'
+import { createPlayer, timeline } from '../src/game/playback.ts'
+import { pythonRunner } from '../src/game/python.ts'
+import { loadTypeScript } from '../src/game/typescript.ts'
+
+const vite = await createServer({
+  configFile: false,
+  logLevel: 'error',
+  appType: 'custom',
+  root: new URL('..', import.meta.url).pathname,
+  resolve: { alias: { '@': new URL('../src', import.meta.url).pathname } },
+  server: { middlewareMode: true, ws: false, watch: null },
+  optimizeDeps: { noDiscovery: true },
+})
+after(() => vite.close())
+const { RunPreview } = await vite.ssrLoadModule('/src/game/RunPreview.tsx')
+
+const runners = {
+  python: pythonRunner(await loadMicroPython()),
+  typescript: await loadTypeScript(),
+}
+function demo() {
+  const { farm, programs, fieldId, code, language } = demoProgress()
+  return { farm, steps: compilePlan(runners, code, farm, { programs, language, fieldId }) }
+}
+const view = (result) => ({
+  ...Object.fromEntries(result.totals.map((t) => [t.label, [t.now, t.difference]])),
+  fields: result.fields.map((f) => f.values.map((v) => (v.was ? [v.was, v.now] : v.now))),
+})
+// Two A84s with the same clock, so each pass finishes at the same instant.
+function pair() {
+  const farm = initial()
+  const [field] = farm.fields
+  const rows = field.rows.map((row) => ({ ...row, state: 'tilled' }))
+  const ready = { ...field, last: 0, position: 0, tool: 'seeder', rows }
+  farm.fields = [ready, { ...ready, id: 1, name: 'East Field' }]
+  const steps = []
+  for (const id of [0, 1]) {
+    for (const [kind, value] of [
+      ['move', 'right'],
+      ['work', '0'],
+    ]) {
+      const step = plan(steps.at(-1)?.state ?? farm, kind, value, 1, id)
+      steps.push({ ...step, program: 'Plant' })
+    }
+  }
+  return { farm, steps }
+}
+
+test('a single action shows its own clock, fuel, position, seed and stock changes', () => {
+  const farm = initial()
+  const drive = plan(farm, 'drive', '', 1)
+  const move = plan(drive.state, 'move', 'right', 2)
+  const clips = timeline(farm, [drive, move])
+  assert.deepEqual(view(inspectPlan(farm, clips, 0)), {
+    Balance: ['$1,250', undefined],
+    Wheat: ['0', undefined],
+    Carrots: ['0', undefined],
+    Corn: ['0', undefined],
+    fields: [[['06:00', '06:08'], '60 L', ['Garage', 'Entrance']]],
+  })
+  assert.deepEqual(view(inspectPlan(farm, clips, 1)).fields, [
+    [
+      ['06:08', '06:15'],
+      ['60 L', '59.6 L'],
+      ['Entrance', 'Row 1 · 8 m'],
+    ],
+  ])
+  assert.equal(describe(inspectPlan(farm, clips, 1)), 'North Field 06:15, 59.6 L, Row 1 · 8 m.')
+  const idle = timeline(farm, [plan(farm, 'print', 'Hi', 1)])
+  assert.match(describe(inspectPlan(farm, idle, 0)), /unchanged/)
+  const stocked = { ...farm, stock: { ...farm.stock, wheat: 3 } }
+  const sale = timeline(stocked, [plan(stocked, 'sell', '2', 1, 0, 'wheat')])
+  const sold = view(inspectPlan(stocked, sale, 0))
+  assert.deepEqual(sold.Wheat, ['1', '−2'])
+  assert.equal(sold.Balance[1], '+$' + (sale[0].step.state.balance - stocked.balance))
+})
+
+test('tractors that finish together are inspected as one moment with their combined cost', () => {
+  const { farm, steps } = pair()
+  const clips = timeline(farm, steps)
+  assert.equal(clips.length, 2)
+  assert.equal(clips[0].end, clips[1].end)
+  const result = inspectPlan(farm, clips, 0)
+  assert.deepEqual(inspectPlan(farm, clips, 1), result)
+  assert.deepEqual([result.first, result.last], [0, 1])
+  assert.deepEqual(view(result).Balance, ['$1,200', '−$50'])
+  assert.ok(result.fields.every((f) => f.active && f.values.every((v) => v.was)))
+})
+
+test('a new morning and a bought field stay readable', () => {
+  const farm = { ...initial(), balance: 9000, served: ['bakery', 'stand'] }
+  const clips = timeline(farm, [plan(farm, 'buy', 'field', 1)])
+  const { fields } = inspectPlan(farm, clips, 0)
+  assert.deepEqual(
+    fields.map((f) => f.added),
+    [false, true],
+  )
+  assert.ok(fields[1].values.every((v) => v.was === undefined))
+  assert.deepEqual(clips[0].step.state, purchase(farm, 0, 'field'))
+  const night = inspectPlan(farm, timeline(farm, [plan(farm, 'wait', '1', 1)]), 0)
+  assert.deepEqual([night.previousDay, night.day], [1, 2])
+})
+
+for (const [name, build] of Object.entries({ demo, pair }))
+  test('every inspected ' + name + ' action matches a farm that Run one step stops on', (t) => {
+    const { farm, steps } = build()
+    const clips = timeline(farm, steps)
+    const original = structuredClone({ farm, clips })
+
+    const stops = []
+    let worker, callback, job, paused, done
+    let now = 0
+    let count = 0
+    const globals = {
+      window: globalThis,
+      performance: { now: () => now },
+      requestAnimationFrame: (fn) => ((callback = fn), 1),
+      cancelAnimationFrame: () => {},
+      Worker: class {
+        postMessage(data) {
+          worker = this
+          this.id = data.id
+        }
+        terminate() {}
+      },
+    }
+    for (const [key, value] of Object.entries(globals)) {
+      const descriptor = Object.getOwnPropertyDescriptor(globalThis, key)
+      Object.defineProperty(globalThis, key, { value, configurable: true })
+      t.after(() => {
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+        else delete globalThis[key]
+      })
+    }
+    job = createPlayer().play({
+      farm,
+      preview: true,
+      speed: () => 100,
+      ready() {},
+      frame() {},
+      commit: () => count++,
+      stepped: () => (paused = true),
+      done: () => (done = true),
+      fail: assert.fail,
+    })
+    worker.onmessage({ data: { id: worker.id, steps } })
+    while (!done) {
+      paused = false
+      job.step()
+      while (!paused && !done) callback((now += 100))
+      stops.push(count)
+    }
+    job.stop()
+
+    const moments = clips.map((_, i) => momentAt(clips, i).last + 1)
+    assert.deepEqual([...new Set(moments)], stops)
+    for (let i = 0; i < clips.length; i++) inspectPlan(farm, clips, i)
+    assert.deepEqual({ farm, clips }, original, 'inspecting must not change the plan')
+  })
+
+test('long plans jump by ten and to either end, and leave other keys alone', () => {
+  assert.equal(jump('Home', 40, 232), 0)
+  assert.equal(jump('End', -1, 232), 231)
+  assert.equal(jump('PageDown', 228, 232), 231)
+  assert.equal(jump('PageDown', 20, 232), 30)
+  assert.equal(jump('PageUp', 4, 232), 0)
+  assert.equal(jump('ArrowDown', 4, 232), undefined)
+  assert.equal(jump('Escape', 4, 232), undefined)
+})
+
+test('the preview opens on the end forecast with every action selectable', () => {
+  const { farm, steps } = demo()
+  const clips = timeline(farm, steps)
+  const html = renderToStaticMarkup(
+    createElement(RunPreview, { farm, fieldId: 2, clips, error: '', play() {}, close() {} }),
+  )
+  assert.equal(html.match(/type="radio"/g).length, clips.length)
+  assert.doesNotMatch(html, /checked|previewInspect/)
+  assert.match(html, /Day 40/)
+  assert.match(html, /\$28,093/)
+  for (const label of ['Edit', 'Run one step', 'Run all']) assert.match(html, new RegExp(label))
+})
