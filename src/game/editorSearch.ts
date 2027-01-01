@@ -96,7 +96,8 @@ export function handleSearchPanelKeydown(
   if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.altKey) {
     if (event.target === fields.searchField) {
       event.preventDefault()
-      ;(event.shiftKey ? findPrevious : findNext)(view)
+      if (event.shiftKey) findPrevious(view)
+      else findNext(view)
       return true
     }
     if (event.target === fields.replaceField && !event.shiftKey) {
@@ -116,7 +117,8 @@ export function handleSearchPanelKeydown(
     const key = event.key.toLowerCase()
     if (key === 'z') {
       event.preventDefault()
-      ;(event.shiftKey ? redo : undo)(view)
+      if (event.shiftKey) redo(view)
+      else undo(view)
       return true
     }
     if (key === 'y' && !event.shiftKey) {
@@ -332,7 +334,7 @@ export function createEditorSearchPanel(view: EditorView): Panel {
 
   const readOnlyNote = document.createElement('div')
   readOnlyNote.className = 'editorSearchReadOnly'
-  readOnlyNote.textContent = 'Read-only during playback · Find only'
+  readOnlyNote.textContent = 'Find only during playback'
 
   const dom = document.createElement('div')
   dom.className = 'cm-search editorSearch'
@@ -366,13 +368,12 @@ export function createEditorSearchPanel(view: EditorView): Panel {
     else countEl.removeAttribute('aria-label')
 
     const readOnly = state.readOnly
-    replaceRow.hidden = readOnly
-    replaceField.disabled = readOnly
-    readOnlyNote.hidden = !readOnly
-
     if (readOnly && !lastReadOnly && replaceRow.contains(view.root.activeElement)) {
       searchField.focus()
     }
+    replaceRow.hidden = readOnly
+    replaceField.disabled = readOnly
+    readOnlyNote.hidden = !readOnly
     lastReadOnly = readOnly
 
     const hasMatches = query.valid && summary.total > 0
