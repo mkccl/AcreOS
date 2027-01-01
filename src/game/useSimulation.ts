@@ -11,7 +11,7 @@ import {
   type Program,
   type Step,
 } from './farm'
-import { offers } from './market'
+import { buyer, offers } from './market'
 import { createPlayer, scheduleStop, type Activity, type Clip } from './playback'
 import { newReport, recordCommit, type Report } from './runReport'
 import { useFarmAudio } from './useFarmAudio'
@@ -41,8 +41,9 @@ const milestones: Record<number, string> = {
 export function unlocks(before: Farm, after: Farm) {
   if (after.served.length === before.served.length) return ''
   const messages: string[] = []
+  const shipped = Object.values(buyer('distributor', after).needs).reduce((a, b) => a + b, 0)
   if (after.served.includes('distributor') && !before.served.includes('distributor'))
-    messages.push('Regional supplier! You shipped 100 crates together.')
+    messages.push('Regional supplier! You shipped ' + shipped + ' crates together.')
   // Fast runs commit a whole morning, possibly with several new deliveries.
   for (let count = before.served.length + 1; count <= after.served.length; count++)
     if (milestones[count]) messages.push(milestones[count])
@@ -53,9 +54,10 @@ export function useSimulation(
   progress: Progress | undefined,
   ready: boolean,
   kind: 'farm' | 'demo' | 'practice',
+  seed?: string,
 ) {
   const practiceStart = kind === 'practice' ? progress?.farm : undefined
-  const [farm, setFarm] = useState(() => progress?.farm ?? initial())
+  const [farm, setFarm] = useState(() => progress?.farm ?? initial(seed))
   const [fieldId, setFieldId] = useState(progress?.fieldId ?? 0)
   const [phase, setPhase] = useState<PlaybackPhase>('idle')
   const stepping = phase === 'stepping'

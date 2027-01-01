@@ -6,6 +6,7 @@ import {
   cropInfo,
   crops,
   offers,
+  offersFor,
   unavailable,
   type Crop,
   type Market,
@@ -69,7 +70,7 @@ function status(farm: Market, offer: Offer) {
 
 export function buyerProgress(farm: Market) {
   const count = farm.served.length
-  const left = offers
+  const left = offersFor(farm)
     .filter((o) => !farm.served.includes(o.id))
     .map((offer) => ({ offer, status: status(farm, offer) }))
   const next = milestones.find((m) => m.buyers > count)
