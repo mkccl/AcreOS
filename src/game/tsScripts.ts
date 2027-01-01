@@ -1,3 +1,4 @@
+import { productionScript } from './productionScript.ts'
 import { member } from './pythonValues.ts'
 import { careTools, fertilizerCost, type Care } from './growing.ts'
 import type { Stage } from './farm.ts'
@@ -253,6 +254,7 @@ for (const row of field.rows) {
     }
   }
 }`,
+  'Run flour mill': productionScript('flour', 'wheat', 'typescript'),
   'Remove weeds': tsCareScript('weed'),
   Fertilize: tsCareScript('fertilize'),
   'Sensor check': `// Requires the moisture sensor

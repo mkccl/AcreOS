@@ -165,6 +165,31 @@ class _Farm:
         return None if day == "" else day
     def unlocked(self, crop):
         return _get("unlocked", str(crop))
+    truck_left = property(lambda self: _get("truck_left"))
+    def target(self, item):
+        return _get("target", str(item))
+    def has_plant(self, product):
+        return _get("has_plant", str(product))
+    def can_build(self, product):
+        return _get("can_build", str(product))
+    def build(self, product):
+        _send("build", product)
+    def ship_limit(self, crop):
+        return _get("ship_limit", str(crop))
+    def ship(self, crop, batches):
+        _send("ship", batches, crop)
+    def in_transit(self, product):
+        return _get("in_transit", str(product))
+    def inputs(self, product):
+        return _get("inputs", str(product))
+    def processing(self, product):
+        return _get("processing", str(product))
+    def space(self, product):
+        return _get("space", str(product))
+    def process_limit(self, product):
+        return _get("process_limit", str(product))
+    def process(self, product, batches):
+        _send("process", batches, product)
     def sell(self, crop, count):
         _send("sell", count, crop)
     def deliver(self):

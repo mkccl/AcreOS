@@ -13,7 +13,7 @@ import { timeline } from '../src/game/playback.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { prepare } from '../src/game/prepare.ts'
 import { pythonRunner } from '../src/game/python.ts'
-import { advise, mission, samplesFor, scriptFor, plantingScript } from '../src/game/scripts.ts'
+import { advise, mission, plantingScript, samplesFor, scriptFor } from '../src/game/scripts.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
 import { parseFarm } from '../src/lib/saves.ts'
 import { getAdvice } from '../src/game/gemini.server.ts'
@@ -946,4 +946,29 @@ print(r.crates, r.fertility)`,
     py.map((s) => s.message),
   )
   assert.deepEqual(steps.at(-1).state, py.at(-1).state)
+})
+
+test('each plant example can follow the daily tractor script in the same editor', () => {
+  const farm = unlocked()
+  farm.served.push('stand')
+  farm.deliveries++
+  for (const language of ['python', 'typescript']) {
+    const all = samplesFor(language)
+    const source = all['Daily routine'] + '\n' + all['Run flour mill']
+    const result = run(source, farm, { language }).at(-1).state
+    assert.ok(result.fields[0].rows.every((r) => r.crop === 'wheat'))
+    assert.ok(result.plants.flour)
+  }
+})
+
+test('the crop planner keeps cultivation when the next attachment needs a fresh shift', () => {
+  for (const language of ['python', 'typescript']) {
+    const farm = initial()
+    farm.fields[0].minutes = 496
+    const code = plantingScript('wheat', false, language)
+    const end = run(code, farm, { language }).at(-1).state
+    assert.ok(end.fields[0].rows.every((r) => r.state === 'tilled'))
+    const next = run('farm.wait()\n' + code, end, { language }).at(-1).state
+    assert.ok(next.fields[0].rows.every((r) => r.crop === 'wheat'))
+  }
 })

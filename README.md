@@ -183,6 +183,24 @@ Both languages expose `field.drill`. Load the **Direct drill** example for a sin
 - Pick lettuce and strawberries within two days of ripening, tomatoes within three, onions within six. Stored crates last the same number of days from harvest. A lot expiring on day 8 must leave by the end of day 7. Sales and deliveries take the oldest first. Planting perishables keeps $25 in reserve.
 - Strawberries, grapes and apples regrow in two, three and four nights respectively. Clearing those rows removes the plants and any remaining fruit.
 
+## Run a processing plant
+
+Each plant is shared by the business. In **Production**, select a product and build its plant. A batch uses two raw crates, one truck slot and one plant slot. Freight costs $10 per batch. Eight batches fit on the shared truck each day.
+
+| Product | Facility | Raw crates | Buyers | Build | Fee per batch | Processing |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| `Product.Flour` | Flour mill | Wheat | 3 | $1,800 | $30 | 1 night |
+| `Product.Oil` | Oil press | Sunflowers or canola | 3 | $2,600 | $45 | 1 night |
+| `Product.Sugar` | Sugar factory | Sugar beets or sugarcane | 4 | $3,200 | $50 | 2 nights |
+| `Product.Wine` | Winery | Grapes | 5 | $5,200 | $80 | 3 nights |
+| `Product.Fabric` | Textile mill | Cotton | 5 | $4,500 | $70 | 2 nights |
+
+1. **Ship** six batches of wheat on day 1. Twelve crates leave storage and six mill slots are reserved.
+2. On day 2, **Process** the six waiting batches. Each plant can start six batches per day and hold 24 in total across transit, waiting, processing and finished stock.
+3. On day 3, six flour crates are ready. **Sell** at the current price, or deliver to the artisan bakery for $2,400. The sale or delivery frees the slots.
+
+The **Load … script** button generates a daily routine in the selected language. It can build the selected plant once, deliver ready contracts, sell surplus, process inputs and ship spare crops. Assign it to one tractor or add it after your harvest logic. The routine uses `farm.target(item)` to protect the full order quantity. `farm.need(item)` only counts the shortfall. Manual sales and shipments can consume stock you need for an order.
+
 ## Choose a tractor
 
 Select a field, open **Shop** and inspect a tractor. Choose an engine upgrade or compatible wide implements in the workshop, check the total and select **Buy & equip**. Use **Buy upgrades** on your equipped tractor. Escape returns to the catalog, then to the farm. A purchase unlocks the model for the whole farm. Use **Equip** to switch any field for free, including back to its starter A84. The field keeps its attached tool, upgrades, remaining fuel, shift progress and schedule.
@@ -287,4 +305,4 @@ pnpm build
 pnpm preview
 ```
 
-Tests compare both runtimes across all examples, exercise mixed-language schedules and use MicroPython to play a campaign from the first harvest through all seven buyers and a recurring order. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, skipped-row recovery and the Gemini adapter with a simulated response.
+Tests compare both runtimes across all examples, exercise mixed-language schedules and use MicroPython to play a campaign from the first harvest through the original seven buyers and a recurring order. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, skipped-row recovery and the Gemini adapter with a simulated response.

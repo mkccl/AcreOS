@@ -1,5 +1,6 @@
 import type { Language } from './language.ts'
 import { drillHeading, tsCareScript, tsPlantScript, tsSamples, tsScriptFor } from './tsScripts.ts'
+import { items, products, productInfo } from './industry.ts'
 import { calendar } from './crops.ts'
 import {
   careTools,
@@ -39,6 +40,7 @@ import {
   unavailable,
   type Crop,
 } from './market.ts'
+import { productionScript } from './productionScript.ts'
 import { member } from './pythonValues.ts'
 
 const jobs = {
@@ -124,15 +126,38 @@ export function plantingScript(
   field?: Field,
 ) {
   const drill = field?.drill ?? false
-  const sow = scriptFor('tilled', crop, wide, language, drill)
-  if (
-    drill &&
-    !field?.rows.some(
-      (row) => row.state === 'soil' && row.progress && !row.progress.seed && !row.progress.care,
-    )
-  )
-    return sow
-  return [scriptFor('soil', crop, wide, language, drill), sow].join('\n\n')
+  const stages = ['soil', 'tilled'] as const
+  return stages
+    .map((stage) => {
+      const body = scriptFor(stage, crop, wide, language, drill)
+      const tool = 'Attachment.' + member(jobs[stage].tool)
+      const state = 'RowState.' + member(stage)
+      const ts = language === 'typescript'
+      const ready = drill
+        ? stage === 'soil'
+          ? ts
+            ? 'row.state === RowState.Soil && row.completed && !row.seed && !row.care'
+            : 'row.state == RowState.Soil and row.completed and not row.seed and not row.care'
+          : ts
+            ? 'row.isEmpty && !row.care'
+            : 'row.is_empty and not row.care'
+        : ts
+          ? 'row.state === ' + state + ' && !row.care'
+          : 'row.state == ' + state + ' and not row.care'
+      if (ts)
+        return `if (field.rows.some(row => ${ready}) &&
+    farm.minutesLeft >= tractor.passMinutes + (tractor.tool !== ${tool}
+      ? tractor.changeMinutes + tractor.travelMinutes
+      : tractor.inGarage ? tractor.travelMinutes : 0)) {
+${body.replace(/^(.+)$/gm, '  $1')}
+}`
+      return `changing = tractor.tool != ${tool}
+travel = tractor.travel_minutes if changing or tractor.in_garage else 0
+cost = travel + (tractor.change_minutes if changing else 0)
+if any(${ready} for row in field.rows) and farm.minutes_left >= cost + tractor.pass_minutes:
+${body.replace(/^(.+)$/gm, '    $1')}`
+    })
+    .join('\n\n')
 }
 
 export function careScript(care: Care, language: Language = 'python') {
@@ -308,6 +333,7 @@ if surplus > 0:
     '            tractor.move(direction)',
     '            tractor.plant(row, crop)',
   ].join('\n'),
+  'Run flour mill': productionScript('flour', 'wheat', 'python'),
   'Remove weeds': careScript('weed'),
   Fertilize: careScript('fertilize'),
   'Sensor check': [
@@ -434,7 +460,7 @@ export type Mission = {
   description: string
   code: string
   stage: Stage
-  action?: 'contracts' | 'stock' | 'deliver' | 'crops'
+  action?: 'contracts' | 'stock' | 'deliver' | 'crops' | 'production'
   target?: number
   count: number
   total: number
@@ -508,7 +534,7 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
   if (
     offer &&
     farm.availableFrom[offer.id] > farm.day &&
-    crops.every((c) => !outstanding(farm, c))
+    items.every((c) => !outstanding(farm, c))
   ) {
     const opens = farm.availableFrom[offer.id]
     return {
@@ -516,6 +542,24 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
       title: 'Wait for pickup',
       description: 'Your order is in storage. The next pickup opens day ' + opens + '.',
       code: wait,
+    }
+  }
+  const product = products.find((p) => outstanding(farm, p) > 0)
+  if (product && stage !== 'ripe' && !dry && !crops.some((c) => outstanding(farm, c))) {
+    const recipe = productInfo[product]
+    return {
+      ...base,
+      title: 'Manage ' + recipe.plant.toLowerCase(),
+      description:
+        'Supply ' +
+        outstanding(farm, product) +
+        ' more ' +
+        recipe.name.toLowerCase() +
+        ' for ' +
+        offer!.name +
+        '.',
+      action: 'production',
+      code: productionScript(product, recipe.crops[0], language),
     }
   }
   const readyElsewhere = farm.fields.find(

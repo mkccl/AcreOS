@@ -1,4 +1,14 @@
 import { DAYS_SHOWN, postCash, type CashDay } from './cashFlow.ts'
+import {
+  advancePlants,
+  isProduct,
+  itemInfo,
+  items,
+  products,
+  productInfo,
+  type Item,
+  type Plants,
+} from './industry.ts'
 import { cropInfo, crops, emptyStock, type Crop, type Stock } from './crops.ts'
 export { cropInfo, crops, emptyStock, type Crop, type Stock } from './crops.ts'
 
@@ -9,6 +19,7 @@ export interface Market {
   balance: number
   cashFlow?: CashDay[]
   stock: Stock
+  plants: Plants
   lots: Lot[]
   spoiled: number
   silo: boolean
@@ -23,7 +34,7 @@ export interface Market {
 export type Offer = {
   id: string
   name: string
-  needs: Partial<Stock>
+  needs: Partial<Record<Item, number>>
   days: number
   reward: number
   unlock: number
@@ -148,9 +159,46 @@ export const offers: Offer[] = [
     unlock: 6,
     recurring: false,
   },
+
+  {
+    id: 'baker',
+    name: 'Artisan bakery',
+    needs: { flour: 6 },
+    days: 7,
+    reward: 2400,
+    unlock: 3,
+    recurring: false,
+  },
+  {
+    id: 'pantry',
+    name: 'Pantry supplier',
+    needs: { oil: 8, sugar: 6 },
+    days: 14,
+    reward: 8300,
+    unlock: 4,
+    recurring: false,
+  },
+  {
+    id: 'hotel',
+    name: 'Vineyard hotel',
+    needs: { wine: 6, flour: 4 },
+    days: 16,
+    reward: 7200,
+    unlock: 5,
+    recurring: false,
+  },
+  {
+    id: 'tailor',
+    name: 'Tailor’s workshop',
+    needs: { fabric: 10 },
+    days: 14,
+    reward: 8400,
+    unlock: 5,
+    recurring: false,
+  },
 ]
 
-const priceWave: Partial<Record<Crop, { period: number; offset: number }>> = {
+const priceWave: Partial<Record<Item, { period: number; offset: number }>> = {
   wheat: { period: 7, offset: 0 },
   carrot: { period: 9, offset: 2 },
   corn: { period: 11, offset: 5 },
@@ -187,6 +235,8 @@ export function buyerGoal(count: number) {
 export function unavailable(m: Market, offer: Offer) {
   if (m.served.length < offer.unlock) return buyerGoal(offer.unlock) + ' to unlock'
   if (m.day < m.availableFrom[offer.id]) return 'Returns on day ' + m.availableFrom[offer.id]
+  const missing = products.find((p) => offer.needs[p] && !m.plants[p])
+  if (missing) return 'Build the ' + productInfo[missing].plant.toLowerCase() + ' in Production'
   return ''
 }
 
@@ -195,6 +245,7 @@ export function initialMarket(): Market {
     day: 1,
     balance: 1250,
     stock: emptyStock(),
+    plants: {},
     lots: [],
     spoiled: 0,
     silo: false,
@@ -206,11 +257,15 @@ export function initialMarket(): Market {
   }
 }
 
-export function marketPrice(crop: Crop, day: number): number {
-  assertCrop(crop)
+export function inventory(m: Market, item: Item) {
+  return isProduct(item) ? (m.plants[item]?.stock ?? 0) : m.stock[item]
+}
+
+export function marketPrice(crop: Item, day: number): number {
+  if (!isProduct(crop)) assertCrop(crop)
   assertPositiveInt(day, 'Day')
-  const { price } = cropInfo[crop]
-  const index = crops.indexOf(crop)
+  const { price } = itemInfo[crop]
+  const index = items.indexOf(crop)
   const { period, offset } = priceWave[crop] ?? { period: 7 + (index % 6), offset: index }
   const swing = Math.sin((2 * Math.PI * (day - 1 + offset)) / period)
   return Math.round(price * (1 + 0.1 * swing))
@@ -235,7 +290,7 @@ export function canDeliver(m: Market): boolean {
   if (!offer) return false
   if (m.day > m.contract.due) return false
   if (m.day < m.availableFrom[offer.id]) return false
-  return crops.every((crop) => m.stock[crop] >= (offer.needs[crop] ?? 0))
+  return items.every((item) => inventory(m, item) >= (offer.needs[item] ?? 0))
 }
 
 export function canAccept(m: Market, id: string): boolean {
@@ -288,11 +343,12 @@ export function deliver<T extends Market>(m: T): T {
 
   const missing: string[] = []
   let result = m
-  for (const crop of crops) {
-    const need = offer.needs[crop] ?? 0
-    if (need > 0 && m.stock[crop] < need) {
-      missing.push(`${need - m.stock[crop]} more ${cropInfo[crop].name}`)
-    } else if (need) result = takeCrop(result, crop, need)
+  for (const item of items) {
+    const need = offer.needs[item] ?? 0
+    if (!need) continue
+    const available = inventory(m, item)
+    if (available < need) missing.push(`${need - available} more ${itemInfo[item].name}`)
+    else result = takeItem(result, item, need)
   }
   if (missing.length > 0) {
     throw new Error(`Not enough stock for "${offer.name}": need ${missing.join(', ')}.`)
@@ -309,19 +365,24 @@ export function deliver<T extends Market>(m: T): T {
   }
 }
 
-export function sell<T extends Market>(m: T, crop: Crop, count: number): T {
-  assertCrop(crop)
+// Both sales and orders take finished goods from the plant and raw crates from the store.
+function takeItem<T extends Market>(m: T, item: Item, count: number): T {
+  if (!isProduct(item)) return takeCrop(m, item, count)
+  const plant = m.plants[item]!
+  return { ...m, plants: { ...m.plants, [item]: { ...plant, stock: plant.stock - count } } }
+}
+
+export function sell<T extends Market>(m: T, item: Item, count: number): T {
+  if (!isProduct(item)) assertCrop(item)
   assertPositiveInt(count, 'Sell count')
-  assertPositiveInt(m.day, 'Day')
-  if (m.stock[crop] < count) {
+  const available = inventory(m, item)
+  if (available < count) {
     throw new Error(
-      `Not enough ${cropInfo[crop].name} to sell: requested ${count}, have ${m.stock[crop]}.`,
+      `Not enough ${itemInfo[item].name} to sell: requested ${count}, have ${available}.`,
     )
   }
-  const revenue = marketPrice(crop, m.day) * count
-  return {
-    ...postCash(takeCrop(m, crop, count), 'sales', revenue),
-  }
+  const revenue = marketPrice(item, m.day) * count
+  return postCash(takeItem(m, item, count), 'sales', revenue)
 }
 
 export function storeCrop<T extends Market>(m: T, crop: Crop, count: number): T {
@@ -370,6 +431,7 @@ export function nextMarketDay<T extends Market>(m: T): T {
   const day = m.day + 1
   if (m.cashFlow?.length && m.cashFlow[0].day <= day - DAYS_SHOWN)
     m = { ...m, cashFlow: m.cashFlow.filter((item) => item.day > day - DAYS_SHOWN) }
+  m = { ...m, plants: advancePlants(m.plants) }
   for (const lot of m.lots) {
     if (lot.expires <= day) {
       m = takeCrop(m, lot.crop, lot.count)

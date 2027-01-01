@@ -19,7 +19,8 @@ import {
   type Program,
   type Stage,
 } from '../game/farm.ts'
-import { bareRow, careBlock, careTools } from '../game/growing.ts'
+import { dailyLimit, isProduct, productInfo, products, space, truckLeft } from '../game/industry.ts'
+import { bareRow, careBlock, careTools, pickBy } from '../game/growing.ts'
 import { cropInfo, emptyStock, soils } from '../game/crops.ts'
 import { capacity, crops, offers, stored } from '../game/market.ts'
 
@@ -121,7 +122,9 @@ function validField(f: Field, id: number, day: number, buyers: number) {
         crops.includes(row.crop) &&
         (!cropInfo[row.crop].header || f[cropInfo[row.crop].header!]) &&
         row.readyDay > 0 &&
-        (row.state === 'ripe' ? row.readyDay <= day : row.readyDay > day)
+        (row.state === 'ripe'
+          ? row.readyDay <= day && (!pickBy(row) || pickBy(row) >= day)
+          : row.readyDay > day)
       )
     }) &&
     tools.includes(f.tool) &&
@@ -209,6 +212,25 @@ function validLots(f: FieldFarm) {
   return crops.every((c) => !cropInfo[c].shelfLife || f.stock[c] === total[c])
 }
 
+function validPlants(f: FieldFarm) {
+  const plants = f.plants
+  if (!plants || typeof plants !== 'object' || Array.isArray(plants)) return false
+  for (const [id, plant] of Object.entries(plants)) {
+    if (
+      !isProduct(id) ||
+      productInfo[id].unlock > f.served.length ||
+      !plant ||
+      ![plant.inputs, plant.incoming, plant.stock].every(isCount) ||
+      !Array.isArray(plant.queue) ||
+      plant.queue.length !== productInfo[id].days ||
+      !plant.queue.every((n) => isCount(n) && n <= dailyLimit) ||
+      space(plant) < 0
+    )
+      return false
+  }
+  return truckLeft(plants) >= 0
+}
+
 function validProgress(data: Progress) {
   const f = data?.farm
   return (
@@ -243,10 +265,16 @@ function validProgress(data: Progress) {
     Object.keys(f.stock).length === crops.length &&
     stored(f) <= capacity(f) &&
     validLots(f) &&
+    validPlants(f) &&
     (f.contract === null ||
       (isCount(f.contract?.due) &&
         f.contract.due >= f.day &&
-        offers.some((offer) => offer.id === f.contract?.id && offer.unlock <= f.served.length))) &&
+        offers.some(
+          (offer) =>
+            offer.id === f.contract?.id &&
+            offer.unlock <= f.served.length &&
+            products.every((p) => !offer.needs[p] || f.plants[p]),
+        ))) &&
     (data.fieldId === undefined || (isCount(data.fieldId) && data.fieldId < f.fields.length)) &&
     (data.programs === undefined || validPrograms(data.programs, f.fields.length)) &&
     validDraft(data) &&
@@ -328,6 +356,7 @@ export function parseFarm(raw: string): Farm {
       field.lots = []
       field.spoiled = 0
     }
+    if (!Object.hasOwn(field, 'plants')) field.plants = {}
     if (!Object.hasOwn(field, 'ownedTractors')) field.ownedTractors = ['a84']
     for (const plot of field.fields) {
       if (!plot || typeof plot !== 'object') continue

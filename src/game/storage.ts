@@ -1,7 +1,8 @@
-import { activeOffer, marketPrice, sell, type Crop, type Market } from './market.ts'
+import type { Item } from './industry.ts'
+import { activeOffer, inventory, marketPrice, sell, type Market } from './market.ts'
 
-export function allocation(market: Market, crop: Crop) {
-  const total = market.stock[crop]
+export function allocation(market: Market, crop: Item) {
+  const total = inventory(market, crop)
   const needed = activeOffer(market)?.needs[crop] ?? 0
   const reserved = Math.min(total, needed)
   return { total, needed, reserved, surplus: total - reserved }
@@ -9,7 +10,7 @@ export function allocation(market: Market, crop: Crop) {
 
 export function storageSale<T extends Market>(
   market: T,
-  crop: Crop,
+  crop: Item,
   count: number,
   confirmed = false,
 ): T {
@@ -21,7 +22,7 @@ export function storageSale<T extends Market>(
 
 export const OUTLOOK_DAYS = 7
 
-export function priceOutlook(crop: Crop, today: number) {
+export function priceOutlook(crop: Item, today: number) {
   const days = Array.from({ length: OUTLOOK_DAYS }, (_, offset) => ({
     day: today + offset,
     price: marketPrice(crop, today + offset),

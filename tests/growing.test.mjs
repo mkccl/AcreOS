@@ -275,3 +275,17 @@ test('interrupted row care cannot be counted as planting, watering or another ca
   assert.equal(ripe.fields[0].rows[1].state, 'ripe')
   assert.equal(ripe.fields[0].rows[1].progress, undefined)
 })
+
+test('spending the last seed reserve cannot overtake a funded care pass during replay', () => {
+  const farm = purchase(advanced(), 0, 'field')
+  farm.balance = 45
+  farm.fields[1].rows[0].state = 'tilled'
+  farm.fields[1].tool = 'seeder'
+  const programs = [
+    { name: 'Feed', fields: [0], code: tool('Sprayer') + '\n'+pass('tractor.fertilize(field.rows[0])') },
+    { name: 'Sow', fields: [1], code: 'tractor.drive_to_field()\n'+pass('tractor.work(field.rows[0])') },
+  ]
+  const steps = compile(mp, 'farm.wait()', farm, { programs })
+  assert.equal(steps.at(-1).state.balance, 0)
+  assert.deepEqual(timeline(farm, steps).at(-1).step.state, steps.at(-1).state)
+})

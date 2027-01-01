@@ -52,9 +52,12 @@ export function CropBook({
   open,
   busy,
   language,
+  initialCrop,
   load,
-}: BusinessProps & { language: Language; load: (code: string) => void }) {
-  const [crop, setCrop] = useState<Crop>(field.rows.find((row) => row.crop)?.crop ?? 'wheat')
+}: BusinessProps & { initialCrop?: Crop; language: Language; load: (code: string) => void }) {
+  const [crop, setCrop] = useState<Crop>(
+    initialCrop ?? field.rows.find((row) => row.crop)?.crop ?? 'wheat',
+  )
   const info = cropInfo[crop]
   const paid = field.rows.filter((row) => row.progress?.seed)
   const reason = plantingBlock(farm, field, crop)

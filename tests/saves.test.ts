@@ -457,3 +457,34 @@ test('three-crop saves gain soil history and empty specialty stock without rewri
   invalid.progress!.farm.fields[0].rows[0].fertility = 110
   assert.throws(() => writeFarm(first, bad, invalid), /Invalid save/)
 })
+
+test('processing plants migrate once and pending batches survive a save without overbooking', () => {
+  const state = initial()
+  state.contract = null
+  state.served = ['bakery', 'stand', 'grocer', 'bistro', 'grain']
+  state.deliveries = 5
+  const save = { ...farm, progress: { farm: state, code: 'print(1)', speed: 5, follow: true } }
+  const key = 'acreos:save:v1:' + first
+  const old = JSON.stringify(save, (k, v) => (k === 'plants' ? undefined : v))
+  storage.set(key, old)
+  assert.deepEqual(readFarm(first), save)
+  assert.equal(storage.get(key), old)
+  const next = structuredClone(save)
+  next.progress.farm.plants.wine = { incoming: 2, inputs: 3, queue: [3, 2, 1], stock: 6 }
+  writeFarm(first, readFarm(first), next)
+  assert.deepEqual(readFarm(first), next)
+  const advanced = tomorrow(readFarm(first)!.progress!.farm)
+  assert.deepEqual(advanced.plants.wine, { incoming: 0, inputs: 5, queue: [2, 1, 0], stock: 9 })
+  for (const bad of [
+    { stock: 15 },
+    { inputs: -1 },
+    { queue: [3, 4] },
+    { queue: [0, 7, 0] },
+    { incoming: 9 },
+  ]) {
+    const invalid = structuredClone(next)
+    Object.assign(invalid.progress.farm.plants.wine!, bad)
+    assert.throws(() => writeFarm(first, next, invalid), /Invalid save/)
+  }
+  assert.deepEqual(readFarm(first), next)
+})

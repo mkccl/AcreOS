@@ -1,3 +1,4 @@
+import { cropInfo } from './crops.ts'
 import type { Language } from './language.ts'
 import { canDeliver, capacity, stored } from './market.ts'
 import {
@@ -109,7 +110,15 @@ export function timeline(initial: Farm, steps: Step[]) {
     }
     const elapsed = duration(step, before)
     before = step.state
-    if (step.program && !['buy', 'sell', 'accept', 'deliver'].includes(step.kind)) {
+    // A final seed purchase can spend the $25 reserve required by an earlier
+    // fertilizer or perishable pass. Keep this debit behind all those passes.
+    const usesReserve =
+      step.state.balance < cropInfo.wheat.seed && step.state.balance < state.balance
+    if (
+      step.program &&
+      !usesReserve &&
+      ['work', 'move', 'drive', 'park', 'attach', 'print', 'notice'].includes(step.kind)
+    ) {
       const start = clocks.get(step.field) ?? time
       const end = start + elapsed
       group.push({ step, move, start, end })
