@@ -718,3 +718,20 @@ test('Hardest combination (all 5 rules together) is winnable with real compact s
   )
   assert.ok(!winHtml.includes('buyers supplied'))
 })
+
+test('new seasons keep the workspace and unfinished files but remove field assignments', () => {
+  const progress = {
+    farm: { ...servedAll({}), workspace: true },
+    activeFile: 'Worker',
+    code: 'print(0)',
+    programs: [{ name: 'Worker', code: 'print(1)', draft: 'print(', fields: [0] }],
+    speed: 5,
+    follow: true,
+  }
+  const save = { name: 'Clover', createdAt: 1, lastPlayedAt: 2, progress }
+  const next = createNewSeasonSave(save, progress, { name: 'Clover', rules: ['dry'] }).progress
+  assert.equal(next.farm.workspace, true)
+  assert.equal(next.activeFile, 'Worker')
+  assert.deepEqual(next.programs, [{ ...progress.programs[0], fields: [] }])
+  assert.equal(resetFarm(next.farm).workspace, undefined)
+})

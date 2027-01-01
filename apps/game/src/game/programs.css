@@ -295,3 +295,47 @@
 .app .programCode pre {
   overscroll-behavior: contain;
 }
+
+.app .newScriptFile {
+  margin: 0;
+  padding: 16px;
+  gap: 12px;
+}
+.app .scriptFiles {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  padding: 5px 9px;
+  align-items: center;
+  background: #171d1c;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.app .scriptFiles select {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  font: 12px var(--mono);
+  background: #101615;
+  border: 1px solid #3c4942;
+  padding: 5px;
+  border-radius: 6px;
+}
+.app .scriptFiles button {
+  min-height: 30px;
+  padding: 0 5px;
+  border-radius: 5px;
+  gap: 5px;
+  color: var(--leaf);
+}
+.app .scriptFiles svg {
+  width: 15px;
+  height: 15px;
+}
+.app .fileError {
+  flex: none;
+  padding: 6px 12px;
+  color: #ffb799;
+  background: #352423;
+  font-size: 13px;
+}
