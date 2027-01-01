@@ -849,6 +849,16 @@
     margin-left: auto;
     color: #99aa9f;
   }
+  .developerTools {
+    overflow-wrap: anywhere;
+  }
+  .developerTools .example svg:only-child {
+    margin-left: 0;
+    color: var(--leaf);
+  }
+  .developerTools .example[aria-pressed='true'] span {
+    color: var(--leaf);
+  }
   .rows {
     font: 11px var(--mono);
     text-align: center;

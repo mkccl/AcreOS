@@ -93,6 +93,12 @@ export function CashFlow({ farm }: { farm: Farm }) {
                 <dd>{signed(amounts.aid)}</dd>
               </div>
             )}
+            {!!amounts.devFunds && (
+              <div>
+                <dt>Developer funds</dt>
+                <dd>{signed(amounts.devFunds)}</dd>
+              </div>
+            )}
             <div>
               <dt>Seeds</dt>
               <dd>{signed(-amounts.seed)}</dd>

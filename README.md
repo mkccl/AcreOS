@@ -83,7 +83,13 @@ AcreOS works without Google credentials. To enable **Sign in with Google** on th
 3. For a hosted build, set `GOOGLE_CLIENT_ID`, `ACREOS_ORIGIN` (for example `https://acreos.hivedale.com`) and `ACREOS_DB_PATH` in the server process. Use a private writable directory outside the web root on a persistent volume. The default database is `~/.local/share/acreos/farms.sqlite`. AcreOS creates the tables on first use. All requests must reach the same database. Separate ephemeral instances will lose or split sessions and saves.
 4. Sign in, create a farm and choose **Settings → Manage save & exit**. In a separate browser sign in with the same account and check **Continue**. Sign out from **Cloud saves** to return to the original browser slots.
 
-The server [verifies Google ID tokens](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) and keys farms by the verified Google subject and slot. The database holds each farm, including its scripts and drafts. Sessions last 30 days and use an HTTP-only cookie. AcreOS stores the email for display during the session and discards the Google credential after verification. Sign-out revokes the current session and keeps the farms.
+The server [verifies Google ID tokens](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) and keys farms by the verified Google subject and slot. The database holds each farm, including its scripts and drafts. Sessions last 30 days and use an HTTP-only cookie. AcreOS stores the verified email for account display and optional developer access during the session and discards the Google credential after verification. Sign-out revokes the current session and keeps the farms.
+
+### Developer tools
+
+Set `ACREOS_DEV_EMAIL` to one Google email in `apps/game/.env.local` or the hosted server environment, then restart the server. Leave it blank to disable developer tools. The server checks the signed-in account’s verified email on every developer action.
+
+Sign in with that account, open a cloud farm and go to **Settings → Developer tools** while the tractor is idle. Add $50,000, refill the selected tractor and restart its shift without advancing the day, or toggle the engine upgrade, moisture sensor and greenhouse on that field. **Changes save immediately to the current slot.** Keep a separate slot for a regular playthrough.
 
 ### Deployment
 

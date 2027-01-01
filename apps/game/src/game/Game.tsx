@@ -1,5 +1,5 @@
 import type { Farm as Save, Progress, SavedFarm, Slot } from '@/lib/saves'
-import { accountChannel } from '@/lib/account'
+import { accountChannel, type DeveloperAction } from '@/lib/account'
 import { FarmAutosave, type FarmStore, type SaveStatus } from '@/lib/farmStore'
 import { backupFilename, createBackup, recoveryBackup } from '@/lib/backups'
 import { downloadBackup } from '@/components/start-menu/import-backup'
@@ -9,6 +9,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import {
   ArrowLeft,
   BookOpen,
+  Bug,
   ChevronDown,
   ChevronRight,
   Check,
@@ -68,6 +69,7 @@ import { Production } from './ProductionPanel'
 import { Farms } from './Farms'
 import { CropBook } from './CropBook'
 import { NewSeasonDialog } from './NewSeasonDialog'
+import { DeveloperTools } from './DeveloperTools'
 import { calendar, type Crop } from './crops'
 import { FieldView } from './FieldView'
 import { bundledCodeSize } from './prepare'
@@ -87,6 +89,7 @@ const titles = {
   guide: 'Field guide',
   tutorial: 'Farm tutorial',
   settings: 'Settings',
+  developer: 'Developer tools',
   examples: 'Example scripts',
   reset: 'Reset farm?',
   discard: 'Leave without saving?',
@@ -352,6 +355,22 @@ export default function Game(props: GameProps) {
     setNotice({ text, error })
     append(text, error ? 'error' : 'success')
     if (dialog.current) dialog.current.scrollTop = 0
+  }
+  async function developerAction(action: DeveloperAction, message: string) {
+    if (!player?.developer || !autosave || running || committing) return
+    setCommitting(true)
+    setNotice(undefined)
+    try {
+      const next = await autosave.developerAction(action)
+      if (!app.current) return
+      sim.commit(next)
+      invalidateHint()
+      report(message)
+    } catch (e) {
+      report((e as Error).message, true)
+    } finally {
+      setCommitting(false)
+    }
   }
   async function exitFarm() {
     if (demo) return onExit()
@@ -1343,6 +1362,16 @@ export default function Game(props: GameProps) {
                 ))}
             </>
           )}
+          {modal === 'developer' && player?.developer && slot && (
+            <DeveloperTools
+              slot={slot}
+              name={save.name}
+              balance={farm.balance}
+              field={field}
+              apply={developerAction}
+              back={() => show('settings')}
+            />
+          )}
           {modal === 'settings' && (
             <>
               {!saveError ? (
@@ -1374,6 +1403,12 @@ export default function Game(props: GameProps) {
                     <RotateCw /> Retry save <ChevronRight />
                   </button>
                 </>
+              )}
+              {player?.developer && (
+                <button className="example" disabled={running} onClick={() => show('developer')}>
+                  <Bug /> Developer tools
+                  {running ? <span>Stop the run first</span> : <ChevronRight />}
+                </button>
               )}
               {farm.seed && <SeedLine seed={farm.seed} />}
               {!demo &&

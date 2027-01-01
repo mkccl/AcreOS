@@ -8,12 +8,45 @@ import { readMenuSaves, slots } from '../src/lib/saves.ts'
 const [slot, other] = slots
 const farm = { name: 'Meadow', createdAt: 12, lastPlayedAt: 23 }
 const progress = { farm: initial(), code: 'farm.wait(1)', speed: 2, follow: true }
-const player = { email: 'player@example.org', session: 'this-login', expiresAt: Date.now() + 60000 }
-const cloud = () =>
+const player = {
+  email: 'player@example.org',
+  session: 'this-login',
+  expiresAt: Date.now() + 60000,
+  developer: false,
+}
+const cloud = (developer = false) =>
   new FarmStore({
-    player,
+    player: { ...player, developer },
     saves: [{ slot, revision: 'original', data: JSON.stringify(farm) }],
   })
+
+test('developer actions flush edits first and subsequent autosaves use the new revision', async (t) => {
+  const store = cloud(true)
+  const autosave = new FarmAutosave(store, slot, farm, () => {})
+  autosave.pending = progress
+  const updated = { ...progress, farm: { ...progress.farm, balance: 51250 } }
+  const calls: unknown[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    assert.equal(new Headers(init.headers).get('X-AcreOS-Session'), player.session)
+    const body = JSON.parse(String(init.body))
+    calls.push([init.method, body.revision, body.action])
+    if (init.method === 'PATCH')
+      return Response.json({
+        revision: 'edited',
+        data: JSON.stringify({ ...farm, progress: updated }),
+      })
+    return Response.json({ revision: 'saved' })
+  })
+  assert.deepEqual(await autosave.developerAction('funds'), updated.farm)
+  assert.deepEqual(autosave.latest, store.read(slot))
+  autosave.pending = { ...updated, speed: 5 }
+  assert.equal(await autosave.flush(), true)
+  assert.deepEqual(calls, [
+    ['PUT', 'original', undefined],
+    ['PATCH', 'saved', 'funds'],
+    ['PUT', 'edited', undefined],
+  ])
+})
 
 test('an account reads only its own slots, including with browser storage blocked', async (t) => {
   const store = cloud()
