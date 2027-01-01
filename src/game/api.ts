@@ -157,6 +157,20 @@ function makeApi(language: Language) {
       ts ? 'farm.due · farm.canDeliver' : 'farm.due · farm.can_deliver',
       `Deadline day (${ts ? 'null' : 'None'} without a contract) and whether you can deliver now.`,
     ],
+    [
+      'farm.buyer',
+      `Active buyer ID or ${ts ? 'null' : 'None'} when free. Compare with ` +
+        pythonValues.Buyer.map((id) => 'Buyer.' + member(id)).join(', ') +
+        '.',
+    ],
+    [
+      ts ? 'farm.canAccept(Buyer.Bakery)' : 'farm.can_accept(Buyer.Bakery)',
+      'True only when you have no contract and this buyer is unlocked and available today. Check again after deliveries or day changes.',
+    ],
+    [
+      'farm.accept(Buyer.Bakery)',
+      'Take an available order at its current deadline. An unavailable buyer or an existing contract raises an error. Recurring orders stay active after delivery.',
+    ],
     ['farm.deliver()', 'Ship the entire order for its reward. Recurring orders renew.'],
     [
       'farm.price(Crop.Wheat) · farm.sell(Crop.Wheat, 2)',

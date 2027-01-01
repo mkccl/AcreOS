@@ -186,6 +186,11 @@ export function canDeliver(m: Market): boolean {
   return crops.every((crop) => m.stock[crop] >= (offer.needs[crop] ?? 0))
 }
 
+export function canAccept(m: Market, id: string): boolean {
+  const offer = offers.find((item) => item.id === id)
+  return m.contract === null && !!offer && !unavailable(m, offer)
+}
+
 export function accept<T extends Market>(m: T, id: string): T {
   assertPositiveInt(m.day, 'Day')
   if (m.contract !== null) {

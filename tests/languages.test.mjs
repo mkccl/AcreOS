@@ -7,7 +7,7 @@ import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import { gameCompletions } from '../src/game/gameCompletions.ts'
 import { farmCompletions } from '../src/game/completions.ts'
 import { equipTractor, initial, purchase, routeMinutes, SHIFT_MINUTES } from '../src/game/farm.ts'
-import { accept, canDeliver } from '../src/game/market.ts'
+import { accept, canDeliver, offers } from '../src/game/market.ts'
 import { timeline } from '../src/game/playback.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { prepare } from '../src/game/prepare.ts'
@@ -512,4 +512,102 @@ test('TypeScript and Python share the same explicit trip and garage constraints'
     parked,
   )
   assert.equal(steps[0].message, 'true false 8 4')
+})
+
+for (const language of ['python', 'typescript']) {
+  const ts = language === 'typescript'
+  const check = ts ? 'canAccept' : 'can_accept'
+  const rotate = samplesFor(language)['Rotate wheat buyers']
+  const execute = (code, farm) => run(code, farm, { language })
+
+  test(language + ' rotates scheduled buyers only when their pickup windows reopen', () => {
+    const farm = initial()
+    farm.stock.wheat = 10
+    const programs = [{ name: 'Rotate', fields: [0], language, code: rotate }]
+    const steps = run('farm.wait(3)', farm, { language, programs })
+    assert.deepEqual(
+      steps.filter((s) => s.kind === 'accept').map((s) => [s.state.day, s.state.contract]),
+      [
+        [2, { id: 'stand', due: 3 }],
+        [4, { id: 'bakery', due: 6 }],
+      ],
+    )
+    assert.equal(steps.at(-1).state.deliveries, 2)
+    const missed = execute('farm.wait(3)\n' + rotate, initial()).at(-1).state
+    assert.equal(missed.missed, 1)
+    assert.equal(missed.contract.id, 'stand')
+  })
+
+  test(
+    language + ' rechecks eligibility and rejects stale choices without replacing orders',
+    () => {
+      const farm = { ...initial(), contract: null }
+      const stale = ts
+        ? 'const open = farm.canAccept(Buyer.Bakery); farm.accept(Buyer.Stand); if (open) farm.accept(Buyer.Bakery);'
+        : 'open_now = farm.can_accept(Buyer.Bakery)\nfarm.accept(Buyer.Stand)\nif open_now:\n    farm.accept(Buyer.Bakery)'
+      assert.throws(() => execute(stale, farm), /active contract/)
+      assert.equal(farm.contract, null)
+      assert.throws(() => execute('farm.accept(Buyer.Grocer)', farm), /unlock/)
+      assert.throws(() => execute('farm.accept("missing")', farm), /Unknown contract/)
+      const locked = execute('print(farm.' + check + '(Buyer.Grocer))', farm)
+      assert.equal(locked[0].message.toLowerCase(), 'false')
+      const recurring = unlocked()
+      recurring.stock = { wheat: 0, carrot: 5, corn: 5 }
+      const steps = execute(
+        'farm.accept(Buyer.Supermarket)\n' + rotate + '\nprint(farm.buyer)',
+        recurring,
+      )
+      assert.equal(steps.at(-1).message, 'supermarket')
+      assert.equal(steps.at(-1).state.contract.due, 7)
+    },
+  )
+
+  test(language + ' rolls back failed morning acceptance and respects the command budget', () => {
+    const farm = purchase(unlocked(), 0, 'field')
+    const programs = [
+      { name: 'Fails', fields: [0], language, code: 'farm.accept(Buyer.Stand)\nfarm.deliver()' },
+      { name: 'Next', fields: [1], language, code: rotate },
+    ]
+    const steps = run('farm.wait()', farm, { language, programs })
+    assert.equal(steps[1].error, true)
+    assert.deepEqual(
+      steps.map((s) => s.kind),
+      ['wait', 'notice', 'accept'],
+    )
+    assert.equal(steps.at(-1).state.contract.id, 'bakery')
+    const fill = ts ? 'for (let i=0;i<300;i++) print(i);' : 'for i in range(300):\n    print(i)'
+    assert.throws(() => execute(fill + '\nfarm.accept(Buyer.Stand)', farm), /300 commands/)
+    assert.equal(farm.contract, null)
+  })
+}
+
+test('scheduled acceptance joins tractor timelines before the second field reads the buyer', () => {
+  const farm = purchase(unlocked(), 0, 'field')
+  const programs = [
+    { name: 'First', fields: [0], code: 'tractor.drive_to_field()\nfarm.accept(Buyer.Stand)' },
+    {
+      name: 'Second',
+      fields: [1],
+      language: 'typescript',
+      code: 'if (farm.canAccept(Buyer.Bakery)) farm.accept(Buyer.Bakery); print(farm.buyer);',
+    },
+  ]
+  const clips = timeline(farm, run('farm.wait()', farm, { programs }))
+  const [, drive, order, read] = clips
+  assert.equal(order.step.kind, 'accept')
+  assert.equal(order.start, drive.end)
+  assert.equal(read.start, order.end)
+  assert.equal(read.step.message, 'stand')
+})
+
+test('buyer hints cover both languages and every market offer', () => {
+  for (const doc of ['farm.canAccept(', 'farm.can_accept(', 'farm.accept(', 'farm.buyer === ']) {
+    const result = gameCompletions(
+      new CompletionContext(EditorState.create({ doc }), doc.length, false),
+    )
+    assert.deepEqual(
+      result.options.map((o) => o.label.slice(6).toLowerCase()),
+      offers.map((o) => o.id),
+    )
+  }
 })

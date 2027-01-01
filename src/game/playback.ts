@@ -80,7 +80,7 @@ export function timeline(initial: Farm, steps: Step[]) {
     }
     const elapsed = duration(step, before)
     before = step.state
-    if (step.program && !['buy', 'sell', 'deliver'].includes(step.kind)) {
+    if (step.program && !['buy', 'sell', 'accept', 'deliver'].includes(step.kind)) {
       const start = clocks.get(step.field) ?? time
       const end = start + elapsed
       group.push({ step, move, start, end })
