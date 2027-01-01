@@ -1,0 +1,198 @@
+.app .programLibraryHeader {
+  margin-top: 20px;
+  margin-bottom: 4px;
+}
+
+.app .programLibraryHeader small {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #97a89f;
+}
+
+.app .programLibrary {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app .programCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+
+.app .programCardHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.app .programCardIcon {
+  width: 20px;
+  height: 20px;
+  color: var(--leaf);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.app .programCardHeader b {
+  font-weight: 600;
+  color: #eff5f0;
+  overflow-wrap: anywhere;
+}
+
+.app .programCardHeader .smallButton {
+  flex-shrink: 0;
+}
+
+.app .programCardActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  padding-left: 30px;
+}
+
+.app .programCardActions button {
+  gap: 5px;
+}
+
+.app .programCardActions .quiet {
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 12.5px;
+}
+
+.app .programCardActions .quiet svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.app .programCardActions .quiet[aria-expanded='true'] {
+  background: #b2f36d18;
+  color: var(--leaf);
+}
+
+.app .programCardActions .icon {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.app .programCardError {
+  margin: 0 0 0 30px;
+  font-size: 12.5px;
+}
+
+.app .programInlineForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-left: 30px;
+  padding: 11px 12px;
+  background: #101615;
+  border: 1px solid #32403a;
+  border-radius: 9px;
+  min-width: 0;
+}
+
+.app .programInlineForm label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #dbe6de;
+}
+
+.app .programInlineForm input {
+  width: 100%;
+}
+
+.app .programInlineForm .warning {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.app .programInlineActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.app .programCode {
+  margin-left: 30px;
+  background: #0e1412;
+  border: 1px solid #2b3631;
+  border-radius: 8px;
+  overflow: hidden;
+  min-width: 0;
+  max-width: calc(100% - 30px);
+}
+
+.app .programCodeBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #222c28;
+  background: #131b18;
+  font: 11.5px var(--mono);
+  color: #9eb0a6;
+}
+
+.app .programCode pre {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 180px;
+  overflow: auto;
+  font: 12px/1.55 var(--mono);
+  color: #dce7df;
+  tab-size: 4;
+  white-space: pre;
+  scrollbar-width: thin;
+}
+
+.app .programCode pre:focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: -2px;
+}
+
+@media (max-width: 460px) {
+  .app .programCardIcon {
+    display: none;
+  }
+
+  .app .programCardActions,
+  .app .programInlineForm,
+  .app .programCode,
+  .app .programCardError {
+    margin-left: 0;
+    padding-left: 0;
+    max-width: 100%;
+  }
+
+  .app .programInlineForm {
+    padding: 10px;
+  }
+
+  .app .programCardActions .quiet {
+    font-size: 12px;
+    padding: 4px 7px;
+  }
+
+  .app .programInlineActions {
+    justify-content: stretch;
+  }
+
+  .app .programInlineActions button {
+    flex: 1 1 auto;
+  }
+}
