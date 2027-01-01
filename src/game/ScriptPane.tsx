@@ -96,6 +96,10 @@ export function ScriptPane({
   children: ReactNode
 }) {
   const { file } = languages[language]
+  const debug = sim.snapshot
+  useEffect(() => {
+    if (debug) setReference(false)
+  }, [debug])
   const editorLocked = sim.running && !sim.automatic
   const [searchOpen, setSearchOpen] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
@@ -199,13 +203,45 @@ export function ScriptPane({
               ref={editorRef}
               language={language}
               code={code}
-              change={change}
+              breakpoints={sim.breakpoints}
+              change={(value) => {
+                sim.setLine(0)
+                change(value)
+              }}
               locked={editorLocked}
               line={sim.line}
               onReady={onReady}
               onSearchOpenChange={setSearchOpen}
             />
           </Suspense>
+          {debug && (
+            <section className="debugPanel" aria-label="Debugger" tabIndex={0}>
+              <header aria-live="polite">
+                <strong>
+                  {sim.running ? 'Paused' : 'Error'} · {debug.script ?? file} · Line {debug.line}
+                </strong>
+                <span>{debug.fn ? debug.fn + '()' : 'Top level'}</span>
+                {!sim.running && (
+                  <button aria-label="Dismiss debugger" onClick={() => sim.setLine(0)}>
+                    ×
+                  </button>
+                )}
+              </header>
+              {debug.script && <pre className="executing">{debug.text}</pre>}
+              {debug.variables.length ? (
+                <dl>
+                  {debug.variables.map(([key, value]) => (
+                    <div key={key}>
+                      <dt>{key}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <small>No variables yet</small>
+              )}
+            </section>
+          )}
         </div>
         {reference && <ApiReference language={language} />}
       </div>
@@ -237,7 +273,7 @@ export function RunBar({
   preview: () => void
 }) {
   const { mode, speed, running, ready, stepping } = sim
-  const action = runLabel(mode)
+  const action = sim.snapshot && running ? 'Continue' : runLabel(mode)
   const bar = useRef<HTMLDivElement>(null)
   const wasOpen = useRef(false)
   // Step and Stop go away on completion. Only replace focus when one of
@@ -304,13 +340,17 @@ export function RunBar({
             <button
               ref={playbackControl}
               className="square inspectScript"
-              aria-label="Run one step"
+              aria-label={sim.snapshot ? 'Step to next line' : 'Run one step'}
               aria-disabled={stepping}
-              title="Run one step"
+              title={
+                sim.snapshot
+                  ? 'Step to next line, including calculations'
+                  : 'Step to next tractor action'
+              }
               onClick={sim.step}
             >
               <StepForward />
-              Step
+              {sim.snapshot ? 'Line' : 'Step'}
             </button>
           )}
           <button

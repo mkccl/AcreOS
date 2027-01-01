@@ -1,3 +1,4 @@
+import { breakpointGutter, points, setPoints } from './breakpoints'
 import { javascript, localCompletionSource as tsLocals } from '@codemirror/lang-javascript'
 import { memo, useEffect, useImperativeHandle, useRef, type Ref } from 'react'
 import { EditorState, Compartment, Prec, StateEffect, StateField } from '@codemirror/state'
@@ -71,6 +72,7 @@ export default memo(function Editor({
   locked,
   line,
   onReady,
+  breakpoints,
   onSearchOpenChange,
 }: {
   ref?: Ref<EditorHandle>
@@ -80,10 +82,14 @@ export default memo(function Editor({
   locked: boolean
   line: number
   onReady: () => void
+  breakpoints: Map<string, number[]>
   onSearchOpenChange?: (open: boolean) => void
 }) {
+  const key = (value: string) => language + '\n' + value
   const refEl = useRef<HTMLDivElement>(null)
   const editor = useRef<EditorView | null>(null)
+  const onEdit = useRef(change)
+  onEdit.current = change
   const searchOpenChange = useRef(onSearchOpenChange)
   searchOpenChange.current = onSearchOpenChange
 
@@ -122,6 +128,7 @@ export default memo(function Editor({
       parent: refEl.current!,
       doc: code,
       extensions: [
+        breakpointGutter,
         lineNumbers(),
         highlightActiveLine(),
         highlightActiveLineGutter(),
@@ -166,7 +173,20 @@ export default memo(function Editor({
         }),
         EditorView.updateListener.of((u) => {
           if (!active) return
-          if (u.docChanged) change(u.state.doc.toString())
+          if (u.docChanged || u.startState.field(points) !== u.state.field(points)) {
+            const value = u.state.doc.toString()
+            const lines = u.state.field(points)
+            if (
+              u.docChanged &&
+              !u.transactions.some((tr) => tr.effects.some((e) => e.is(setPoints)))
+            ) {
+              breakpoints.delete(key(u.startState.doc.toString()))
+              onEdit.current(value)
+            }
+            breakpoints.delete(key(value))
+            if (lines.length) breakpoints.set(key(value), lines)
+            if (breakpoints.size > 32) breakpoints.delete(breakpoints.keys().next().value!)
+          }
           const open = searchPanelOpen(u.state)
           if (open !== lastSearchOpen) {
             lastSearchOpen = open
@@ -176,6 +196,7 @@ export default memo(function Editor({
       ],
     })
     editor.current = v
+    v.dispatch({ effects: setPoints.of(breakpoints.get(key(code)) ?? []) })
     searchOpenChange.current?.(false)
     onReady()
     return () => {
@@ -187,7 +208,10 @@ export default memo(function Editor({
   useEffect(() => {
     const v = editor.current!
     if (v.state.doc.toString() !== code)
-      v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: code } })
+      v.dispatch({
+        changes: { from: 0, to: v.state.doc.length, insert: code },
+        effects: setPoints.of(breakpoints.get(key(code)) ?? []),
+      })
   }, [code])
   useEffect(() => {
     const view = editor.current!
@@ -205,9 +229,15 @@ export default memo(function Editor({
     v.dispatch({
       effects: [
         lineFx.of(n),
-        ...(n ? [EditorView.scrollIntoView(v.state.doc.line(n).from, { y: 'nearest' })] : []),
+        ...(n
+          ? [
+              EditorView.scrollIntoView(v.state.doc.line(n).from, {
+                y: 'nearest',
+              }),
+            ]
+          : []),
       ],
     })
-  }, [line])
+  }, [line, language])
   return <div ref={refEl} className="editor" />
 })

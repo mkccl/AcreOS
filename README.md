@@ -2,7 +2,7 @@
 
 Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and schedule seven tractors across three farms. Supply 19 buyers, from the local bakery to the national retailers with their 320-crate order.
 
-[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Challenges](https://acreos.hivedale.com/challenges) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
+[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Challenges](https://acreos.hivedale.com/challenges) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
 
 ![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
 
@@ -164,6 +164,16 @@ visit()
 ```
 
 Put each `use` on its own line with the exact double-quoted name. Update callers after renaming a helper. Helpers can use other helpers without cycles. Each loads once before the caller in the same fresh scope, so choose distinct function names. Top-level commands run too. Only enable code you trust. Imported files start unassigned with Helper off. Python classes can define `__init__` and ordinary methods. Imports and system access remain disabled.
+
+## Debug a script
+
+In the farm, practice or a challenge, click the dot beside a statement or press **F9** on that line. Use the same control to remove the breakpoint. Dots follow edits and last for the current session. To break inside a saved helper, open its saved code in the editor, set a dot, then reopen the caller.
+
+Choose **Run script**. A red dot pauses playback **before** the statement. Read the highlighted line, function and variables alongside the farm. **Line** advances one statement, even a calculation. **Continue** runs to the next breakpoint, including the next visit inside a loop. **Stop** keeps completed actions. By contrast, **Step** from an ordinary pause advances one farm action. When debugging you can stop between a move and its matching work call.
+
+Planning still happens first. On a runtime error, the debugger tries to show the variables at the failing statement, even without dots. Failed plans spend nothing. Syntax errors and timeouts have no snapshot. Scheduled mornings run as usual, so you can step over `farm.wait()` but cannot pause inside an assigned routine.
+
+The optional replay has its own 2.2-second limit and records up to 2,000 statements or about a million characters. It shows up to 20 bindings and abbreviates large or nested values. Game constants are strings, so matching strings also display as constants. If the trace runs out or replay differs, playback uses the original plan.
 
 ## Preview a script
 
