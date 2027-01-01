@@ -704,95 +704,12 @@ test('scheduled compact and heavy tractors use their own fuel and wide capabilit
   assert.ok(result.fields.every((f) => f.rows.every((row) => row.state === 'growing')))
 })
 
-test('wide harvester reports actual mixed, same-crop and single-row yields with and without greenhouse', () => {
-  function ripePair(first, second, { greenhouse = false } = {}) {
-    let farm = purchase(ready(), 0, 'wide')
-    if (greenhouse) farm = purchase(farm, 0, 'greenhouse')
-    const waitDays = first === 'Corn' || second === 'Corn' ? 3 : 2
-    if (waitDays === 3) farm = purchase(farm, 0, 'irrigation')
-    return play(
-      farm,
-      [
-        'tractor.drive_to_field()',
-        pass('tractor.work_pair(field.rows[0])'),
-        'tractor.park()',
-        'tractor.attach(Attachment.Seeder)',
-        'tractor.drive_to_field()',
-        pass('tractor.plant(field.rows[0], Crop.' + first + ')'),
-        'tractor.move(field.rows[1])',
-        pass('tractor.plant(field.rows[1], Crop.' + second + ')'),
-        'farm.wait(' + waitDays + ')',
-        'tractor.park()',
-        'tractor.attach(Attachment.Harvester)',
-        'tractor.drive_to_field()',
-        'tractor.move(field.rows[0])',
-      ].join('\n'),
-    )
-  }
-
-  const pairCode = pass('tractor.work_pair(field.rows[0])')
-  const singleCode = pass('tractor.work(field.rows[0])')
-
-  // Mixed crops without greenhouse.
-  const mixed = ripePair('Wheat', 'Carrot')
-  const mixedSteps = compile(mp, pairCode, mixed)
-  const mixedClips = timeline(mixed, mixedSteps)
-  assert.deepEqual(
-    mixedClips.map((c) => c.step.message),
-    [
-      'Rows 1–2 · 1/5 sections',
-      'Rows 1–2 · 2/5 sections',
-      'Rows 1–2 · 3/5 sections',
-      'Rows 1–2 · 4/5 sections',
-      'Rows 1–2 · +1 Wheat, +1 Carrots',
-    ],
-  )
-  for (const clip of mixedClips.slice(0, -1)) {
-    assert.deepEqual(clip.step.state.stock, { wheat: 0, carrot: 0, corn: 0 })
-    assert.equal(clip.step.state.harvests, 0)
-  }
-  const mixedFinal = mixedClips.at(-1).step.state
-  assert.deepEqual(mixedFinal, mixedSteps.at(-1).state)
-  assert.deepEqual(mixedFinal.stock, { wheat: 1, carrot: 1, corn: 0 })
-  assert.equal(mixedFinal.harvests, 2)
-  assert.equal(mixedFinal.balance, mixed.balance)
-  assert.deepEqual(mixedFinal.fields[0].stubble, [0])
-  assert.equal(mixedFinal.fields[0].minutes, mixed.fields[0].minutes + 36)
-
-  // Mixed crops in another order with greenhouse.
-  const mixedGh = ripePair('Carrot', 'Corn', { greenhouse: true })
-  const mixedGhSteps = compile(mp, pairCode, mixedGh)
-  const mixedGhClips = timeline(mixedGh, mixedGhSteps)
-  assert.equal(mixedGhSteps.at(-1).message, 'Rows 1–2 · +2 Carrots, +2 Corn')
-  assert.equal(mixedGhClips.at(-1).step.message, 'Rows 1–2 · +2 Carrots, +2 Corn')
-  assert.deepEqual(mixedGhClips.at(-1).step.state.stock, { wheat: 0, carrot: 2, corn: 2 })
-  assert.equal(mixedGhClips.at(-1).step.state.harvests, 2)
-  assert.deepEqual(mixedGhClips.at(-1).step.state.fields[0].stubble, [1])
-
-  // Same-crop wide passes preserve existing reporting.
-  const same = ripePair('Wheat', 'Wheat')
-  const sameClips = timeline(same, compile(mp, pairCode, same))
-  assert.equal(sameClips.at(-1).step.message, 'Rows 1–2 · +2 Wheat')
-  assert.deepEqual(sameClips.at(-1).step.state.stock, { wheat: 2, carrot: 0, corn: 0 })
-
-  const sameGh = ripePair('Wheat', 'Wheat', { greenhouse: true })
-  const sameGhClips = timeline(sameGh, compile(mp, pairCode, sameGh))
-  assert.equal(sameGhClips.at(-1).step.message, 'Rows 1–2 · +4 Wheat')
-  assert.deepEqual(sameGhClips.at(-1).step.state.stock, { wheat: 4, carrot: 0, corn: 0 })
-
-  // Single-row harvests preserve existing reporting.
-  const oneClips = timeline(mixed, compile(mp, singleCode, mixed))
-  assert.equal(oneClips.at(-1).step.message, 'Row 1 · +1 Wheat')
-  assert.deepEqual(oneClips.at(-1).step.state.stock, { wheat: 1, carrot: 0, corn: 0 })
-
-  const oneGhClips = timeline(mixedGh, compile(mp, singleCode, mixedGh))
-  assert.equal(oneGhClips.at(-1).step.message, 'Row 1 · +2 Carrots')
-  assert.deepEqual(oneGhClips.at(-1).step.state.stock, { wheat: 0, carrot: 2, corn: 0 })
-})
-
-test('mixed wide harvest preserves counts across retraced sections, mid-pair reload and final timeline', () => {
-  const farm = purchase(purchase(ready(), 0, 'wide'), 0, 'greenhouse')
-  const ripe = play(
+function ripePair(first, second, greenhouse = false) {
+  let farm = purchase(ready(), 0, 'wide')
+  if (greenhouse) farm = purchase(farm, 0, 'greenhouse')
+  const nights = [first, second].includes('Corn') ? 3 : 2
+  if (nights === 3) farm = purchase(farm, 0, 'irrigation')
+  return play(
     farm,
     [
       'tractor.drive_to_field()',
@@ -800,17 +717,51 @@ test('mixed wide harvest preserves counts across retraced sections, mid-pair rel
       'tractor.park()',
       'tractor.attach(Attachment.Seeder)',
       'tractor.drive_to_field()',
-      pass('tractor.plant(field.rows[0], Crop.Wheat)'),
+      pass('tractor.plant(field.rows[0], Crop.' + first + ')'),
       'tractor.move(field.rows[1])',
-      pass('tractor.plant(field.rows[1], Crop.Carrot)'),
-      'farm.wait(2)',
+      pass('tractor.plant(field.rows[1], Crop.' + second + ')'),
+      'farm.wait(' + nights + ')',
       'tractor.park()',
       'tractor.attach(Attachment.Harvester)',
       'tractor.drive_to_field()',
-      'tractor.move(field.rows[0])',
     ].join('\n'),
   )
+}
 
+test('wide and single harvest messages agree with actual yields and stubble', () => {
+  for (const [first, second, greenhouse, pair, message, wheat, carrot, corn, stubble] of [
+    ['Wheat', 'Carrot', false, true, 'Rows 1–2 · +1 Wheat, +1 Carrots', 1, 1, 0, [0]],
+    ['Carrot', 'Corn', true, true, 'Rows 1–2 · +2 Carrots, +2 Corn', 0, 2, 2, [1]],
+    ['Wheat', 'Wheat', false, true, 'Rows 1–2 · +2 Wheat', 2, 0, 0, [0, 1]],
+    ['Wheat', 'Wheat', true, true, 'Rows 1–2 · +4 Wheat', 4, 0, 0, [0, 1]],
+    ['Wheat', 'Carrot', false, false, 'Row 1 · +1 Wheat', 1, 0, 0, [0]],
+    ['Carrot', 'Corn', true, false, 'Row 1 · +2 Carrots', 0, 2, 0, []],
+  ]) {
+    const farm = ripePair(first, second, greenhouse)
+    const code = pass(pair ? 'tractor.work_pair(field.rows[0])' : 'tractor.work(field.rows[0])')
+    const steps = compile(mp, code, farm)
+    const clips = timeline(farm, steps)
+    for (const [index, clip] of clips.slice(0, -1).entries()) {
+      assert.equal(
+        clip.step.message,
+        (pair ? 'Rows 1–2' : 'Row 1') + ' · ' + (index + 1) + '/5 sections',
+      )
+      assert.deepEqual(clip.step.state.stock, farm.stock)
+      assert.equal(clip.step.state.harvests, 0)
+    }
+    const last = clips.at(-1).step
+    assert.equal(last.message, message)
+    assert.deepEqual(last.state, steps.at(-1).state)
+    assert.deepEqual(last.state.stock, { wheat, carrot, corn })
+    assert.equal(last.state.harvests, pair ? 2 : 1)
+    assert.equal(last.state.balance, farm.balance)
+    assert.deepEqual(last.state.fields[0].stubble, stubble)
+    assert.equal(last.state.fields[0].minutes, farm.fields[0].minutes + 36)
+  }
+})
+
+test('mixed wide harvest preserves counts across retraced sections, mid-pair reload and final timeline', () => {
+  const ripe = ripePair('Wheat', 'Carrot', true)
   const partialSteps = compile(
     mp,
     [
