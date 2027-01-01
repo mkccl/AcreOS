@@ -31,6 +31,7 @@ import {
   validateProgramName,
 } from './programLibrary'
 import './programs.css'
+import { siteName } from './logistics'
 import { samplesFor } from './scripts'
 
 type Props = {
@@ -240,7 +241,9 @@ export function Programs({
           <CalendarClock aria-hidden="true" />
           <span className="listingBody">
             <b>{f.name}</b>
-            <small>{tractorName(f)}</small>
+            <small>
+              {siteName(f.id)} · {tractorName(f)}
+            </small>
           </span>
           <select
             aria-label={'Schedule for ' + f.name}
@@ -318,16 +321,17 @@ export function Programs({
               disabled={busy}
               onChange={(e) => setDays(Number(e.target.value))}
             >
-              {[1, 2, 3, 5, 7].map((n) => (
+              {[1, 2, 3, 5, 7, 14, 28].map((n) => (
                 <option value={n} key={n}>
                   {n} {n === 1 ? 'morning' : 'mornings'}
+                  {n === 28 ? ' · Full year' : n === 14 ? ' · Half year' : ''}
                 </option>
               ))}
             </select>
             <button
               type="button"
               className="smallButton"
-              disabled={busy || updates.length > 0}
+              disabled={busy || updates.length > 0 || days > 7}
               aria-label="Preview schedule"
               onClick={() => preview(days)}
             >
@@ -342,8 +346,11 @@ export function Programs({
             </Button>
           </div>
           <small>
-            Stops for deliveries, deadlines, full storage or errors. You can edit {file} during
-            playback.
+            {days > 7
+              ? 'Fast run. Choose up to 7 mornings to preview. Each morning saves as a whole. Runs through deliveries, due dates and full stores. Stops on a missed order or script error. You can pause or stop between mornings.'
+              : 'Stops for deliveries, deadlines, full storage or errors. You can edit ' +
+                file +
+                ' during playback.'}
           </small>
         </>
       ) : (
@@ -356,6 +363,19 @@ export function Programs({
           Load daily routine example <ArrowRight />
         </button>
       )}
+      <div className="actions">
+        <button
+          className="link"
+          disabled={busy}
+          onClick={() => load(samplesFor(language)['Farm manager'], language)}
+        >
+          Load Farm manager <ArrowRight />
+        </button>
+      </div>
+      <small>
+        Save this example and assign it to each field. It collects harvests, runs owned plants,
+        fills orders and sells surplus. It switches annual crops with the seasons.
+      </small>
       <h3>Save {file}</h3>
       <form
         className="saveScript"

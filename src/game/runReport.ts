@@ -83,7 +83,22 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
   entry.earned += Math.max(0, delta)
   entry.spent += Math.max(0, -delta)
   entry.deliveries += after.deliveries - before.deliveries
-  if (['accept', 'buy', 'deliver', 'sell', 'notice'].includes(step.kind) && entry.events.length < 6)
+  if (
+    [
+      'accept',
+      'buy',
+      'deliver',
+      'sell',
+      'notice',
+      'build',
+      'ship',
+      'process',
+      'haul',
+      'collect',
+      'route',
+    ].includes(step.kind) &&
+    entry.events.length < 6
+  )
     entry.events.push(step.message.slice(0, 300))
   if (step.kind !== 'work' || step.section === undefined) return
   for (const index of step.worked ?? []) {

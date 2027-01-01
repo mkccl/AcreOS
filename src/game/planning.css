@@ -261,3 +261,105 @@
     }
   }
 }
+
+.app {
+  .plots select {
+    max-width: min(52vw, 226px);
+    background-color: #1b2421;
+    color: var(--leaf);
+    border-radius: 6px;
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+  .farmTotals dd {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .history {
+    display: flex;
+    gap: 2px;
+    height: 74px;
+    margin-top: 16px;
+    background: linear-gradient(
+      transparent calc(50% - 0.5px),
+      #57615d 50%,
+      transparent calc(50% + 0.5px)
+    );
+  }
+  .history button {
+    position: relative;
+    flex: 1;
+    max-width: 48px;
+    border-radius: 4px;
+    min-width: 0;
+  }
+  .history button[aria-pressed='true'] {
+    background: #d3ffd31a;
+  }
+  .history span {
+    position: absolute;
+    bottom: 50%;
+    left: 10%;
+    width: 80%;
+    background: var(--leaf);
+    border-radius: 3px 3px 0 0;
+  }
+  .history span[data-loss='true'] {
+    top: 50%;
+    border-radius: 0 0 3px 3px;
+    background: #ff977e;
+  }
+  .historyKey,
+  .fleetFields button span,
+  .depot label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .historyKey {
+    margin: 3px 0 9px;
+  }
+  .fleetFields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+    gap: 7px;
+    margin: 10px 0;
+  }
+  .fleetFields button {
+    display: block;
+    min-width: 0;
+    padding: 10px;
+    border-radius: 7px;
+    background: #ffffff08;
+    border: 1px solid var(--border);
+    font-weight: 550;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .fleetFields button[aria-pressed='true'] {
+    color: var(--leaf);
+    border-color: #b2f36d77;
+  }
+  .fleetFields button small {
+    margin-top: 5px;
+    font-weight: 400;
+  }
+  .depot {
+    margin: 14px 0;
+  }
+  .depot label {
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 5px 0;
+  }
+  .depot input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--leaf);
+  }
+  .depot .lineTitle {
+    flex-wrap: wrap;
+  }
+}

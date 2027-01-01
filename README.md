@@ -1,8 +1,8 @@
 # AcreOS
 
-Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Buy equipment, schedule harvests of 20 crops across four seasons and supply buyers, including the regional distributor with its 100-crate order.
+Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and schedule seven tractors across three farms. Supply 19 buyers, from the local bakery to the national retailers with their 320-crate order.
 
-[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
+[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
 
 ![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
 
@@ -112,7 +112,7 @@ Open **Fields & tractors** to see all five sections of every row. Select a row t
 
 ## Plan production
 
-The clock shows the selected tractor’s shift, from 06:00 to 18:00. An A84 takes 36 minutes per 40 m pass. Each tractor has its own shift. All fields share the day, money, storage and active order. Editing and changing playback speed cost no game time.
+The clock shows the selected tractor’s shift, from 06:00 to 18:00. An A84 takes 36 minutes per 40 m pass. Each tractor has its own shift. All fields share the day, money and active order. Each farm stores its harvest locally. Editing and changing playback speed cost no game time.
 
 Each tractor starts in its garage. Call `tractor.drive_to_field()` to reach its field entrance. Use explicit moves to change rows. The tractor keeps its position overnight. Group rows by tool to save trips. To plant after cultivating, use the following sequence.
 
@@ -143,15 +143,15 @@ Update older scripts to include these trips and explicit tool changes. Helpers l
 
 Starter crops yield one crate per row at normal fertility. A greenhouse doubles the harvest. A dry row pauses growth until watered. Check `row.needs_water`, use `tractor.water(row)`, or install drip irrigation. A moisture sensor unlocks `row.moisture`. The field report shows individual rows, expected harvest days and tractor assignments.
 
-- **Contracts** shows how many crates are stored, growing and ready to harvest. Expand the progress bar to see unlocks, your delivery record and the buyers still waiting for their first shipment. Supply all seven for a gold trophy in Contracts. Each buyer takes one shipment per pickup window. A late order closes and the crops stay yours. A supermarket order includes a planting day and renews every three days after the first pickup window.
-- **Storage** holds 24 crates, or 150 with a silo. Expand a crop’s seven-day price outlook to plan a sale. **Sell surplus** keeps the crates reserved for the current order. Selling those by hand requires confirmation. Scripted sales still use the quantity you specify.
-- **Storage → Cash flow** shows the last seven game days of deliveries, market sales, seed costs and purchases. Select a day to see its closing balance. Older farms start recording with the next transaction. The upgrade budget leaves enough cash to plant wheat across all owned rows.
+- **Contracts** shows how many crates are stored, growing and ready to harvest. Expand the progress bar to see unlocks, your delivery record and the buyers still waiting for their first shipment. Supply all 19 for a gold trophy in Contracts. Each buyer takes one shipment per pickup window. A late order closes and the crops stay yours. A supermarket order includes a planting day and renews every three days after the first pickup window.
+- **Storage** holds 24 raw crates at home. Buy a silo for 150 slots and a warehouse for 320. Finished goods stay at their plants. Expand a crop’s seven-day price outlook to plan a sale. **Sell surplus** keeps the crates reserved for the current order. Selling those by hand requires confirmation. Scripted sales still use the quantity you specify.
+- **Storage → Cash flow** shows the last seven game days of deliveries, market sales, seed, purchases and operating costs such as fertilizer, freight and processing. Select a day to see its closing balance. Older farms start recording with the next transaction. The upgrade budget leaves enough cash to plant wheat across all owned rows.
 - **Shop** sells tractors, two-row expansions, equipment and new fields. Purchases leave enough cash for a full planting of wheat.
 - **Fields & tractors** opens from the tractor panel. East Field unlocks after supplying two different buyers, South Field after four. Each includes its own tractor. Switch fields during playback to follow another tractor.
 
 ### Plan an order from code
 
-**Example scripts → Check demand** compares every crop with your current order. `farm.need(Crop.Wheat)` counts crates still missing from storage. `farm.shortage(Crop.Wheat)` also credits ripe crops and growing rows projected to be ready on time, across every field. Thirsty crops can fall behind if you leave them dry. Incomplete planting counts only after the row is finished.
+**Example scripts → Check demand** compares every crop with your current order. `farm.need(Crop.Wheat)` counts crates still missing from storage. `farm.shortage(Crop.Wheat)` also credits depots, ripe crops and growing rows projected to be ready on time, across every field. Thirsty crops can fall behind if you leave them dry. Incomplete planting counts only after the row is finished.
 
 Use `farm.sow_by(Crop.Wheat)` in Python or `farm.sowBy(Crop.Wheat)` in TypeScript to check the last planting day. It can be in the past. Crops outside the order return `None` or `null`. Check the planting window separately. `field.crates_per_row` or `field.cratesPerRow` gives the base yield for starter crops. Use `row.crates` for the projected yield including soil, fertility, weeds and greenhouse effects.
 
@@ -201,6 +201,22 @@ Each plant is shared by the business. In **Production**, select a product and bu
 
 The **Load … script** button generates a daily routine in the selected language. It can build the selected plant once, deliver ready contracts, sell surplus, process inputs and ship spare crops. Assign it to one tractor or add it after your harvest logic. The routine uses `farm.target(item)` to protect the full order quantity. `farm.need(item)` only counts the shortfall. Manual sales and shipments can consume stock you need for an order.
 
+## Manage three farms
+
+Buy East Field and South Field, then open **Shop** to expand. Each new farm adds two fields, two A84 tractors and a shared 96-crate depot. Choose a field from the map selector or **Fields & tractors**. A harvest fills that farm’s store.
+
+| Farm | Fields | Different buyers | Cost |
+| --- | --- | ---: | ---: |
+| Home | North, East, South | 0, 2, 4 | Included, $2,400, $4,500 |
+| Riverbend | Brook, Marsh | 6 | $12,000 |
+| Highmoor | Ridge, Vale | 9 | $22,000 |
+
+**Storage → Farms & logistics** shows assignments, the past 28 days of cash changes and each depot. Haul a crop or collect whatever fits. Each depot can send 36 crates home daily, separately from the processing truck. Automatic routes run after spoilage and before scripts at dawn. They move the earliest expiries first. A transfer keeps the original expiry day. Only home storage and finished goods can fill an order.
+
+- Open **Crops** to compare the estimated return per night on this field’s open rows, after seed, at today’s demand. Prices change daily. Each raw crop has 12–22 full-price slots per day. Each finished product has 4–9. Additional crates sell for 65% of that day’s price, rounded per crate. Contract payouts are fixed.
+- Build the warehouse for $7,200 after six buyers and a silo. The port authority needs Riverbend, a flour mill and 232 crates within 21 days for $45,500. The national retailers need Highmoor, the oil press, sugar factory and textile mill. Deliver 320 crates within 28 days for $63,000. Plan for seasonal inputs and processing time before accepting.
+- In scripts, `farm.stock(item)` reads home or finished stock. `farm.local_stock(crop)` reads the store that receives this field’s harvest. `farm.sowing_need(crop)` estimates remaining sowing needs including depots, growing rows and planned production. Check travel and processing separately. A remote script can use `farm.set_route(True)` or `farm.collect()`. TypeScript uses `farm.sowingNeed(crop)`, `farm.localStock(crop)`, `farm.setRoute(true)` and `farm.collect()`.
+
 ## Choose a tractor
 
 Select a field, open **Shop** and inspect a tractor. Choose an engine upgrade or compatible wide implements in the workshop, check the total and select **Buy & equip**. Use **Buy upgrades** on your equipped tractor. Escape returns to the catalog, then to the farm. A purchase unlocks the model for the whole farm. Use **Equip** to switch any field for free, including back to its starter A84. The field keeps its attached tool, upgrades, remaining fuel, shift progress and schedule.
@@ -220,7 +236,7 @@ Manual and scheduled Python can check `field.wide`, `tractor.model`, `tractor.fu
 1. Open **Schedules → Load daily routine example**. The example harvests, delivers a ready order, waters dry rows and replants. Change `Crop.Wheat` to another unlocked crop to specialize a field.
 2. Open **Schedules**, name the script and choose **Save & schedule**. Use **Save** for a library copy without an assignment. A saved program can serve multiple tractors. Each tractor runs at most one program per morning. Saved programs remember their language. A Python tractor and a TypeScript tractor can work together.
 3. Choose one to seven mornings and **Preview**. This checks only the assigned scripts, even if your editor contains unfinished code. The preview stops for a delivery, an order ready or due, full storage or an error. **Back** returns to the same schedule without advancing the day.
-4. Choose **Run all** to play the previewed mornings or **Run one step** to advance to the first morning and pause. You can also use **Run schedule** directly. Edit the current draft while the saved routines play. Use **Update** to publish an edit to assigned tractors or choose **Manual** to suspend an assignment.
+4. Choose **Run all** to play the previewed mornings or **Run one step** to advance to the first morning and pause. You can also use **Run schedule** directly for up to 28 mornings. Edit the current draft while the saved routines play. Use **Update** to publish an edit to assigned tractors or choose **Manual** to suspend an assignment.
 
 After scheduled work finishes or stops, choose **Run report** beside the Console. Expand any recorded morning to see each tractor’s script, completed sections and rows, harvests, transactions and errors. The report keeps up to 30 mornings from the last run in this session. It excludes actions you stopped before they finished.
 
@@ -228,7 +244,9 @@ In **Saved scripts**, expand **Code** to read a routine without changing the edi
 
 To bring one routine to another farm, expand its **Code** and choose **Download**. On the other farm, open **Schedules → Saved scripts → Import** and select the `.py` or `.ts` file. Review the code and name, then choose **Add script**. The new copy starts unassigned and leaves both editor drafts alone. Assign it to a tractor only when you want it to run.
 
-The schedule runs when you advance game time. Closing the tab pauses the farm. Each morning resets shifts and grows crops before running assigned scripts. The multi-morning control stops for deliveries, deadlines, full storage and script errors. A manual `farm.wait(n)` advances the number of days you specify, including any scheduled work, so check the deadline first. Keep `farm.wait()` out of a daily routine.
+The schedule runs when you advance game time. Closing the tab pauses the farm. Each morning resets shifts and grows crops before running assigned scripts. Runs of up to seven mornings animate passes and stop for deliveries, deadlines, full home storage or script errors. Fast runs of 14 or 28 mornings save one complete morning at a time and continue through deliveries and due dates. They stop after a missed order or script error. A manual `farm.wait(n)` advances the number of days you specify, including any scheduled work, so check the deadline first. Keep `farm.wait()` out of a daily routine.
+
+For an editable year-round strategy, choose **Schedules → Load Farm manager**, save it and assign it to each field. It tends annual crops, turns on depot pickups, runs owned plants, accepts ready one-off orders and sells surplus. It reserves ten carrots for the third buyer, prioritizes existing orders, rotates depleted rows into legumes and compares margins on available crops. Choose upgrades, sign longer contracts and plant perennial fruit yourself. This example can miss deadlines if you lack enough time, equipment or space.
 
 If a saved **Daily routine** predates section movement, open **Schedules** and expand **Review update**. Read the proposed code, then choose **Apply Daily routine** or switch that tractor to **Manual**. Assigned copies of the old built-in examples pause day advancement until you choose. This only recognizes the original examples and their crop choices. Custom routines keep their code and need explicit moves.
 
@@ -292,11 +310,11 @@ Software rendering starts with fewer plants, lower resolution and contact shadow
 
 ## Implementation and checks
 
-TanStack Start, React, TypeScript, Tailwind and shadcn/ui provide the game screen. Three.js renders the tractors, farmyard, implements and crops. Wheat and corn leave stubble until the next cultivation. Scripts see harvested rows as soil. Settings controls game sound and optional music.
+TanStack Start, React, TypeScript, Tailwind and shadcn/ui provide the game screen. Three.js renders the tractors, farmyard, implements and crops. Grains and corn leave stubble until the next cultivation. Scripts see harvested rows as soil. Settings controls game sound and optional music.
 
 CodeMirror edits both languages. A reusable worker loads the runtimes needed by the draft and assigned routines. MicroPython runs Python. Sucrase strips TypeScript annotations and QuickJS runs the resulting JavaScript in WebAssembly. Both runtimes read and update the same private simulation snapshot through a shared planner. Each scheduled routine gets a fresh scope. An uncaught routine error rolls back its own planned work and leaves the other tractors available. Shared resources are reserved in field order. The main thread animates independent passes together and synchronizes transactions before saving each completed step.
 
-The editor accepts up to 12,000 characters per runnable script. The planner limits each run to 300 commands and 2.2 seconds, including any morning routines triggered by that run. Each horizontal move counts as one fifth of a command, including an immediately following work call. Standalone work calls also cost one fifth. Hitting a limit cancels the plan before playback. The multi-morning control plans one day at a time. Imports and system operations are restricted. Only run code you trust.
+The editor accepts up to 12,000 characters per runnable script. The planner limits each run to 300 commands per tractor and 2.2 seconds overall, including any morning routines triggered by that run. Each horizontal move counts as one fifth of a command, including an immediately following work call. Standalone work calls also cost one fifth. Hitting a limit cancels the plan before playback. The multi-morning control plans one day at a time. Imports and system operations are restricted. Only run code you trust.
 
 ```sh
 pnpm test
@@ -305,4 +323,4 @@ pnpm build
 pnpm preview
 ```
 
-Tests compare both runtimes across all examples, exercise mixed-language schedules and use MicroPython to play a campaign from the first harvest through the original seven buyers and a recurring order. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, skipped-row recovery and the Gemini adapter with a simulated response.
+Tests compare both runtimes across all examples, exercise mixed-language schedules and play from a new save through both large supply orders. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, skipped-row recovery and the Gemini adapter with a simulated response.

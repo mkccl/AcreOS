@@ -24,6 +24,8 @@ import {
   cropInfo,
   crops,
   deliver,
+  demand,
+  saleValue,
   buyerGoal,
   dueDay,
   inventory,
@@ -39,11 +41,13 @@ import { FieldMap } from './FieldMap'
 import { BuyerPath } from './BuyerPath'
 import { CashFlow } from './CashFlowPanel'
 import { itemInfo, items, products, productInfo, processing, type Item } from './industry'
+import { siteName } from './logistics'
 import { mission } from './scripts'
 import { calendar } from './crops'
 import { plantingBlock } from './growing'
 
-export type Department = 'production' | 'crops' | 'contracts' | 'stock' | 'shop' | 'fields'
+export type Department =
+  'farms' | 'production' | 'crops' | 'contracts' | 'stock' | 'shop' | 'fields'
 export type Trade = (change: (farm: Farm) => Farm, message: string) => void
 export type BusinessProps = {
   farm: Farm
@@ -76,7 +80,9 @@ export function Cargo({ offer }: { offer: Offer }) {
 function HarvestPlan({ farm, crop }: { farm: Farm; crop: Crop }) {
   const { needed, packed, ripe, growing, dry, late, shortage, sowBy } = forecast(farm, crop)
   const remaining = needed - packed
+  const atDepots = farm.depots.reduce((n, d) => n + d.stock[crop], 0)
   const status = [
+    atDepots && atDepots + ' at depots',
     ripe && ripe + ' ready to harvest',
     growing && growing + ' growing',
     late && late + ' ripening after pickup',
@@ -305,8 +311,9 @@ function StockLine({
   const count = Number(quantity)
   const [review, setReview] = useState<Farm>()
   const { total, needed, reserved, surplus } = allocation(farm, crop)
-  const { days, best } = priceOutlook(crop, farm.day)
+  const { days, best } = priceOutlook(crop, farm.day, farm)
   const price = days[0].price
+  const wanted = demand(farm, crop)
   const info = itemInfo[crop]
   const lot = farm.lots.find((l) => l.crop === crop)
   const valid = Number.isSafeInteger(count) && count > 0 && count <= total
@@ -315,7 +322,7 @@ function StockLine({
   function sellStock(amount: number, confirmed = false) {
     trade(
       (f) => storageSale(f, crop, amount, confirmed && review === f),
-      'Sold ' + amount + ' ' + info.name + ' · +' + money(price * amount),
+      'Sold ' + amount + ' ' + info.name + ' · +' + money(saleValue(farm, crop, amount)),
     )
     setReview(undefined)
     setQuantity('1')
@@ -342,6 +349,7 @@ function StockLine({
             {surplus} surplus
             {needed > 0 && ` · ${reserved}/${needed} reserved for order`}
           </small>
+          <small>{wanted ? wanted + ' at full price today' : 'Surplus rate · demand met'}</small>
           {lot && (
             <small className="warning">
               {lot.count} expire on day {lot.expires} · oldest sold first
@@ -355,8 +363,8 @@ function StockLine({
       </div>
       <details className="priceOutlook">
         <summary>
-          {info.name} · 7 days · Best {best.day === farm.day ? 'today' : 'day ' + best.day} at{' '}
-          {money(best.price)}
+          {info.name} · 7 days · Best next crate{' '}
+          {best.day === farm.day ? 'today' : 'day ' + best.day} at {money(best.price)}
         </summary>
         <ol>
           {days.map(({ day, price }) => (
@@ -373,7 +381,7 @@ function StockLine({
           disabled={busy}
           onClick={() => sellStock(surplus)}
         >
-          Sell {surplus} surplus {info.name.toLowerCase()} · {money(surplus * price)}
+          Sell {surplus} surplus {info.name.toLowerCase()} · {money(saleValue(farm, crop, surplus))}
         </button>
       )}
       {total > 0 && (
@@ -391,6 +399,17 @@ function StockLine({
                 setQuantity(e.target.value)
               }}
             />
+            {wanted > 0 && wanted < total && (
+              <button
+                className="quiet"
+                onClick={() => {
+                  setReview(undefined)
+                  setQuantity(String(wanted))
+                }}
+              >
+                Full price
+              </button>
+            )}
             <button
               className="quiet"
               onClick={() => {
@@ -411,11 +430,14 @@ function StockLine({
                 onClick={() => (atRisk ? setReview(farm) : sellStock(count))}
               >
                 Sell {info.name.toLowerCase()}
-                {valid && ' · ' + money(count * price)}
+                {valid && ' · ' + money(saleValue(farm, crop, count))}
               </button>
             )}
           </div>
           {!valid && <small className="warning">Choose a whole number from 1 to {total}.</small>}
+          {valid && count > wanted && (
+            <small className="warning">{count - wanted} at the reduced surplus price.</small>
+          )}
           {atRisk && (
             <small className="warning" role="status">
               <CircleAlert /> This sale uses {count - surplus} reserved. Your order will be short{' '}
@@ -428,7 +450,8 @@ function StockLine({
               disabled={busy}
               onClick={() => sellStock(count, true)}
             >
-              Confirm sale of {count} {info.name.toLowerCase()} · {money(count * price)}
+              Confirm sale of {count} {info.name.toLowerCase()} ·{' '}
+              {money(saleValue(farm, crop, count))}
             </button>
           )}
         </>
@@ -450,7 +473,21 @@ export function Storage(props: BusinessProps) {
         <span>{money(farm.balance)}</span>
       </div>
       <CashFlow farm={farm} />
-      <p>Contracts pay a premium. Sell spare crates here at prices that change each morning.</p>
+      <div className="actions">
+        <button className="link" onClick={() => open('farms')}>
+          Farms &amp; logistics <ArrowRight />
+        </button>
+        <small>
+          {farm.depots.length
+            ? farm.depots.reduce((n, d) => n + stored(d), 0) + ' crates at depots · '
+            : ''}
+          View 28-day cash flow
+        </small>
+      </div>
+      <p>
+        Demand resets each morning. Extra crates earn 65% of the daily price. Contracts pay a fixed
+        premium.
+      </p>
       <div className="actions">
         <button className="smallButton" onClick={() => setAll(!all)}>
           {all ? 'Show inventory' : 'All market prices'}
@@ -510,6 +547,12 @@ export function Fields({
         </span>
         <span>{money(farm.balance)}</span>
       </div>
+      <div className="actions">
+        <button className="link" onClick={() => open('farms')}>
+          Farms &amp; logistics <ArrowRight />
+        </button>
+        <small>Manage pickups and check cash flow</small>
+      </div>
       {farm.fields.map((f) => {
         const program = programs.find((p) => p.fields.includes(f.id))
         return (
@@ -525,7 +568,8 @@ export function Fields({
                 {f.name} · {tractorName(f)}
               </b>
               <small>
-                {f.rows.length} rows · {program ? 'Daily · ' + program.name : 'Manual'}
+                {siteName(f.id)} · {f.rows.length} rows ·{' '}
+                {program ? 'Daily · ' + program.name : 'Manual'}
               </small>
             </span>
             <span className="listingEnd">

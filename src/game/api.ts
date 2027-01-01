@@ -217,7 +217,7 @@ function makeApi(language: Language) {
     ],
     [
       'farm.shortage(Crop.Wheat)',
-      'Crates still missing after stock and all fields’ ripe and on-time growing rows. Greenhouses count double. Thirsty rows count until delayed past the deadline. Partly sown rows do not count. Returns 0 for crops outside the active order or when there is no order.',
+      'Crates still missing after home stock, depots and all fields’ ripe and on-time growing rows. Greenhouses count double. Thirsty rows count until delayed past the deadline. Partly sown rows do not count. Returns 0 for crops outside the active order or when there is no order.',
     ],
     [
       ts ? 'farm.sowBy(Crop.Wheat)' : 'farm.sow_by(Crop.Wheat)',
@@ -241,18 +241,55 @@ function makeApi(language: Language) {
       'farm.accept(Buyer.Bakery)',
       'Take an available order at its current deadline. An unavailable buyer or an existing contract raises an error. Recurring orders stay active after delivery.',
     ],
+    [
+      ts ? 'farm.readyFor(Buyer.Bakery)' : 'farm.ready_for(Buyer.Bakery)',
+      'Check whether home storage and plants hold the entire order.',
+    ],
+    [
+      ts ? 'farm.sowingNeed(Crop.Wheat)' : 'farm.sowing_need(Crop.Wheat)',
+      'Raw crates still to grow for the order and its products. Includes depots, rows expected by the deadline, plant queues and alternative inputs. Allow time for hauling and processing.',
+    ],
     ['farm.deliver()', 'Ship the entire order for its reward. Recurring orders renew.'],
     [
       'farm.surplus(Crop.Wheat)',
-      'Shared crates left after reserving the full current order, including a renewed recurring order. Returns all stored crates of this crop if none are needed.',
+      'Home or finished crates left after reserving the full current order, including a renewed recurring order.',
     ],
     [
       'farm.price(Crop.Wheat) · farm.price(Crop.Wheat, 1)',
-      `Market price per crate today or a whole number of days ahead (0 to ${OUTLOOK_DAYS - 1}). The second call shows tomorrow’s Storage outlook price.`,
+      `Price of the next crate today, including any demand discount, or the full price a whole number of days ahead (0 to ${OUTLOOK_DAYS - 1}). The second call shows tomorrow’s Storage outlook price.`,
     ],
     [
       'farm.sell(Crop.Wheat, 2)',
-      'Sell the specified number of crates at today’s price, even if reserved for a contract.',
+      'Sell the specified number of crates at today’s demand rates, even if reserved for a contract.',
+    ],
+    [
+      'farm.demand(Crop.Wheat) · farm.margin(Crop.Wheat)',
+      'Remaining full-price crates today (65% after that), and estimated cash after seed per night on this field’s empty rows using today’s prices. Check planting eligibility separately.',
+    ],
+    [
+      ts ? 'farm.netToday · farm.farmCount' : 'farm.net_today · farm.farm_count',
+      'Change in cash since dawn, including purchases, and number of farms owned.',
+    ],
+    ['field.site · field.remote', 'Farm name and whether harvests go to a local depot.'],
+    [
+      ts
+        ? 'farm.localStock(Crop.Wheat) · farm.localLeft'
+        : 'farm.local_stock(Crop.Wheat) · farm.local_left',
+      'Crates and free slots where this field harvests. Home storage supplies buyers and plants.',
+    ],
+    [
+      ts
+        ? 'farm.haulLeft · farm.haulLimit(Crop.Wheat)'
+        : 'farm.haul_left · farm.haul_limit(Crop.Wheat)',
+      'Unused daily pickup capacity, and how much of a crop fits now at home. Each remote farm shares 36 pickups per day.',
+    ],
+    [
+      'farm.haul(Crop.Wheat, 6) · farm.collect()',
+      'Move a specific quantity from this depot or collect everything that fits, earliest expiry first.',
+    ],
+    [
+      ts ? 'farm.autoHaul · farm.setRoute(true)' : 'farm.auto_haul · farm.set_route(True)',
+      'Read or change automatic pickup for this depot. Routes run at dawn after spoilage, before daily scripts.',
     ],
     [
       'farm.unlocked(Crop.Corn)',

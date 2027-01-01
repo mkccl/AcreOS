@@ -77,7 +77,7 @@ export function asProduct(id: string) {
 }
 export function asItem(id: string): Item {
   if (items.includes(id as Item)) return id as Item
-  throw Error('Choose a crop like Crop.Carrot or a product like Product.Flour.')
+  throw Error('Choose Crop.Wheat or another crop, or a product like Product.Flour.')
 }
 export function destination(crop: Crop) {
   const product = products.find((p) => productInfo[p].crops.includes(crop))

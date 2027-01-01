@@ -8,7 +8,7 @@ import {
   type Soil,
 } from './crops.ts'
 import type { Farm, Field } from './farm.ts'
-import { buyerGoal } from './market.ts'
+import { buyerGoal, saleValue } from './market.ts'
 
 export const stages = ['soil', 'tilled', 'growing', 'ripe'] as const
 export type Stage = (typeof stages)[number]
@@ -136,4 +136,18 @@ export function careBlock(row: Row, care: Care) {
   if (care === 'weed') return row.weeds ? '' : 'This row has no weeds.'
   if (row.fertility >= 85) return 'This row is already fertile.'
   return row.state === 'ripe' ? 'Fertilize before the crop ripens.' : ''
+}
+
+// Compare open rows on the same basis as the crop planner. Prices, rain and
+// later care can change before harvest, so the estimate uses today's market.
+export function cropPlan(farm: Farm, field: Field, crop: Crop) {
+  const free = field.rows.filter((row) => !row.crop && !row.progress?.seed)
+  const output = free.reduce(
+    (n, row) => n + rowYield(sown(row, crop, farm.day, field.irrigation), field),
+    0,
+  )
+  const info = cropInfo[crop]
+  const cost = free.length * info.seed
+  const net = saleValue(farm, crop, output) - cost
+  return { free, output, cost, net, margin: Math.floor(net / info.days) }
 }

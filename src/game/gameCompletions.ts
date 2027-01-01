@@ -6,7 +6,6 @@ const namespaces = completeFromList(
   Object.keys(pythonValues).map((label) => ({ label, type: 'enum', detail: 'enum', boost: 10 })),
 )
 const contexts = [
-  ['Buyer', /\bfarm\.(?:accept|can_accept|canAccept)\(\s*\w*$/],
   ['Buyer', /\bfarm\.buyer\s*[!=]==?\s*\w*$/],
   ['RowState', /\.state\s*[!=]==?\s*\w*$/],
   ['Direction', /\btractor\.move\(\s*\w*$/],
@@ -14,14 +13,16 @@ const contexts = [
   ['Crop', /\.(?:crop|seed)\s*[!=]==?\s*\w*$/],
   [
     'Crop',
-    /\bfarm\.(?:stock|surplus|price|need|shortage|sow_by|sowBy|unlocked|sell|can_plant|canPlant|in_season|inSeason|expires)\(\s*\w*$/,
+    /\bfarm\.(?:ship|ship_limit|shipLimit|haul|haul_limit|haulLimit|local_stock|localStock|margin|shortage|sow_by|sowBy|sowing_need|sowingNeed|can_plant|canPlant|in_season|inSeason|expires)\(\s*\w*$/,
   ],
   ['Crop', /\btractor\.(?:work|work_pair|workPair|can_work|canWork|plant)\(\s*[^,()]+,\s*\w*$/],
+  ['Crop', /\bfarm\.(?:stock|surplus|price|need|unlocked|sell|target|demand)\(\s*\w*$/],
   ['TractorModel', /\btractor\.model\s*[!=]==?\s*\w*$/],
   [
     'Product',
     /\bfarm\.(?:build|can_build|canBuild|has_plant|hasPlant|process|process_limit|processLimit|processing|in_transit|inTransit|space|inputs)\(\s*\w*$/,
   ],
+  ['Buyer', /\bfarm\.(?:accept|can_accept|canAccept|ready_for|readyFor)\(\s*\w*$/],
   ['Gear', /\bfarm\.buy\(\s*\w*$/],
 ] as const
 

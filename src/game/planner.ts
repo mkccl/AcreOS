@@ -1,7 +1,9 @@
+import { todayNet } from './cashFlow.ts'
 import { asItem, asProduct, itemInfo, processing, space, truckLeft } from './industry.ts'
 import { buildBlock, processLimit, shipLimit } from './production.ts'
 import { calendar, inSeason } from './crops.ts'
-import { pickBy, plantingBlock, rowYield, type Care } from './growing.ts'
+import { haulCapacity, haulLimit, localStore, room, siteIndex, siteName } from './logistics.ts'
+import { cropPlan, pickBy, plantingBlock, rowYield, type Care } from './growing.ts'
 import {
   asCrop,
   forecast,
@@ -15,6 +17,7 @@ import {
   IneligibleRow,
   needsWater,
   outstanding,
+  sowingNeed,
   nextPassMinutes,
   hasWide,
   tractors,
@@ -32,10 +35,12 @@ import {
   capacity,
   inventory,
   cropInfo,
-  marketPrice,
+  buyer,
+  demand,
+  filled,
   stored,
 } from './market.ts'
-import { allocation, OUTLOOK_DAYS } from './storage.ts'
+import { allocation, OUTLOOK_DAYS, priceOutlook } from './storage.ts'
 import type { Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
 import { prepare, waitError } from './prepare.ts'
@@ -71,15 +76,19 @@ export function compilePlan(
   let readError = ''
   const commandLimit = 'Script exceeds 300 commands. Shorten the script or its scheduled routines.'
   let exceeded = false
-  let budget = 300 * SECTIONS
+  // One budget per tractor for the entire plan, including all scheduled mornings.
+  const limit = 300 * SECTIONS
+  const remaining = new Map<number, number>()
   const manual = { refusal: '' }
   let morning: { program: Program; refusal: string } | undefined
   const prepared = new Map<Program, string>()
   function add(step: Step) {
     if (morning) step.program = morning.program.name
     // Five sections cost one command whether driving alone or working as we go.
+    let budget = remaining.get(fieldId) ?? limit
     if (!worksDuringMove(steps.at(-1), step))
       budget -= step.kind === 'work' || isSectionMove(step) ? 1 : SECTIONS
+    remaining.set(fieldId, budget)
     if (budget < 0) {
       exceeded = true
       return
@@ -100,7 +109,7 @@ export function compilePlan(
       if (!program) continue
       const before = state
       const start = steps.length
-      const available = budget
+      const available = remaining.get(id) ?? limit
       morning = { program, refusal: '' }
       fieldId = id
       let issue = ''
@@ -111,7 +120,7 @@ export function compilePlan(
       } catch (error) {
         issue = (error as Error).message
         steps.length = start
-        budget = available
+        remaining.set(id, available)
         state = before
       }
       const { refusal } = morning
@@ -128,6 +137,8 @@ export function compilePlan(
     read(what, key, daysAhead = 0) {
       const field = state.fields[fieldId]
       const row = field.rows[Number(key)]
+      const site = siteIndex(fieldId)
+      const depot = state.depots[site]
       try {
         switch (what) {
           case 'error':
@@ -148,6 +159,10 @@ export function compilePlan(
             return field.id
           case 'crates_per_row':
             return field.greenhouse ? 2 : 1
+          case 'site':
+            return siteName(fieldId)
+          case 'remote':
+            return !!depot
           case 'count':
             return field.rows.length
           case 'name':
@@ -215,6 +230,28 @@ export function compilePlan(
           case 'day':
           case 'balance':
             return state[what]
+          case 'net_today':
+            return todayNet(state)
+          case 'farm_count':
+            return 1 + state.depots.length
+          case 'local_stock':
+            return localStore(state, fieldId).stock[asCrop(String(key))]
+          case 'local_left':
+            return room(state, fieldId)
+          case 'haul_left':
+            return depot ? haulCapacity - depot.hauled : 0
+          case 'haul_limit':
+            return haulLimit(state, site, asCrop(String(key)))
+          case 'auto_haul':
+            return !!depot?.auto
+          case 'margin':
+            return cropPlan(state, field, asCrop(String(key))).margin
+          case 'demand':
+            return demand(state, asItem(String(key)))
+          case 'sowing_need':
+            return sowingNeed(state, asCrop(String(key)))
+          case 'ready_for':
+            return filled(state, buyer(String(key)))
           case 'storage_left':
             return capacity(state) - stored(state)
           case 'buyer':
@@ -233,7 +270,7 @@ export function compilePlan(
             if (!Number.isInteger(daysAhead) || daysAhead < 0 || daysAhead >= OUTLOOK_DAYS) {
               throw Error(`Days ahead must be a whole number from 0 to ${OUTLOOK_DAYS - 1}.`)
             }
-            return marketPrice(asItem(String(key)), state.day + daysAhead)
+            return priceOutlook(asItem(String(key)), state.day, state).days[daysAhead].price
           case 'need':
             return outstanding(state, asItem(String(key)))
           case 'shortage':

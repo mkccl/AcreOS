@@ -65,6 +65,8 @@ class _Weather:
     rain_expected = property(lambda self: _get("rain"))
 class _Field:
     sections = property(lambda self: _get("sections"))
+    site = property(lambda self: _get("site"))
+    remote = property(lambda self: _get("remote"))
     name = property(lambda self: _get("name"))
     index = property(lambda self: _get("index"))
     wide = property(lambda self: _get("wide"))
@@ -133,6 +135,31 @@ class _Tractor:
     def clear(self, row):
         self._use(Attachment.Cultivator, row, care="clear")
 class _Farm:
+    net_today = property(lambda self: _get("net_today"))
+    farm_count = property(lambda self: _get("farm_count"))
+    local_left = property(lambda self: _get("local_left"))
+    haul_left = property(lambda self: _get("haul_left"))
+    auto_haul = property(lambda self: _get("auto_haul"))
+    def demand(self, item):
+        return _get("demand", str(item))
+    def margin(self, crop):
+        return _get("margin", str(crop))
+    def local_stock(self, crop):
+        return _get("local_stock", str(crop))
+    def haul_limit(self, crop):
+        return _get("haul_limit", str(crop))
+    def sowing_need(self, crop):
+        return _get("sowing_need", str(crop))
+    def ready_for(self, buyer):
+        return _get("ready_for", str(buyer))
+    def set_route(self, auto):
+        if type(auto) != bool:
+            raise ValueError("Use True or False to change a route.")
+        _send("route", int(auto))
+    def haul(self, crop, count):
+        _send("haul", count, crop)
+    def collect(self):
+        _send("collect")
     balance = property(lambda self: _get("balance"))
     day = property(lambda self: _get("day"))
     minutes_left = property(lambda self: _get("minutes_left"))

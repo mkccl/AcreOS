@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   ArrowRight,
+  Factory,
   Check,
   ChevronDown,
   Map as MapIcon,
@@ -14,7 +15,7 @@ import type { Farm } from './farm'
 import { offers } from './market'
 import './buyer-path.css'
 
-const icons = { land: MapIcon, equipment: Tractor, order: Truck }
+const icons = { land: MapIcon, equipment: Tractor, order: Truck, plant: Factory }
 
 function UnlockName({ unlock }: { unlock: Unlock }) {
   const Icon = unlock.kind === 'crop' ? undefined : icons[unlock.kind]
@@ -71,7 +72,10 @@ export function BuyerPath({ farm }: { farm: Farm }) {
             </li>
           ))}
         </ol>
-        <small>Fields and equipment go on sale in the shop.</small>
+        <small>
+          Buy land and equipment in the shop. Build plants in Production. Check each order for
+          required buildings.
+        </small>
         {left.length > 0 && (
           <>
             <h4>Buyers left</h4>
