@@ -81,6 +81,10 @@ for (const language of ['python', 'typescript']) {
     assert.ok(windy)
     const [night] = run('farm.wait(1)', midRow(windy))
     assert.equal(night.state.fields[0].minutes, 180)
+    // Using it the next morning still brings it home first, after the repair.
+    const morning = run('farm.wait(1)\nprint(tractor.position)', midRow(windy))
+    assert.deepEqual(kinds(morning), ['wait', 'park', 'print'])
+    assert.equal(morning[1].state.fields[0].minutes, 188)
   })
 
   test(language + ' location and time checks already include the trip', () => {
