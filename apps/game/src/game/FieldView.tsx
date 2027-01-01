@@ -366,6 +366,13 @@ export function FieldView({
           <span>{action}</span>
         </button>
       )}
+      <div className="fieldResize" role="status">
+        <div className="game-panel">
+          <img src="/menu/acreos.svg" width="180" height="56" alt="AcreOS" />
+          <span className="pixel-label">Resizing field…</span>
+          <div className="loading-track" aria-hidden="true" />
+        </div>
+      </div>
     </section>
   )
 }

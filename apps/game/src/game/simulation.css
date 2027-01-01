@@ -191,6 +191,19 @@
   .field canvas:active {
     cursor: grabbing;
   }
+  .fieldResize {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    place-items: center;
+    text-align: center;
+    background: var(--game-ink);
+    user-select: none;
+  }
+  .field canvas[data-resizing] ~ .fieldResize {
+    display: grid;
+  }
   .field canvas.shown,
   .substitute,
   .vignette {

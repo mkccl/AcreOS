@@ -707,7 +707,6 @@ export async function makeWorld(
     heightPx = h
     updateBufferSize()
     if (!nightSky) controls.resize()
-    requestRender()
   }
   const hasIndustry = (f: SceneField) => f.id === 0 && !!f.plants?.length
   let ranks = occupiedRows(initial.ownedHarvesters)
@@ -1039,7 +1038,32 @@ export async function makeWorld(
     render()
     return moving && u === 0
   }
-  const observer = new ResizeObserver(resize)
+  let viewportWidth = window.innerWidth
+  let viewportHeight = window.innerHeight
+  let resizeTimer = 0
+  function finishResize() {
+    resizeTimer = 0
+    // Resizing clears WebGL. Draw in the same frame before revealing the field.
+    resize()
+    render()
+    canvas.removeAttribute('data-resizing')
+  }
+  const observer = new ResizeObserver(() => {
+    const windowChanged =
+      viewportWidth !== window.innerWidth || viewportHeight !== window.innerHeight
+    viewportWidth = window.innerWidth
+    viewportHeight = window.innerHeight
+    if (!resizeTimer && widthPx === canvas.clientWidth && heightPx === canvas.clientHeight) return
+
+    // Keep one-off layout changes (playback, fullscreen) immediate.
+    window.clearTimeout(resizeTimer)
+    const interactive =
+      resizeTimer || windowChanged || document.querySelector('.workspaceDivider:active')
+    if (nightSky || !interactive) return finishResize()
+
+    canvas.toggleAttribute('data-resizing', true)
+    resizeTimer = window.setTimeout(finishResize, 150)
+  })
   observer.observe(canvas)
   resize()
   draw(initial)
@@ -1070,6 +1094,8 @@ export async function makeWorld(
     dispose() {
       cancelAnimationFrame(pending)
       observer.disconnect()
+      window.clearTimeout(resizeTimer)
+      canvas.removeAttribute('data-resizing')
       orbit.dispose()
       const owned = new Set<{ dispose: () => void }>([
         boxGeo,
