@@ -45,7 +45,14 @@ assert row.state == RowState.Ripe`)
 
 test('real MicroPython executes a whole season and stores wheat for delivery', () => {
   const f = play(samples['Full season'])
-  assert.deepEqual(f.fields[0].rows, initial().fields[0].rows)
+  assert.deepEqual(
+    f.fields[0].rows,
+    initial().fields[0].rows.map((r) => ({
+      ...r,
+      fertility: 50,
+      previous: 'wheat',
+    })),
+  )
   assert.equal(f.balance, 1100)
   assert.equal(f.stock.wheat, 6)
   assert.equal(play('farm.deliver()', f).balance, 1900)

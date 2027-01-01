@@ -14,6 +14,7 @@ import {
 } from '../src/game/farm.ts'
 import {
   accept,
+  emptyStock,
   canDeliver,
   capacity,
   deliver,
@@ -165,7 +166,7 @@ test('Python can route stock to the market and read a live deadline and outstand
   assert.equal(farm.balance, 1100 + 2 * marketPrice('wheat', 2))
   assert.throws(() => play(farm, 'farm.deliver()'), /need 2 more/i)
   assert.throws(() => play(farm, 'farm.sell(Crop.Wheat, -1)'), /positive/)
-  assert.throws(() => play(farm, 'print(farm.price("pea"))'), /Crop\.Carrot/)
+  assert.throws(() => play(farm, 'print(farm.price("unknown"))'), /Crop\.Carrot/)
   assert.equal(compile(mp, 'print(farm.stock(Crop.Wheat))', farm)[0].message, '4')
 })
 test('each morning runs assigned code once in field order without changing the caller’s scope', () => {
@@ -306,7 +307,7 @@ test('a farm funded by playing can meet the 100-crate deadline and supply all se
   assert.equal(farm.contract, null)
   assert.equal(farm.deliveries, 8)
   assert.equal(farm.balance, 29322)
-  assert.deepEqual(farm.stock, { wheat: 0, carrot: 6, corn: 2 })
+  assert.deepEqual(farm.stock, { ...emptyStock(), carrot: 6, corn: 2 })
 
   // The new fleet can also sustain an automatic pickup every three days.
   farm = accept(farm, 'supermarket')

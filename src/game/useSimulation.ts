@@ -21,7 +21,7 @@ export const welcome: Log[] = [
 export function unlocks(before: Farm, after: Farm) {
   if (after.served.length === before.served.length) return ''
   if (after.served.length === offers.length && before.served.length < offers.length)
-    return 'All seven buyers supplied! You can keep growing your farm.'
+    return 'All ' + offers.length + ' buyers supplied! You can keep growing your farm.'
   if (before.contract?.id === 'distributor' && !before.served.includes('distributor'))
     return 'Regional supplier! You shipped 100 crates together.'
   switch (after.served.length) {
@@ -29,8 +29,14 @@ export function unlocks(before: Farm, after: Farm) {
       return 'Carrots and two new orders unlocked.'
     case 2:
       return 'Corn, Direct drill, East Field and recurring orders unlocked.'
+    case 3:
+      return 'Six seasonal crops unlocked. Open Crops for planting windows.'
     case 4:
-      return 'South Field and the regional distributor unlocked.'
+      return 'South Field, six more crops and the regional distributor unlocked.'
+    case 5:
+      return 'Cotton, sugarcane, strawberries and grapes unlocked.'
+    case 6:
+      return 'Apple orchards unlocked. All 20 crops are available.'
     default:
       return ''
   }

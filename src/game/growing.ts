@@ -1,0 +1,136 @@
+import {
+  calendar,
+  cropInfo,
+  inSeason,
+  nextSeasonDay,
+  soils,
+  type Crop,
+  type Soil,
+} from './crops.ts'
+import type { Farm, Field } from './farm.ts'
+import { buyerGoal } from './market.ts'
+
+export const stages = ['soil', 'tilled', 'growing', 'ripe'] as const
+export type Stage = (typeof stages)[number]
+export type Row = {
+  state: Stage
+  crop: Crop | null
+  readyDay: number
+  moisture: number
+  soil: Soil
+  fertility: number
+  previous: Crop | null
+  weeds: boolean
+  progress?: { sections: number[]; seed?: Crop; care?: Care }
+}
+export const headerNames = { lifter: 'Root lifter', picker: 'Cotton picker', cutter: 'Cane cutter' }
+export const fertilizerCost = 20
+export const careTools = { fertilize: 'sprayer', weed: 'sprayer', clear: 'cultivator' } as const
+export type Care = keyof typeof careTools
+
+export function bareRow(field: number, index: number): Row {
+  return {
+    state: 'soil',
+    crop: null,
+    readyDay: 0,
+    moisture: 0,
+    soil: soils[(field + index) % soils.length],
+    fertility: 60,
+    previous: null,
+    weeds: false,
+  }
+}
+
+// Perishable crops may leave nothing to sell. Keep enough cash for one wheat planting.
+export const seedFloor = (crop: Crop) => (cropInfo[crop].shelfLife ? cropInfo.wheat.seed : 0)
+
+export function plantingBlock(farm: Farm, field: Field, crop: Crop) {
+  const { name, unlock, header } = cropInfo[crop]
+  if (farm.served.length < unlock)
+    return buyerGoal(unlock) + ' to unlock ' + name.toLowerCase() + '.'
+  if (header && !field[header])
+    return (
+      'Buy the ' + headerNames[header].toLowerCase() + ' for ' + field.name + ' before planting.'
+    )
+  if (!field.greenhouse && !inSeason(crop, farm.day))
+    return 'Plant on day ' + nextSeasonDay(crop, farm.day) + ' or use a greenhouse.'
+  return ''
+}
+
+export function sown(row: Row, crop: Crop, day: number, irrigation: boolean): Row {
+  const info = cropInfo[crop]
+  return {
+    ...row,
+    state: 'growing',
+    crop,
+    readyDay: day + info.days,
+    moisture: irrigation ? 100 : 60,
+    weeds: !!info.soil && (row.previous === crop || row.soil !== info.soil),
+  }
+}
+
+export function waterUse(crop: Crop) {
+  return cropInfo[crop].water ?? 25
+}
+
+export const needsWater = (row: Row) =>
+  row.state === 'growing' && row.crop !== null && row.moisture < waterUse(row.crop)
+
+// The same yield is used by reports, capacity checks, wide passes and the actual harvest.
+export function rowYield(row: Row, field: Field) {
+  if (!row.crop) return 0
+  const info = cropInfo[row.crop]
+  const soilBonus = Number(info.soil === row.soil)
+  const fertilityBonus = row.fertility >= 85 ? 1 : row.fertility < 35 ? -1 : 0
+  return (
+    Math.max(1, info.crates + soilBonus + fertilityBonus - Number(row.weeds)) *
+    (field.greenhouse ? 2 : 1)
+  )
+}
+
+export function cleared(row: Row): Row {
+  const { progress, ...base } = row
+  return { ...base, state: 'soil', crop: null, readyDay: 0, moisture: 0, weeds: false }
+}
+
+export function picked(row: Row, day: number, irrigation: boolean): Row {
+  const crop = row.crop!
+  const info = cropInfo[crop]
+  const change = info.group === 'Legumes' ? 30 : row.previous === crop ? -20 : -10
+  const soil = {
+    ...cleared(row),
+    previous: crop,
+    fertility: Math.min(100, Math.max(0, row.fertility + change)),
+  }
+  if (!info.regrow) return soil
+  return { ...sown(soil, crop, day, irrigation), readyDay: day + info.regrow }
+}
+
+export function pickBy(row: Row) {
+  const life = row.crop && cropInfo[row.crop].shelfLife
+  return life ? row.readyDay + life - 1 : 0
+}
+
+export function grow(row: Row, field: Field, day: number): Row {
+  if (row.state !== 'growing' || !row.crop) return row
+  const moisture = field.irrigation
+    ? 100
+    : Math.min(100, row.moisture + (calendar(day).rain ? 50 : 0))
+  const cost = waterUse(row.crop)
+  if (moisture < cost) return { ...row, moisture, readyDay: row.readyDay + 1 }
+  // Partial watering or care belongs to the old growth stage only.
+  const base = row.progress && day + 1 >= row.readyDay ? { ...row, progress: undefined } : row
+  return {
+    ...base,
+    moisture: field.irrigation ? 100 : moisture - cost,
+    state: day + 1 >= row.readyDay ? 'ripe' : 'growing',
+  }
+}
+
+export function careBlock(row: Row, care: Care) {
+  if (care === 'clear')
+    return row.crop && cropInfo[row.crop]?.regrow ? '' : 'Only perennial fruit can be cleared.'
+  if (care === 'weed') return row.weeds ? '' : 'This row has no weeds.'
+  if (row.fertility >= 85) return 'This row is already fertile.'
+  return row.state === 'ripe' ? 'Fertilize before the crop ripens.' : ''
+}

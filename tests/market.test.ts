@@ -11,6 +11,7 @@ import {
   crops,
   deliver,
   initialMarket,
+  emptyStock,
   marketPrice,
   nextMarketDay,
   offers,
@@ -31,7 +32,7 @@ test('initialMarket sets starting economy, empty stock, and active bakery contra
   assert.equal(m.day, 1)
   assert.equal(m.balance, 1250)
   assert.equal(m.silo, false)
-  assert.deepEqual(m.stock, { wheat: 0, carrot: 0, corn: 0 })
+  assert.deepEqual(m.stock, Object.fromEntries(crops.map((c) => [c, 0])))
   assert.equal(m.deliveries, 0)
   assert.equal(m.missed, 0)
   assert.deepEqual(m.contract, { id: 'bakery', due: 3 })
@@ -47,10 +48,15 @@ test('initialMarket sets starting economy, empty stock, and active bakery contra
 })
 
 test('catalog metadata and offers satisfy progression and unit-value guarantees', () => {
-  assert.deepEqual(crops, ['wheat', 'carrot', 'corn'])
-  assert.deepEqual(cropInfo.wheat, { name: 'Wheat', seed: 25, days: 1, price: 100, unlock: 0 })
-  assert.deepEqual(cropInfo.carrot, { name: 'Carrots', seed: 40, days: 2, price: 150, unlock: 1 })
-  assert.deepEqual(cropInfo.corn, { name: 'Corn', seed: 60, days: 3, price: 195, unlock: 2 })
+  assert.equal(crops.length, 20)
+  assert.deepEqual(crops.slice(0, 3), ['wheat', 'carrot', 'corn'])
+  function starter(crop: Crop) {
+    const { name, seed, days, price, unlock } = cropInfo[crop]
+    return { name, seed, days, price, unlock }
+  }
+  assert.deepEqual(starter('wheat'), { name: 'Wheat', seed: 25, days: 1, price: 100, unlock: 0 })
+  assert.deepEqual(starter('carrot'), { name: 'Carrots', seed: 40, days: 2, price: 150, unlock: 1 })
+  assert.deepEqual(starter('corn'), { name: 'Corn', seed: 60, days: 3, price: 195, unlock: 2 })
 
   // Every offer only asks for crops already unlocked at that buyer count
   for (const offer of offers) {
@@ -165,8 +171,8 @@ test('selling uses current day marketPrice, preserves extra fields, and rejects 
   for (const badCount of [0, -1, 1.5, Number.NaN, 10]) {
     assert.throws(() => sell(afterSell, 'wheat', badCount))
   }
-  assert.throws(() => sell(afterSell, 'potato' as Crop, 1), /Unknown crop/)
-  assert.throws(() => marketPrice('potato' as Crop, 1), /Unknown crop/)
+  assert.throws(() => sell(afterSell, 'unknown' as Crop, 1), /Unknown crop/)
+  assert.throws(() => marketPrice('unknown' as Crop, 1), /Unknown crop/)
   assert.throws(() => marketPrice('wheat', 0), /Day/)
   assert.equal(afterSell.stock.wheat, 2)
 })
@@ -237,7 +243,7 @@ test('recurring supermarket renews due date by +days and blocks multiple deliver
     deliveries: 2,
     served: ['bakery', 'stand'],
     contract: null,
-    stock: { wheat: 0, carrot: 15, corn: 15 },
+    stock: { ...emptyStock(), carrot: 15, corn: 15 },
     rows: ['soil'],
     turbo: true,
   }
@@ -251,7 +257,7 @@ test('recurring supermarket renews due date by +days and blocks multiple deliver
   const afterFirst = deliver(nextMarketDay(accepted))
   assert.equal(afterFirst.balance, 3750)
   assert.equal(afterFirst.deliveries, 3)
-  assert.deepEqual(afterFirst.stock, { wheat: 0, carrot: 10, corn: 10 })
+  assert.deepEqual(afterFirst.stock, { ...emptyStock(), carrot: 10, corn: 10 })
   assert.deepEqual(afterFirst.contract, { id: 'supermarket', due: 10 })
   assert.deepEqual(afterFirst.rows, ['soil'])
 
@@ -287,7 +293,7 @@ test('recurring supermarket renews due date by +days and blocks multiple deliver
   assert.equal(cursor.day, 14)
   assert.equal(cursor.missed, 1)
   assert.equal(cursor.contract, null)
-  assert.deepEqual(cursor.stock, { wheat: 0, carrot: 5, corn: 5 })
+  assert.deepEqual(cursor.stock, { ...emptyStock(), carrot: 5, corn: 5 })
 })
 
 test('deliver rejects missing stock, expired contract, unknown contract, and no active contract without mutating state', () => {
@@ -326,7 +332,7 @@ test('mixed contracts require every needed crop and deduct all of them on delive
   assert.equal(canDeliver(fullStock), true)
   const completed = deliver(fullStock)
   assert.equal(completed.balance, 2850)
-  assert.deepEqual(completed.stock, { wheat: 0, carrot: 1, corn: 0 })
+  assert.deepEqual(completed.stock, { ...emptyStock(), carrot: 1, corn: 0 })
   assert.equal(completed.deliveries, 2)
   assert.equal(completed.contract, null)
 })
@@ -336,7 +342,7 @@ test('cancelling and reaccepting cannot collect a second supermarket payment for
     deliveries: 2,
     served: ['bakery', 'stand'],
     contract: null,
-    stock: { wheat: 0, carrot: 10, corn: 10 },
+    stock: { ...emptyStock(), carrot: 10, corn: 10 },
   }
   const done = cancel(deliver(accept(farm, 'supermarket')))
   assert.throws(() => accept(done, 'supermarket'), /returns on day 5/i)

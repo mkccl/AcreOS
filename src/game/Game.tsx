@@ -19,6 +19,8 @@ import {
   RotateCcw,
   Settings2,
   Sun,
+  Sprout,
+  CloudRain,
   Terminal,
   Trash2,
   X,
@@ -47,6 +49,8 @@ import { coach } from './coach'
 import { Shop } from './Shop'
 import { Contracts, Fields, Storage, type Trade } from './Business'
 import { Programs } from './Programs'
+import { CropBook } from './CropBook'
+import { calendar } from './crops'
 import { FieldView } from './FieldView'
 import { RunReportPanel } from './RunReportPanel'
 import { RunPreview } from './RunPreview'
@@ -68,6 +72,7 @@ const titles = {
   advance: 'End the last day?',
   fields: 'Fields & tractors',
   contracts: 'Contracts',
+  crops: 'Crop planner',
   stock: 'Storage & market',
   programs: 'Scripts & schedules',
   report: 'Run report',
@@ -76,6 +81,7 @@ const titles = {
 type Modal = keyof typeof titles | null
 const departments = [
   ['contracts', Truck, 'Contracts'],
+  ['crops', Sprout, 'Crops'],
   ['stock', Warehouse, 'Storage'],
   ['shop', Store, 'Shop'],
   ['programs', CalendarClock, 'Schedules'],
@@ -500,8 +506,10 @@ export default function Game(props: GameProps) {
     : navigation
       ? objective.title
       : (code === objective.code ? 'Run · ' : 'Load · ') + objective.title
+  const weather = calendar(farm.day)
   const business = { farm, field, busy: running, trade, open: show }
-  const manage = modal && (['fields', 'contracts', 'stock', 'programs'] as Modal[]).includes(modal)
+  const manage =
+    modal && (['fields', 'contracts', 'stock', 'programs', 'crops'] as Modal[]).includes(modal)
   const game = (
     <main
       ref={app}
@@ -545,10 +553,15 @@ export default function Game(props: GameProps) {
         <div className="spacer" />
         <button
           className="stat clock"
-          title="Fields and tractors · Shift ends at 18:00"
+          title={
+            weather.season +
+            ' · ' +
+            (weather.rain ? 'Rain' : 'Dry') +
+            ' tonight · Shift ends at 18:00'
+          }
           onClick={() => show('fields')}
         >
-          <Sun className="yellow" size={18} />
+          {weather.rain ? <CloudRain size={18} /> : <Sun className="yellow" size={18} />}
           <span>Day {farm.day}</span>
           <time ref={sim.clock}>{clockTime(field.minutes)}</time>
         </button>
@@ -774,7 +787,7 @@ export default function Game(props: GameProps) {
       <dialog
         ref={dialog}
         aria-labelledby="modal-heading"
-        className={cn(manage && 'operations', modal === 'preview' && 'previewDialog')}
+        className={cn(manage && 'operations', modal === 'crops' && 'planner', modal === 'preview' && 'previewDialog')}
         role={
           modal === 'reset' || modal === 'advance' || modal === 'restore' || modal === 'discard'
             ? 'alertdialog'
@@ -822,6 +835,7 @@ export default function Game(props: GameProps) {
             />
           )}
           {modal === 'contracts' && <Contracts {...business} />}
+          {modal === 'crops' && <CropBook {...business} language={language} load={replace} />}
           {modal === 'stock' && <Storage {...business} />}
           {modal === 'fields' && (
             <Fields
@@ -919,11 +933,22 @@ export default function Game(props: GameProps) {
                 <p>
                   Wheat takes one night, carrots two and corn three. Water corn with the sprayer
                   before its third night. Dry crops wait for water. The shop sells irrigation,
-                  sensors and wide implements.
+                  sensors and wide implements. Open Crops to see all 20 crops, a seven-night
+                  forecast and your field’s expected yield. Each season lasts seven days. Rain
+                  restores 50 moisture before growth. Seasons limit sowing, not harvest.
                 </p>
               </div>
               <div className="entry">
-                <b>5. Automate your tractors</b>
+                <b>5. Care for the soil</b>
+                <p>
+                  Rotate peas or soybeans into depleted rows. Weeds appear when you repeat a
+                  specialty crop or plant it on less suitable soil. In Crops, load a care script to
+                  weed or fertilize. Pick fruit repeatedly and sell perishable crates before their
+                  expiry morning.
+                </p>
+              </div>
+              <div className="entry">
+                <b>6. Automate your tractors</b>
                 <p>
                   Load “Daily routine”, edit the crop, then save and assign it under Schedules. Each
                   morning the assigned tractors work their own fields. They share money and storage.

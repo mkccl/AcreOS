@@ -12,4 +12,8 @@ export const pythonValues = {
   Gear: Object.keys(gear),
 }
 
-export const member = (id: string) => id[0].toUpperCase() + id.slice(1)
+export const member = (id: string) =>
+  id
+    .split('_')
+    .map((part) => part[0].toUpperCase() + part.slice(1))
+    .join('')

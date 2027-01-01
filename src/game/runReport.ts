@@ -1,4 +1,5 @@
 import { tractorName, type Farm, type Step } from './farm.ts'
+import { rowYield } from './growing.ts'
 import { cropInfo } from './market.ts'
 
 type Work = { label: string; sections: number; rows: number; crates: number }
@@ -95,7 +96,9 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
       harvester: 'Harvest',
       sprayer: 'Water',
     }
-    const label = action[field.tool] + (crop ? ' · ' + cropInfo[crop].name : '')
+    const care = { fertilize: 'Fertilize', weed: 'Weed', clear: 'Clear' }
+    const label =
+      (step.care ? care[step.care] : action[field.tool]) + (crop ? ' · ' + cropInfo[crop].name : '')
     let work = entry.work.find((w) => w.label === label)
     if (!work) {
       work = { label, sections: 0, rows: 0, crates: 0 }
@@ -104,7 +107,7 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
     work.sections++
     if (!after.fields[step.field].rows[index].progress) {
       work.rows++
-      if (field.tool === 'harvester') work.crates += field.greenhouse ? 2 : 1
+      if (field.tool === 'harvester') work.crates += rowYield(row, field)
     }
   }
 }

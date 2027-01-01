@@ -30,11 +30,12 @@ def _get(what, key=0, days_ahead=0):
 def _mark(n):
     global _line
     _line = n
-def _send(kind, value="", crop=Crop.Wheat, pair=False):
-    error = _emit(kind, str(value), _line, str(crop), pair)
+def _send(kind, value="", crop=Crop.Wheat, pair=False, care=""):
+    error = _emit(kind, str(value), _line, str(crop), pair, care)
     if error:
         raise ValueError(error)
 class _Row:
+    care = property(lambda self: _get("care", self.index) or None)
     completed = property(lambda self: _get("completed", self.index))
     def __init__(self, i):
         self.index = i
@@ -42,14 +43,26 @@ class _Row:
     seed = property(lambda self: _get("seed", self.index) or None)
     crop = property(lambda self: _get("crop", self.index) or None)
     ready_day = property(lambda self: _get("ready_day", self.index))
+    pick_by = property(lambda self: _get("pick_by", self.index) or None)
     is_ready = property(lambda self: self.state == RowState.Ripe)
     is_empty = property(lambda self: self.state in (RowState.Soil, RowState.Tilled))
     needs_water = property(lambda self: _get("dry", self.index))
+    soil = property(lambda self: _get("soil", self.index))
+    fertility = property(lambda self: _get("fertility", self.index))
+    previous = property(lambda self: _get("previous", self.index) or None)
+    weeds = property(lambda self: _get("weeds", self.index))
+    crates = property(lambda self: _get("crates", self.index))
+    perennial = property(lambda self: _get("perennial", self.index))
     @property
     def moisture(self):
         if not _get("sensor"):
             raise ValueError("Buy a moisture sensor for this field to read row.moisture.")
         return _get("moisture", self.index)
+class _Weather:
+    season = property(lambda self: _get("season"))
+    season_day = property(lambda self: _get("season_day"))
+    year = property(lambda self: _get("year"))
+    rain_expected = property(lambda self: _get("rain"))
 class _Field:
     sections = property(lambda self: _get("sections"))
     name = property(lambda self: _get("name"))
@@ -99,10 +112,10 @@ class _Tractor:
         _send("work", (self.row if row is None else row).index, crop, True)
     def can_work(self, row=None, crop=Crop.Wheat, pair=False):
         return _can_work((self.row if row is None else row).index, str(crop), pair)
-    def _use(self, tool, row, crop=Crop.Wheat):
+    def _use(self, tool, row, crop=Crop.Wheat, care=""):
         if self.tool != tool:
             raise ValueError("Call tractor.park(), tractor.attach(Attachment." + tool[0].upper() + tool[1:] + ") and tractor.drive_to_field() before working.")
-        self.work(row, crop)
+        _send("work", row.index, crop, care=care)
     def cultivate(self, row):
         self._use(Attachment.Cultivator, row)
     def plant(self, row, crop=Crop.Wheat):
@@ -113,6 +126,12 @@ class _Tractor:
         self._use(Attachment.Harvester, row)
     def water(self, row):
         self._use(Attachment.Sprayer, row)
+    def fertilize(self, row):
+        self._use(Attachment.Sprayer, row, care="fertilize")
+    def weed(self, row):
+        self._use(Attachment.Sprayer, row, care="weed")
+    def clear(self, row):
+        self._use(Attachment.Cultivator, row, care="clear")
 class _Farm:
     balance = property(lambda self: _get("balance"))
     day = property(lambda self: _get("day"))
@@ -125,6 +144,12 @@ class _Farm:
         _send("accept", buyer)
     can_deliver = property(lambda self: _get("can_deliver"))
     due = property(lambda self: _get("due") or None)
+    def in_season(self, crop):
+        return _get("in_season", str(crop))
+    def can_plant(self, crop):
+        return _get("can_plant", str(crop))
+    def expires(self, crop):
+        return _get("expires", str(crop)) or None
     def stock(self, crop):
         return _get("stock", str(crop))
     def surplus(self, crop):
@@ -161,7 +186,7 @@ def _print(*words, sep=" "):
     _send("print", sep.join(str(x) for x in words))
 def _env():
     return {
-        "field": _Field(), "tractor": _Tractor(), "farm": _Farm(), "print": _print, "_mark": _mark,
+        "weather": _Weather(), "field": _Field(), "tractor": _Tractor(), "farm": _Farm(), "print": _print, "_mark": _mark,
         ${namespaces.map(([name]) => `"${name}": ${name}()`).join(', ')}
     }
 `

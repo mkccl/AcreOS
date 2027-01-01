@@ -1,6 +1,7 @@
 import { member } from './pythonValues.ts'
+import { careTools, fertilizerCost, type Care } from './growing.ts'
 import type { Stage } from './farm.ts'
-import { cropInfo, type Crop } from './market.ts'
+import { cropInfo, type Crop } from './crops.ts'
 
 export const drillHeading = (stage: Stage, crop: string) =>
   stage === 'soil'
@@ -18,7 +19,13 @@ function prepareTool(tool: string) {
 if (tractor.inGarage) tractor.driveToField();`
 }
 
-export function tsScriptFor(stage: Stage, crop: Crop, wide: boolean, drill = false) {
+export function tsScriptFor(
+  stage: Stage,
+  crop: Crop,
+  wide: boolean,
+  drill = false,
+  paidOnly = false,
+) {
   if (stage === 'growing') return wait
   const tool = { soil: 'cultivator', tilled: 'seeder', ripe: 'harvester' }[stage]
   const seed = stage === 'tilled' ? ', seed' : ''
@@ -39,7 +46,7 @@ export function tsScriptFor(stage: Stage, crop: Crop, wide: boolean, drill = fal
   return `${heading}${prepareTool(tool)}
 
 for (const row of field.rows) {
-  if (${skip}) continue;${seed ? '\n  const seed = row.seed ?? Crop.' + member(crop) + ';' : ''}
+  if (${skip}${paidOnly ? ' || !row.seed' : ''}) continue;${seed ? '\n  const seed = row.seed ?? Crop.' + member(crop) + ';' : ''}
   tractor.move(row);
   ${pair}if (tractor.canWork(row${seed})) {
     for (const direction of tractor.route) {
@@ -72,6 +79,28 @@ for (let i = 0; i < crops.length && i < rows.length; i++) {
     for (const direction of tractor.route) {
       tractor.move(direction);
       tractor.work(row, crop);
+    }
+  }
+}`
+}
+
+export function tsCareScript(care: Care) {
+  const tests = {
+    fertilize:
+      'row.fertility < 85 && !row.isReady && farm.balance >= ' +
+      (fertilizerCost + cropInfo.wheat.seed),
+    weed: 'row.weeds',
+    clear: 'row.perennial',
+  }
+  return `// ${care === 'clear' ? 'Remove every fruit planting, including unpicked fruit' : 'One pass per eligible row'}
+${prepareTool(careTools[care])}
+for (const row of field.rows) {
+  if (farm.minutesLeft < tractor.passMinutes) break;
+  if ((!row.completed || row.care === "${care}") && ${tests[care]}) {
+    tractor.move(row);
+    for (const direction of tractor.route) {
+      tractor.move(direction);
+      tractor.${care}(row);
     }
   }
 }`
@@ -118,13 +147,14 @@ const crop: string = Crop.Wheat;
 function tend(tool: string, state: string) {
   for (const row of field.rows) {
     if (row.state !== state) continue;
-    if (tool === Attachment.Sprayer && !row.needsWater) continue;
+    if (tool === Attachment.Sprayer && (!row.needsWater || weather.rainExpected)) continue;
     if (field.drill && state === RowState.Soil) {
       // Drill bare soil. Finish cultivated rows first.
       const started = row.completed > 0 && !row.seed;
       if (started !== (tool === Attachment.Cultivator)) continue;
     }
     const seed = row.seed ?? crop;
+    if (tool === Attachment.Seeder && !row.seed && !farm.canPlant(crop)) continue;
     const changing = tractor.tool !== tool;
     const travel = changing || tractor.inGarage ? tractor.travelMinutes : 0;
     let cost = travel + (changing ? tractor.changeMinutes : 0);
@@ -197,6 +227,34 @@ for (const row of field.rows) {
     }
   }
 }`,
+  'Crop rotation': `// Use rain, soil history and fertility to plan a planting
+console.log(weather.season, "rain tonight", weather.rainExpected ? "True" : "False");
+${cultivate}
+${prepareTool('seeder')}
+for (const row of field.rows) {
+  if (row.state !== RowState.Tilled) continue;
+  let crop = Crop.Wheat;
+  if (row.fertility < 40) {
+    for (const legume of [Crop.Soybean, Crop.Pea]) {
+      if (farm.canPlant(legume)) {
+        crop = legume;
+        break;
+      }
+    }
+  } else if (weather.rainExpected && farm.canPlant(Crop.Corn)) {
+    crop = Crop.Corn;
+  }
+  crop = row.seed ?? crop;
+  tractor.move(row);
+  if (tractor.canWork(row, crop)) {
+    for (const direction of tractor.route) {
+      tractor.move(direction);
+      tractor.plant(row, crop);
+    }
+  }
+}`,
+  'Remove weeds': tsCareScript('weed'),
+  Fertilize: tsCareScript('fertilize'),
   'Sensor check': `// Requires the moisture sensor
 for (const row of field.rows) {
   if (row.state === RowState.Growing) {

@@ -19,7 +19,8 @@ import {
   type Step,
   type Tool,
 } from './farm.ts'
-import { cropInfo } from './market.ts'
+import { calendar, cropInfo } from './crops.ts'
+import { careTools, pickBy, rowYield, type Care } from './growing.ts'
 
 export type MapSection = { state: Stage; worked: boolean; gap: boolean }
 export type Command = { kind: Step['kind']; value: string }
@@ -35,6 +36,14 @@ const jobs: Record<Tool, { verb: string; done: string }> = {
   seeder: { verb: 'Plant', done: 'planted' },
   sprayer: { verb: 'Water', done: 'watered' },
   harvester: { verb: 'Harvest', done: 'harvested' },
+}
+const carePast: Record<Care, string> = { weed: 'weeded', clear: 'cleared', fertilize: 'fertilized' }
+function rowJob(field: Field, row: Row) {
+  const tool = nextTool(field, row)
+  const care = row.progress?.care
+  return care
+    ? { tool: careTools[care], verb: sentence(care), done: carePast[care] }
+    : { tool, ...jobs[tool] }
 }
 const all = Array.from({ length: SECTIONS }, (_, i) => i)
 const sentence = (text: string) => text[0].toUpperCase() + text.slice(1)
@@ -63,7 +72,9 @@ export function sectionNames(sections: number[], metres = false) {
 // A partly worked row stores one stage for its untouched sections. Resolve both halves.
 export function mapSections(row: Row, day: number, irrigation: boolean): MapSection[] {
   const { progress } = row
-  const result = progress && sectionResult(row, progress.seed ?? 'wheat', day, irrigation)
+  const result =
+    progress &&
+    sectionResult(row, progress.seed ?? 'wheat', day, irrigation, undefined, progress.care)
   return all.map((i) => {
     const worked = !!progress?.sections.includes(i)
     return { state: worked ? result!.state : row.state, worked, gap: !!progress && !worked }
@@ -99,12 +110,14 @@ export function tractorPlace(field: Field) {
   }
 }
 
-export function rowStatus(field: Field, row: Row) {
-  const job = jobs[nextTool(field, row)]
+export function rowStatus(field: Field, row: Row, day?: number) {
+  const job = rowJob(field, row)
   const done = row.progress && row.progress.sections.length + '/' + SECTIONS
   const dry = !field.irrigation && needsWater(row)
   let text: string
-  if (dry) text = 'Water now' + (done ? ' · ' + done : '')
+  if (row.progress?.care) text = done + ' ' + job.done
+  else if (dry && day && calendar(day).rain) text = 'Rain tonight'
+  else if (dry) text = 'Water now' + (done ? ' · ' + done : '')
   else if (done) text = done + ' ' + job.done
   else if (row.state === 'growing') text = 'Ripe day ' + row.readyDay
   else if (row.state === 'ripe') text = 'Ready'
@@ -116,7 +129,7 @@ export function rowStatus(field: Field, row: Row) {
 
 function route(field: Field, index: number, left: number[]) {
   const row = field.rows[index]
-  const tool = nextTool(field, row)
+  const { tool } = rowJob(field, row)
   const steps: string[] = []
   const commands: Command[] = []
   const swap = field.tool !== tool
@@ -177,31 +190,50 @@ function route(field: Field, index: number, left: number[]) {
 // Read-only directions for one row. The player still issues every move in a script.
 export function rowReport(farm: Farm, field: Field, index: number) {
   const row = field.rows[index]
-  const tool = nextTool(field, row)
-  const job = jobs[tool]
+  const job = rowJob(field, row)
+  const { tool } = job
+  const care = row.progress?.care
   const done = row.progress?.sections ?? []
   const left = all.filter((n) => !done.includes(n))
-  const status = rowStatus(field, row)
+  const status = rowStatus(field, row, farm.day)
   const crop = row.crop ? cropInfo[row.crop].name : ''
   const seed = row.progress?.seed
-  const facts: string[] = []
+  const facts: string[] = [
+    sentence(row.soil) +
+      ' · fertility ' +
+      row.fertility +
+      '/100' +
+      (row.previous ? ' · last harvest ' + cropInfo[row.previous].name.toLowerCase() : '') +
+      (row.weeds ? ' · weeds' : '') +
+      '.',
+  ]
+  if (care) facts.push('Resume with tractor.' + care + '(row) after each move.')
+  if (pickBy(row)) facts.push('Pick by day ' + pickBy(row) + ' to avoid spoilage.')
   const days = row.readyDay - farm.day
 
-  if (row.state === 'growing')
+  const rain = calendar(farm.day).rain
+  if (row.state === 'growing') {
+    const count = rowYield(row, field)
+    facts.push('Expected harvest · ' + count + (count === 1 ? ' crate.' : ' crates.'))
     facts.push(
-      status.dry
-        ? 'Dry. ' +
-            (row.progress ? 'Finish watering' : 'Water the whole row') +
-            ' today to ripen on day ' +
-            row.readyDay +
-            '. Each dry night adds a day.'
-        : 'Ripens on day ' +
-            row.readyDay +
-            (days === 1 ? ', tomorrow.' : ', in ' + days + ' days.') +
-            (field.irrigation ? ' Irrigation keeps it watered.' : ''),
+      status.dry && rain
+        ? 'Rain tonight will water this row.'
+        : status.dry && care
+          ? 'Water this row after finishing care. Each dry night adds a day.'
+          : status.dry
+            ? 'Dry. ' +
+              (row.progress ? 'Finish watering' : 'Water the whole row') +
+              ' today to ripen on day ' +
+              row.readyDay +
+              '. Each dry night adds a day.'
+            : 'Ripens on day ' +
+              row.readyDay +
+              (days === 1 ? ', tomorrow.' : ', in ' + days + ' days.') +
+              (field.irrigation ? ' Irrigation keeps it watered.' : ''),
     )
-  if (row.state === 'ripe') {
-    const count = field.greenhouse ? 2 : 1
+  }
+  if (row.state === 'ripe' && care !== 'clear') {
+    const count = rowYield(row, field)
     facts.push(
       'Ready to harvest. ' +
         count +
@@ -221,9 +253,11 @@ export function rowReport(farm: Farm, field: Field, index: number) {
         cropInfo[seed].name.toLowerCase() +
         ' and paid for. Finish with the same seed.',
     )
-  else if (canSow(field, row))
-    facts.push('Choose any unlocked seed. The first section locks it and pays for the whole row.')
-  if (field.drill && row.state === 'soil' && !seed)
+  else if (canSow(field, row) && !care)
+    facts.push(
+      'Choose any unlocked seed in season. The first section locks it and pays for the whole row.',
+    )
+  if (field.drill && row.state === 'soil' && !seed && !care)
     facts.push(
       tool === 'seeder'
         ? 'The Direct drill prepares and sows each section in one pass. No cultivating needed.'
@@ -235,14 +269,15 @@ export function rowReport(farm: Farm, field: Field, index: number) {
         ? 'Moisture ' + row.moisture + '%.'
         : 'Install a moisture sensor to see the exact reading.',
     )
-  if (row.state === 'growing' && row.progress)
+  if (row.state === 'growing' && row.progress && !care)
     facts.push('Watering only counts when all ' + SECTIONS + ' sections are done.')
-  if (row.progress && hasWide(field)) {
+  if (row.progress && !care && hasWide(field)) {
     const match = [index - 1, index + 1].some((i) => {
       const other = field.rows[i]
       return (
         other &&
         nextTool(field, other) === tool &&
+        !other.progress?.care &&
         other.progress?.seed === seed &&
         other.progress?.sections.length === done.length &&
         done.every((n) => other.progress!.sections.includes(n))
@@ -251,7 +286,7 @@ export function rowReport(farm: Farm, field: Field, index: number) {
     if (!match) facts.push('Finish it with single-row work. No neighbour has the same gaps.')
   }
 
-  const needed = row.state !== 'growing' || status.dry || !!row.progress
+  const needed = row.state !== 'growing' || (status.dry && !rain) || !!row.progress
   const { steps, commands } = needed
     ? route(field, index, left)
     : { steps: [] as string[], commands: [] as Command[] }
@@ -262,7 +297,7 @@ export function rowReport(farm: Farm, field: Field, index: number) {
   try {
     let preview = farm
     for (const { kind, value } of commands)
-      preview = plan(preview, kind, value, 0, field.id, seed ?? 'wheat').state
+      preview = plan(preview, kind, value, 0, field.id, seed ?? 'wheat', false, care).state
     minutes = preview.fields[field.id].minutes - field.minutes
   } catch (e) {
     blocker = (e as Error).message
@@ -281,9 +316,9 @@ export function rowReport(farm: Farm, field: Field, index: number) {
   }
 }
 
-export function rowLabel(field: Field, index: number) {
+export function rowLabel(field: Field, index: number, day?: number) {
   const row = field.rows[index]
-  const { text, moisture } = rowStatus(field, row)
+  const { text, moisture } = rowStatus(field, row, day)
   const spot = tractorPlace(field)
   const here = spot.place === 'row' && (spot.row === index || (spot.pair && spot.row + 1 === index))
   return [

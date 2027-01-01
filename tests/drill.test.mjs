@@ -105,6 +105,7 @@ test('drilling stubble charges once, grows only when complete and then clears th
   const done = pass(part, 0, 1, 'carrot')
   assert.equal(done.balance, balance - 40)
   assert.deepEqual(done.fields[0].rows[0], {
+    ...farm.fields[0].rows[0],
     state: 'growing',
     crop: 'carrot',
     readyDay: 3,
@@ -190,7 +191,8 @@ test('saves and backups keep unfinished drilled rows, and older saves start with
   for (const change of [
     (field) => (field.drill = false),
     (field) => (field.drill = 'yes'),
-    (field) => (field.rows[0].progress.seed = 'pea'),
+    (field) => (field.rows[0].progress.seed = 'pear'),
+    (field) => (field.rows[0].progress.seed = 'pea'), // still locked at two buyers
     (field) => (field.rows[0].progress.seed = null),
   ]) {
     const broken = structuredClone(part)
@@ -299,7 +301,7 @@ for (const language of ['python', 'typescript']) {
     }
     assert.ok(canDeliver(farm))
     assert.equal(farm.balance, 0)
-    assert.deepEqual(farm.stock, { wheat: 6, carrot: 4, corn: 0 })
+    assert.deepEqual(farm.stock, { ...initial().stock, wheat: 6, carrot: 4, corn: 0 })
   })
 
   test(language + ' suggestions skip the cultivator and name unsown rows', () => {

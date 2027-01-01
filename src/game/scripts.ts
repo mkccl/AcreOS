@@ -1,5 +1,15 @@
 import type { Language } from './language.ts'
-import { drillHeading, tsPlantScript, tsSamples, tsScriptFor } from './tsScripts.ts'
+import { drillHeading, tsCareScript, tsPlantScript, tsSamples, tsScriptFor } from './tsScripts.ts'
+import { calendar } from './crops.ts'
+import {
+  careTools,
+  fertilizerCost,
+  plantingBlock,
+  rowYield,
+  seedFloor,
+  sown,
+  type Care,
+} from './growing.ts'
 import {
   canSow,
   hasWide,
@@ -72,8 +82,9 @@ export function scriptFor(
   wide = false,
   language: Language = 'python',
   drill = false,
+  paidOnly = false,
 ) {
-  if (language === 'typescript') return tsScriptFor(stage, crop, wide, drill)
+  if (language === 'typescript') return tsScriptFor(stage, crop, wide, drill, paidOnly)
   if (stage === 'growing') return wait
   const { tool, title } = jobs[stage]
   const seed = stage === 'tilled' ? ', seed' : ''
@@ -85,11 +96,11 @@ export function scriptFor(
       ? 'row.is_empty'
       : 'row.state == RowState.Soil and row.completed and not row.seed'
   return [
-    '# ' + heading,
+    '# ' + (paidOnly ? 'Finish paid rows' : heading),
     ...prepareTool(tool),
     '',
     'for row in field.rows:',
-    '    if ' + check + ':',
+    '    if ' + check + (paidOnly ? ' and row.seed:' : ':'),
     ...(seed ? ['        seed = row.seed or Crop.' + member(crop)] : []),
     '        tractor.move(row)',
     ...(wide
@@ -104,6 +115,48 @@ export function scriptFor(
     '            for direction in tractor.route:',
     '                tractor.move(direction)',
     '                tractor.work(row' + seed + ')',
+  ].join('\n')
+}
+export function plantingScript(
+  crop: Crop,
+  wide: boolean,
+  language: Language = 'python',
+  field?: Field,
+) {
+  const drill = field?.drill ?? false
+  const sow = scriptFor('tilled', crop, wide, language, drill)
+  if (
+    drill &&
+    !field?.rows.some(
+      (row) => row.state === 'soil' && row.progress && !row.progress.seed && !row.progress.care,
+    )
+  )
+    return sow
+  return [scriptFor('soil', crop, wide, language, drill), sow].join('\n\n')
+}
+
+export function careScript(care: Care, language: Language = 'python') {
+  if (language === 'typescript') return tsCareScript(care)
+  const tests = {
+    fertilize:
+      'row.fertility < 85 and not row.is_ready and farm.balance >= ' +
+      (fertilizerCost + cropInfo.wheat.seed),
+    weed: 'row.weeds',
+    clear: 'row.perennial',
+  }
+  return [
+    care === 'clear'
+      ? '# Removes every fruit planting, including unpicked fruit'
+      : '# One pass per eligible row',
+    ...prepareTool(careTools[care]),
+    'for row in field.rows:',
+    '    if farm.minutes_left < tractor.pass_minutes:',
+    '        break',
+    '    if (not row.completed or row.care == "' + care + '") and ' + tests[care] + ':',
+    '        tractor.move(row)',
+    '        for direction in tractor.route:',
+    '            tractor.move(direction)',
+    '            tractor.' + care + '(row)',
   ].join('\n')
 }
 export const starter = `# Move 8 m and cultivate just that section.
@@ -137,7 +190,7 @@ export const daily = [
   '        if row.state != state:',
   '            continue',
   '        if tool == Attachment.Sprayer:',
-  '            if not row.needs_water:',
+  '            if not row.needs_water or weather.rain_expected:',
   '                continue',
   '        if field.drill and state == RowState.Soil:',
   '            # Drill bare soil. Finish cultivated rows first.',
@@ -145,6 +198,8 @@ export const daily = [
   '            if bool(started) != (tool == Attachment.Cultivator):',
   '                continue',
   '        seed = row.seed or crop',
+  '        if tool == Attachment.Seeder and not row.seed and not farm.can_plant(crop):',
+  '            continue',
   '        changing = tractor.tool != tool',
   '        travel = tractor.travel_minutes if changing or tractor.in_garage else 0',
   '        cost = travel + (tractor.change_minutes if changing else 0)',
@@ -230,6 +285,31 @@ if surplus > 0:
     '            tractor.work(row, crop)',
   ].join('\n'),
   'Water corn': water,
+  'Crop rotation': [
+    '# Use rain, soil history and fertility to plan a planting',
+    'print(weather.season, "rain tonight", weather.rain_expected)',
+    cultivate,
+    ...prepareTool('seeder'),
+    'for row in field.rows:',
+    '    if row.state != RowState.Tilled:',
+    '        continue',
+    '    crop = Crop.Wheat',
+    '    if row.fertility < 40:',
+    '        for legume in (Crop.Soybean, Crop.Pea):',
+    '            if farm.can_plant(legume):',
+    '                crop = legume',
+    '                break',
+    '    elif weather.rain_expected and farm.can_plant(Crop.Corn):',
+    '        crop = Crop.Corn',
+    '    crop = row.seed or crop',
+    '    tractor.move(row)',
+    '    if tractor.can_work(row, crop):',
+    '        for direction in tractor.route:',
+    '            tractor.move(direction)',
+    '            tractor.plant(row, crop)',
+  ].join('\n'),
+  'Remove weeds': careScript('weed'),
+  Fertilize: careScript('fertilize'),
   'Sensor check': [
     '# Requires the moisture sensor',
     'for row in field.rows:',
@@ -283,15 +363,23 @@ export function samplesFor(language: Language): typeof samples {
 // count toward the plan, while only harvested crates count toward delivery.
 function planting(farm: Farm, field: Field) {
   const prepared = field.rows.filter((row) => canSow(field, row))
-  const yieldPerRow = field.greenhouse ? 2 : 1
   const seeds: Crop[] = []
-  for (const crop of [...crops].reverse()) {
+  const slots = field.rows.filter((r) => !r.crop && !r.progress?.seed)
+  const offer = activeOffer(farm)
+  const needed = crops.filter((c) => offer?.needs[c])
+  for (const crop of needed.sort((a, b) => cropInfo[b].days - cropInfo[a].days)) {
     const { shortage, late } = forecast(farm, crop)
-    const paid = prepared.filter((row) => row.progress?.seed === crop).length
-    let count = shortage - late - paid * yieldPerRow
-    while (count > 0 && seeds.length < field.rows.length) {
+    const paid = prepared.reduce(
+      (n, row) =>
+        row.progress?.seed === crop
+          ? n + rowYield(sown(row, crop, farm.day, field.irrigation), field)
+          : n,
+      0,
+    )
+    let count = shortage - late - paid
+    while (count > 0 && seeds.length < slots.length) {
+      count -= rowYield(sown(slots[seeds.length], crop, farm.day, field.irrigation), field)
       seeds.push(crop)
-      count -= yieldPerRow
     }
   }
   // Keep the remaining order in row order, including paid rows beyond the shortage.
@@ -346,7 +434,7 @@ export type Mission = {
   description: string
   code: string
   stage: Stage
-  action?: 'contracts' | 'stock' | 'deliver'
+  action?: 'contracts' | 'stock' | 'deliver' | 'crops'
   target?: number
   count: number
   total: number
@@ -390,7 +478,7 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
   const offer = activeOffer(farm)
   const seeds = planting(farm, field)
   const has = (stage: Stage) => rows.some((r) => atStage(field, r, stage))
-  const dry = rows.some(needsWater)
+  const dry = rows.some(needsWater) && !calendar(farm.day).rain
   const resuming = rows.some((row) => row.progress?.seed)
   const stage: Stage = has('ripe')
     ? 'ripe'
@@ -434,8 +522,13 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
     (f) =>
       f.id !== fieldId &&
       hasTime(f, 'harvester') &&
-      f.rows.some((r) => r.state === 'ripe' && r.crop && outstanding(farm, r.crop) > 0) &&
-      stored(farm) + (f.greenhouse ? 2 : 1) <= capacity(farm),
+      f.rows.some(
+        (r) =>
+          r.state === 'ripe' &&
+          r.crop &&
+          outstanding(farm, r.crop) > 0 &&
+          stored(farm) + rowYield(r, f) <= capacity(farm),
+      ),
   )
   if (readyElsewhere && (stage !== 'ripe' || !hasTime(field, 'harvester'))) {
     return {
@@ -446,7 +539,10 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
       code: log('due'),
     }
   }
-  if (stage === 'ripe' && stored(farm) + (field.greenhouse ? 2 : 1) > capacity(farm))
+  if (
+    stage === 'ripe' &&
+    !rows.some((r) => r.state === 'ripe' && stored(farm) + rowYield(r, field) <= capacity(farm))
+  )
     return {
       ...base,
       title: 'Free up storage',
@@ -473,7 +569,11 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
   const shift = !hasTime(field, job.tool, stage === 'tilled' && resuming)
   if ((stage === 'growing' && !dry) || shift) {
     const thirsty = farm.fields.find(
-      (f) => f.id !== field.id && f.rows.some(needsWater) && hasTime(f, 'sprayer'),
+      (f) =>
+        !calendar(farm.day).rain &&
+        f.id !== field.id &&
+        f.rows.some(needsWater) &&
+        hasTime(f, 'sprayer'),
     )
     if (thirsty)
       return {
@@ -494,7 +594,22 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
   }
   if (stage === 'tilled') {
     if (!seeds.length) seeds.push('wheat')
-    if (!resuming && farm.balance < cropInfo[seeds[0] ?? 'wheat'].seed) {
+    const blocked = !resuming && seeds.find((c) => c && plantingBlock(farm, field, c))
+    if (blocked) {
+      const other = farm.fields.find(
+        (f) => !plantingBlock(farm, f, blocked) && f.rows.some((r) => !r.crop),
+      )
+      return {
+        ...base,
+        title: other ? 'Switch to ' + other.name : 'Plan ' + cropInfo[blocked].name.toLowerCase(),
+        description: plantingBlock(farm, field, blocked),
+        target: other?.id,
+        action: other ? undefined : 'crops',
+        code: ts ? 'console.log(weather.season);' : 'print(weather.season)',
+      }
+    }
+    const first = seeds[0] ?? 'wheat'
+    if (!resuming && farm.balance < cropInfo[first].seed + seedFloor(first)) {
       if (stored(farm))
         return {
           ...base,
@@ -539,7 +654,10 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
     }
   return {
     ...base,
-    title: job.title,
+    title:
+      stage === 'growing' && rows.some((r) => needsWater(r) && r.crop !== 'corn')
+        ? 'Water dry crops'
+        : job.title,
     description: job.description,
     code: dry && stage === 'growing' ? water : scriptFor(stage, 'wheat', hasWide(field), language),
   }

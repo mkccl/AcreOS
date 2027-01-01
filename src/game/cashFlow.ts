@@ -1,11 +1,11 @@
 import type { Market } from './market.ts'
 
 export const DAYS_SHOWN = 7
-const categories = ['orders', 'sales', 'seed', 'purchases'] as const
+const categories = ['orders', 'sales', 'seed', 'purchases', 'operations'] as const
 type Category = (typeof categories)[number]
 export type CashDay = { day: number } & Record<Category, number>
 
-const empty = (day: number): CashDay => ({ day, orders: 0, sales: 0, seed: 0, purchases: 0 })
+const empty = (day: number): CashDay => ({ day, orders: 0, sales: 0, seed: 0, purchases: 0, operations: 0 })
 
 // Keep the balance and its breakdown in the same immutable snapshot. A cancelled
 // preview or a rolled-back routine then discards both, including partial sowing.
@@ -49,7 +49,7 @@ export function cashStatement(market: Market) {
     const entry = cashFlow.find((item) => item.day === day) ?? empty(day)
     for (const key of categories) totals[key] += entry[key]
     const income = entry.orders + entry.sales
-    const costs = entry.seed + entry.purchases
+    const costs = entry.seed + entry.purchases + entry.operations
     const net = income - costs
     days.push({ ...entry, income, costs, net, closing })
     closing -= net

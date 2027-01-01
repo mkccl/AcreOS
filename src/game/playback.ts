@@ -70,6 +70,7 @@ function mergeClip(state: Farm, { step, move }: Clip) {
     step.field,
     step.crop,
     step.worked?.length === 2,
+    step.care,
   ).state
 }
 
