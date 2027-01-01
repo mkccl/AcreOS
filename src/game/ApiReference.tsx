@@ -54,26 +54,25 @@ export function ApiReference({ language }: { language: Language }) {
   const [filter, setFilter] = useState<ApiFilter>('all')
   const [copied, setCopied] = useState<CopyState | null>(null)
   const searchInput = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const revision = useRef(0)
   const manualInput = useRef<HTMLInputElement>(null)
   const copyTimer = useRef<number | undefined>(undefined)
 
   const languageName = languages[language].name
   const entries = useMemo(() => apiReferenceFor(language), [language])
   const counts = useMemo(() => countByKind(entries, query), [entries, query])
-  const results = useMemo(
-    () => filterApiEntries(entries, query, filter),
-    [entries, query, filter],
-  )
+  const results = useMemo(() => filterApiEntries(entries, query, filter), [entries, query, filter])
   const suggestions = useMemo(() => suggestNamespaces(entries), [entries])
 
   useEffect(() => {
-    window.clearTimeout(copyTimer.current)
+    if (list.current) list.current.scrollTop = 0
     setCopied(null)
-  }, [language])
-
-  useEffect(() => {
-    return () => window.clearTimeout(copyTimer.current)
-  }, [])
+    return () => {
+      revision.current++
+      window.clearTimeout(copyTimer.current)
+    }
+  }, [language, query, filter])
 
   useEffect(() => {
     if (copied?.manual && manualInput.current) {
@@ -84,7 +83,9 @@ export function ApiReference({ language }: { language: Language }) {
 
   async function handleCopy(snippet: string) {
     window.clearTimeout(copyTimer.current)
+    const id = ++revision.current
     const method = await copySnippet(snippet)
+    if (revision.current !== id) return
     if (method === 'manual') {
       setCopied({ snippet, manual: true })
       return
@@ -93,6 +94,29 @@ export function ApiReference({ language }: { language: Language }) {
     copyTimer.current = window.setTimeout(() => {
       setCopied((current) => (current?.snippet === snippet && !current.manual ? null : current))
     }, 2000)
+  }
+
+  function copyButton(value: string, style: 'snippet' | 'enum' | 'single') {
+    const active = copied?.snippet === value && !copied.manual
+    const css = { snippet: 'apiRefSnippetBtn', enum: 'apiRefEnumChip', single: 'apiRefCopyBtn' }
+    return (
+      <button
+        key={value}
+        type="button"
+        className={cn(css[style], active && 'copied')}
+        aria-label={'Copy ' + value}
+        title={'Copy ' + value}
+        onClick={() => handleCopy(value)}
+      >
+        {style !== 'single' && (
+          <span>
+            <Highlighted text={value} query={query} />
+          </span>
+        )}
+        {active ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+        {style === 'single' && (active ? 'Copied' : 'Copy')}
+      </button>
+    )
   }
 
   function resetSearch() {
@@ -116,6 +140,7 @@ export function ApiReference({ language }: { language: Language }) {
               ref={searchInput}
               className="apiRefInput"
               type="search"
+              maxLength={120}
               value={query}
               autoComplete="off"
               spellCheck={false}
@@ -144,7 +169,10 @@ export function ApiReference({ language }: { language: Language }) {
               </button>
             )}
           </div>
-          <span className="apiRefCount" aria-label={results.length + ' of ' + entries.length + ' entries'}>
+          <span
+            className="apiRefCount"
+            aria-label={results.length + ' of ' + entries.length + ' entries'}
+          >
             {isFiltered ? `${results.length}/${entries.length}` : entries.length}
           </span>
         </div>
@@ -165,7 +193,7 @@ export function ApiReference({ language }: { language: Language }) {
         </div>
       </div>
 
-      <div className="apiRefList" role={results.length > 0 ? 'list' : undefined}>
+      <div ref={list} className="apiRefList" role={results.length > 0 ? 'list' : undefined}>
         {results.length === 0 ? (
           <div className="apiRefEmpty">
             <p>
@@ -191,7 +219,7 @@ export function ApiReference({ language }: { language: Language }) {
             </div>
             {suggestions.length > 0 && (
               <div className="apiRefSuggestions">
-                <span>Try:</span>
+                <span>Try</span>
                 {suggestions.map((term) => (
                   <button
                     key={term}
@@ -210,98 +238,42 @@ export function ApiReference({ language }: { language: Language }) {
             )}
           </div>
         ) : (
-          results.map((entry) => {
-            const single = entry.snippets.length === 1
-            const singleSnippet = entry.snippets[0]
-            const singleCopied = single && copied?.snippet === singleSnippet && !copied.manual
-            return (
-              <div key={entry.id} className="apiRefCard" role="listitem">
-                <div className="apiRefCardHead">
-                  {single ? (
-                    <>
-                      <code className="apiRefSingleCode">
-                        <Highlighted text={singleSnippet} query={query} />
-                      </code>
-                      <span className="apiRefKindTag" data-kind={entry.kind}>
-                        {KIND_LABELS[entry.kind]}
-                      </span>
-                      <button
-                        type="button"
-                        className={cn('apiRefCopyBtn', singleCopied && 'copied')}
-                        aria-label={'Copy ' + singleSnippet}
-                        title={'Copy ' + singleSnippet}
-                        onClick={() => handleCopy(singleSnippet)}
-                      >
-                        {singleCopied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                        {singleCopied ? 'Copied' : 'Copy'}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <div className="apiRefSnippets">
-                        {entry.snippets.map((snippet, index) => {
-                          const isCopied = copied?.snippet === snippet && !copied.manual
-                          return (
-                            <Fragment key={snippet}>
-                              {index > 0 && (
-                                <span className="apiRefSep" aria-hidden="true">
-                                  {entry.separator.trim()}
-                                </span>
-                              )}
-                              <button
-                                type="button"
-                                className={cn('apiRefSnippetBtn', isCopied && 'copied')}
-                                aria-label={'Copy ' + snippet}
-                                title={'Copy ' + snippet}
-                                onClick={() => handleCopy(snippet)}
-                              >
-                                <span>
-                                  <Highlighted text={snippet} query={query} />
-                                </span>
-                                {isCopied ? (
-                                  <Check aria-hidden="true" />
-                                ) : (
-                                  <Copy aria-hidden="true" />
-                                )}
-                              </button>
-                            </Fragment>
-                          )
-                        })}
-                      </div>
-                      <span className="apiRefKindTag" data-kind={entry.kind}>
-                        {KIND_LABELS[entry.kind]}
-                      </span>
-                    </>
-                  )}
-                </div>
-                <p className="apiRefDesc">
-                  <Highlighted text={entry.description} query={query} />
-                </p>
-                {entry.enumValues.length > 0 && (
-                  <div className="apiRefEnums" aria-label="Enum values">
-                    {entry.enumValues.map((value) => {
-                      const isCopied = copied?.snippet === value && !copied.manual
-                      return (
-                        <button
-                          key={value}
-                          type="button"
-                          className={cn('apiRefEnumChip', isCopied && 'copied')}
-                          aria-label={'Copy ' + value}
-                          title={'Copy ' + value}
-                          onClick={() => handleCopy(value)}
-                        >
-                          <span>
-                            <Highlighted text={value} query={query} />
+          results.map((entry) => (
+            <div key={entry.id} className="apiRefCard" role="listitem">
+              <div className="apiRefCardHead">
+                {entry.snippets.length === 1 ? (
+                  <code className="apiRefSingleCode">
+                    <Highlighted text={entry.snippets[0]} query={query} />
+                  </code>
+                ) : (
+                  <div className="apiRefSnippets">
+                    {entry.snippets.map((snippet, index) => (
+                      <Fragment key={snippet}>
+                        {index > 0 && (
+                          <span className="apiRefSep" aria-hidden="true">
+                            {entry.separator.trim()}
                           </span>
-                          {isCopied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                        </button>
-                      )
-                    })}
+                        )}
+                        {copyButton(snippet, 'snippet')}
+                      </Fragment>
+                    ))}
                   </div>
                 )}
+                <span className="apiRefKindTag" data-kind={entry.kind}>
+                  {KIND_LABELS[entry.kind]}
+                </span>
+                {entry.snippets.length === 1 && copyButton(entry.snippets[0], 'single')}
               </div>
-            )
-          })
+              <p className="apiRefDesc">
+                <Highlighted text={entry.description} query={query} />
+              </p>
+              {entry.enumValues.length > 0 && (
+                <div className="apiRefEnums" role="group" aria-label="Enum values">
+                  {entry.enumValues.map((value) => copyButton(value, 'enum'))}
+                </div>
+              )}
+            </div>
+          ))
         )}
       </div>
 
@@ -321,7 +293,7 @@ export function ApiReference({ language }: { language: Language }) {
         {copied?.manual && (
           <div className="apiRefStatusBar manual">
             <div className="apiRefStatusHead">
-              <span>Clipboard unavailable — press {copyShortcut} to copy:</span>
+              <span>Press {copyShortcut} or select the text to copy it.</span>
               <button
                 type="button"
                 className="apiRefClearBtn"

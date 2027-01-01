@@ -112,10 +112,12 @@
   gap: 5px;
 }
 
-.app .apiRefChip:hover:not(:disabled) {
-  background: #232d29;
-  border-color: #4f5f58;
-  color: #f0f6f2;
+@media (hover: hover) {
+  .app .apiRefChip:hover:not(:disabled) {
+    background: #232d29;
+    border-color: #4f5f58;
+    color: #f0f6f2;
+  }
 }
 
 .app .apiRefChip[aria-pressed='true'] {
@@ -226,8 +228,10 @@
   transition: border-color 0.14s;
 }
 
-.app .apiRefCard:hover {
-  border-color: #3a4743;
+@media (hover: hover) {
+  .app .apiRefCard:hover {
+    border-color: #3a4743;
+  }
 }
 
 .app .apiRefCardHead {
@@ -275,10 +279,12 @@
   gap: 5px;
 }
 
-.app .apiRefCopyBtn:hover:not(:disabled) {
-  background: #283430;
-  border-color: #5b7265;
-  color: #f3faf5;
+@media (hover: hover) {
+  .app .apiRefCopyBtn:hover:not(:disabled) {
+    background: #283430;
+    border-color: #5b7265;
+    color: #f3faf5;
+  }
 }
 
 .app .apiRefCopyBtn.copied {
@@ -306,10 +312,12 @@
   overflow-wrap: anywhere;
 }
 
-.app .apiRefSnippetBtn:hover:not(:disabled) {
-  background: #1c2625;
-  border-color: #567064;
-  color: #d3f1ff;
+@media (hover: hover) {
+  .app .apiRefSnippetBtn:hover:not(:disabled) {
+    background: #1c2625;
+    border-color: #567064;
+    color: #d3f1ff;
+  }
 }
 
 .app .apiRefSnippetBtn.copied {
@@ -325,8 +333,10 @@
   color: #82968e;
 }
 
-.app .apiRefSnippetBtn:hover svg {
-  color: var(--leaf);
+@media (hover: hover) {
+  .app .apiRefSnippetBtn:hover svg {
+    color: var(--leaf);
+  }
 }
 
 .app .apiRefSnippetBtn.copied svg {
@@ -381,10 +391,12 @@
   overflow-wrap: anywhere;
 }
 
-.app .apiRefEnumChip:hover:not(:disabled) {
-  background: #252236;
-  border-color: #6b5a8a;
-  color: #f0dfff;
+@media (hover: hover) {
+  .app .apiRefEnumChip:hover:not(:disabled) {
+    background: #252236;
+    border-color: #6b5a8a;
+    color: #f0dfff;
+  }
 }
 
 .app .apiRefEnumChip.copied {
@@ -449,9 +461,11 @@
   color: var(--leaf);
 }
 
-.app .apiRefActionBtn:hover:not(:disabled) {
-  background: #303d37;
-  border-color: #74966d;
+@media (hover: hover) {
+  .app .apiRefActionBtn:hover:not(:disabled) {
+    background: #303d37;
+    border-color: #74966d;
+  }
 }
 
 .app .apiRefSuggestions {
@@ -474,10 +488,12 @@
   font: 12px var(--mono);
 }
 
-.app .apiRefSuggestion:hover:not(:disabled) {
-  background: #1e2827;
-  border-color: #556a62;
-  color: #dff5ff;
+@media (hover: hover) {
+  .app .apiRefSuggestion:hover:not(:disabled) {
+    background: #1e2827;
+    border-color: #556a62;
+    color: #dff5ff;
+  }
 }
 
 .app .apiRefSrOnly {

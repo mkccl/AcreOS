@@ -211,9 +211,6 @@
     justify-content: flex-start;
     margin: 6px 0;
   }
-  .api code {
-    overflow-wrap: anywhere;
-  }
 
   dialog {
     overscroll-behavior: contain;
