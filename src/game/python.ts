@@ -9,6 +9,7 @@ export { prepare } from './prepare.ts'
 const namespaces = Object.entries(pythonValues)
 
 const library = `
+import json as _json
 from _bridge import _emit, _read, _source, _can_work
 class _Constants:
     def __setattr__(self, name, value):
@@ -244,9 +245,33 @@ class _Farm:
             _mark(original)
 def _print(*words, sep=" "):
     _send("print", sep.join(str(x) for x in words))
+def _plain(value, depth=1):
+    if depth > 16:
+        raise ValueError("Memory accepts at most 16 levels.")
+    if type(value) == dict:
+        for key in value:
+            if type(key) != str:
+                raise ValueError("Use string keys in memory.")
+            _plain(value[key], depth + 1)
+    elif type(value) == list:
+        for item in value:
+            _plain(item, depth + 1)
+    elif type(value) not in (int, float, str, bool):
+        raise ValueError("Memory needs plain data.")
+class _Memory:
+    def get(self, key, fallback=None):
+        if type(key) != str:
+            raise ValueError("Use a string memory key.")
+        raw = _get("memory", key)
+        return _json.loads(raw) if raw else fallback
+    def set(self, key, value):
+        if type(key) != str:
+            raise ValueError("Use a string memory key.")
+        _plain(value)
+        _send("memory", _json.dumps([key, value]))
 def _env():
     return {
-        "weather": _Weather(), "field": _Field(), "tractor": _Tractor(), "farm": _Farm(), "print": _print, "_mark": _mark,
+        "memory": _Memory(), "weather": _Weather(), "field": _Field(), "tractor": _Tractor(), "farm": _Farm(), "print": _print, "_mark": _mark,
         ${namespaces.map(([name]) => `"${name}": ${name}()`).join(', ')}
     }
 `

@@ -59,6 +59,37 @@ const library = String.raw`
       }
     }
   }
+  function checkKey(key) {
+    if (typeof key !== "string") throw Error("Use a string memory key.")
+  }
+  function plain(value, depth = 1) {
+    if (depth > 16) throw Error("Memory accepts at most 16 levels.")
+    if (typeof value === "string" || typeof value === "boolean" || Number.isFinite(value)) return
+    if (value && typeof value === "object" && typeof value.toJSON !== "function") {
+      if (Array.isArray(value)) {
+        for (const item of value) plain(item, depth + 1)
+        return
+      }
+      const proto = Object.getPrototypeOf(value)
+      if (proto === Object.prototype || proto === null) {
+        for (const item of Object.values(value)) plain(item, depth + 1)
+        return
+      }
+    }
+    throw Error("Memory needs plain data.")
+  }
+  const memory = {
+    get(key, fallback = null) {
+      checkKey(key)
+      const raw = get("memory", key)
+      return raw ? JSON.parse(raw) : fallback
+    },
+    set(key, value) {
+      checkKey(key)
+      plain(value)
+      send("memory", JSON.stringify([key, value]))
+    }
+  }
   const weather = {
     get season() { return get("season") },
     get seasonDay() { return get("season_day") },
@@ -199,7 +230,7 @@ const library = String.raw`
     }
   }
   function print(...words) { send("print", words.map(String).join(" ")) }
-  Object.assign(globalThis, {field, tractor, farm, weather, print, console: {log: print}})
+  Object.assign(globalThis, {memory, field, tractor, farm, weather, print, console: {log: print}})
 })(_read, _emit, _canWork)
 `
 

@@ -155,6 +155,15 @@ if (farm.buyer === null) {
 } else if (!short) {
   console.log("Enough crops are stored or on track. Check water before nightfall.");
 }`,
+  'Remember visits': `// Save as Visits and mark Helper in Schedules.
+// In another script, write use("Visits") then visit() on the next line.
+function visit() {
+  memory.set("visits", memory.get("visits", 0) + 1)
+  print(memory.get("visits"))
+}
+
+// Remove this call before saving as a helper.
+visit()`,
   'Daily routine': `// Save and assign this to a tractor
 const crop: string = Crop.Wheat;
 

@@ -44,6 +44,7 @@ type Props = {
   load: (code: string, language: Language) => void
   advance: (days: number) => void
   preview: (days: number) => void
+  clearMemory: () => void
   busy: boolean
 }
 
@@ -64,6 +65,7 @@ export function Programs({
   load,
   advance,
   preview,
+  clearMemory,
   busy,
 }: Props) {
   const { file } = languages[language]
@@ -78,6 +80,7 @@ export function Programs({
   const editInput = useRef<HTMLInputElement>(null)
   const returnFocus = useRef<HTMLButtonElement | null>(null)
   const assigned = (id: number) => programs.find((p) => p.fields.includes(id))
+  const keyCount = Object.keys(farm.memory ?? {}).length
   const scheduled = programs.some((p) => p.fields.length > 0)
 
   const updates = programs.flatMap((program) => {
@@ -231,6 +234,27 @@ export function Programs({
   }
   return (
     <>
+      <details className="routineUpdate">
+        <summary>
+          Farm memory · {keyCount} {keyCount === 1 ? 'key' : 'keys'}
+        </summary>
+        <p>
+          Shared by every tractor and both languages. Limit 8 KiB. Read with memory.get("day") and
+          write with memory.set("day", farm.day).
+        </p>
+        <div className="programCode">
+          <pre tabIndex={0}>{JSON.stringify(farm.memory ?? {}, null, 2)}</pre>
+        </div>
+        <button
+          className="smallButton"
+          disabled={busy || !keyCount}
+          onClick={() => {
+            if (window.confirm('Clear all stored values for every tractor?')) clearMemory()
+          }}
+        >
+          Clear memory
+        </button>
+      </details>
       <h3>Morning schedule</h3>
       <p>
         Each tractor can run one saved script at 06:00. Advance the day to start. Leave farm.wait()
@@ -464,6 +488,23 @@ export function Programs({
                   </button>
                 </div>
                 <div className="programCardActions">
+                  <label>
+                    <input
+                      type="checkbox"
+                      aria-label={'Use ' + p.name + ' as helper'}
+                      checked={!!p.helper}
+                      disabled={busy}
+                      onChange={() =>
+                        save(
+                          programs.map((item) =>
+                            item === p ? { ...item, helper: !p.helper } : item,
+                          ),
+                          p.name + (p.helper ? ' helper disabled' : ' enabled as a helper'),
+                        )
+                      }
+                    />
+                    Helper {p.helper && <code>use({JSON.stringify(p.name)})</code>}
+                  </label>
                   <button
                     type="button"
                     className="quiet"
