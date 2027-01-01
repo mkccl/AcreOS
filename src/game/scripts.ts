@@ -1,3 +1,5 @@
+import type { Language } from './language.ts'
+import { tsPlantScript, tsSamples, tsScriptFor } from './tsScripts.ts'
 import {
   hasWide,
   tractors,
@@ -44,7 +46,13 @@ const jobs = {
 } as const
 
 const wait = '# Advance to 06:00 and run the daily scripts\nfarm.wait(1)'
-export function scriptFor(stage: Stage, crop: Crop = 'wheat', wide = false) {
+export function scriptFor(
+  stage: Stage,
+  crop: Crop = 'wheat',
+  wide = false,
+  language: Language = 'python',
+) {
+  if (language === 'typescript') return tsScriptFor(stage, crop, wide)
   if (stage === 'growing') return wait
   const { tool, title } = jobs[stage]
   const seed = stage === 'tilled' && crop !== 'wheat' ? ', Crop.' + member(crop) : ''
@@ -159,6 +167,10 @@ export const samples = {
   'Expand field': '# Two extra rows for $600\nfarm.expand()',
   'Engine upgrade': '# A faster engine for $900\nfarm.upgrade()',
 }
+export function samplesFor(language: Language): typeof samples {
+  return language === 'typescript' ? tsSamples : samples
+}
+
 // Allocate the longest-growing crops first. Already planted crops on all fields
 // count toward the plan, while only harvested crates count toward delivery.
 function planting(farm: Farm, field: Field) {
@@ -173,8 +185,9 @@ function planting(farm: Farm, field: Field) {
   }
   return seeds
 }
-function plantScript(seeds: Crop[], wide: boolean) {
-  if (new Set(seeds).size === 1) return scriptFor('tilled', seeds[0], wide)
+function plantScript(seeds: Crop[], wide: boolean, language: Language) {
+  if (new Set(seeds).size === 1) return scriptFor('tilled', seeds[0], wide, language)
+  if (language === 'typescript') return tsPlantScript(seeds, wide)
   const counts = Array.from(
     new Set(seeds),
     (c) => '[Crop.' + member(c) + '] * ' + seeds.filter((s) => s === c).length,
@@ -216,7 +229,11 @@ function hasTime(field: Field, tool: Tool) {
   return field.minutes + cost <= SHIFT_MINUTES
 }
 
-export function mission(farm: Farm, fieldId = 0): Mission {
+export function mission(farm: Farm, fieldId = 0, language: Language = 'python'): Mission {
+  const { Grow: wait, 'Plant wheat': plant, 'Water corn': water } = samplesFor(language)
+  const ts = language === 'typescript'
+  const log = (property: string) =>
+    ts ? 'console.log(farm.' + property + ');' : 'print(farm.' + property + ')'
   const field = farm.fields[fieldId]
   const rows = field.rows
   const offer = activeOffer(farm)
@@ -240,7 +257,7 @@ export function mission(farm: Farm, fieldId = 0): Mission {
       title: 'Deliver to ' + offer!.name,
       description: 'The order is packed and ready for delivery.',
       action: 'deliver',
-      code: 'farm.deliver()',
+      code: ts ? 'farm.deliver();' : 'farm.deliver()',
     }
   if (
     offer &&
@@ -268,7 +285,7 @@ export function mission(farm: Farm, fieldId = 0): Mission {
       title: 'Switch to ' + readyElsewhere.name,
       description: readyElsewhere.name + ' has ripe crops for this order.',
       target: readyElsewhere.id,
-      code: 'print(farm.due)',
+      code: log('due'),
     }
   }
   if (stage === 'ripe' && stored(farm) + (field.greenhouse ? 2 : 1) > capacity(farm))
@@ -277,7 +294,7 @@ export function mission(farm: Farm, fieldId = 0): Mission {
       title: 'Free up storage',
       description: 'Sell surplus crates or buy a silo before harvesting.',
       action: 'stock',
-      code: 'print(farm.storage_left)',
+      code: log(ts ? 'storageLeft' : 'storage_left'),
     }
   if (!offer && stage !== 'ripe' && !dry) {
     if (offers.every((o) => unavailable(farm, o)))
@@ -292,7 +309,7 @@ export function mission(farm: Farm, fieldId = 0): Mission {
       title: 'Choose a contract',
       description: 'Choose your next delivery or grow crops for the market.',
       action: 'contracts',
-      code: 'print(farm.balance)',
+      code: log('balance'),
     }
   }
   if ((stage === 'growing' && !dry) || !hasTime(field, job.tool)) {
@@ -305,7 +322,7 @@ export function mission(farm: Farm, fieldId = 0): Mission {
         title: 'Switch to ' + thirsty.name,
         target: thirsty.id,
         description: thirsty.name + ' needs water before nightfall.',
-        code: 'print(farm.day)',
+        code: log('day'),
       }
     const shift = !hasTime(field, job.tool)
     return {
@@ -326,7 +343,7 @@ export function mission(farm: Farm, fieldId = 0): Mission {
           title: 'Sell crops for seed',
           description: 'Sell a crate to pay for more seed.',
           action: 'stock',
-          code: 'print(farm.balance)',
+          code: log('balance'),
         }
       if (farm.fields.some((f) => f.rows.some((r) => r.crop)))
         return {
@@ -347,25 +364,39 @@ export function mission(farm: Farm, fieldId = 0): Mission {
       ...base,
       title: 'Plant ' + names.join(' & '),
       description: job.description,
-      code: plantScript(seeds, hasWide(field)),
+      code: plantScript(seeds, hasWide(field), language),
     }
   }
   return {
     ...base,
     title: job.title,
     description: job.description,
-    code: dry && stage === 'growing' ? water : scriptFor(stage, 'wheat', hasWide(field)),
+    code: dry && stage === 'growing' ? water : scriptFor(stage, 'wheat', hasWide(field), language),
   }
 }
 
-export function advise(farm: Farm, code: string, error: string, fieldId = 0) {
-  const goal = mission(farm, fieldId)
+export function skipsRows(code: string, language: Language) {
+  return language === 'typescript'
+    ? code.includes('row.index % 2 === 1') && !code.includes('workPair')
+    : code.includes('::2') && !code.includes('work_pair')
+}
+
+export function advise(
+  farm: Farm,
+  code: string,
+  error: string,
+  fieldId = 0,
+  language: Language = 'python',
+) {
+  const goal = mission(farm, fieldId, language)
   const field = farm.fields[fieldId]
   const missing = field.rows.flatMap((r, i) => (r.state === goal.stage ? [i + 1] : []))
   const tip = error
     ? error + ' '
-    : code.includes('::2') && !code.includes('work_pair')
-      ? 'The slice [::2] visits every other row. Remove it to cover the full field. '
+    : skipsRows(code, language)
+      ? language === 'typescript'
+        ? 'The index check skips every other row. Remove that continue statement to cover the full field. '
+        : 'The slice [::2] visits every other row. Remove it to cover the full field. '
       : ''
   const partial = !goal.action && missing.length > 0 && missing.length < field.rows.length
   return {

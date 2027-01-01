@@ -1,3 +1,4 @@
+import type { Language } from './language.ts'
 import {
   activeOffer,
   buyerGoal,
@@ -91,7 +92,7 @@ export interface Farm extends Market {
   fields: Field[]
   harvests: number
 }
-export type Program = { name: string; code: string; fields: number[] }
+export type Program = { language?: Language; name: string; code: string; fields: number[] }
 export type Step = {
   kind: 'work' | 'attach' | 'wait' | 'buy' | 'print' | 'deliver' | 'sell' | 'notice'
   field: number
@@ -160,12 +161,12 @@ export const gear = {
   wide: {
     name: 'Wide implements',
     price: 1100,
-    detail: 'Work two adjacent rows in one pass with tractor.work_pair(row).',
+    detail: 'Work two adjacent rows in one pass.',
   },
   sensor: {
     name: 'Moisture sensor',
     price: 350,
-    detail: 'Read row.moisture in Python and see exact moisture in the field report.',
+    detail: 'Read row.moisture in scripts and see exact moisture in the field report.',
   },
   irrigation: {
     name: 'Drip irrigation',
@@ -327,7 +328,7 @@ export function workRows(farm: Farm, field: Field, index: number, crop: Crop, pa
   if (!Number.isInteger(index) || !field.rows[index]) throw Error('Choose a row in field.rows.')
   if (pair && !tractors[field.tractor].wide)
     throw Error('The C65 cannot use wide implements. Use tractor.work(row) or switch models.')
-  if (pair && !field.wide) throw Error('Buy wide implements to use tractor.work_pair(row).')
+  if (pair && !field.wide) throw Error('Buy wide implements to work two rows at once.')
   if (pair && !field.rows[index + 1])
     throw new IneligibleRow('Choose two adjacent rows for a wide pass.')
   const worked = pair ? [index, index + 1] : [index]
@@ -353,7 +354,7 @@ export function workRows(farm: Farm, field: Field, index: number, crop: Crop, pa
 }
 function work(farm: Farm, field: Field, worked: number[], crop: Crop) {
   const rows = [...field.rows]
-  // Harvested grain still reports soil to Python until the next cultivation.
+  // Harvested grain still reports soil to scripts until the next cultivation.
   const stubble = field.stubble.filter((i) => !worked.includes(i))
   const label =
     worked.length === 2

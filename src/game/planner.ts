@@ -1,0 +1,191 @@
+import {
+  asCrop,
+  IneligibleRow,
+  needsWater,
+  outstanding,
+  nextPassMinutes,
+  hasWide,
+  tractors,
+  plan,
+  SHIFT_MINUTES,
+  workRows,
+  type Farm,
+  type Program,
+  type Step,
+} from './farm.ts'
+import { canDeliver, capacity, cropInfo, marketPrice, stored } from './market.ts'
+import type { Language } from './language.ts'
+import { prepare, waitError } from './prepare.ts'
+
+export type RunOptions = { language?: Language; fieldId?: number; programs?: Program[] }
+export type Bridge = {
+  read: (what: string, key: number | string) => string | number | boolean | null
+  canWork: (index: number, crop: string, pair: boolean) => boolean
+  emit: (kind: Step['kind'], value: string, line: number, crop: string, pair: boolean) => string
+}
+export type Runner = (code: string, bridge: Bridge) => void
+export type Runners = Partial<Record<Language, Runner>>
+
+// Both languages plan against the same snapshot. A failed morning routine rolls
+// back only its own commands, leaving other tractors and the day change intact.
+export function compilePlan(
+  runners: Runners,
+  source: string,
+  state: Farm,
+  options: RunOptions = {},
+) {
+  const steps: Step[] = []
+  const primary = options.fieldId ?? 0
+  if (!state.fields[primary]) throw Error('Choose an owned field.')
+  let fieldId = primary
+  let readError = ''
+  const commandLimit = 'Script exceeds 300 commands. Run fewer days at once.'
+  let exceeded = false
+  const manual = { refusal: '' }
+  let morning: { program: Program; refusal: string } | undefined
+  const prepared = new Map<Program, string>()
+  function add(step: Step) {
+    if (steps.length >= 300) {
+      exceeded = true
+      return
+    }
+    if (morning) step.program = morning.program.name
+    steps.push(step)
+    state = step.state
+  }
+  function execute(code: string, language: Language = 'python') {
+    const run = runners[language]
+    if (!run) throw Error('Script runtime unavailable.')
+    run(code, bridge)
+  }
+
+  function runMorning() {
+    const count = state.fields.length
+    for (let id = 0; id < count && !exceeded; id++) {
+      const program = options.programs?.find((p) => p.fields.includes(id))
+      if (!program) continue
+      const before = state
+      const start = steps.length
+      morning = { program, refusal: '' }
+      fieldId = id
+      let issue = ''
+      try {
+        if (!prepared.has(program))
+          prepared.set(program, prepare(program.code, true, program.language))
+        execute(prepared.get(program)!, program.language)
+      } catch (error) {
+        issue = (error as Error).message
+        steps.length = start
+        state = before
+      }
+      const { refusal } = morning
+      const blocked = refusal && !steps.slice(start).some((s) => s.kind === 'work')
+      if (steps.length === start || blocked) {
+        const text = issue || (blocked ? 'No passes · ' + refusal : 'No work this morning')
+        add({ ...plan(state, 'notice', text, 0, fieldId), error: Boolean(issue || blocked) })
+      }
+      morning = undefined
+      fieldId = primary
+    }
+  }
+  const bridge: Bridge = {
+    read(what, key) {
+      const field = state.fields[fieldId]
+      const row = field.rows[Number(key)]
+      try {
+        switch (what) {
+          case 'error':
+            return readError
+          case 'index':
+            return field.id
+          case 'count':
+            return field.rows.length
+          case 'name':
+          case 'tool':
+          case 'fuel':
+          case 'sensor':
+          case 'irrigation':
+          case 'greenhouse':
+            return field[what]
+          case 'state':
+          case 'moisture':
+            return row[what]
+          case 'crop':
+            return row.crop ?? ''
+          case 'ready_day':
+            return row.readyDay
+          case 'dry':
+            return needsWater(row)
+          case 'minutes_left':
+            return SHIFT_MINUTES - field.minutes
+          case 'pass_minutes':
+            return nextPassMinutes(field)
+          case 'model':
+            return tractors[field.tractor].code
+          case 'wide':
+            return hasWide(field)
+          case 'fuel_per_pass':
+            return tractors[field.tractor].fuel
+          case 'attach_minutes':
+            return tractors[field.tractor].attach
+          case 'day':
+          case 'balance':
+            return state[what]
+          case 'storage_left':
+            return capacity(state) - stored(state)
+          case 'can_deliver':
+            return canDeliver(state)
+          case 'due':
+            return state.contract?.due ?? 0
+          case 'stock':
+            return state.stock[asCrop(String(key))]
+          case 'price':
+            return marketPrice(asCrop(String(key)), state.day)
+          case 'need':
+            return outstanding(state, asCrop(String(key)))
+          case 'unlocked':
+            return state.served.length >= cropInfo[asCrop(String(key))].unlock
+          default:
+            throw Error('Unknown farm property.')
+        }
+      } catch (e) {
+        // Interpreters turn this into a catchable script error.
+        readError = (e as Error).message
+        return null
+      }
+    },
+    canWork(i, crop, pair) {
+      try {
+        workRows(state, state.fields[fieldId], i, asCrop(crop), pair)
+        return true
+      } catch (e) {
+        if (e instanceof IneligibleRow) return false
+        const run = morning ?? manual
+        run.refusal ||= (e as Error).message
+        return false
+      }
+    },
+    emit(kind, value, line, crop, pair) {
+      if (exceeded) return commandLimit
+      try {
+        if (morning && kind === 'wait') throw Error(waitError)
+        add(plan(state, kind, value, line, fieldId, crop, pair))
+        if (kind === 'wait' && !exceeded) runMorning()
+      } catch (e) {
+        return (e as Error).message
+      }
+      return exceeded ? commandLimit : ''
+    },
+  }
+  try {
+    execute(prepare(source, false, options.language), options.language)
+  } catch (error) {
+    if (exceeded) throw Error(commandLimit)
+    throw error
+  }
+  if (manual.refusal && !steps.some((s) => s.kind === 'work' && !s.program)) {
+    add({ ...plan(state, 'notice', 'No passes · ' + manual.refusal, 0, primary), error: true })
+  }
+  if (exceeded) throw Error(commandLimit)
+  return steps
+}

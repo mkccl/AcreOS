@@ -1,3 +1,4 @@
+import { javascript } from '@codemirror/lang-javascript'
 import { memo, useEffect, useRef } from 'react'
 import { EditorState, Compartment, StateEffect, StateField } from '@codemirror/state'
 import {
@@ -15,7 +16,7 @@ import {
   indentUnit,
   bracketMatching,
 } from '@codemirror/language'
-import { python, pythonLanguage } from '@codemirror/lang-python'
+import { python } from '@codemirror/lang-python'
 import { tags } from '@lezer/highlight'
 import { history, defaultKeymap, historyKeymap, indentWithTab } from '@codemirror/commands'
 import {
@@ -24,7 +25,9 @@ import {
   closeBracketsKeymap,
   completionKeymap,
 } from '@codemirror/autocomplete'
+import { languages, type Language } from './language'
 import { gameCompletions } from './gameCompletions.ts'
+import { farmCompletions } from './completions'
 
 const lineFx = StateEffect.define<number>()
 const current = StateField.define({
@@ -46,11 +49,13 @@ const config = (locked: boolean) => [
   EditorView.editable.of(!locked),
 ]
 export default memo(function Editor({
+  language,
   code,
   change,
   locked,
   line,
 }: {
+  language: Language
   code: string
   change: (v: string) => void
   locked: boolean
@@ -59,6 +64,7 @@ export default memo(function Editor({
   const ref = useRef<HTMLDivElement>(null)
   const editor = useRef<EditorView | null>(null)
   useEffect(() => {
+    const syntax = language === 'python' ? python() : javascript({ typescript: true })
     const v = new EditorView({
       parent: ref.current!,
       doc: code,
@@ -68,13 +74,17 @@ export default memo(function Editor({
         highlightActiveLineGutter(),
         drawSelection(),
         history(),
-        indentUnit.of('    '),
+        indentUnit.of(language === 'python' ? '    ' : '  '),
         bracketMatching(),
-        python(),
-        pythonLanguage.data.of({ autocomplete: gameCompletions }),
+        syntax,
+        syntax.language.data.of({ autocomplete: gameCompletions }),
+        syntax.language.data.of({ autocomplete: farmCompletions(language) }),
         syntaxHighlighting(theme),
         EditorView.theme({}, { dark: true }),
-        EditorView.contentAttributes.of({ 'aria-label': 'Python script', spellcheck: 'false' }),
+        EditorView.contentAttributes.of({
+          'aria-label': languages[language].name + ' script',
+          spellcheck: 'false',
+        }),
         autocompletion(),
         closeBrackets(),
         keymap.of([
@@ -105,7 +115,7 @@ export default memo(function Editor({
       v.destroy()
       editor.current = null
     }
-  }, [])
+  }, [language])
   useEffect(() => {
     const v = editor.current!
     if (v.state.doc.toString() !== code)

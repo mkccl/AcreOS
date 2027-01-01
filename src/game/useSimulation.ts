@@ -1,3 +1,4 @@
+import { languages, type Language } from './language'
 import { useEffect, useRef, useState } from 'react'
 import type { Progress } from '@/lib/saves'
 import { clockTime, initial, names, shiftTime, type Farm, type Program, type Step } from './farm'
@@ -12,7 +13,7 @@ export type Log = { text: string; tone?: 'success' | 'error' | 'sub' }
 export type RunResult = { before: Farm; after: Farm; fieldId: number; steps: Step[]; days: number }
 export const welcome: Log[] = [
   { text: 'Local bakery · 6 wheat by day 3 · $800', tone: 'success' },
-  { text: 'Run farm.py to cultivate North Field.' },
+  { text: 'Run the starter script to cultivate North Field.' },
   { text: 'Load the next script here after each run.', tone: 'sub' },
 ]
 
@@ -181,6 +182,7 @@ export function useSimulation(progress: Progress | undefined) {
 
   function run(
     source: string,
+    language: Language,
     programs: Program[],
     days: number,
     finish: (result: RunResult) => void,
@@ -192,7 +194,12 @@ export function useSimulation(progress: Progress | undefined) {
     const all: Step[] = []
     setAutomatic(days > 0)
     setLine(0)
-    append(days ? 'Advancing to day ' + (before.day + days) + '…' : 'Running farm.py…', 'success')
+    append(
+      days
+        ? 'Advancing to day ' + (before.day + days) + '…'
+        : 'Running ' + languages[language].file + '…',
+      'success',
+    )
     function fail(message: string) {
       stop(true)
       if (!days) setLine(Number(message.match(/Line (\d+)/)?.[1]) || 0)
@@ -204,6 +211,7 @@ export function useSimulation(progress: Progress | undefined) {
       let dirty = false
       try {
         job.current = player.play({
+          language,
           code: days ? 'farm.wait(1)' : source,
           farm: current.current,
           fieldId: target,
