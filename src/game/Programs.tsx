@@ -1,10 +1,31 @@
-import { useState } from 'react'
-import { ArrowRight, CalendarClock, FileCode2, Play, Save, Trash2 } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import {
+  ArrowRight,
+  CalendarClock,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  FileCode2,
+  Pencil,
+  Play,
+  Save,
+  Trash2,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { MAX_NAME, MAX_PROGRAMS, tractorName, type Farm, type Field, type Program } from './farm'
 import { languages, type Language } from './language'
 import { prepare } from './prepare'
+import {
+  assignProgram,
+  countLines,
+  duplicateProgram,
+  programLanguage,
+  renameProgram,
+  suggestCopyName,
+  validateProgramName,
+} from './programLibrary'
+import './programs.css'
 import { samplesFor } from './scripts'
 
 type Props = {
@@ -19,11 +40,11 @@ type Props = {
   busy: boolean
 }
 
-function assign(programs: Program[], id: number, name: string) {
-  return programs.map((p) => ({
-    ...p,
-    fields: p.name === name ? [...new Set([...p.fields, id])] : p.fields.filter((i) => i !== id),
-  }))
+type LibraryEdit = {
+  mode: 'rename' | 'duplicate'
+  source: string
+  value: string
+  error: string
 }
 
 export function Programs({
@@ -38,31 +59,117 @@ export function Programs({
   busy,
 }: Props) {
   const { file } = languages[language]
+  const idPrefix = useId()
   const [name, setName] = useState('')
   const [days, setDays] = useState(1)
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState<{ program: Program; action: 'Update' | 'Delete' }>()
+  const [expanded, setExpanded] = useState<string[]>([])
+  const [edit, setEdit] = useState<LibraryEdit>()
+  const [cardError, setCardError] = useState<{ source: string; text: string }>()
+  const editInput = useRef<HTMLInputElement>(null)
+  const returnFocus = useRef<HTMLButtonElement | null>(null)
   const assigned = (id: number) => programs.find((p) => p.fields.includes(id))
   const scheduled = programs.some((p) => p.fields.length > 0)
 
+  useEffect(() => {
+    if (!edit) return
+    const input = editInput.current
+    if (!input) return
+    input.focus()
+    input.select()
+  }, [edit?.mode, edit?.source])
+
   function create(schedule: boolean) {
-    const title = name.trim()
-    if (!title) return setError('Name this script first.')
-    if (programs.some((p) => p.name === title))
-      return setError('This name is taken. Use Update below to replace the saved code.')
-    if (programs.length >= MAX_PROGRAMS) return setError('Delete an unused script to make room.')
+    if (busy) return
+    let title: string
     try {
+      title = validateProgramName(programs, name, {
+        duplicateMessage: 'This name is taken. Use Update below to replace the saved code.',
+      })
+      if (programs.length >= MAX_PROGRAMS) throw new Error('Delete an unused script to make room.')
       prepare(code, schedule, language)
     } catch (e) {
       return setError((e as Error).message)
     }
     const next = [...programs, { name: title, fields: [], code, language }]
     save(
-      schedule ? assign(next, field.id, title) : next,
+      schedule ? assignProgram(next, field.id, title) : next,
       title + (schedule ? ' scheduled on ' + field.name + ' from day ' + (farm.day + 1) : ' saved'),
     )
     setName('')
     setError('')
+    setCardError(undefined)
+  }
+
+  function toggleCode(programName: string) {
+    setExpanded((current) =>
+      current.includes(programName)
+        ? current.filter((item) => item !== programName)
+        : [...current, programName],
+    )
+  }
+
+  function cancelEdit() {
+    setEdit(undefined)
+    returnFocus.current?.focus()
+  }
+
+  function startRename(program: Program, trigger: HTMLButtonElement) {
+    if (busy) return
+    setError('')
+    setCardError(undefined)
+    returnFocus.current = trigger
+    setEdit((current) =>
+      current?.mode === 'rename' && current.source === program.name
+        ? undefined
+        : { mode: 'rename', source: program.name, value: program.name, error: '' },
+    )
+  }
+
+  function startDuplicate(program: Program, trigger: HTMLButtonElement) {
+    if (busy) return
+    setError('')
+    if (edit?.mode === 'duplicate' && edit.source === program.name) {
+      setEdit(undefined)
+      setCardError(undefined)
+      return
+    }
+    if (programs.length >= MAX_PROGRAMS) {
+      setEdit(undefined)
+      setCardError({ source: program.name, text: 'Delete an unused script to make room.' })
+      return
+    }
+    setCardError(undefined)
+    returnFocus.current = trigger
+    setEdit({
+      mode: 'duplicate',
+      source: program.name,
+      value: suggestCopyName(programs, program.name),
+      error: '',
+    })
+  }
+
+  function submitEdit() {
+    if (busy || !edit) return
+    try {
+      if (edit.mode === 'rename') {
+        const result = renameProgram(programs, edit.source, edit.value)
+        setExpanded((current) =>
+          current.map((item) => (item === edit.source ? result.program.name : item)),
+        )
+        setEdit(undefined)
+        setCardError(undefined)
+        save(result.programs, result.message)
+      } else {
+        const result = duplicateProgram(programs, edit.source, edit.value)
+        setEdit(undefined)
+        setCardError(undefined)
+        save(result.programs, result.message)
+      }
+    } catch (e) {
+      setEdit((current) => (current ? { ...current, error: (e as Error).message } : current))
+    }
   }
 
   if (confirm) {
@@ -74,11 +181,12 @@ export function Programs({
         </h3>
         <p>
           {action === 'Update'
-            ? `Replace this saved ${languages[program.language ?? 'python'].name} script with ${file}? Assigned tractors will use the new code tomorrow.`
+            ? `Replace this saved ${languages[programLanguage(program)].name} script with ${file}? Assigned tractors will use the new code tomorrow.`
             : 'Remove this saved script and its assignments. Your current editor stays as it is.'}
         </p>
         <div className="actions">
           <button
+            type="button"
             className="smallButton"
             onClick={() => {
               setConfirm(undefined)
@@ -88,9 +196,11 @@ export function Programs({
             Cancel
           </button>
           <button
+            type="button"
             className={cn('smallButton', action === 'Delete' && 'danger')}
             disabled={busy}
             onClick={() => {
+              if (busy) return
               if (action === 'Update') {
                 try {
                   prepare(code, program.fields.length > 0, language)
@@ -101,11 +211,13 @@ export function Programs({
                   programs.map((p) => (p === program ? { ...p, code, language } : p)),
                   program.name + ' updated',
                 )
-              } else
+              } else {
+                setExpanded((current) => current.filter((item) => item !== program.name))
                 save(
                   programs.filter((p) => p !== program),
                   program.name + ' deleted',
                 )
+              }
               setConfirm(undefined)
               setError('')
             }}
@@ -130,7 +242,7 @@ export function Programs({
       </p>
       {farm.fields.map((f) => (
         <label key={f.id} className="listing assignment">
-          <CalendarClock />
+          <CalendarClock aria-hidden="true" />
           <span className="listingBody">
             <b>{f.name}</b>
             <small>{tractorName(f)}</small>
@@ -140,6 +252,7 @@ export function Programs({
             disabled={busy || !programs.length}
             value={assigned(f.id)?.name ?? ''}
             onChange={(e) => {
+              if (busy) return
               const title = e.target.value
               const target = programs.find((p) => p.name === title)
               try {
@@ -148,8 +261,9 @@ export function Programs({
                 return setError((e as Error).message)
               }
               setError('')
+              setCardError(undefined)
               save(
-                assign(programs, f.id, title),
+                assignProgram(programs, f.id, title),
                 f.name +
                   (title ? ' · ' + title + ' from day ' + (farm.day + 1) : ' · Manual control'),
               )
@@ -189,6 +303,7 @@ export function Programs({
         </>
       ) : (
         <button
+          type="button"
           className="link"
           disabled={busy}
           onClick={() => load(samplesFor(language)['Daily routine'], language)}
@@ -208,10 +323,12 @@ export function Programs({
           aria-label="Script name"
           placeholder="Script name"
           maxLength={MAX_NAME}
+          disabled={busy}
           value={name}
           onChange={(e) => {
             setName(e.target.value)
             setError('')
+            setCardError(undefined)
           }}
         />
         <button className="smallButton" type="submit" disabled={busy}>
@@ -230,49 +347,207 @@ export function Programs({
           {error}
         </p>
       )}
-      {programs.length > 0 && <h3>Saved scripts</h3>}
-      {programs.map((p) => (
-        <div className="listing scriptItem" key={p.name}>
-          <FileCode2 />
-          <div className="listingBody">
-            <b>{p.name}</b>
+      {programs.length > 0 && (
+        <>
+          <div className="lineTitle programLibraryHeader">
+            <h3>Saved scripts</h3>
             <small>
-              {languages[p.language ?? 'python'].name} ·{' '}
-              {p.fields.length ? p.fields.map((i) => farm.fields[i].name).join(', ') : 'Unassigned'}
+              {programs.length} / {MAX_PROGRAMS}
             </small>
           </div>
-          <button
-            className="smallButton"
-            disabled={busy}
-            aria-label={'Load ' + p.name}
-            onClick={() => load(p.code, p.language ?? 'python')}
-          >
-            Load
-          </button>
-          <button
-            className="quiet"
-            disabled={busy || (code === p.code && language === (p.language ?? 'python'))}
-            aria-label={'Update ' + p.name}
-            onClick={() => {
-              setConfirm({ program: p, action: 'Update' })
-              setError('')
-            }}
-          >
-            Update
-          </button>
-          <button
-            className="icon"
-            aria-label={'Delete ' + p.name}
-            disabled={busy}
-            onClick={() => {
-              setConfirm({ program: p, action: 'Delete' })
-              setError('')
-            }}
-          >
-            <Trash2 />
-          </button>
-        </div>
-      ))}
+          <ul className="programLibrary">
+            {programs.map((p, index) => {
+              const lang = programLanguage(p)
+              const lines = countLines(p.code)
+              const assignedFields = p.fields.length
+                ? p.fields.map((i) => farm.fields[i].name).join(', ')
+                : ''
+              const isExpanded = expanded.includes(p.name)
+              const isEditing = edit?.source === p.name
+              const isRenaming = isEditing && edit.mode === 'rename'
+              const isDuplicating = isEditing && edit.mode === 'duplicate'
+              const codeId = `${idPrefix}-code-${index}`
+              const formId = `${idPrefix}-form-${index}`
+              const inputId = `${idPrefix}-input-${index}`
+              const hintId = `${idPrefix}-hint-${index}`
+              const errId = `${idPrefix}-err-${index}`
+              const hasCardError = cardError?.source === p.name
+
+              return (
+                <li className="programCard" key={p.name}>
+                  <div className="programCardHeader">
+                    <FileCode2 className="programCardIcon" aria-hidden="true" />
+                    <div className="listingBody">
+                      <b>{p.name}</b>
+                      <small>
+                        {languages[lang].name} · {assignedFields || 'Unassigned'} · {lines}{' '}
+                        {lines === 1 ? 'line' : 'lines'}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="smallButton"
+                      disabled={busy}
+                      aria-label={'Load ' + p.name}
+                      onClick={() => load(p.code, lang)}
+                    >
+                      Load
+                    </button>
+                  </div>
+                  <div className="programCardActions">
+                    <button
+                      type="button"
+                      className="quiet"
+                      aria-expanded={isExpanded}
+                      aria-controls={codeId}
+                      aria-label={(isExpanded ? 'Hide' : 'Show') + ' code for ' + p.name}
+                      onClick={() => toggleCode(p.name)}
+                    >
+                      {isExpanded ? (
+                        <ChevronDown aria-hidden="true" />
+                      ) : (
+                        <ChevronRight aria-hidden="true" />
+                      )}
+                      {isExpanded ? 'Hide code' : 'Code'}
+                    </button>
+                    <button
+                      type="button"
+                      className="quiet"
+                      disabled={busy || (code === p.code && language === lang)}
+                      aria-label={'Update ' + p.name}
+                      onClick={() => {
+                        setEdit(undefined)
+                        setCardError(undefined)
+                        setConfirm({ program: p, action: 'Update' })
+                        setError('')
+                      }}
+                    >
+                      Update
+                    </button>
+                    <button
+                      type="button"
+                      className="quiet"
+                      disabled={busy}
+                      aria-expanded={isRenaming}
+                      aria-controls={isRenaming ? formId : undefined}
+                      aria-label={'Rename ' + p.name}
+                      onClick={(e) => startRename(p, e.currentTarget)}
+                    >
+                      <Pencil aria-hidden="true" />
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      className="quiet"
+                      disabled={busy}
+                      aria-expanded={isDuplicating}
+                      aria-controls={isDuplicating ? formId : undefined}
+                      aria-label={'Duplicate ' + p.name}
+                      onClick={(e) => startDuplicate(p, e.currentTarget)}
+                    >
+                      <Copy aria-hidden="true" />
+                      Duplicate
+                    </button>
+                    <button
+                      type="button"
+                      className="icon"
+                      aria-label={'Delete ' + p.name}
+                      disabled={busy}
+                      onClick={() => {
+                        setEdit(undefined)
+                        setCardError(undefined)
+                        setConfirm({ program: p, action: 'Delete' })
+                        setError('')
+                      }}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </button>
+                  </div>
+                  {hasCardError && (
+                    <p className="warning programCardError" role="alert">
+                      {cardError.text}
+                    </p>
+                  )}
+                  {isEditing && edit && (
+                    <form
+                      id={formId}
+                      className="programInlineForm"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        submitEdit()
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          cancelEdit()
+                        }
+                      }}
+                    >
+                      <label htmlFor={inputId}>
+                        {edit.mode === 'rename' ? 'Rename script' : 'Name for copy'}
+                      </label>
+                      <input
+                        id={inputId}
+                        ref={editInput}
+                        type="text"
+                        maxLength={MAX_NAME}
+                        disabled={busy}
+                        value={edit.value}
+                        aria-invalid={edit.error ? true : undefined}
+                        aria-describedby={edit.error ? `${hintId} ${errId}` : hintId}
+                        onChange={(e) =>
+                          setEdit((current) =>
+                            current ? { ...current, value: e.target.value, error: '' } : current,
+                          )
+                        }
+                      />
+                      <small id={hintId}>
+                        {edit.mode === 'rename'
+                          ? assignedFields
+                            ? `Keeps schedule on ${assignedFields}. Editor stays unchanged.`
+                            : `Updates the saved ${languages[lang].name} routine name. Editor stays unchanged.`
+                          : `Creates an unassigned ${languages[lang].name} copy. Editor stays unchanged.`}
+                      </small>
+                      {edit.error && (
+                        <p id={errId} className="warning" role="alert">
+                          {edit.error}
+                        </p>
+                      )}
+                      <div className="programInlineActions">
+                        <button type="button" className="smallButton" onClick={cancelEdit}>
+                          Cancel
+                        </button>
+                        <button type="submit" className="smallButton" disabled={busy}>
+                          {edit.mode === 'rename' ? 'Save name' : 'Create copy'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                  {isExpanded && (
+                    <div
+                      id={codeId}
+                      className="programCode"
+                      role="region"
+                      aria-label={p.name + ' code'}
+                    >
+                      <div className="programCodeBar">
+                        <span>{languages[lang].file} · Read-only</span>
+                        <span>
+                          {lines} {lines === 1 ? 'line' : 'lines'}
+                        </span>
+                      </div>
+                      <pre tabIndex={0}>
+                        <code>{p.code}</code>
+                      </pre>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
     </>
   )
 }

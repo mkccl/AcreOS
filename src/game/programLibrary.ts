@@ -1,0 +1,98 @@
+import { MAX_CODE, MAX_NAME, MAX_PROGRAMS, type Program } from './farm.ts'
+import type { Language } from './language.ts'
+
+export function programLanguage(program: Program): Language {
+  return program.language ?? 'python'
+}
+
+export function countLines(code: string): number {
+  return code ? code.split(/\r?\n/).length : 0
+}
+
+export function assignProgram(programs: Program[], fieldId: number, name: string): Program[] {
+  return programs.map((p) => ({
+    ...p,
+    fields:
+      p.name === name
+        ? [...new Set([...p.fields, fieldId])]
+        : p.fields.filter((id) => id !== fieldId),
+  }))
+}
+
+export function validateProgramName(
+  programs: Program[],
+  rawName: string,
+  options?: { currentName?: string; duplicateMessage?: string },
+): string {
+  const title = rawName.trim()
+  if (!title) throw new Error('Name this script first.')
+  if (title.length > MAX_NAME)
+    throw new Error('Keep script names to ' + MAX_NAME + ' characters or fewer.')
+  if (options?.currentName !== undefined && title === options.currentName)
+    throw new Error('Choose a different name or cancel.')
+  if (programs.some((p) => p.name === title && p.name !== options?.currentName))
+    throw new Error(options?.duplicateMessage ?? 'This name is taken. Choose another name.')
+  return title
+}
+
+function fitName(base: string, suffix: string): string {
+  const limit = MAX_NAME - suffix.length
+  const head = base.slice(0, Math.max(0, limit)).trimEnd()
+  return (head ? head + suffix : suffix.trim()).slice(0, MAX_NAME)
+}
+
+export function suggestCopyName(programs: Program[], sourceName: string): string {
+  const taken = new Set(programs.map((p) => p.name))
+  const trimmed = sourceName.trim() || 'Script'
+  const match = trimmed.match(/^(.*\S)\s+copy(?:\s+(\d+))?$/i)
+  const base = match ? match[1] : trimmed
+  let start = 1
+  if (match) {
+    const parsed = match[2] ? Number(match[2]) : 1
+    start = Number.isSafeInteger(parsed) && parsed >= 1 && parsed < 10_000 ? parsed + 1 : 2
+  }
+  for (let n = start; ; n++) {
+    const suffix = n === 1 ? ' copy' : ' copy ' + n
+    const candidate = fitName(base, suffix)
+    if (!taken.has(candidate)) return candidate
+  }
+}
+
+export function renameProgram(
+  programs: Program[],
+  currentName: string,
+  nextName: string,
+): { programs: Program[]; program: Program; message: string } {
+  const index = programs.findIndex((p) => p.name === currentName)
+  if (index === -1) throw new Error('Saved script not found.')
+  const title = validateProgramName(programs, nextName, { currentName })
+  const source = programs[index]
+  const renamed: Program = { ...source, name: title, fields: [...source.fields] }
+  const next = programs.map((p, i) => (i === index ? renamed : p))
+  return {
+    programs: next,
+    program: renamed,
+    message: currentName + ' renamed to ' + title,
+  }
+}
+
+export function duplicateProgram(
+  programs: Program[],
+  sourceName: string,
+  nextName: string,
+): { programs: Program[]; program: Program; message: string } {
+  const index = programs.findIndex((p) => p.name === sourceName)
+  if (index === -1) throw new Error('Saved script not found.')
+  if (programs.length >= MAX_PROGRAMS) throw new Error('Delete an unused script to make room.')
+  const source = programs[index]
+  if (!source.code.trim()) throw new Error('Write a script or open an example first.')
+  if (source.code.length > MAX_CODE) throw new Error('Keep your script under 12,000 characters.')
+  const title = validateProgramName(programs, nextName)
+  const copy: Program = { ...source, name: title, fields: [] }
+  const next = [...programs.slice(0, index + 1), copy, ...programs.slice(index + 1)]
+  return {
+    programs: next,
+    program: copy,
+    message: sourceName + ' duplicated as ' + title,
+  }
+}
