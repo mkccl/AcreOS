@@ -390,6 +390,26 @@
     white-space: normal;
     font-size: 13px;
   }
+  .scheduleActions {
+    margin-bottom: 8px;
+    gap: 8px;
+  }
+  .scheduleActions select {
+    flex: 1;
+  }
+  .scheduleActions .smallButton {
+    min-height: 36px;
+    gap: 6px;
+  }
+  @media (max-width: 460px) {
+    .scheduleActions select {
+      flex-basis: 100%;
+    }
+    .scheduleActions button {
+      flex: 1 0 auto;
+      padding-inline: 8px;
+    }
+  }
   .orderNeed,
   .receipt,
   .fleetItem[aria-pressed='true'] b {

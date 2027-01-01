@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { initial, plan, purchase } from '../src/game/farm.ts'
-import { createPlayer } from '../src/game/playback.ts'
+import { createPlayer, scheduleStop } from '../src/game/playback.ts'
 
 // Drive the real player with a controlled worker reply and animation clock.
-function harness(t, farm = initial(), preview = true) {
+function harness(t, farm = initial(), preview = true, previewMornings = 0) {
   const frames = new Map()
+  const requests = []
   let serial = 0
   let now = 0
   let worker
@@ -31,6 +32,7 @@ function harness(t, farm = initial(), preview = true) {
       postMessage(data) {
         worker = this
         this.id = data.id
+        requests.push(data)
       }
       terminate() {
         this.terminated = true
@@ -41,11 +43,12 @@ function harness(t, farm = initial(), preview = true) {
   const events = { committed: [], pauses: 0, finished: 0, frames }
   const job = player.play({
     language: 'python',
-    code: 'print(1)',
+    code: previewMornings ? 'farm.wait(1)' : 'print(1)',
     farm,
     fieldId: 0,
     programs: [],
     preview,
+    previewMornings,
     speed: () => 10,
     ready: (clips) => {
       events.clips = clips
@@ -72,6 +75,7 @@ function harness(t, farm = initial(), preview = true) {
   return {
     job,
     events,
+    requests,
     worker,
     reply: (steps) => worker.onmessage({ data: { id: worker.id, steps } }),
     tick(ms = 100) {
@@ -95,6 +99,102 @@ test('a preview holds a completed plan without a frame, a farm change or a runni
   tick()
   assert.deepEqual(events.committed, [])
   assert.equal(events.finished, 0)
+  assert.deepEqual(farm, initial())
+})
+
+test('seven mornings use independent plans, then step and resume without rerunning code', (t) => {
+  const farm = { ...initial(), contract: null }
+  const { events, job, reply, requests, tick } = harness(t, farm, true, 7)
+  let state = farm
+  for (let i = 0; i < 7; i++) {
+    assert.equal(requests.length, i + 1)
+    assert.equal(requests[i].code, 'farm.wait(1)')
+    assert.deepEqual(requests[i].farm, state)
+    assert.equal(events.clips, undefined)
+    const wait = plan(state, 'wait', '1', 1)
+    const morning = { ...plan(wait.state, 'print', 'Morning ' + i, 2), program: 'Check' }
+    state = morning.state
+    reply([wait, morning])
+    tick()
+    assert.equal(events.committed.length, 0)
+  }
+  assert.equal(farm.day, 1)
+  assert.equal(events.clips.length, 14)
+  assert.equal(events.clips.at(-1).step.state.day, 8)
+  job.step()
+  tick()
+  assert.equal(events.committed.length, 1)
+  assert.equal(events.committed[0].state.day, 2)
+  assert.equal(events.pauses, 1)
+  assert.equal(job.pause(), false)
+  for (let i = 0; i < 6; i++) tick()
+  assert.equal(events.finished, 1)
+  assert.deepEqual(events.committed, events.clips.map((clip) => clip.step))
+  assert.equal(requests.length, 7)
+})
+
+test('a seven-morning preview stops on the last delivery day without missing the order', (t) => {
+  const farm = initial()
+  const { events, job, reply, requests } = harness(t, farm, true, 7)
+  const tomorrow = plan(farm, 'wait', '1', 1)
+  reply([tomorrow])
+  reply([plan(tomorrow.state, 'wait', '1', 1)])
+  assert.equal(requests.length, 2)
+  const end = events.clips.at(-1).step.state
+  assert.equal(end.day, 3)
+  assert.equal(end.missed, 0)
+  assert.match(scheduleStop(farm, end, false), /due today/)
+  job.stop()
+  assert.deepEqual(events.committed, [])
+  assert.deepEqual(farm, initial())
+})
+
+for (const [changes, error, expected] of [
+  [{ stock: { wheat: 6, carrot: 0, corn: 0 } }, false, 'Order ready to deliver'],
+  [{ deliveries: 1, contract: null }, false, 'Order delivered'],
+  [{ silo: true, stock: { wheat: 0, carrot: 100, corn: 50 } }, false, 'Storage full'],
+  [{ missed: 1, contract: null }, true, 'Order missed'],
+  [{}, true, 'Routine needs attention'],
+]) {
+  test('schedule preview stops after one morning for ' + expected, (t) => {
+    const farm = initial()
+    const wait = plan(farm, 'wait', '1', 1)
+    const { events, job, reply, requests } = harness(t, farm, true, 7)
+    const state = { ...wait.state, ...changes }
+    reply([wait, { ...plan(state, 'notice', 'Check', 0), program: 'Test', error }])
+    assert.equal(requests.length, 1)
+    assert.equal(events.clips.length, 2)
+    assert.equal(scheduleStop(farm, state, error), expected)
+    job.stop()
+    assert.deepEqual(events.committed, [])
+  })
+}
+
+test('cancelling while planning the second morning never publishes the first morning', (t) => {
+  const farm = initial()
+  const { worker, events, job, reply, requests, tick } = harness(t, farm, true, 7)
+  const wait = plan(farm, 'wait', '1', 1)
+  reply([wait])
+  assert.equal(requests.length, 2)
+  const receive = worker.onmessage
+  job.stop()
+  receive({ data: { id: worker.id, steps: [plan(wait.state, 'wait', '1', 1)] } })
+  tick()
+  assert.equal(worker.terminated, true)
+  assert.equal(events.clips, undefined)
+  assert.deepEqual(events.committed, [])
+})
+
+test('a later planning failure discards every unplayed morning', (t) => {
+  const farm = initial()
+  const { worker, events, reply, tick } = harness(t, farm, true, 7)
+  reply([plan(farm, 'wait', '1', 1)])
+  worker.onmessage({ data: { id: worker.id, error: 'Script exceeds 300 commands.' } })
+  tick()
+  assert.equal(events.error, 'Script exceeds 300 commands.')
+  assert.equal(events.clips, undefined)
+  assert.equal(events.finished, 0)
+  assert.deepEqual(events.committed, [])
   assert.deepEqual(farm, initial())
 })
 

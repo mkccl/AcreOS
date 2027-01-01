@@ -92,6 +92,7 @@ Check the planted crop with `row.crop == Crop.Wheat`, the current tool with `tra
 Choose **Preview** beside **Run script**. The game checks the draft against your current farm, including any morning routines triggered by `farm.wait()`. You can see the planned actions, shift time, fuel, balance, storage and missed orders before spending anything.
 
 - **Edit** or Escape discards the plan. If the script fails, go back to the editor and check the highlighted line.
+- Select an action to see where each tractor will be, how much fuel it will have and what will change in storage and cash. The arrow keys move through actions. Home and End jump to the first and last. Actions that finish together show their combined result. Inspecting an action leaves the farm unchanged.
 - **Run one step** commits the first action and pauses. On a new farm that takes the tractor out of the garage. Select **Step** again to move and cultivate the first 8 m. A horizontal move and its matching work call play together. Tractors finishing at the same instant also stop together.
 - **Run all** plays the exact plan you reviewed. During manual playback, pause to step through the remaining actions, **Resume** to continue, or **Stop** to keep only completed work.
 
@@ -168,11 +169,14 @@ Manual and scheduled Python can check `field.wide`, `tractor.model`, `tractor.fu
 
 1. Open **Schedules → Load daily routine example**. The example harvests, delivers a ready order, waters dry rows and replants. Change `Crop.Wheat` to another unlocked crop to specialize a field.
 2. Open **Schedules**, name the script and choose **Save & schedule**. Use **Save** for a library copy without an assignment. A saved program can serve multiple tractors. Each tractor runs at most one program per morning. Saved programs remember their language. A Python tractor and a TypeScript tractor can work together.
-3. Advance the day or choose **Run schedule** for up to seven mornings. You can edit the current draft while the saved routines play. Use **Update** to publish an edit to assigned tractors or choose **Manual** to suspend an assignment.
+3. Choose one to seven mornings and **Preview**. This checks only the assigned scripts, even if your editor contains unfinished code. The preview stops for a delivery, an order ready or due, full storage or an error. **Back** returns to the same schedule without advancing the day.
+4. Choose **Run all** to play the previewed mornings or **Run one step** to advance to the first morning and pause. You can also use **Run schedule** directly. Edit the current draft while the saved routines play. Use **Update** to publish an edit to assigned tractors or choose **Manual** to suspend an assignment.
 
 After scheduled work finishes or stops, choose **Run report** beside the Console. Expand any recorded morning to see each tractor’s script, completed sections and rows, harvests, transactions and errors. The report keeps up to 30 mornings from the last run in this session. It excludes actions you stopped before they finished.
 
 In **Saved scripts**, expand **Code** to read a routine without changing the editor. **Rename** keeps its tractor assignments. **Duplicate** creates an unassigned copy in the same language, so you can test changes before publishing them.
+
+To bring one routine to another farm, expand its **Code** and choose **Download**. On the other farm, open **Schedules → Saved scripts → Import** and select the `.py` or `.ts` file. Review the code and name, then choose **Add script**. The new copy starts unassigned and leaves both editor drafts alone. Assign it to a tractor only when you want it to run.
 
 The schedule runs when you advance game time. Closing the tab pauses the farm. Each morning resets shifts and grows crops before running assigned scripts. The multi-morning control stops for deliveries, deadlines, full storage and script errors. A manual `farm.wait(n)` advances the number of days you specify, including any scheduled work, so check the deadline first. Keep `farm.wait()` out of a daily routine.
 

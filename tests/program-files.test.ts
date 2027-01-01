@@ -488,6 +488,7 @@ test('Programs renders the Saved scripts Import control even when the library is
       save() {},
       load() {},
       advance() {},
+      preview() {},
       busy: false,
     }),
   )
@@ -514,6 +515,7 @@ test('Programs renders the Saved scripts Import control even when the library is
       save() {},
       load() {},
       advance() {},
+      preview() {},
       busy: true,
     }),
   )
