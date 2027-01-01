@@ -318,7 +318,7 @@
   }
   .tabs button:not(.icon) {
     position: relative;
-    padding: 0 20px;
+    padding: 0 14px;
     height: 100%;
     color: #9eaaa9;
     font-size: 13.5px;
@@ -341,6 +341,27 @@
     left: 0;
     right: 0;
     background: var(--leaf);
+  }
+  .tabs .language {
+    margin: 0 6px;
+    background: var(--panel);
+    border: 1px solid #3c4942;
+    border-radius: 6px;
+    padding: 5px 6px;
+    font-size: 13px;
+    color: #e6eee7;
+  }
+  .tsIcon {
+    background: #3178c6;
+    color: white;
+    font:
+      bold 11px/1 Arial,
+      sans-serif;
+    width: 17px;
+    height: 17px;
+    padding: 5px 1px 1px;
+    border-radius: 2px;
+    text-align: right;
   }
   .tabs .icon svg {
     width: 16px;
@@ -675,7 +696,7 @@
     color: var(--leaf);
   }
   .example svg:last-child,
-  .example span,
+  .example span:last-child,
   .detail span {
     margin-left: auto;
     color: #99aa9f;
@@ -824,7 +845,7 @@
       height: 24px;
     }
     .tabs button:not(.icon) {
-      padding: 0 14px;
+      padding: 0 10px;
     }
     & .cm-editor .cm-scroller {
       font-size: 12px;
@@ -851,6 +872,22 @@
     }
     .run kbd {
       display: none;
+    }
+  }
+  @media (max-width: 390px) {
+    .tabs {
+      padding-right: 4px;
+    }
+    .tabs button:not(.icon) {
+      padding: 0 8px;
+    }
+    .tabs button:not(.icon) svg,
+    .tabs .tsIcon {
+      display: none;
+    }
+    .tabs .language {
+      margin: 0 3px;
+      padding: 5px 2px;
     }
   }
 }

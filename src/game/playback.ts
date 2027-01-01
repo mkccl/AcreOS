@@ -1,3 +1,4 @@
+import type { Language } from './language.ts'
 import { nextPassMinutes, plan, tractors, type Farm, type Program, type Step } from './farm.ts'
 
 export type Clip = { step: Step; start: number; end: number }
@@ -16,7 +17,7 @@ function duration(step: Step, before: Farm) {
   }
 }
 
-// Python reserves shared resources in tractor order. Replay independent passes together,
+// The planner reserves shared resources in tractor order. Replay independent passes together,
 // joining at transactions and day boundaries. Each end time is a valid save/stop point.
 export function timeline(initial: Farm, steps: Step[]) {
   const clips: Clip[] = []
@@ -72,6 +73,7 @@ export function timeline(initial: Farm, steps: Step[]) {
 }
 
 type Playback = {
+  language: Language
   code: string
   farm: Farm
   fieldId: number
@@ -95,7 +97,7 @@ export function createPlayer() {
   return {
     dispose,
     play(options: Playback) {
-      worker ??= new Worker(new URL('./python.worker.ts', import.meta.url), { type: 'module' })
+      worker ??= new Worker(new URL('./script.worker.ts', import.meta.url), { type: 'module' })
       return play(options, worker, ++sequence, dispose)
     },
   }
@@ -104,12 +106,12 @@ export function createPlayer() {
 function play(options: Playback, worker: Worker, id: number, dispose: () => void) {
   const { code, farm, fieldId, programs, fail } = options
   let compiling = true
-  let timer = window.setTimeout(() => fail('Python failed to load. Try again.'), 15000)
+  let timer = window.setTimeout(() => fail('Script runtime failed to load. Try again.'), 15000)
   let frame = 0
   let stopped = false
   let paused = false
   worker.onerror = () => {
-    if (!stopped) fail('Python could not start. Reload the page and try again.')
+    if (!stopped) fail('Script runtime could not start. Reload the page and try again.')
   }
   worker.onmessage = ({ data }) => {
     if (stopped || data.id !== id) return
@@ -156,7 +158,7 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
     }
     frame = requestAnimationFrame(tick)
   }
-  worker.postMessage({ id, code, farm, fieldId, programs })
+  worker.postMessage({ id, language: options.language, code, farm, fieldId, programs })
   return {
     pause() {
       paused = !paused

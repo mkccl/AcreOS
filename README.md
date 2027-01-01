@@ -1,6 +1,6 @@
 # AcreOS
 
-Program 3D tractors in Python, fill orders and reinvest in your farm. Start with six rows of wheat and grow into a three-field operation. Supply all seven buyers, including the regional distributor’s 100-crate order.
+Program 3D tractors in Python or TypeScript, fill orders and reinvest in your farm. Start with six rows of wheat and grow into a three-field operation. Supply all seven buyers, including the regional distributor’s 100-crate order.
 
 ## Run locally
 
@@ -11,7 +11,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open http://localhost:3000 in a WebGL 2 browser. The simulation, Python interpreter, and local hints work without an API key. A simplified row display is available if 3D rendering fails. Progress, editor contents, and playback preferences live in the current browser.
+Open http://localhost:3000 in a WebGL 2 browser. The simulation, both script runtimes and local hints work without an API key. A simplified row display is available if 3D rendering fails. Progress, editor contents, and playback preferences live in the current browser.
 
 **Settings → GPU acceleration** shows what the active WebGL renderer reports. “Likely enabled” means the browser identified a GPU. “Unknown” means the renderer is hidden or unrecognized. The game cannot read the browser’s acceleration switch directly. The renderer name stays local.
 
@@ -29,17 +29,37 @@ Choose **Model Gallery** on the main menu or visit [the gallery](http://localhos
 
 The gallery discovers `.glb` and `.gltf` files under `public/models` at build time. New files appear under **Other**. For a custom label, a bundled scene with multiple machines, or a model generated in code, add an entry in [the catalog](src/components/models/catalog.ts).
 
+## Choose a language
+
+Use the language selector above the editor to switch between **Python** (farm.py) and **TypeScript** (farm.ts). Each farm keeps a separate draft and previous script for each language. Switching opens the other draft, starting with the current task on first use. Existing saves open in Python. Examples, completions, the API tab and hints follow the selection.
+
+Both languages control the same farm. For example, these scripts cultivate only the bare rows. Type `tractor.` to see the available commands.
+
+```python
+for row in field.rows:
+    if row.state == RowState.Soil:
+        tractor.cultivate(row)
+```
+
+```ts
+for (const row of field.rows) {
+  if (row.state === RowState.Soil) tractor.cultivate(row);
+}
+```
+
+Python uses MicroPython. TypeScript supports synchronous scripts with JavaScript syntax and optional type annotations. The runtime strips those annotations without type checking. Use camelCase in TypeScript, such as `row.needsWater`, `tractor.canWork(row, Crop.Wheat, true)` and `tractor.workPair(row)`. Use `console.log()` or `print()` for console output. Neither language needs imports.
+
 ## First delivery
 
 Choose **New Game**, pick an empty slot, name your farm and select **Start Game**. The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
 
-1. Select **Run script** in **farm.py**. The cultivator prepares six rows on North Field.
+1. Select **Run script** in the editor. The cultivator prepares six rows on North Field.
 2. Select **Load next script** in the console, then run it. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
 3. Choose **Next day** or run the suggested `farm.wait(1)` script. The wheat ripens on day 2.
 4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
 5. Choose another buyer in **Contracts**. The village grocer wants ten carrots in five days. With six rows, you’ll need two harvests. Plant the first batch today.
 
-The folder button opens example scripts. The **API** tab lists the Python commands and the **Guide** explains the farm controls. Drag to orbit, scroll to zoom, or use the map to inspect the full field. Ctrl or ⌘ + Enter runs or pauses a script.
+The folder button opens example scripts. The **API** tab lists commands for the selected language and the **Guide** explains the farm controls. Drag to orbit, scroll to zoom, or use the map to inspect the full field. Ctrl or ⌘ + Enter runs or pauses a script.
 
 Type `RowState.` or `Attachment.` in the editor to see the available choices. These names work in both manual and scheduled scripts without imports.
 
@@ -56,7 +76,7 @@ Check the planted crop with `row.crop == Crop.Wheat`, the current tool with `tra
 
 The clock shows the selected tractor’s shift, from 06:00 to 18:00. Each tractor has its own shift. All fields share the day, money, storage and active order. Editing and changing playback speed cost no game time.
 
-| Python crop | Unlock | Seed per row | Growth | Water |
+| Crop | Unlock | Seed per row | Growth | Water |
 | --- | --- | ---: | --- | --- |
 | `Crop.Wheat` | Start | $25 | 1 night | Included at planting |
 | `Crop.Carrot` | Supply 1 buyer | $40 | 2 nights | Included at planting |
@@ -81,12 +101,12 @@ Select a field, open **Shop** and choose **Buy & equip**. A purchase unlocks the
 
 Each field starts the day with 60 L. If the tank cannot cover the next pass, refilling adds 12 minutes to that pass and costs no cash. A pass that would overrun the shift is refused. Changing tools uses no fuel. Wide implements let `tractor.work_pair(row)` work two adjacent rows for one pass of fuel and time. The C65 stores any installed wide gear until a compatible model returns.
 
-Manual and scheduled Python can check `field.wide`, `tractor.model`, `tractor.fuel`, `tractor.fuel_per_pass`, `tractor.attach_minutes` and `tractor.pass_minutes` (including any refill). Use `tractor.can_work(row, pair=True)` before pairing rows.
+Manual and scheduled Python can check `field.wide`, `tractor.model`, `tractor.fuel`, `tractor.fuel_per_pass`, `tractor.attach_minutes` and `tractor.pass_minutes` (including any refill). Use `tractor.can_work(row, pair=True)` before pairing rows. In TypeScript, use `tractor.fuelPerPass`, `tractor.attachMinutes`, `tractor.passMinutes` and `tractor.canWork(row, Crop.Wheat, true)`. The other property names are identical.
 
 ## Automate the mornings
 
-1. Open **Schedules → Load daily routine example**. The example harvests, delivers a ready order, waters dry rows and replants. Change `crop = Crop.Wheat` to another unlocked crop to specialize a field.
-2. Open **Schedules**, name the script and choose **Save & schedule**. Use **Save** for a library copy without an assignment. A saved program can serve multiple tractors. Each tractor runs at most one program per morning.
+1. Open **Schedules → Load daily routine example**. The example harvests, delivers a ready order, waters dry rows and replants. Change `Crop.Wheat` to another unlocked crop to specialize a field.
+2. Open **Schedules**, name the script and choose **Save & schedule**. Use **Save** for a library copy without an assignment. A saved program can serve multiple tractors. Each tractor runs at most one program per morning. Saved programs remember their language. A Python tractor and a TypeScript tractor can work together.
 3. Advance the day or choose **Run schedule** for up to seven mornings. You can edit the current draft while the saved routines play. Use **Update** to publish an edit to assigned tractors or choose **Manual** to suspend an assignment.
 
 The schedule runs when you advance game time. Closing the tab pauses the farm. Each morning resets shifts and grows crops before running assigned scripts. The multi-morning control stops for deliveries, deadlines, full storage and script errors. A manual `farm.wait(n)` advances the number of days you specify, including any scheduled work, so check the deadline first. Keep `farm.wait()` out of a daily routine.
@@ -103,7 +123,7 @@ if surplus > 0:
 
 ## Visual debugging demo
 
-On a fresh field, open the folder menu, choose **Debug skipped rows**, then run. Python's slice skips rows 2, 4 and 6. The camera switches to the overview. Select **Diagnose with Gemini** and review the suggestion. **Use this script** loads it into the editor. Run it to finish just the untouched rows.
+On a fresh field, open the folder menu, choose **Debug skipped rows**, then run. The Python slice or TypeScript index check skips rows 2, 4 and 6. The camera switches to the overview. Select **Diagnose with Gemini** and review the suggestion. **Use this script** loads it into the editor. Run it to finish just the untouched rows.
 
 For live advice, copy [.env.example](.env.example) to `.env.local`, set `GEMINI_API_KEY` and restart the server. Override `GEMINI_MODEL` with a multimodal model supporting structured output as needed. For a hosted build, supply those values to the server process. Do not expose the provider key in client code. Add access and usage limits before sharing a key-backed deployment publicly.
 
@@ -111,9 +131,9 @@ Analysis sends the current field image (when WebGL is available), script, questi
 
 ## Implementation and checks
 
-TanStack Start, React, TypeScript, Tailwind and shadcn/ui provide the game screen. Three.js renders the tractors, farmyard, implements and crops. Wheat and corn leave stubble until the next cultivation. Python sees harvested rows as soil. Settings controls game sound and optional music.
+TanStack Start, React, TypeScript, Tailwind and shadcn/ui provide the game screen. Three.js renders the tractors, farmyard, implements and crops. Wheat and corn leave stubble until the next cultivation. Scripts see harvested rows as soil. Settings controls game sound and optional music.
 
-CodeMirror edits Python. A reusable worker starts a fresh MicroPython interpreter on a private snapshot for each run. Each scheduled routine gets a fresh Python scope. An uncaught routine error rolls back its own planned work and leaves the other tractors available. Shared resources are reserved in field order. The main thread animates independent passes together and synchronizes transactions before saving each completed step.
+CodeMirror edits both languages. A reusable worker loads the runtimes needed by the draft and assigned routines. MicroPython runs Python. Sucrase strips TypeScript annotations and QuickJS runs the resulting JavaScript in WebAssembly. Both runtimes read and update the same private simulation snapshot through a shared planner. Each scheduled routine gets a fresh scope. An uncaught routine error rolls back its own planned work and leaves the other tractors available. Shared resources are reserved in field order. The main thread animates independent passes together and synchronizes transactions before saving each completed step.
 
 The editor accepts up to 12,000 characters per runnable script. The planner limits each run to 300 commands and 2.2 seconds, including any morning routines triggered by that run. Hitting a limit cancels the plan before playback. The multi-morning control plans one day at a time. Imports and system operations are restricted. Only run code you trust.
 
@@ -124,4 +144,4 @@ pnpm build
 pnpm preview
 ```
 
-Tests use the bundled MicroPython runtime to play a campaign from the first harvest through all seven buyers and a recurring order. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, skipped-row recovery and the Gemini adapter with a simulated response.
+Tests compare both runtimes across all examples, exercise mixed-language schedules and use MicroPython to play a campaign from the first harvest through all seven buyers and a recurring order. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, skipped-row recovery and the Gemini adapter with a simulated response.
