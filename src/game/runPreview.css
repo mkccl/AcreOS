@@ -1,0 +1,137 @@
+.app {
+  .square.inspectScript {
+    width: auto;
+    padding: 0 12px 0 10px;
+    font-size: 13px;
+    font-weight: 580;
+    white-space: nowrap;
+    gap: 6px;
+  }
+  .square.inspectScript svg {
+    width: 16px;
+    height: 16px;
+  }
+  dialog.previewDialog {
+    max-width: min(515px, 94vw);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+    .previewStatus,
+    .previewWarning {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .previewWarning {
+      margin-top: 12px;
+      font-size: 13px;
+    }
+    svg {
+      flex-shrink: 0;
+    }
+    .forecastStats {
+      margin: 18px 0 6px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    dt {
+      font-size: 12px;
+      color: #aab8b2;
+    }
+    dd {
+      font-size: 20px;
+      font-weight: 610;
+    }
+    dd span {
+      margin-left: 6px;
+      font-size: 13px;
+    }
+    .gain {
+      color: var(--leaf);
+    }
+    .cost,
+    .previewWarning,
+    .problem,
+    [role='alert'] {
+      color: #ffc386;
+    }
+    .previewSteps {
+      margin: 18px 0;
+      max-height: min(37dvh, 360px);
+      overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      border-block: 1px solid var(--border);
+      text-align: left;
+    }
+    .previewSteps:focus-visible {
+      outline: 2px solid var(--leaf);
+      outline-offset: 2px;
+    }
+    li {
+      display: grid;
+      grid-template-columns: 2.85rem minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: 8px;
+      padding: 8px 4px;
+    }
+    li + li {
+      border-top: 1px solid #ffffff0d;
+    }
+    li > span,
+    time {
+      color: #a5b4ac;
+      font: 12px/1.6 var(--mono);
+    }
+    .previewActions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .previewActions button {
+      margin: 0;
+      height: 41px;
+    }
+    .previewActions button:first-child {
+      margin-right: auto;
+      padding: 0 8px;
+      border-radius: 8px;
+    }
+    .previewActions .primary {
+      flex: 0 1 36%;
+    }
+  }
+  @media (max-width: 400px) {
+    .runbar {
+      gap: 6px;
+      padding-inline: 8px;
+    }
+    .runbar .speed {
+      gap: 4px;
+      padding-inline: 7px;
+    }
+    .runbar .speed svg:first-child,
+    .runbar .inspectScript svg {
+      display: none;
+    }
+    dialog.previewDialog {
+      article {
+        padding-inline: 14px;
+      }
+      dd {
+        font-size: 17px;
+      }
+      dd span {
+        display: block;
+        margin: 0;
+      }
+      .previewActions {
+        gap: 6px;
+      }
+      .previewActions svg {
+        display: none;
+      }
+    }
+  }
+}
