@@ -1,4 +1,6 @@
-import { writeFarm, type Farm as Save, type Progress, type SavedFarm, type Slot } from '@/lib/saves'
+import type { Farm as Save, Progress, SavedFarm, Slot } from '@/lib/saves'
+import { accountChannel } from '@/lib/account'
+import { FarmAutosave, type FarmStore, type SaveStatus } from '@/lib/farmStore'
 import { backupFilename, createBackup, recoveryBackup } from '@/lib/backups'
 import { downloadBackup } from '@/components/start-menu/import-backup'
 import './simulation.css'
@@ -144,6 +146,7 @@ function Star() {
 type GameProps =
   | {
       slot: Slot
+      store: FarmStore
       save: Save
       tutorial?: TutorialLevel
       onExit: (latest: Save | null) => void
@@ -159,7 +162,16 @@ type GameProps =
 export default function Game(props: GameProps) {
   const { slot, save, onExit } = props
   const demo = slot === null
-  const latest = useRef(demo ? null : save)
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
+  const [committing, setCommitting] = useState(false)
+  const [autosave] = useState(() =>
+    props.slot === null
+      ? null
+      : new FarmAutosave(props.store, props.slot, props.save, setSaveStatus),
+  )
+  const player = demo ? null : props.store.player
+  const saveError = typeof saveStatus === 'object' ? saveStatus.error : null
+  const savedMessage = player ? 'Saved to ' + player.email : 'Saved in this browser'
   const progress = save.progress
   const app = useRef<HTMLElement>(null)
   const [editorReady, setEditorReady] = useState(false)
@@ -227,7 +239,6 @@ export default function Game(props: GameProps) {
   const [err, setErr] = useState('')
   const [finished, setFinished] = useState(false)
   const [missed, setMissed] = useState(false)
-  const [saved, setSaved] = useState(true)
   const [pendingAdvance, setPendingAdvance] = useState<number | 'step' | 'all'>(1)
   const [previewDays, setPreviewDays] = useState(0)
   const schedulePreview = modal === 'preview' && previewDays > 0
@@ -238,31 +249,17 @@ export default function Game(props: GameProps) {
   const objective = mission(farm, fieldId, language)
   const offer = activeOffer(farm)
   const { sound } = sim
-  const pending = useRef<Progress | null>(null)
   const saveTimer = useRef<number | undefined>(undefined)
 
   function persist() {
-    if (slot === null || !latest.current) return false
     window.clearTimeout(saveTimer.current)
-    const update = pending.current
-    if (!update) return saved
-    try {
-      const next = { ...latest.current, progress: update }
-      writeFarm(slot, latest.current, next)
-      pending.current = null
-      latest.current = next
-      setSaved(true)
-      return true
-    } catch {
-      setSaved(false)
-      return false
-    }
+    return autosave?.flush()
   }
 
   useEffect(() => {
-    if (slot === null || !latest.current) return
-    pending.current = { farm, fieldId, ...editor, programs, speed, follow }
-    const last = latest.current.progress
+    if (!autosave) return
+    const last = autosave.pending ?? autosave.latest.progress
+    autosave.pending = { farm, fieldId, ...editor, programs, speed, follow }
     // Keep completed passes and management actions durable. Coalesce editor keystrokes only.
     if (
       !loadedScript &&
@@ -275,28 +272,46 @@ export default function Game(props: GameProps) {
       last.follow === follow
     ) {
       window.clearTimeout(saveTimer.current)
+      if (player) setSaveStatus('saving')
       saveTimer.current = window.setTimeout(persist, 350)
-    } else persist()
-  }, [slot, farm, fieldId, editor, programs, speed, follow])
+    } else void persist()
+  }, [autosave, farm, fieldId, editor, programs, speed, follow])
   useEffect(() => {
-    if (slot === null) return
+    if (!autosave) return
     function flush() {
-      if (pending.current) persist()
+      if (autosave?.pending) void persist()
+    }
+    function onVisibilityChange() {
+      if (document.hidden) flush()
     }
     function beforeLeave(event: BeforeUnloadEvent) {
-      if (pending.current && !persist()) {
+      flush()
+      // Guest writes finish synchronously. An unconfirmed upload still needs this tab.
+      if (autosave?.pending) {
         event.preventDefault()
         event.returnValue = true
       }
     }
     window.addEventListener('beforeunload', beforeLeave)
     window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       window.removeEventListener('beforeunload', beforeLeave)
       window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       flush()
     }
-  }, [slot])
+  }, [autosave])
+  useEffect(() => {
+    if (!player || !autosave || typeof BroadcastChannel === 'undefined') return
+    const channel = new BroadcastChannel(accountChannel)
+    channel.onmessage = async () => {
+      // A sign-out in another tab closes a clean farm. Keep any unsaved
+      // progress available for a recovery download if the session has ended.
+      if (await autosave.flush()) onExit(null)
+    }
+    return () => channel.close()
+  }, [player, autosave, onExit])
   useEffect(() => {
     if (logArea.current) logArea.current.scrollTop = logArea.current.scrollHeight
   }, [logs, assistant, finished, backup])
@@ -325,49 +340,51 @@ export default function Game(props: GameProps) {
     append(text, error ? 'error' : 'success')
     if (dialog.current) dialog.current.scrollTop = 0
   }
-  function exitFarm() {
+  async function exitFarm() {
     if (demo) return onExit()
-    if (!saved) return show('discard')
-    if (persist()) onExit(latest.current)
+    if (saveError) return show('discard')
+    setCommitting(true)
+    if (autosave && (await persist())) onExit(autosave.latest)
     else report('This tab could not save. Your changes are still here.', true)
+    setCommitting(false)
   }
-  function backupFinishedFarm() {
-    if (slot === null || !latest.current) return false
-    if (pending.current && !persist()) {
+  async function backupFinishedFarm() {
+    if (props.slot === null || !autosave) return false
+    if (!(await persist())) {
       report('This tab could not save. Download a recovery copy from Settings first.', true)
       return false
     }
     try {
-      downloadBackup(createBackup(slot, latest.current), backupFilename(latest.current))
+      downloadBackup(
+        createBackup(props.slot, autosave.latest, props.store.read),
+        backupFilename(autosave.latest),
+      )
       return true
     } catch (e) {
       report((e as Error).message, true)
       return false
     }
   }
-  function startNewSeason(targetSlot: Slot, nextSave: Save) {
-    if (slot === null || !latest.current) return
-    if (pending.current && !persist()) {
-      throw new Error('This tab could not save. Resolve the save conflict in Settings first.')
-    }
-    if (targetSlot === slot) {
-      writeFarm(slot, latest.current, nextSave)
-    } else {
-      writeFarm(targetSlot, null, nextSave)
-    }
-    window.clearTimeout(saveTimer.current)
-    pending.current = null
-    if (targetSlot === slot) latest.current = nextSave
-    if ('onSwitchSave' in props && props.onSwitchSave) {
-      props.onSwitchSave({ slot: targetSlot, farm: nextSave })
-    } else {
-      onExit(nextSave)
+  async function startNewSeason(targetSlot: Slot, nextSave: Save) {
+    if (props.slot === null || !autosave) return
+    setCommitting(true)
+    try {
+      if (!(await persist())) {
+        throw new Error('This tab could not save. Resolve the save conflict in Settings first.')
+      }
+      await props.store.write(targetSlot, targetSlot === slot ? autosave.latest : null, nextSave)
+      // Another tab may have signed out and closed this game during the save.
+      if (!app.current) return
+      if (props.onSwitchSave) props.onSwitchSave({ slot: targetSlot, farm: nextSave })
+      else onExit(nextSave)
+    } finally {
+      setCommitting(false)
     }
   }
   function recover() {
-    if (!latest.current || !pending.current) return
+    if (!autosave?.pending) return
     try {
-      const copy = { ...latest.current, progress: pending.current }
+      const copy = { ...autosave.latest, progress: autosave.pending }
       downloadBackup(recoveryBackup(copy), 'recovery-' + backupFilename(copy))
       report('Recovery download started. Use Import backup to restore it to an empty slot.')
     } catch (e) {
@@ -509,7 +526,7 @@ export default function Game(props: GameProps) {
     if (!inspect) setFinished(false)
     setPreviewDays(inspect ? days : 0)
     show(inspect ? 'preview' : null)
-    if (pending.current) persist()
+    if (autosave?.pending) void persist()
     sim.run(code, language, programs, days, complete, setErr, inspect)
   }
   function playPreview(single: boolean) {
@@ -911,14 +928,14 @@ export default function Game(props: GameProps) {
             : 'dialog'
         }
         onCancel={(event) => {
-          if (schedulePreview) event.preventDefault()
-          show(schedulePreview ? 'programs' : null)
+          if (committing || schedulePreview) event.preventDefault()
+          if (!committing) show(schedulePreview ? 'programs' : null)
         }}
         onClick={(e) => {
-          if (e.target === dialog.current) show(null)
+          if (!committing && e.target === dialog.current) show(null)
         }}
       >
-        <article>
+        <article inert={committing} aria-busy={committing}>
           <header>
             <h2 id="modal-heading">
               {schedulePreview
@@ -959,10 +976,11 @@ export default function Game(props: GameProps) {
               }
             />
           )}
-          {modal === 'newSeason' && slot !== null && latest.current && (
+          {modal === 'newSeason' && props.slot !== null && autosave && (
             <NewSeasonDialog
-              slot={slot}
-              save={latest.current}
+              slot={props.slot}
+              store={props.store}
+              save={autosave.latest}
               progress={{ farm, fieldId, ...editor, programs, speed, follow }}
               busy={running}
               onCancel={() => show('contracts')}
@@ -1218,18 +1236,20 @@ export default function Game(props: GameProps) {
           )}
           {modal === 'settings' && (
             <>
-              {saved ? (
-                <div className="detail">
-                  <Check />
+              {!saveError ? (
+                <div className="detail" role="status">
+                  {saveStatus === 'saving' ? <RotateCw /> : <Check />}
                   {demo
                     ? 'Demo changes are temporary. Your saves stay untouched.'
-                    : 'Saved in this browser'}
+                    : saveStatus === 'saving'
+                      ? 'Saving…'
+                      : savedMessage}
                 </div>
               ) : (
                 <>
                   {!notice && (
                     <div className="receipt warning" role="alert">
-                      This tab could not save. Download a copy before leaving.
+                      {saveError} Download a copy before leaving.
                     </div>
                   )}
                   <Button className="primary" onClick={recover}>
@@ -1237,13 +1257,9 @@ export default function Game(props: GameProps) {
                   </Button>
                   <button
                     className="example"
-                    onClick={() => {
-                      if (persist()) report('Saved in this browser.')
-                      else
-                        report(
-                          'Saving still failed. The slot may have changed in another tab.',
-                          true,
-                        )
+                    onClick={async () => {
+                      setNotice(undefined)
+                      if (await persist()) report(savedMessage + '.')
                     }}
                   >
                     <RotateCw /> Retry save <ChevronRight />
@@ -1329,7 +1345,13 @@ export default function Game(props: GameProps) {
               </button>
               <button className="example" disabled={running} onClick={exitFarm}>
                 <FolderOpen />
-                {demo ? 'Exit demo' : saved ? 'Manage save & exit' : 'Leave without saving'}
+                {demo
+                  ? 'Exit demo'
+                  : saveError
+                    ? 'Leave without saving'
+                    : committing
+                      ? 'Saving…'
+                      : 'Manage save & exit'}
                 <ChevronRight />
               </button>
               <button className="example" disabled={running} onClick={() => show('reset')}>
@@ -1340,7 +1362,9 @@ export default function Game(props: GameProps) {
               <p>
                 {demo
                   ? 'Copy any scripts you want to keep before leaving.'
-                  : 'Your scripts and farm stay in this browser.'}{' '}
+                  : player
+                    ? 'Your scripts and farm are saved to your AcreOS account.'
+                    : 'Your scripts and farm stay in this browser.'}{' '}
                 Asking Gemini sends your current field, editor and recent log to the server for
                 diagnosis.
               </p>
@@ -1358,7 +1382,7 @@ export default function Game(props: GameProps) {
               <button
                 className="example"
                 onClick={() => {
-                  pending.current = null
+                  if (autosave) autosave.pending = null
                   onExit(null)
                 }}
               >
@@ -1439,7 +1463,7 @@ export default function Game(props: GameProps) {
   return (
     <>
       {game}
-      {!saved && (
+      {saveError && (
         <div role="alert" className="save-error">
           Progress isn’t saving. Open Settings to download a recovery copy.
         </div>

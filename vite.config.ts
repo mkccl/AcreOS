@@ -4,9 +4,17 @@ import viteReact from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 
 export default defineConfig(({ mode }) => {
-  // Only the server function reads these. Never expose the key as a VITE_ variable.
-  const env = loadEnv(mode, process.cwd(), ['GEMINI_', 'GOOGLE_API_KEY'])
-  for (const name of ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GEMINI_MODEL']) {
+  // Only server handlers read these. Never expose secrets as VITE_ variables.
+  const names = [
+    'GEMINI_API_KEY',
+    'GOOGLE_API_KEY',
+    'GEMINI_MODEL',
+    'GOOGLE_CLIENT_ID',
+    'ACREOS_ORIGIN',
+    'ACREOS_DB_PATH',
+  ]
+  const env = loadEnv(mode, process.cwd(), names)
+  for (const name of names) {
     if (env[name]) process.env[name] ??= env[name]
   }
   return {

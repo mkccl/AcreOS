@@ -7,15 +7,18 @@ import { ImportBackup } from './import-backup'
 
 type SavePickerProps = {
   creating: boolean
+  cloud: boolean
   entries: ReturnType<typeof readMenuSaves>['entries']
   onSelect: (slot: Slot, farm: Farm | null) => void
   onImport: (backup: Farm) => void
 }
 
-export function SavePicker({ creating, entries, onSelect, onImport }: SavePickerProps) {
+export function SavePicker({ creating, cloud, entries, onSelect, onImport }: SavePickerProps) {
   return (
     <>
-      <p className="pixel-label">{creating ? 'Choose an empty slot' : 'Choose a farm'}</p>
+      <p className="pixel-label">
+        {cloud ? 'Cloud' : 'Browser'} · {creating ? 'Choose an empty slot' : 'Choose a farm'}
+      </p>
       {entries.map(({ slot, farm }) => {
         const unavailable = farm === 'unavailable'
         const occupied = farm !== null && !unavailable
