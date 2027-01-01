@@ -10,6 +10,7 @@ import {
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { EditorView } from '@codemirror/view'
 import { apiFor } from './api.ts'
+import { MAX_CODE } from './farm.ts'
 import type { Language } from './language.ts'
 
 // Use the editor's bracket pairing so typing ")" skips the closing bracket.
@@ -40,8 +41,10 @@ function insertMethod(view: EditorView, option: Completion, from: number, to: nu
 
 // Only infer custom row names inside the loop that binds them.
 function loopRow({ state, pos }: CompletionContext) {
-  // Long scripts can extend past the part CodeMirror parsed on first load.
-  const tree = ensureSyntaxTree(state, pos) ?? syntaxTree(state)
+  // Farm manager extends past CodeMirror's initial viewport. For runnable
+  // scripts, bound parsing by the 12k code limit instead of a wall-clock race.
+  const parsed = state.doc.length <= MAX_CODE && ensureSyntaxTree(state, pos, Infinity)
+  const tree = parsed || syntaxTree(state)
   for (let node = tree.resolveInner(pos, -1).parent; node; node = node.parent) {
     if (node.name !== 'ForStatement') continue
     const header = state.sliceDoc(node.from, Math.min(pos, state.doc.lineAt(node.from).to))
