@@ -6,7 +6,7 @@ export function moveBreakpoints(lines: number[], changes: ChangeDesc, before: Te
   for (const n of lines) {
     const line = before.line(n)
     const start = changes.mapPos(line.from, 1)
-    if (line.to > line.from && start > changes.mapPos(line.to, -1)) continue
+    if (line.to > line.from && start === changes.mapPos(line.to, -1)) continue
     mapped.add(after.lineAt(start).number)
   }
   return [...mapped]

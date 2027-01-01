@@ -261,7 +261,8 @@ export function useSimulation(
       )
     const helpers = programs.filter((p) => p.helper && (p.language ?? 'python') === language)
     const lines = (code: string) => breakpoints.get(language + '\n' + code)
-    const debugging = !days && (lines(source) || helpers.some((p) => lines(p.code)))
+    const debugHelpers = helpers.filter((p) => lines(p.code)).map((p) => p.name)
+    const debugging = !days && (lines(source) || debugHelpers.length)
     const script = (s: Snapshot) =>
       s.script ? helpers.find((p) => p.name === s.script)?.code : source
     function inspectLine(s: Snapshot) {
@@ -290,6 +291,7 @@ export function useSimulation(
           fast,
           preview: inspect,
           manual: !days,
+          debugHelpers: !days && !lines(source) ? debugHelpers : [],
           breakpoint: debugging ? (s) => !!lines(script(s) ?? '')?.includes(s.line) : undefined,
           inspectLine(s) {
             if (selected.current !== target) choose(target)
