@@ -37,6 +37,7 @@ import {
   CalendarClock,
   Save as SaveIcon,
 } from 'lucide-react'
+import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { clockTime, initial, money, type Program } from './farm'
@@ -136,8 +137,32 @@ type GameProps = {
 export default function Game({ slot, save, onExit }: GameProps) {
   const latest = useRef(save)
   const progress = save.progress
-  const sim = useSimulation(progress)
-  const { farm, field, fieldId, running, mode, speed, follow, logs, line, ready, append } = sim
+  const app = useRef<HTMLElement>(null)
+  const [editorReady, setEditorReady] = useState(false)
+  const editorMounted = useCallback(() => setEditorReady(true), [])
+  const [ready, setReady] = useState(false)
+  const sim = useSimulation(progress, ready)
+  const { farm, field, fieldId, running, mode, speed, follow, logs, line, append } = sim
+
+  useEffect(() => {
+    if (!sim.sceneReady || !editorReady) return
+    // The scene has drawn its first frame, or the row view has mounted.
+    // Wait for the visible artwork too, but let missing images degrade gracefully.
+    const images = Array.from(app.current!.querySelectorAll('img'))
+    if (sim.fallback) {
+      const soil = new Image()
+      soil.src = '/farm/soil.jpg'
+      images.push(soil)
+    }
+    let cancelled = false
+    Promise.allSettled([document.fonts.ready, ...images.map((image) => image.decode())]).then(() => {
+      if (!cancelled) setReady(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [sim.sceneReady, sim.fallback, editorReady])
+
   const [editor, setEditor] = useState<EditorDrafts>(() => ({
     language: progress?.language ?? 'python',
     code: progress?.code ?? samplesFor('python').Cultivate,
@@ -444,8 +469,8 @@ export default function Game({ slot, save, onExit }: GameProps) {
   const business = { farm, field, busy: running, trade, open: show }
   const manage =
     modal && (['fields', 'contracts', 'stock', 'shop', 'programs'] as Modal[]).includes(modal)
-  return (
-    <main className={cn('app', wide && 'wide')}>
+  const game = (
+    <main ref={app} inert={!ready} className={cn('app', wide && 'wide')}>
       <header className="top">
         <div className="brand">
           <Logo />
@@ -578,13 +603,14 @@ export default function Game({ slot, save, onExit }: GameProps) {
         </nav>
         <div className="editArea">
           <div className="editorShell" hidden={reference}>
-            <Suspense fallback={<pre>{code}</pre>}>
+            <Suspense fallback={null}>
               <Editor
                 language={language}
                 code={code}
                 change={edit}
                 locked={running && !sim.automatic}
                 line={line}
+                onReady={editorMounted}
               />
             </Suspense>
           </div>
@@ -1009,5 +1035,24 @@ export default function Game({ slot, save, onExit }: GameProps) {
         </article>
       </dialog>
     </main>
+  )
+
+  return (
+    <>
+      {game}
+      {!ready && (
+        <FarmLoading
+          slot={slot}
+          name={save.name}
+          status={
+            !sim.sceneReady
+              ? 'Loading the field…'
+              : !editorReady
+                ? 'Starting the editor…'
+                : 'Finishing up…'
+          }
+        />
+      )}
+    </>
   )
 }
