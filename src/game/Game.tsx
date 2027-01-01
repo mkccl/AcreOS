@@ -165,7 +165,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
 
   const [editor, setEditor] = useState<EditorDrafts>(() => ({
     language: progress?.language ?? 'python',
-    code: progress?.code ?? samplesFor('python').Cultivate,
+    code: progress?.code ?? samplesFor('python')['One step'],
     backup: progress?.backup,
     loadedScript: progress?.loadedScript,
     otherDrafts: progress?.otherDrafts,
@@ -173,7 +173,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
   const { language = 'python', code, backup, loadedScript } = editor
   const { file } = languages[language]
   const samples = samplesFor(language)
-  const starter = samples.Cultivate
+  const starter = samples['One step']
   const [programs, setPrograms] = useState<Program[]>(progress?.programs ?? [])
   const [wide, setWide] = useState(false)
   const [modal, setModal] = useState<Modal>(null)
@@ -562,8 +562,10 @@ export default function Game({ slot, save, onExit }: GameProps) {
             disabled={running && !sim.automatic}
             onChange={(event) => {
               const next = event.target.value
-              if (isLanguage(next))
-                openDraft(selectDraft(editor, next, mission(farm, fieldId, next).code), reference)
+              if (!isLanguage(next)) return
+              const example =
+                code === starter ? samplesFor(next)['One step'] : mission(farm, fieldId, next).code
+              openDraft(selectDraft(editor, next, example), reference)
             }}
           >
             {Object.entries(languages).map(([id, option]) => (
@@ -875,8 +877,10 @@ export default function Game({ slot, save, onExit }: GameProps) {
               <div className="entry">
                 <b>1. Supply the bakery</b>
                 <p>
-                  Run {file} to cultivate the six rows. Use “Load next script” in the console to
-                  plant wheat, grow it overnight and harvest. Run each script after loading it.
+                  Run {file} to cultivate the first 8 m. Repeat{' '}
+                  <code>tractor.move(Direction.Right)</code> and <code>tractor.work()</code> for
+                  each section. Five sections complete a row. Use “Load next script” to finish the
+                  field with a loop, then plant, grow and harvest.
                 </p>
               </div>
               <div className="entry">
@@ -914,7 +918,8 @@ export default function Game({ slot, save, onExit }: GameProps) {
               </div>
               <p>
                 Drag to orbit, scroll to zoom, or use the map to check coverage. Press Ctrl or ⌘ +
-                Enter to run or pause. Stop keeps completed passes. Each run allows 300 commands.
+                Enter to run or pause. Stop keeps completed sections. Five section moves or work
+                calls count as one of the 300 commands per run.
               </p>
               <Button className="primary" onClick={() => show('examples')} disabled={running}>
                 <FolderOpen /> Example scripts

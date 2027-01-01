@@ -35,6 +35,7 @@ def _send(kind, value="", crop=Crop.Wheat, pair=False):
     if error:
         raise ValueError(error)
 class _Row:
+    completed = property(lambda self: _get("completed", self.index))
     def __init__(self, i):
         self.index = i
     state = property(lambda self: _get("state", self.index))
@@ -49,6 +50,7 @@ class _Row:
             raise ValueError("Buy a moisture sensor for this field to read row.moisture.")
         return _get("moisture", self.index)
 class _Field:
+    sections = property(lambda self: _get("sections"))
     name = property(lambda self: _get("name"))
     index = property(lambda self: _get("index"))
     wide = property(lambda self: _get("wide"))
@@ -59,6 +61,17 @@ class _Field:
     def rows(self):
         return [_Row(i) for i in range(_get("count"))]
 class _Tractor:
+    position = property(lambda self: _get("position"))
+    route = property(lambda self: _get("route").split(","))
+    row = property(lambda self: _Row(_get("tractor_row")))
+    def move(self, target):
+        if isinstance(target, _Row):
+            if target.index != self.row.index:
+                _send("move", target.index)
+        elif target in (Direction.Right, Direction.Left, Direction.Up, Direction.Down):
+            _send("move", target)
+        else:
+            raise ValueError("Choose Direction.Right, Direction.Left, Direction.Up, Direction.Down or a row.")
     tool = property(lambda self: _get("tool"))
     model = property(lambda self: _get("model"))
     fuel = property(lambda self: _get("fuel"))
@@ -67,12 +80,12 @@ class _Tractor:
     pass_minutes = property(lambda self: _get("pass_minutes"))
     def attach(self, tool):
         _send("attach", tool)
-    def work(self, row, crop=Crop.Wheat):
-        _send("work", row.index, crop)
-    def work_pair(self, row, crop=Crop.Wheat):
-        _send("work", row.index, crop, True)
-    def can_work(self, row, crop=Crop.Wheat, pair=False):
-        return _can_work(row.index, str(crop), pair)
+    def work(self, row=None, crop=Crop.Wheat):
+        _send("work", (self.row if row is None else row).index, crop)
+    def work_pair(self, row=None, crop=Crop.Wheat):
+        _send("work", (self.row if row is None else row).index, crop, True)
+    def can_work(self, row=None, crop=Crop.Wheat, pair=False):
+        return _can_work((self.row if row is None else row).index, str(crop), pair)
     def _use(self, tool, row, crop=Crop.Wheat):
         if self.tool != tool:
             self.attach(tool)
@@ -80,8 +93,6 @@ class _Tractor:
     def cultivate(self, row):
         self._use(Attachment.Cultivator, row)
     def plant(self, row, crop=Crop.Wheat):
-        if row.state == RowState.Soil:
-            self.cultivate(row)
         self._use(Attachment.Seeder, row, crop)
     def harvest(self, row):
         self._use(Attachment.Harvester, row)

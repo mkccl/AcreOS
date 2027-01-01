@@ -2,7 +2,16 @@ import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 
 import { loadDraft, selectDraft } from '../src/game/drafts.ts'
-import { equipTractor, initial, purchase, SHIFT_MINUTES, tomorrow } from '../src/game/farm.ts'
+import {
+  position,
+  currentRow,
+  equipTractor,
+  initial,
+  plan,
+  purchase,
+  SHIFT_MINUTES,
+  tomorrow,
+} from '../src/game/farm.ts'
 import { readFarm, readMenuSaves, slots, writeFarm } from '../src/lib/saves.ts'
 
 const storage = new Map<string, string>()
@@ -78,6 +87,24 @@ test('existing slots accept game progress and retain it across renames', () => {
   assert.equal(readFarm(first)?.name, 'Foxglove')
 })
 
+test('a save preserves partial coverage and the last unworked move', () => {
+  const aligned = plan(initial(), 'move', 'down', 1).state
+  const moved = plan(aligned, 'move', 'right', 2).state
+  const worked = plan(moved, 'work', '1', 3).state
+  const next = plan(worked, 'move', 'right', 4).state
+  const progress = { farm: next, code: 'tractor.work()', speed: 5, follow: true }
+  writeFarm(first, null, { ...farm, progress })
+  const restored = readFarm(first)!.progress!.farm
+  const field = restored.fields[0]
+  assert.equal(currentRow(field), 1)
+  assert.equal(position(field), 2)
+  assert.deepEqual(field.rows[1].progress?.sections, [0])
+  const finished = plan(restored, 'work', '1', 1).state.fields[0]
+  assert.deepEqual(finished.rows[1].progress?.sections, [0, 1])
+  assert.equal(position(finished), 2)
+  assert.equal(finished.rows[1].state, 'soil')
+})
+
 test('corrupt game data cannot be silently replaced by a fresh field', () => {
   writeFarm(first, null, farm)
   const [key] = storage.keys()
@@ -90,6 +117,10 @@ test('corrupt game data cannot be silently replaced by a fresh field', () => {
     {
       ...progress,
       farm: { ...progress.farm, fields: [{ ...progress.farm.fields[0], tractor: 'heavy' }] },
+    },
+    {
+      ...progress,
+      farm: { ...progress.farm, fields: [{ ...progress.farm.fields[0], aligned: 1 }] },
     },
     { ...progress, speed: 0 },
     { ...progress, backup: 1 },

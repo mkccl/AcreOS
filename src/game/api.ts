@@ -36,8 +36,34 @@ function makeApi(language: Language) {
       'Use Attachment.Cultivator to prepare soil, Attachment.Seeder to plant, Attachment.Sprayer to water and Attachment.Harvester to collect ripe crops.',
     ],
     [
+      'tractor.move(Direction.Right)',
+      'Move 8 m with Direction.Right or Direction.Left. Use Direction.Down or Direction.Up to change rows at the same position. Lowercase strings also work.',
+    ],
+    [
+      'tractor.work()',
+      'Apply the attached tool while crossing the last section. Pair each left or right move with one work call. Omit work to drive over a section untouched.',
+    ],
+    [
+      'tractor.row · tractor.position',
+      'The current row and the tool’s position along it, from 0 at the left edge to 5 at the right edge.',
+    ],
+    [
+      'row.completed · field.sections',
+      'Number of sections worked in the current stage and total per row. The stage changes after all five sections are worked.',
+    ],
+    [
+      'tractor.move(row)',
+      'Change to a specific row at the same position. Changing rows costs no extra fuel or shift time.',
+    ],
+    [
+      'tractor.route',
+      ts
+        ? 'Directions to cover the unfinished sections. Use for (const d of tractor.route) { tractor.move(d); tractor.work(); }'
+        : 'Directions to cover the unfinished sections. Use for d in tractor.route: with tractor.move(d) and tractor.work() inside the loop.',
+    ],
+    [
       'tractor.work(row, Crop.Wheat)',
-      'One pass with the attached tool. A seeder uses the crop argument, defaulting to wheat. Harvest puts crates in storage.',
+      'The row must be the current one. A seeder charges once at the first section. Use the same crop for the whole row. Harvest adds crates on the final section.',
     ],
     ...crops.map((c) => {
       const { seed, days, unlock } = cropInfo[c]
@@ -55,20 +81,23 @@ function makeApi(language: Language) {
     }),
     [
       ts ? 'tractor.canWork(row, Crop.Wheat)' : 'tractor.can_work(row, Crop.Wheat)',
-      `Check the attached tool, row, shift, storage, unlocks and cash before a pass. Add ${ts ? 'true as the third argument' : 'pair=True'} for two rows.`,
+      `Check the tractor position, attached tool, row, shift, storage, unlocks and cash before a pass. Add ${ts ? 'true as the third argument' : 'pair=True'} for two rows.`,
     ],
     [
       ts ? 'tractor.workPair(row, Crop.Wheat)' : 'tractor.work_pair(row, Crop.Wheat)',
-      'With wide implements, work this row and its next neighbor together in one pass.',
+      'With wide implements, work the same section of the current row and the row below. Both rows must have matching progress.',
     ],
-    ['tractor.cultivate(row)', 'Attach the cultivator if needed and prepare the row.'],
+    [
+      'tractor.cultivate(row)',
+      'Attach the cultivator if needed and prepare the last section crossed.',
+    ],
     [
       'tractor.plant(row, Crop.Carrot)',
-      'Cultivate bare soil if needed, attach the seeder and plant.',
+      'Attach the seeder and plant the last section crossed. Cultivate the entire row first.',
     ],
     [
       'tractor.harvest(row) · tractor.water(row)',
-      'Attach the right tool, then harvest a ripe row or water a growing one.',
+      'Attach the right tool, then harvest or water the last section crossed.',
     ],
     [
       'field.index · field.name',

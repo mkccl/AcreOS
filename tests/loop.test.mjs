@@ -37,6 +37,11 @@ const ready = () => ({
 const schedule = (code, id = 0) => ({ name: 'Routine ' + id, fields: [id], code })
 const twoFields = () => purchase(ready(), 0, 'field')
 
+const pass = (action = 'tractor.work()') =>
+  'for direction in tractor.route:\n    tractor.move(direction)\n    ' + action
+const sow = (crop = 'Crop.Wheat') =>
+  pass('tractor.cultivate(tractor.row)') + '\n' + pass('tractor.plant(tractor.row, ' + crop + ')')
+
 test('the in-game hints can complete the first three orders from scratch, including mixed crops', () => {
   let farm = initial()
   for (const id of ['bakery', 'grocer', 'bistro']) {
@@ -64,9 +69,12 @@ test('tool changes and actual passes consume a shift, with no free overtime', ()
   assert.equal(clockTime(SHIFT_MINUTES), '18:00')
   const nearEnd = initial()
   nearEnd.fields[0].minutes = SHIFT_MINUTES - 36
-  const ended = play(nearEnd, 'tractor.work(field.rows[0])')
+  const ended = play(nearEnd, pass())
   assert.equal(ended.fields[0].minutes, SHIFT_MINUTES)
-  assert.throws(() => play(ended, 'tractor.work(field.rows[1])'), /18:00/)
+  assert.throws(
+    () => play(ended, 'tractor.move(Direction.Down)\ntractor.work(field.rows[1])'),
+    /18:00/,
+  )
   assert.throws(() => play(ended, 'tractor.attach(Attachment.Seeder)'), /18:00/)
   assert.equal(mission(ended).title, 'Start the next shift')
   const morning = play(ended, 'farm.wait()')
@@ -82,7 +90,7 @@ test('tool changes and actual passes consume a shift, with no free overtime', ()
 })
 
 test('corn pauses on dry nights, the sensor unlocks readings, and irrigation avoids a spray pass', () => {
-  const grow = 'tractor.plant(field.rows[0], Crop.Corn)\nfarm.wait(2)'
+  const grow = sow('Crop.Corn') + '\nfarm.wait(2)'
   assert.throws(() => play(initial(), grow), /unlock/)
   const dry = play(ready(), grow)
   const row = dry.fields[0].rows[0]
@@ -106,7 +114,7 @@ test('corn pauses on dry nights, the sensor unlocks readings, and irrigation avo
 })
 
 test('wide passes charge for both rows, use one pass, and harvest both or neither', () => {
-  const pair = 'tractor.work_pair(field.rows[0])'
+  const pair = pass('tractor.work_pair(field.rows[0])')
   assert.throws(() => play(ready(), pair), /wide implements/)
   const withGear = purchase(purchase(ready(), 0, 'wide'), 0, 'greenhouse')
   assert.throws(() => play(withGear, 'tractor.work_pair(field.rows[-1])'), /adjacent/)
@@ -114,7 +122,7 @@ test('wide passes charge for both rows, use one pass, and harvest both or neithe
   assert.equal(prepped.fields[0].distance, 120)
   const ripe = play(
     prepped,
-    'tractor.attach(Attachment.Seeder)\n' +
+    'tractor.attach(Attachment.Seeder)\ntractor.move(field.rows[0])\n' +
       pair +
       '\nfarm.wait()\ntractor.attach(Attachment.Harvester)',
   )
@@ -188,8 +196,8 @@ test('broken daily scripts roll back independently, avoid nested waits, and keep
     'a =',
   ]) {
     const programs = [
-      schedule('tractor.work(field.rows[0])\n' + bad),
-      schedule('tractor.work(field.rows[1])', 1),
+      schedule(pass() + '\n' + bad),
+      schedule('tractor.move(Direction.Down)\n' + pass(), 1),
     ]
     const steps = compile(mp, 'farm.wait()\nprint(farm.day)', twoFields(), { programs })
     const after = steps.at(-1).state
@@ -218,11 +226,11 @@ test('parallel replay saves only completed passes and matches the reserved budge
   assert.equal(passes[1].step.field, 1)
   assert.deepEqual(
     passes[0].step.state.fields.map((f) => f.distance),
-    [40, 0],
+    [8, 0],
   )
   assert.deepEqual(
     passes[1].step.state.fields.map((f) => f.distance),
-    [40, 40],
+    [8, 8],
   )
   assert.deepEqual(clips.at(-1).step.state, steps.at(-1).state)
   assert.deepEqual(
@@ -319,7 +327,9 @@ test('farm errors can be handled in Python and line numbers include inline loops
       'try:',
       '    tractor.harvest(field.rows[0])',
       'except ValueError:',
-      '    tractor.cultivate(field.rows[0])',
+      '    for direction in tractor.route:',
+      '        tractor.move(direction)',
+      '        tractor.cultivate(field.rows[0])',
       'try:',
       '    print(farm.price("bad"))',
       'except ValueError:',
@@ -328,7 +338,11 @@ test('farm errors can be handled in Python and line numbers include inline loops
   )
   assert.equal(farm.fields[0].rows[0].state, 'tilled')
   assert.throws(() => play(farm, 'for row in field.rows: tractor.work(row)'), /Line 1 .*tilled/)
-  const till = compile(mp, 'for row in field.rows: tractor.work(row)', initial())
+  const till = compile(
+    mp,
+    'for direction in tractor.route: tractor.move(direction); tractor.work()',
+    initial(),
+  )
   assert.ok(till.every((step) => step.line === 1))
 })
 
@@ -347,7 +361,7 @@ test('a blocked routine names the constraint instead of reporting idle success',
 test('a pending deadline sends the player to a different field with ready crates', () => {
   const farm = accept(twoFields(), 'bakery')
   const sown = play(farm, [samples.Cultivate, samples['Plant wheat']].join('\n'), { fieldId: 1 })
-  const waiting = play(sown, 'farm.wait(2)\ntractor.plant(field.rows[0])')
+  const waiting = play(sown, 'farm.wait(2)\n' + sow())
   assert.equal(waiting.day, waiting.contract.due)
   assert.equal(mission(waiting, 0).target, 1)
   const harvested = play(waiting, mission(waiting, 1).code, { fieldId: 1 })
@@ -372,7 +386,7 @@ test('wide implements increase actual suggested and automated throughput, includ
 })
 test('forecasts count actual yields across fields and separate dry or late crops from stored crates', () => {
   const farm = accept(purchase(twoFields(), 1, 'greenhouse'), 'supermarket')
-  const sown = play(farm, 'tractor.plant(field.rows[0], Crop.Corn)', { fieldId: 1 })
+  const sown = play(farm, sow('Crop.Corn'), { fieldId: 1 })
   const one = storeCrop(sown, 'corn', 1)
   const dry = play(one, 'farm.wait(2)')
   assert.deepEqual(forecast(dry, 'corn'), {
@@ -389,7 +403,7 @@ test('forecasts count actual yields across fields and separate dry or late crops
   const wilted = play(dry, 'farm.wait()')
   assert.equal(forecast(wilted, 'corn').late, 2)
   assert.equal(forecast(wilted, 'corn').shortage, 4)
-  const onTime = play(dry, 'tractor.water(field.rows[0])\nfarm.wait()', { fieldId: 1 })
+  const onTime = play(dry, pass('tractor.water(field.rows[0])') + '\nfarm.wait()', { fieldId: 1 })
   assert.equal(forecast(onTime, 'corn').ripe, 2)
   assert.equal(forecast(onTime, 'corn').packed, 1)
 })
@@ -412,10 +426,13 @@ test('scanning with can_work skips ineligible rows without stopping the morning 
   const code = [
     'tractor.attach(Attachment.Harvester)',
     'for row in field.rows:',
+    '    tractor.move(row)',
     '    if tractor.can_work(row):',
-    '        tractor.work(row)',
+    '        for direction in tractor.route:',
+    '            tractor.move(direction)',
+    '            tractor.work(row)',
   ].join('\n')
-  const sown = play(ready(), 'tractor.plant(field.rows[1], Crop.Carrot)')
+  const sown = play(ready(), 'tractor.move(Direction.Down)\n' + sow('Crop.Carrot'))
   const steps = compile(mp, 'farm.wait(2)', sown, { programs: [schedule(code)] })
   assert.ok(!steps.some((s) => s.error))
   assert.equal(steps.at(-1).state.stock.carrot, 1)
@@ -455,13 +472,13 @@ test('Python reads actual model, pass, fuel and tool-change costs before and aft
         'assert tractor.attach_minutes == ' + attach,
         'assert tractor.pass_minutes == ' + minutes,
         'assert tractor.fuel_per_pass == ' + litres,
-        'tractor.work(field.rows[0])',
+        pass(),
         'tractor.attach(Attachment.Seeder)',
         'tractor.attach(Attachment.Seeder)',
         'assert tractor.fuel == ' + (60 - litres),
         'farm.upgrade()',
         'assert tractor.pass_minutes == ' + turbo,
-        'tractor.work(field.rows[0])',
+        pass(),
       ].join('\n'),
     )
     assert.equal(result.fields[0].minutes, minutes + attach + turbo)
@@ -473,7 +490,7 @@ test('compact stores wide gear and leaves the shift, tool, engine and previously
   const compact = equipTractor(ready(), 0, 'compact')
   assert.throws(() => purchase(compact, 0, 'wide'), /Equip/)
   const farm = purchase(purchase({ ...initial(), balance: 10000 }, 0, 'turbo'), 0, 'wide')
-  const pair = 'tractor.work_pair(field.rows[0])'
+  const pair = pass('tractor.work_pair(field.rows[0])')
   const prepared = play(farm, pair + '\ntractor.attach(Attachment.Seeder)')
   const switched = equipTractor(prepared, 0, 'compact')
   assert.deepEqual(switched.fields[0], { ...prepared.fields[0], tractor: 'compact' })
@@ -492,15 +509,15 @@ test('a fuel stop counts toward shift limits, previews and playback, even after 
   farm.fields[0].fuel = 3
   farm.fields[0].minutes = SHIFT_MINUTES - 35
   const heavy = equipTractor(farm, 0, 'heavy')
-  const work = 'tractor.work(field.rows[0])'
+  const work = pass()
   play(heavy, 'assert tractor.pass_minutes == 36\nassert not tractor.can_work(field.rows[0])')
   assert.throws(() => play(heavy, work), /18:00/)
   assert.equal(mission(heavy).title, 'Start the next shift')
   heavy.fields[0].minutes--
   const steps = compile(mp, work, heavy)
   const result = steps.at(-1).state
-  assert.match(steps.at(-1).message, /Refueled/)
-  assert.equal(timeline(heavy, steps)[0].end, 3600)
+  assert.match(steps[0].message, /Refueled/)
+  assert.equal(timeline(heavy, steps).at(-1).end, 3600)
   assert.equal(result.fields[0].minutes, SHIFT_MINUTES)
   assert.equal(result.fields[0].fuel, 56)
   assert.equal(result.balance, heavy.balance)

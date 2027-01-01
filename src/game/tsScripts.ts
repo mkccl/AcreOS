@@ -11,15 +11,22 @@ export function tsScriptFor(stage: Stage, crop: Crop, wide: boolean) {
   const seed = stage === 'tilled' && crop !== 'wheat' ? ', Crop.' + member(crop) : ''
   const pair = wide
     ? `if (tractor.canWork(row, Crop.${member(crop)}, true)) {
-    tractor.workPair(row${seed});
+    for (const direction of tractor.route) {
+      tractor.move(direction);
+      tractor.workPair(row${seed});
+    }
   } else `
     : ''
   return `tractor.attach(Attachment.${member(tool)});
 
 for (const row of field.rows) {
   if (row.state !== RowState.${member(stage)}) continue;
+  tractor.move(row);
   ${pair}if (tractor.canWork(row${seed})) {
-    tractor.work(row${seed});
+    for (const direction of tractor.route) {
+      tractor.move(direction);
+      tractor.work(row${seed});
+    }
   }
 }`
 }
@@ -27,7 +34,10 @@ for (const row of field.rows) {
 export function tsPlantScript(seeds: Crop[], wide: boolean) {
   const pair = wide
     ? `if (crops[i + 1] === crop && tractor.canWork(row, crop, true)) {
-    tractor.workPair(row, crop);
+    for (const direction of tractor.route) {
+      tractor.move(direction);
+      tractor.workPair(row, crop);
+    }
   } else `
     : ''
   return `// Split the prepared rows between crops
@@ -38,22 +48,32 @@ for (let i = 0; i < crops.length && i < rows.length; i++) {
   const row = rows[i];
   if (row.state !== RowState.Tilled) continue;
   const crop = crops[i];
+  tractor.move(row);
   ${pair}if (tractor.canWork(row, crop)) {
-    tractor.work(row, crop);
+    for (const direction of tractor.route) {
+      tractor.move(direction);
+      tractor.work(row, crop);
+    }
   }
 }`
 }
 
-const starter = tsScriptFor('soil', 'wheat', false)
+const cultivate = tsScriptFor('soil', 'wheat', false)
 const plant = tsScriptFor('tilled', 'wheat', false)
 const harvest = tsScriptFor('ripe', 'wheat', false)
 
 export const tsSamples = {
-  Cultivate: starter,
+  'One step': `// Move 8 m and cultivate just that section.
+tractor.attach(Attachment.Cultivator);
+tractor.move(Direction.Right);
+tractor.work();
+
+// Repeat the last two lines to continue.`,
+  Cultivate: cultivate,
   'Plant wheat': plant,
   Grow: wait,
   Harvest: harvest,
-  'Full season': [starter, plant, wait, harvest].join('\n\n'),
+  'Full season': [cultivate, plant, wait, harvest].join('\n\n'),
   'Daily routine': `// Save and assign this to a tractor
 const crop: string = Crop.Wheat;
 
@@ -65,10 +85,17 @@ function tend(tool: string, state: string) {
       if (farm.minutesLeft < tractor.attachMinutes) return;
       tractor.attach(tool);
     }
+    tractor.move(row);
     if (field.wide && tractor.canWork(row, crop, true)) {
-      tractor.workPair(row, crop);
+      for (const direction of tractor.route) {
+        tractor.move(direction);
+        tractor.workPair(row, crop);
+      }
     } else if (tractor.canWork(row, crop)) {
-      tractor.work(row, crop);
+      for (const direction of tractor.route) {
+        tractor.move(direction);
+        tractor.work(row, crop);
+      }
     }
   }
 }
@@ -83,29 +110,53 @@ tend(Attachment.Seeder, RowState.Tilled);`,
   'Mixed planting': `// After one delivery, alternate wheat and carrots
 tractor.attach(Attachment.Seeder);
 for (const row of field.rows) {
+  tractor.move(row);
   const crop = row.index % 2 === 0 ? Crop.Wheat : Crop.Carrot;
-  if (tractor.canWork(row, crop)) tractor.work(row, crop);
+  if (tractor.canWork(row, crop)) {
+    for (const direction of tractor.route) {
+      tractor.move(direction);
+      tractor.work(row, crop);
+    }
+  }
 }`,
   'Water corn': `// Corn needs a top-up before its third night
 tractor.attach(Attachment.Sprayer);
 for (const row of field.rows) {
-  if (row.needsWater && tractor.canWork(row)) tractor.work(row);
+  if (!row.needsWater) continue;
+  tractor.move(row);
+  if (tractor.canWork(row)) {
+    for (const direction of tractor.route) {
+      tractor.move(direction);
+      tractor.work(row);
+    }
+  }
 }`,
   'Sensor check': `// Requires the moisture sensor
 for (const row of field.rows) {
   if (row.state === RowState.Growing) {
     console.log(row.index + 1, row.moisture);
-    if (row.moisture < 30) tractor.water(row);
+    if (row.moisture < 30) {
+      tractor.move(row);
+      for (const direction of tractor.route) {
+        tractor.move(direction);
+        tractor.water(row);
+      }
+    }
   }
 }`,
   'Wide passes': `// Requires wide implements
 tractor.attach(Attachment.Cultivator);
 for (const row of field.rows) {
-  if (row.index % 2 === 0 && tractor.canWork(row, Crop.Wheat, true)) {
-    tractor.workPair(row);
+  if (row.index % 2 === 1) continue;
+  tractor.move(row);
+  if (tractor.canWork(row, Crop.Wheat, true)) {
+    for (const direction of tractor.route) {
+      tractor.move(direction);
+      tractor.workPair(row);
+    }
   }
 }`,
-  'Debug skipped rows': starter.replace(
+  'Debug skipped rows': cultivate.replace(
     '  if (row.state',
     '  if (row.index % 2 === 1) continue;\n  if (row.state',
   ),
@@ -113,7 +164,14 @@ for (const row of field.rows) {
 function work(tool: string, state: string) {
   tractor.attach(tool);
   for (const row of field.rows) {
-    if (row.state === state && tractor.canWork(row)) tractor.work(row);
+    if (row.state !== state) continue;
+    tractor.move(row);
+    if (tractor.canWork(row)) {
+      for (const direction of tractor.route) {
+        tractor.move(direction);
+        tractor.work(row);
+      }
+    }
   }
 }
 

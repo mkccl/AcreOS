@@ -18,6 +18,10 @@ import {
 import { cn } from '@/lib/utils'
 import { Cargo, CropIcon } from './Business'
 import {
+  currentRow,
+  SECTIONS,
+  position,
+  STEP_LENGTH,
   money,
   names,
   needsWater,
@@ -64,9 +68,11 @@ export function FieldView({
       ? 'Paused'
       : working?.step.kind === 'work'
         ? 'Working'
-        : working
-          ? 'Running'
-          : 'Idle'
+        : working?.step.kind === 'move'
+          ? 'Driving'
+          : working
+            ? 'Running'
+            : 'Idle'
   const task = working?.step
   const progress = task?.kind === 'work' ? (task.worked?.map((i) => i + 1).join('–') ?? '') : ''
   return (
@@ -124,7 +130,9 @@ export function FieldView({
                 ? 'Paused'
                 : progress
                   ? names[field.tool] + ' · Row ' + progress
-                  : (task?.program ?? 'Running…')}
+                  : task?.kind === 'move'
+                    ? task.message
+                    : (task?.program ?? 'Running…')}
           </span>
         ) : (
           <button className="jobLink" onClick={next}>
@@ -141,7 +149,11 @@ export function FieldView({
               role="listitem"
               key={i}
               data-stage={r.state}
-              className={cn(task?.worked?.includes(i) && 'moving')}
+              className={cn(
+                (task?.worked?.includes(i) ||
+                  (task?.kind === 'move' && currentRow(task.state.fields[field.id]) === i)) &&
+                  'moving',
+              )}
             >
               <span>
                 {i + 1}{' '}
@@ -152,7 +164,13 @@ export function FieldView({
                   </>
                 )}
               </span>
-              <span>{needsWater(r) ? 'Water now' : r.state}</span>
+              <span>
+                {r.progress
+                  ? r.progress.sections.length + '/' + SECTIONS + ' sections'
+                  : needsWater(r)
+                    ? 'Water now'
+                    : r.state}
+              </span>
             </div>
           ))}
         </div>
@@ -214,7 +232,7 @@ export function FieldView({
         <img alt="" src={model.preview} />
         <span>
           <b>
-            {field.name}
+            {field.name} · Row {currentRow(field) + 1} · {position(field) * STEP_LENGTH} m
             <ChevronDown size={14} />
           </b>
           <span className="muted">
