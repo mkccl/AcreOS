@@ -36,6 +36,12 @@ test('the static build ships media, in-page destinations, and configurable game 
     const html = result.output.find((file) => file.fileName === 'index.html').source
     checkGameLinks(html, url ? new URL(url).origin : 'https://acreos.hivedale.com')
     assert.doesNotMatch(html, /%VITE_/)
+    // The opening frame must be discoverable before the playback script runs.
+    const still = html.match(/<img\b[^>]*class="landscape"[^>]*>/)?.[0]
+    assert.ok(still)
+    assert.match(still, /\ssrc="\/hero\.webp"/)
+    assert.match(still, /fetchpriority="high"/)
+    assert.doesNotMatch(still, /loading="lazy"/)
     // Let the motion preference check run before the browser fetches video.
     const hero = html.match(/<video\b[^>]*id="hero-video"[^>]*>/)?.[0]
     assert.ok(hero)

@@ -82,6 +82,7 @@ AcreOS works without Google credentials. To enable **Sign in with Google** on th
 4. Sign in, create a farm and choose **Settings → Manage save & exit**. In a separate browser sign in with the same account and check **Continue**. Sign out from **Cloud saves** to return to the original browser slots.
 
 The server [verifies Google ID tokens](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) and keys farms by the verified Google subject and slot. The database holds each farm, including its scripts and drafts. Sessions last 30 days and use an HTTP-only cookie. AcreOS stores the email for display during the session and discards the Google credential after verification. Sign-out revokes the current session and keeps the farms.
+
 ### Deployment
 
 Install once from the workspace root with `pnpm install --frozen-lockfile`. Use the same lockfile for both apps.
@@ -90,7 +91,6 @@ Install once from the workspace root with `pnpm install --frozen-lockfile`. Use 
 - **Landing page** — Run `pnpm build:landing` and publish `apps/landing/dist` at the root of a static site. The trailer and field example are included. Game links default to `https://acreos.hivedale.com` in production and `http://localhost:3100` in development. To change the destination, set `VITE_GAME_URL` to the game origin before starting Vite or building the page. The landing site needs no game server or keys to render.
 
 `pnpm preview` serves both built apps on ports 4173 (game) and 4174 (landing). For a fully local preview, build with `VITE_GAME_URL=http://localhost:4173 pnpm build`.
-
 
 ## First delivery
 
