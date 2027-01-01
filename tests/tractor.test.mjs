@@ -4,16 +4,65 @@ import { readFile } from 'node:fs/promises'
 import { Group } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { tractorRig } from '../src/game/tractorRig.ts'
+import { initial, plan } from '../src/game/farm.ts'
 import {
+  drivePath,
+  garage,
   entrance,
   fromEntrance,
   fromGarage,
+  toGarage,
   gap,
-  garage,
   length,
   route,
-  toGarage,
+  sectionSpans,
+  tractorPose,
 } from '../src/game/fieldWorld.ts'
+
+test('a pass stops on its row and each explicit move ends at the next saved pose', () => {
+  let farm = plan(initial(), 'drive', '', 1).state
+  for (const [command, value] of [
+    ['move', 'right'],
+    ['work', '0'],
+    ['move', 'down'],
+    ['move', 'down'],
+    ['move', 'left'],
+    ['move', 'right'],
+    ['move', 'up'],
+    ['move', 'right'],
+    ['work', '1'],
+    ['move', 'up'],
+  ]) {
+    const before = farm.fields[0]
+    farm = plan(farm, command, value, 1).state
+    const after = farm.fields[0]
+    const path = drivePath(before, after)
+    const start = tractorPose(before)
+    const end = tractorPose(after)
+    for (let i = 0; i <= 100; i++) {
+      const { pose, curvature } = path.at(i / 100)
+      assert.ok(Number.isFinite(curvature))
+      assert.ok(pose.z >= Math.min(start.z, end.z) - 1e-6)
+      assert.ok(pose.z <= Math.max(start.z, end.z) + 1e-6)
+      if (i === 0 || i === 100) {
+        const target = i === 0 ? start : end
+        assert.ok(Math.hypot(pose.x - target.x, pose.z - target.z) < 1e-6)
+        assert.ok(Math.cos(pose.angle - target.angle) > 1 - 1e-6)
+      }
+    }
+  }
+})
+
+test('a skipped strip stays untouched and only the active 8 m segment animates', () => {
+  const row = { ...initial().fields[0].rows[0], progress: { sections: [0, 2] } }
+  assert.deepEqual(sectionSpans(row, 3, 0.5), [
+    { from: 0, to: 8, worked: true },
+    { from: 8, to: 16, worked: false },
+    { from: 16, to: 28, worked: true },
+    { from: 28, to: 40, worked: false },
+  ])
+  assert.deepEqual(sectionSpans(row, 1, 0.5, true)[1], { from: 8, to: 12, worked: false })
+})
 
 test('tractors can turn into every single or paired row from either end of the field', () => {
   // Half steps include the centerlines used by wide implements.

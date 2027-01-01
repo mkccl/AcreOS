@@ -1,9 +1,10 @@
-import { gear, stages, tools, tractors } from './farm.ts'
+import { directions, gear, stages, tools, tractors } from './farm.ts'
 import { crops } from './market.ts'
 
 // Keep the Python names, editor suggestions and examples tied to the simulation's IDs.
 export const pythonValues = {
   RowState: stages,
+  Direction: directions,
   Attachment: tools,
   Crop: crops,
   TractorModel: Object.values(tractors).map((tractor) => tractor.code),

@@ -35,6 +35,7 @@ const library = String.raw`
   function row(index) {
     return {
       index,
+      get completed() { return get("completed", index) },
       get state() { return get("state", index) },
       get crop() { return get("crop", index) || null },
       get readyDay() { return get("ready_day", index) },
@@ -48,6 +49,7 @@ const library = String.raw`
     }
   }
   const field = {
+    get sections() { return get("sections") },
     get index() { return get("index") },
     get name() { return get("name") },
     get rows() { return Array.from({length: get("count")}, (_, i) => row(i)) },
@@ -66,6 +68,19 @@ const library = String.raw`
     tractor.work(row, crop)
   }
   const tractor = {
+    get position() { return get("position") },
+    get route() { return get("route").split(",") },
+    get row() { return row(get("tractor_row")) },
+    move(target) {
+      if (typeof target === "object" && target !== null) {
+        const index = indexOf(target)
+        if (tractor.inGarage || index !== tractor.row.index) send("move", index)
+      } else if (Object.values(Direction).includes(target)) {
+        send("move", target)
+      } else {
+        throw Error("Choose Direction.Right, Direction.Left, Direction.Up, Direction.Down or a row.")
+      }
+    },
     get tool() { return get("tool") },
     get model() { return get("model") },
     get fuel() { return get("fuel") },
@@ -79,9 +94,9 @@ const library = String.raw`
     driveToField() { if (tractor.inGarage) send("drive") },
     park() { if (tractor.inField) send("park") },
     attach(tool) { send("attach", tool) },
-    work(row, crop) { send("work", indexOf(row), crop) },
-    workPair(row, crop) { send("work", indexOf(row), crop, true) },
-    canWork(row, crop = "wheat", pair = false) {
+    work(row = tractor.row, crop) { send("work", indexOf(row), crop) },
+    workPair(row = tractor.row, crop) { send("work", indexOf(row), crop, true) },
+    canWork(row = tractor.row, crop = "wheat", pair = false) {
       return canWork(indexOf(row), String(crop), Number(!!pair))
     },
     cultivate(row) { use("cultivator", row) },

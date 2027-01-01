@@ -3,9 +3,11 @@ import { beforeEach, test } from 'node:test'
 
 import { loadDraft, selectDraft } from '../src/game/drafts.ts'
 import {
+  position,
+  currentRow,
+  passDirection,
   equipTractor,
   initial,
-  passDirection,
   plan,
   purchase,
   SHIFT_MINUTES,
@@ -86,6 +88,37 @@ test('existing slots accept game progress and retain it across renames', () => {
   assert.equal(readFarm(first)?.name, 'Foxglove')
 })
 
+test('a legacy entrance save with an odd pass count resumes on the left', () => {
+  const legacy = initial()
+  Object.assign(legacy.fields[0], { last: 'entrance', distance: 40 })
+  const code = 'tractor.move(Direction.Down)'
+  writeFarm(first, null, { ...farm, progress: { farm: legacy, code, speed: 5, follow: true } })
+  const stored = readFarm(first)!.progress!
+  assert.equal(stored.code, code)
+  const row = plan(stored.farm, 'move', 'down', 1).state
+  assert.equal(position(row.fields[0]), 0)
+  const moved = plan(row, 'move', 'right', 2).state
+  assert.equal(position(moved.fields[0]), 1)
+})
+
+test('a save preserves partial coverage and the last unworked move', () => {
+  const aligned = plan(plan(initial(), 'drive', '', 1).state, 'move', 'down', 1).state
+  const moved = plan(aligned, 'move', 'right', 2).state
+  const worked = plan(moved, 'work', '1', 3).state
+  const next = plan(worked, 'move', 'right', 4).state
+  const progress = { farm: next, code: 'tractor.work()', speed: 5, follow: true }
+  writeFarm(first, null, { ...farm, progress })
+  const restored = readFarm(first)!.progress!.farm
+  const field = restored.fields[0]
+  assert.equal(currentRow(field), 1)
+  assert.equal(position(field), 2)
+  assert.deepEqual(field.rows[1].progress?.sections, [0])
+  const finished = plan(restored, 'work', '1', 1).state.fields[0]
+  assert.deepEqual(finished.rows[1].progress?.sections, [0, 1])
+  assert.equal(position(finished), 2)
+  assert.equal(finished.rows[1].state, 'soil')
+})
+
 test('corrupt game data cannot be silently replaced by a fresh field', () => {
   writeFarm(first, null, farm)
   const [key] = storage.keys()
@@ -98,6 +131,10 @@ test('corrupt game data cannot be silently replaced by a fresh field', () => {
     {
       ...progress,
       farm: { ...progress.farm, fields: [{ ...progress.farm.fields[0], tractor: 'heavy' }] },
+    },
+    {
+      ...progress,
+      farm: { ...progress.farm, fields: [{ ...progress.farm.fields[0], aligned: 1 }] },
     },
     { ...progress, speed: 0 },
     { ...progress, backup: 1 },
@@ -330,7 +367,14 @@ test('Continue picks the last farm played and skips unavailable or deleted saves
 })
 
 test('parking and a fresh departure survive save and restore even after an odd number of passes', () => {
-  const outside = plan(plan(initial(), 'drive', '', 1).state, 'work', '1', 1).state
+  function workRow(state: ReturnType<typeof initial>, index: string) {
+    let next = plan(state, 'move', index, 1).state
+    for (let i = 0; i < 5; i++) {
+      next = plan(plan(next, 'move', 'right', 1).state, 'work', index, 1).state
+    }
+    return next
+  }
+  const outside = workRow(plan(initial(), 'drive', '', 1).state, '1')
   const parked = plan(outside, 'park', '', 2).state
   const settings = { code: '', speed: 5, follow: true }
   writeFarm(first, null, { ...farm, progress: { ...settings, farm: parked } })
@@ -342,7 +386,7 @@ test('parking and a fresh departure survive save and restore even after an odd n
   writeFarm(first, slot, { ...farm, progress: { ...settings, farm: arrived } })
   const atGate = readFarm(first)!
   assert.equal(atGate.progress!.farm.fields[0].last, 'entrance')
-  const next = plan(atGate.progress!.farm, 'work', '2', 4).state
+  const next = workRow(atGate.progress!.farm, '2')
   writeFarm(first, atGate, { ...farm, progress: { ...settings, farm: next } })
   const field = readFarm(first)!.progress!.farm.fields[0]
   assert.equal(field.distance, 80)
