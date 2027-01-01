@@ -90,6 +90,38 @@ export function route(a: Pose, b: Pose, radius = gap / 2): Route {
   }
 }
 
+// Drive through the bay facing west. The north lane connects both headlands
+// without crossing planted rows. Leave straight until the implement clears the doors.
+export const garage: Pose = { x: -23, z: -12, angle: Math.PI }
+
+export const entrance: Pose = { x: -13, z: 0, angle: 0 }
+
+function through(...points: Pose[]): Route {
+  const legs = points.slice(1).map((end, i) => route(points[i], end))
+  return {
+    length: legs.reduce((sum, leg) => sum + leg.length, 0),
+    at(distance) {
+      for (const leg of legs) {
+        if (distance <= leg.length) return leg.at(distance)
+        distance -= leg.length
+      }
+      return points[points.length - 1]
+    },
+  }
+}
+
+export function toGarage(from: Pose) {
+  return through(from, { ...garage, x: from.x > 0 ? length - 1 : -12 }, garage)
+}
+
+export function fromGarage() {
+  return through(garage, { ...garage, x: -34 }, { x: -34, z: 0, angle: 0 }, entrance)
+}
+
+export function fromEntrance(rowZ: number) {
+  return through(entrance, { x: -1, z: rowZ, angle: 0 }, { x: 4, z: rowZ, angle: 0 })
+}
+
 export interface Planting {
   geometry: T.BufferGeometry
   canopy: T.CanvasTexture

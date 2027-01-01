@@ -32,8 +32,22 @@ function makeApi(language: Language) {
       'Dry below 25%. A sensor unlocks the exact 0–100 reading. Each night costs 25 points. Use a sprayer on growing crops or install irrigation.',
     ],
     [
+      ts ? 'tractor.driveToField() · tractor.park()' : 'tractor.drive_to_field() · tractor.park()',
+      'Drive to the field entrance before working. Park to return with the current tool. Repeating a trip at its destination is free.',
+    ],
+    [
+      ts ? 'tractor.inGarage · tractor.inField' : 'tractor.in_garage · tractor.in_field',
+      'Check this tractor’s location. It stays there between runs and overnight.',
+    ],
+    [
+      ts
+        ? 'tractor.travelMinutes · tractor.changeMinutes'
+        : 'tractor.travel_minutes · tractor.change_minutes',
+      'Time for one trip, and time to change tools including the return to the garage if needed. Budget another trip to drive out.',
+    ],
+    [
       'tractor.attach(Attachment.Cultivator)',
-      'Use Attachment.Cultivator to prepare soil, Attachment.Seeder to plant, Attachment.Sprayer to water and Attachment.Harvester to collect ripe crops.',
+      'Switch tools only in the garage. Use Attachment.Cultivator to prepare soil, Attachment.Seeder to plant, Attachment.Sprayer to water and Attachment.Harvester to collect ripe crops.',
     ],
     [
       'tractor.work(row, Crop.Wheat)',
@@ -55,20 +69,20 @@ function makeApi(language: Language) {
     }),
     [
       ts ? 'tractor.canWork(row, Crop.Wheat)' : 'tractor.can_work(row, Crop.Wheat)',
-      `Check the attached tool, row, shift, storage, unlocks and cash before a pass. Add ${ts ? 'true as the third argument' : 'pair=True'} for two rows.`,
+      `Returns false in the garage. Checks the attached tool, row, shift, storage, unlocks and cash before a pass. Add ${ts ? 'true as the third argument' : 'pair=True'} for two rows.`,
     ],
     [
       ts ? 'tractor.workPair(row, Crop.Wheat)' : 'tractor.work_pair(row, Crop.Wheat)',
       'With wide implements, work this row and its next neighbor together in one pass.',
     ],
-    ['tractor.cultivate(row)', 'Attach the cultivator if needed and prepare the row.'],
+    ['tractor.cultivate(row)', 'Prepare soil in the field with the cultivator attached.'],
     [
       'tractor.plant(row, Crop.Carrot)',
-      'Cultivate bare soil if needed, attach the seeder and plant.',
+      'Plant a tilled row in the field with the seeder attached.',
     ],
     [
       'tractor.harvest(row) · tractor.water(row)',
-      'Attach the right tool, then harvest a ripe row or water a growing one.',
+      'Harvest ripe rows with the harvester or water growing rows with the sprayer. Attach the matching tool before driving out.',
     ],
     [
       'field.index · field.name',
@@ -91,7 +105,7 @@ function makeApi(language: Language) {
       ts
         ? 'tractor.passMinutes · tractor.attachMinutes'
         : 'tractor.pass_minutes · tractor.attach_minutes',
-      'Time for the next pass including any refill, and time to switch tools.',
+      'Time for the next pass including any refill, and time to hitch a different tool while parked.',
     ],
     [
       ts ? 'tractor.fuel · tractor.fuelPerPass' : 'tractor.fuel · tractor.fuel_per_pass',
