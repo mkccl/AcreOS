@@ -54,6 +54,8 @@ import { RunBar, ScriptIcon, ScriptPane, runLabel, useRunKeys } from './ScriptPa
 import { coach } from './coach'
 import { coachReport } from './coachReport'
 import { Shop } from './Shop'
+import { Tutorial } from './tutorial/Tutorial'
+import type { TutorialLevel } from './tutorial/levels'
 import { Contracts, Fields, Storage, type Trade } from './Business'
 import { Programs } from './Programs'
 import { Production } from './ProductionPanel'
@@ -77,6 +79,7 @@ const graphicsLabels = {
 }
 const titles = {
   guide: 'Field guide',
+  tutorial: 'Farm tutorial',
   settings: 'Settings',
   examples: 'Example scripts',
   reset: 'Reset farm?',
@@ -142,6 +145,7 @@ type GameProps =
   | {
       slot: Slot
       save: Save
+      tutorial?: TutorialLevel
       onExit: (latest: Save | null) => void
       onSwitchSave?: (next: SavedFarm) => void
     }
@@ -206,9 +210,12 @@ export default function Game(props: GameProps) {
     : samples['First row']
   const [programs, setPrograms] = useState<Program[]>(progress?.programs ?? [])
   const [wide, setWide] = useState(false)
-  const [panel, setPanel] = useState<Modal | 'shop' | 'silo'>(null)
+  const [level, setLevel] = useState<TutorialLevel>((!demo && props.tutorial) || 'beginner')
+  const [panel, setPanel] = useState<Modal | 'shop' | 'silo'>(
+    !demo && props.tutorial ? 'tutorial' : null,
+  )
   const shopping = panel === 'shop' || panel === 'silo'
-  const modal = shopping ? null : panel
+  const modal = shopping || !ready ? null : panel
   const shopTrigger = useRef<HTMLButtonElement>(null)
   const [selectedCrop, setSelectedCrop] = useState<Crop>()
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
@@ -550,7 +557,7 @@ export default function Game(props: GameProps) {
   useEffect(() => {
     if (shopping) return () => shopTrigger.current?.focus()
   }, [shopping])
-  useRunKeys(shopping || !!modal || (ready && !!shared.incoming), run, () => setWide(false))
+  useRunKeys(!ready || shopping || !!modal || !!shared.incoming, run, () => setWide(false))
   async function ask(prompt = '') {
     if (thinking || running) return
     setThinking(true)
@@ -894,6 +901,7 @@ export default function Game(props: GameProps) {
         aria-labelledby="modal-heading"
         className={cn(
           manage && 'operations',
+          modal === 'tutorial' && 'tutorialDialog',
           modal === 'preview' && 'previewDialog',
           (modal === 'crops' || modal === 'production' || modal === 'farms') && 'planner',
         )}
@@ -1045,8 +1053,21 @@ export default function Game(props: GameProps) {
               </button>
             </>
           )}
+          {modal === 'tutorial' && (
+            <Tutorial
+              level={level}
+              setLevel={setLevel}
+              language={language}
+              close={() => show(null)}
+            />
+          )}
           {modal === 'guide' && (
             <>
+              {!demo && (
+                <button className="example" onClick={() => show('tutorial')} disabled={running}>
+                  <BookOpen /> Replay farm tutorial <ChevronRight />
+                </button>
+              )}
               <p>
                 Choose Python or TypeScript above the editor. Each language keeps its own draft. The
                 API and examples follow your selection. Type <code>tractor.</code> to see available

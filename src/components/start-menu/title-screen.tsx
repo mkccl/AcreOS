@@ -13,6 +13,7 @@ import {
 } from '@/game/seasons'
 import { stageReviewedDemoScript } from '@/game/scriptShare'
 import { TitleSharedScriptDialog, useSharedScriptHash } from '@/game/SharedScriptDialog'
+import type { TutorialLevel } from '@/game/tutorial/levels'
 import { backupFilename, createBackup, restoreBackup } from '@/lib/backups'
 import {
   readMenuSaves,
@@ -40,7 +41,7 @@ const sections = {
 
 type TitleScreenProps = {
   initialSave: SavedFarm | null
-  onPlay: (save: SavedFarm) => void
+  onPlay: (save: SavedFarm, level?: TutorialLevel) => void
 }
 
 export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
@@ -84,7 +85,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
     else setSection(null)
   }
 
-  function save(slot: Slot, previous: Farm | null, next: Farm | null) {
+  function save(slot: Slot, previous: Farm | null, next: Farm | null, level?: TutorialLevel) {
     try {
       writeFarm(slot, previous, next)
     } catch {
@@ -93,7 +94,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
     }
     changeDialog(null)
     if (next && action?.kind !== 'rename') {
-      onPlay({ slot, farm: next })
+      onPlay({ slot, farm: next }, level)
     } else {
       setSaves(readMenuSaves())
       setSelected(next && { slot, farm: next })
@@ -136,12 +137,14 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
     setSaves(readMenuSaves())
   }
 
-  function confirm(name: string, seed: string, events?: number) {
+  function confirm(name: string, seed: string, events?: number, level?: TutorialLevel) {
     if (!action) return
     const { slot, farm, kind } = action
     const now = Date.now()
-    if (kind === 'create') save(slot, null, { name, createdAt: now, lastPlayedAt: now, seed, events })
-    else save(slot, farm, kind === 'delete' ? null : { ...farm, name })
+    if (kind === 'create') {
+      const farm = { name, createdAt: now, lastPlayedAt: now, seed, events }
+      save(slot, null, farm, level)
+    } else save(slot, farm, kind === 'delete' ? null : { ...farm, name })
   }
 
   const latest = saves?.latest
