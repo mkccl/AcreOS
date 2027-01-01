@@ -10,12 +10,18 @@ afterEach(() => {
 })
 
 const gamePaths = ['/', '/practice', '/challenges', '/demo', '/models']
+const repository = 'https://github.com/mkccl/AcreOS/tree/main'
 
 function checkLinks(html, origin) {
   const links = [...html.matchAll(/href="(https?:[^"]+)"/g)].map((match) => match[1])
   const expected = new Set(gamePaths.map((path) => origin + path))
   expected.add('https://cerebralvalley.ai/e/gemini-new-year-hackathon')
+  expected.add(repository)
   assert.deepEqual(new Set(links), expected)
+  const hero = html.match(/<section class="hero"[\s\S]*?<\/section>/)?.[0]
+  const footer = html.match(/<footer>[\s\S]*?<\/footer>/)?.[0]
+  assert.ok(hero?.includes(`href="${repository}"`), 'hero links to the source')
+  assert.ok(footer?.includes(`href="${repository}"`), 'footer links to the source')
   assert.ok(html.includes('content="' + origin + '/og-preview.jpg"'))
 }
 
