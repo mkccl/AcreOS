@@ -243,6 +243,13 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                       <Guide />
                       <Link
                         className="pixel-button"
+                        to="/practice"
+                        onClick={sound.muted ? undefined : playSound}
+                      >
+                        Coding practice
+                      </Link>
+                      <Link
+                        className="pixel-button"
                         to="/demo"
                         onClick={sound.muted ? undefined : playSound}
                       >
@@ -307,27 +314,19 @@ function Guide() {
   return (
     <div className="first-delivery">
       <p className="pixel-label">First delivery · $800</p>
-      <p>
-        The local bakery needs six crates of wheat by the end of day 3. Use Python to drive your
-        tractor.
-      </p>
+      <p>The local bakery needs six wheat crates by day 3.</p>
       <ol>
         <li>
-          Choose <strong>Run script</strong> to cultivate the first 8 m of a row.
+          Choose <strong>Run script</strong> to cultivate the first 8 m.
         </li>
         <li>
-          Choose <strong>Load next script</strong> and run it to finish the field. Repeat to plant
-          wheat.
+          <strong>Load next script</strong> and run it to finish the field. Repeat to plant wheat.
         </li>
         <li>
-          Select <strong>Next day</strong>. Load and run the harvest script, then deliver to the
-          bakery.
+          Select <strong>Next day</strong>. Run the harvest script and deliver in <strong>Contracts</strong>.
         </li>
       </ol>
-      <p>
-        Choose your next buyer in <strong>Contracts</strong>. Your farm saves in this browser.
-        Try the demo below to run three tractors without using a save slot.
-      </p>
+      <p>Practice and the demo use no save slots.</p>
     </div>
   )
 }
