@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CompletionContext } from '@codemirror/autocomplete'
+import { closeBrackets, CompletionContext, insertBracket } from '@codemirror/autocomplete'
+import { javascript } from '@codemirror/lang-javascript'
 import { python } from '@codemirror/lang-python'
 import { EditorState } from '@codemirror/state'
+import { farmCompletions } from '../src/game/completions.ts'
 import { gameCompletions } from '../src/game/gameCompletions.ts'
 
 test('typing part of a game value keeps its qualified completion and replaces just the prefix', () => {
@@ -14,6 +16,8 @@ test('typing part of a game value keeps its qualified completion and replaces ju
     ['if row.crop == ', 'Ca', 'Crop.Carrot'],
     ['if tractor.model == ', 'C', 'TractorModel.C65'],
     ['farm.buy(', 'Se', 'Gear.Sensor'],
+    ['farm.sell(', 'Wh', 'Crop.Wheat'],
+    ['tractor.work_pair(field.rows[0], ', 'Ca', 'Crop.Carrot'],
   ]) {
     const state = EditorState.create({ doc: before + typed, extensions: [python()] })
     const result = gameCompletions(new CompletionContext(state, state.doc.length, false))
@@ -22,5 +26,87 @@ test('typing part of a game value keeps its qualified completion and replaces ju
       result.options.map((option) => option.label),
       [expected],
     )
+  }
+})
+
+function context(doc, language = 'python', pos = doc.length) {
+  const syntax = language === 'python' ? python() : javascript({ typescript: true })
+  const state = EditorState.create({
+    doc,
+    selection: { anchor: pos },
+    extensions: [syntax, closeBrackets()],
+  })
+  return new CompletionContext(state, pos, false)
+}
+
+test('farm globals complete in both languages and recover a transposed name', () => {
+  for (const language of ['python', 'typescript']) {
+    const complete = farmCompletions(language)
+    const result = complete(context('x = tract', language))
+    assert.equal(result.from, 4)
+    const globals = result.options.map((o) => o.label)
+    for (const name of ['tractor', 'farm', 'field']) assert.ok(globals.includes(name))
+    assert.equal(globals.includes('console'), language === 'typescript')
+    assert.ok(!globals.includes('row'))
+    assert.equal(result.validFor('tractro'), false)
+    const correction = complete(context('x = tractro', language))
+    assert.equal(correction.filter, false)
+    assert.equal(correction.options[0].label, 'tractor')
+    for (const doc of ['unknown.tract', '"tract', language === 'python' ? '# tract' : '// tract']) {
+      assert.equal(complete(context(doc, language)), null)
+    }
+  }
+})
+
+test('row suggestions follow the enclosing loop and indexed rows', () => {
+  for (const [language, loop, property] of [
+    ['python', 'for strip in field.rows:\n    ', 'needs_water'],
+    ['python', 'for strip in field.rows[::2]:\n    ', 'needs_water'],
+    ['typescript', 'for (const strip of field.rows) {\n  ', 'needsWater'],
+  ]) {
+    const complete = farmCompletions(language)
+    const suggestion = (doc) => complete(context(doc, language))
+    assert.equal(suggestion(loop + 'tractor.work(').options[0].label, 'strip')
+    assert.equal(suggestion('tractor.work(').options[0].label, 'field.rows[0]')
+    for (const [prefix, letter, expected] of [
+      [loop + 'tractor.work(', 's', 'strip'],
+      ['tractor.work(', 'f', 'field.rows[0]'],
+    ]) {
+      const result = suggestion(prefix + letter)
+      assert.equal(result.from, prefix.length)
+      assert.equal(result.options[0].label, expected)
+    }
+    for (const doc of [loop + 'strip.', 'field.rows[i].']) {
+      assert.ok(suggestion(doc).options.some((o) => o.label === property))
+    }
+    assert.equal(suggestion('strip.'), null)
+  }
+})
+
+test('method completions pair parentheses once and put the cursor in the argument slot', () => {
+  for (const [doc, prefix, method, expected, cursor] of [
+    ['tractor.att', 'att', 'attach', 'tractor.attach()', 15],
+    ['tractor.att(tool)', 'att', 'attach', 'tractor.attach(tool)', 14],
+    ['farm.del', 'del', 'deliver', 'farm.deliver()', 14],
+    ['print(farm.pr, x)', 'farm.pr', 'price', 'print(farm.price(, x)', 17],
+  ]) {
+    const pos = doc.indexOf(prefix) + prefix.length
+    const ctx = context(doc, 'python', pos)
+    const result = farmCompletions('python')(ctx)
+    const option = result.options.find((o) => o.label === method)
+    const view = {
+      state: ctx.state,
+      dispatch(spec) {
+        this.state = this.state.update(spec).state
+      },
+    }
+    option.apply(view, option, result.from, pos)
+    assert.equal(view.state.doc.toString(), expected)
+    assert.equal(view.state.selection.main.head, cursor)
+    if (expected === 'tractor.attach()') {
+      const close = insertBracket(view.state, ')')
+      assert.equal(close.state.doc.toString(), expected)
+      assert.equal(close.state.selection.main.head, expected.length)
+    }
   }
 })

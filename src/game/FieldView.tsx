@@ -63,18 +63,31 @@ export function FieldView({
   const model = tractors[field.tractor]
   const working = activities.find((a) => a.step.field === field.id)
   const { offer, count, total, ready: packed } = orderProgress(farm)
-  const label =
-    mode === 'paused'
-      ? 'Paused'
-      : working?.step.kind === 'work'
-        ? 'Working'
-        : working?.step.kind === 'move'
-          ? 'Driving'
-          : working
-            ? 'Running'
-            : 'Idle'
   const task = working?.step
-  const progress = task?.kind === 'work' ? (task.worked?.map((i) => i + 1).join('–') ?? '') : ''
+  let label = field.last === -1 ? 'Parked' : 'In field'
+  let operation = task?.program ?? 'Running…'
+  if (mode === 'loading') {
+    operation = 'Starting…'
+  } else if (mode === 'paused') {
+    label = operation = 'Paused'
+  } else if (task?.kind === 'move') {
+    label = 'Driving'
+    operation = task.message
+  } else if (task?.kind === 'drive') {
+    label = 'Driving'
+    operation = 'Driving to ' + field.name
+  } else if (task?.kind === 'park') {
+    label = 'Returning'
+    operation = 'Returning to garage'
+  } else if (task?.kind === 'attach' && task.value !== field.tool) {
+    label = 'Hitching'
+    operation = 'Garage · ' + names[task.state.fields[field.id].tool]
+  } else if (task?.kind === 'work') {
+    label = 'Working'
+    operation = names[field.tool] + ' · Row ' + task.worked?.map((i) => i + 1).join('–')
+  } else if (task) {
+    label = 'Running'
+  }
   return (
     <section
       className={cn('field', fallback && 'simple', sim.overview && 'overview')}
@@ -124,15 +137,7 @@ export function FieldView({
         {running ? (
           <span className="jobLink">
             <Sprout />
-            {mode === 'loading'
-              ? 'Starting…'
-              : mode === 'paused'
-                ? 'Paused'
-                : progress
-                  ? names[field.tool] + ' · Row ' + progress
-                  : task?.kind === 'move'
-                    ? task.message
-                    : (task?.program ?? 'Running…')}
+            {operation}
           </span>
         ) : (
           <button className="jobLink" onClick={next}>
@@ -232,7 +237,7 @@ export function FieldView({
         <img alt="" src={model.preview} />
         <span>
           <b>
-            {field.name} · Row {currentRow(field) + 1} · {position(field) * STEP_LENGTH} m
+            {field.name}{field.last !== -1 && field.last !== 'entrance' && ' · Row ' + (currentRow(field) + 1) + ' · ' + position(field) * STEP_LENGTH + ' m'}
             <ChevronDown size={14} />
           </b>
           <span className="muted">

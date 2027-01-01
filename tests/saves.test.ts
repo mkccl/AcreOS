@@ -5,6 +5,7 @@ import { loadDraft, selectDraft } from '../src/game/drafts.ts'
 import {
   position,
   currentRow,
+  passDirection,
   equipTractor,
   initial,
   plan,
@@ -88,7 +89,7 @@ test('existing slots accept game progress and retain it across renames', () => {
 })
 
 test('a save preserves partial coverage and the last unworked move', () => {
-  const aligned = plan(initial(), 'move', 'down', 1).state
+  const aligned = plan(plan(initial(), 'drive', '', 1).state, 'move', 'down', 1).state
   const moved = plan(aligned, 'move', 'right', 2).state
   const worked = plan(moved, 'work', '1', 3).state
   const next = plan(worked, 'move', 'right', 4).state
@@ -345,6 +346,38 @@ test('Continue picks the last farm played and skips unavailable or deleted saves
   assert.equal(readMenuSaves().latest?.slot, slots[2])
   storage.set('acreos:save:v1:wheat', 'invalid')
   const { entries, latest } = readMenuSaves()
-  assert.deepEqual(entries.map(({ farm }) => farm), [farm, null, 'unavailable'])
+  assert.deepEqual(
+    entries.map(({ farm }) => farm),
+    [farm, null, 'unavailable'],
+  )
   assert.deepEqual(latest, { slot: first, farm })
+})
+
+test('parking and a fresh departure survive save and restore even after an odd number of passes', () => {
+  function workRow(state: ReturnType<typeof initial>, index: string) {
+    let next = plan(state, 'move', index, 1).state
+    for (let i = 0; i < 5; i++) {
+      next = plan(plan(next, 'move', 'right', 1).state, 'work', index, 1).state
+    }
+    return next
+  }
+  const outside = workRow(plan(initial(), 'drive', '', 1).state, '1')
+  const parked = plan(outside, 'park', '', 2).state
+  const settings = { code: '', speed: 5, follow: true }
+  writeFarm(first, null, { ...farm, progress: { ...settings, farm: parked } })
+  const slot = readFarm(first)!
+  const restored = slot.progress!.farm
+  assert.equal(restored.fields[0].last, -1)
+  assert.equal(restored.fields[0].tool, 'cultivator')
+  const arrived = plan(restored, 'drive', '', 3).state
+  writeFarm(first, slot, { ...farm, progress: { ...settings, farm: arrived } })
+  const atGate = readFarm(first)!
+  assert.equal(atGate.progress!.farm.fields[0].last, 'entrance')
+  const next = workRow(atGate.progress!.farm, '2')
+  writeFarm(first, atGate, { ...farm, progress: { ...settings, farm: next } })
+  const field = readFarm(first)!.progress!.farm.fields[0]
+  assert.equal(field.distance, 80)
+  assert.equal(passDirection(field), -1)
+  // Older saves with two uninterrupted passes finished on the opposite side.
+  assert.equal(passDirection({ ...field, lastDirection: undefined }), 1)
 })

@@ -32,7 +32,8 @@ const unlocked = () => ({
 })
 
 for (const language of ['python', 'typescript']) {
-  const execute = (code, farm) => run(code, farm, { language })
+  const arrived = run('tractor.driveToField()').at(-1).state
+  const execute = (code, farm = arrived) => run(code, farm, { language })
 
   test(language + ' alternates explicit movement and work without finishing a row', () => {
     const starter = samplesFor(language)['One step']
@@ -40,7 +41,7 @@ for (const language of ['python', 'typescript']) {
     const first = execute(starter, farm)
     assert.deepEqual(
       first.map((s) => s.kind),
-      ['attach', 'move', 'work'],
+      ['drive', 'move', 'work'],
     )
     const moved = first[1].state.fields[0]
     const worked = first[2].state.fields[0]
@@ -53,7 +54,7 @@ for (const language of ['python', 'typescript']) {
     assert.equal(worked.position, 1)
     assert.deepEqual(
       timeline(farm, first).map((c) => c.step.kind),
-      ['attach', 'work'],
+      ['drive', 'work'],
     )
     assert.throws(() => execute('tractor.work()', first[2].state), /Move left or right/)
     const again = execute(starter, first[2].state).at(-1).state
@@ -178,7 +179,8 @@ test('typed functions read live rows and report original lines in playback and e
     [
       'type Row = { index: number, state: string };',
       'function seed(row: Row): void {',
-      '  for (const d of tractor.route) { tractor.move(d); tractor.cultivate(row); }',
+      '  tractor.driveToField(); for (const d of tractor.route) { tractor.move(d); tractor.cultivate(row); }',
+      '  tractor.park(); tractor.attach(Attachment.Seeder); tractor.driveToField();',
       '  for (const d of tractor.route) { tractor.move(d); tractor.plant(row); }',
       '  console.log(row.crop, row.state, row.readyDay);',
       '}',
@@ -187,7 +189,7 @@ test('typed functions read live rows and report original lines in playback and e
   )
   assert.deepEqual(
     steps.map((s) => s.line),
-    [...Array(10).fill(3), ...Array(11).fill(4), 5],
+    [...Array(11).fill(3), 4, 4, 4, ...Array(10).fill(5), 6],
   )
   assert.equal(steps.at(-1).message, 'wheat growing 2')
   assert.throws(
@@ -259,13 +261,13 @@ test('a failed TypeScript schedule rolls back only its own passes and cannot adv
         fields: [0],
         language: 'typescript',
         code:
-          'for (const d of tractor.route) {tractor.move(d); tractor.cultivate(tractor.row)}\n' +
+          'tractor.driveToField(); for (const d of tractor.route) {tractor.move(d); tractor.cultivate(tractor.row)} tractor.park(); tractor.attach(Attachment.Seeder); tractor.driveToField(); for (const d of tractor.route) {tractor.move(d); tractor.plant(tractor.row)}\n' +
           failure,
       },
       {
         name: 'Legacy',
         fields: [1],
-        code: 'for d in tractor.route:\n    tractor.move(d)\n    tractor.cultivate(tractor.row)\nfor d in tractor.route:\n    tractor.move(d)\n    tractor.plant(tractor.row)',
+        code: 'tractor.drive_to_field()\nfor d in tractor.route:\n    tractor.move(d)\n    tractor.cultivate(tractor.row)\ntractor.park()\ntractor.attach(Attachment.Seeder)\ntractor.drive_to_field()\nfor d in tractor.route:\n    tractor.move(d)\n    tractor.plant(tractor.row)',
       },
     ]
     const steps = run('farm.wait()', farm, { programs })
@@ -324,10 +326,10 @@ test('TypeScript sees model-specific timing, refill costs and usable wide gear',
   const inspect =
     'console.log(tractor.model, tractor.fuel, tractor.fuelPerPass, tractor.attachMinutes, tractor.passMinutes, field.wide)'
   const compact = equipTractor(wide, 0, 'compact')
-  assert.equal(run(inspect, compact)[0].message, 'C65 3 1 6 30 false')
+  assert.equal(run(inspect, compact)[0].message, 'C65 3 1 2 30 false')
   assert.doesNotMatch(mission(compact, 0, 'typescript').code, /workPair/)
   const heavy = equipTractor(wide, 0, 'heavy')
-  assert.equal(run(inspect, heavy)[0].message, 'H180 3 4 15 36 true')
+  assert.equal(run(inspect, heavy)[0].message, 'H180 3 4 5 36 true')
   const steps = run(mission(heavy, 0, 'typescript').code, heavy)
   assert.equal(steps.filter((s) => s.kind === 'work').length, 15)
   assert.equal(steps.at(-1).state.fields[0].fuel, 48)
@@ -345,10 +347,29 @@ test('TypeScript supports named values and completion for strict comparisons', (
   const steps = run(`farm.buy(Gear.Sensor);
     const row = field.rows[0];
     if (tractor.model === TractorModel.A84 && row.state === RowState.Soil) {
+      tractor.driveToField();
       for (const d of tractor.route) { tractor.move(d); tractor.cultivate(row); }
+      tractor.park();
+      tractor.attach(Attachment.Seeder);
+      tractor.driveToField();
       for (const d of tractor.route) { tractor.move(d); tractor.plant(row, Crop.Wheat); }
       console.log(tractor.tool === Attachment.Seeder, row.crop, field.sensor);
     }`)
   assert.equal(steps.at(-1).message, 'true wheat true')
   assert.throws(() => run('Attachment.Seeder = Attachment.Sprayer'), /read.only/i)
+})
+
+test('TypeScript and Python share the same explicit trip and garage constraints', () => {
+  assert.throws(() => run('tractor.work(field.rows[0])'), /driveToField/)
+  const arrived = run('tractor.driveToField();', initial()).at(-1).state
+  assert.throws(() => run('tractor.attach(Attachment.Seeder)', arrived), /park/)
+  assert.throws(() => run('tractor.harvest(field.rows[0])', arrived), /park/)
+  const parked = run('assert tractor.in_field\ntractor.park()', arrived, { language: 'python' }).at(
+    -1,
+  ).state
+  const steps = run(
+    'console.log(tractor.inGarage, tractor.inField, tractor.travelMinutes, tractor.changeMinutes)',
+    parked,
+  )
+  assert.equal(steps[0].message, 'true false 8 4')
 })

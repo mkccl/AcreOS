@@ -14,8 +14,11 @@ function duration(step: Step, before: Farm) {
     }
     case 'work':
       return Math.max(300, (step.state.fields[step.field].minutes - field.minutes) * 100)
+    case 'drive':
+    case 'park':
+      return 4000
     case 'attach':
-      return tractors[field.tractor].attach * 50
+      return field.tool === step.value ? 40 : tractors[field.tractor].attach * 250
     case 'print':
       return 40
     default:
