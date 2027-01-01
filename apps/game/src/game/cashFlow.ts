@@ -1,10 +1,19 @@
 import type { Market } from './market.ts'
 
 export const DAYS_SHOWN = 7
-const categories = ['orders', 'sales', 'seed', 'purchases', 'operations', 'aid'] as const
+const categories = [
+  'orders',
+  'sales',
+  'seed',
+  'purchases',
+  'operations',
+  'aid',
+  'devFunds',
+] as const
 type Category = (typeof categories)[number]
-export type CashDay = { day: number } & Record<Exclude<Category, 'aid'>, number> & {
+export type CashDay = { day: number } & Record<Exclude<Category, 'aid' | 'devFunds'>, number> & {
     aid?: number
+    devFunds?: number
   }
 
 const empty = (day: number): CashDay => ({
@@ -25,7 +34,8 @@ export function postCash<T extends Market>(market: T, category: Category, amount
   const today = cashFlow.at(-1)
   const history = today?.day === day ? cashFlow.slice(0, -1) : cashFlow
   const entry = today?.day === day ? today : empty(day)
-  const income = category === 'aid' || category === 'orders' || category === 'sales'
+  const income =
+    category === 'aid' || category === 'orders' || category === 'sales' || category === 'devFunds'
   return {
     ...market,
     balance: balance + (income ? amount : -amount),
@@ -43,7 +53,7 @@ export function validCashFlow(market: Market) {
     if (
       !categories.every(
         (key) =>
-          (key === 'aid' && entry.aid === undefined) ||
+          ((key === 'aid' || key === 'devFunds') && entry[key] === undefined) ||
           (Number.isSafeInteger(entry[key]) && entry[key]! >= 0),
       )
     )
@@ -56,7 +66,7 @@ export function validCashFlow(market: Market) {
 // The year chart keeps one number per completed day. Derive it from
 // the same postings as the detailed seven-day statement.
 function dailyAmounts(entry: CashDay) {
-  const income = entry.orders + entry.sales + (entry.aid ?? 0)
+  const income = entry.orders + entry.sales + (entry.aid ?? 0) + (entry.devFunds ?? 0)
   const costs = entry.seed + entry.purchases + entry.operations
   return { income, costs, net: income - costs }
 }

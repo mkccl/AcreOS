@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
     'GOOGLE_API_KEY',
     'GEMINI_MODEL',
     'GOOGLE_CLIENT_ID',
+    'ACREOS_DEV_EMAIL',
     'ACREOS_ORIGIN',
     'ACREOS_DB_PATH',
   ]

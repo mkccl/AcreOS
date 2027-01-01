@@ -5,14 +5,23 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { parseCookie, serializeCookie } from 'cookie-es'
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose'
-import { guest, maxSaveBytes, type AccountState, type CloudSave } from '../lib/account.ts'
+import { postCash } from '../game/cashFlow.ts'
+import { TANK_LITRES } from '../game/farm.ts'
+import {
+  developerFunds,
+  developerUpgrades,
+  guest,
+  maxSaveBytes,
+  type AccountState,
+  type CloudSave,
+} from '../lib/account.ts'
 import { MAX_FARM_NAME, parseFarm, slots, type Slot } from '../lib/saves.ts'
 
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
 const sessionSeconds = 30 * 24 * 60 * 60
 const loginSeconds = 30 * 60
 
-// The subject is Google's permanent account identifier. Email is only for display.
+// The subject owns the saves. Only a verified email can qualify for developer tools.
 async function verifyGoogle(
   credential: string,
   clientId: string,
@@ -74,15 +83,21 @@ function reply(data: unknown, status = 200, cookie?: string) {
   return Response.json(data, { status, headers })
 }
 
+function isDeveloper(email: string, configured?: string) {
+  return email.toLowerCase() === configured?.trim().toLowerCase()
+}
+
 function snapshot(
   db: DatabaseSync,
   subject: string,
   email: string,
   session: string,
   expiresAt: number,
+  devEmail?: string,
 ): AccountState {
   const saves = db.prepare('SELECT slot, revision, data FROM farms WHERE subject = ?').all(subject)
-  return { player: { email, session, expiresAt }, saves: saves as CloudSave[] }
+  const player = { email, session, expiresAt, developer: isDeveloper(email, devEmail) }
+  return { player, saves: saves as CloudSave[] }
 }
 
 // Limit streamed bodies too. A missing Content-Length must not bypass the limit.
@@ -111,6 +126,7 @@ function writeSlot(
   slot: Slot,
   revision: string | null,
   data: string | null,
+  includeData = false,
 ) {
   // Comparing the revision inside the write also protects against a deleted and recreated slot.
   const next = data === null ? null : randomUUID()
@@ -131,10 +147,38 @@ function writeSlot(
       .run(data, next, subject, slot, revision)
   }
   if (!result.changes) return reply(null, 409)
-  return reply({ revision: next })
+  return reply({ revision: next, ...(includeData && { data }) })
 }
 
-type Options = { clientId?: string; origin?: string; db?: DatabaseSync; keys?: JWTVerifyGetKey }
+// Apply only named changes to the saved field, never to a client-supplied target or snapshot.
+function developerEdit(raw: string, action: unknown) {
+  const save = parseFarm(raw)
+  const progress = save.progress
+  if (!progress) throw Error('Open the farm first')
+  const { farm, fieldId = 0 } = progress
+  const field = farm.fields[fieldId]
+  if (action === 'funds') progress.farm = postCash(farm, 'devFunds', developerFunds)
+  else if (action === 'refresh') {
+    field.minutes = 0
+    field.fuel = TANK_LITRES
+  } else {
+    const upgrade = developerUpgrades.find((key) => key === action)
+    if (!upgrade) throw Error('Unknown developer action')
+    field[upgrade] = !field[upgrade]
+  }
+  const data = JSON.stringify(save)
+  if (Buffer.byteLength(data) > maxSaveBytes) throw Error('Save too large')
+  parseFarm(data)
+  return data
+}
+
+type Options = {
+  clientId?: string
+  devEmail?: string
+  origin?: string
+  db?: DatabaseSync
+  keys?: JWTVerifyGetKey
+}
 type Session = { nonce: string; expires: number } & (
   { subject: null; email: null } | { subject: string; email: string }
 )
@@ -143,6 +187,7 @@ export async function accountRequest(
   request: Request,
   options: Options = {
     clientId: process.env.GOOGLE_CLIENT_ID,
+    devEmail: process.env.ACREOS_DEV_EMAIL,
     origin: process.env.ACREOS_ORIGIN,
   },
 ): Promise<Response> {
@@ -177,8 +222,8 @@ export async function accountRequest(
   // Resolve the session after reading the upload. A concurrent logout can revoke
   // a session while a large save is still arriving.
   const body =
-    method === 'POST' || method === 'PUT'
-      ? await readJson(request, method === 'POST' ? 16_384 : maxSaveBytes).catch(() => null)
+    method === 'POST' || method === 'PUT' || method === 'PATCH'
+      ? await readJson(request, method === 'PUT' ? maxSaveBytes : 16_384).catch(() => null)
       : null
   const session = db
     .prepare('SELECT nonce, subject, email, expires FROM sessions WHERE digest = ? AND expires > ?')
@@ -186,7 +231,16 @@ export async function accountRequest(
 
   if (method === 'GET') {
     if (session?.subject)
-      return reply(snapshot(db, session.subject, session.email, session.nonce, session.expires))
+      return reply(
+        snapshot(
+          db,
+          session.subject,
+          session.email,
+          session.nonce,
+          session.expires,
+          options.devEmail,
+        ),
+      )
     if (session) return reply({ player: null, google: { clientId, nonce: session.nonce } })
     const token = secret()
     const nonce = secret()
@@ -224,7 +278,7 @@ export async function accountRequest(
       .run(digest(token), nonce, expires, identity.subject, identity.email, tokenHash, Date.now())
     if (!changes) return reply(null, 401)
     return reply(
-      snapshot(db, identity.subject, identity.email, nonce, expires),
+      snapshot(db, identity.subject, identity.email, nonce, expires, options.devEmail),
       200,
       cookie(token, sessionSeconds),
     )
@@ -236,6 +290,22 @@ export async function accountRequest(
   if (method === 'DELETE') {
     db.prepare('DELETE FROM sessions WHERE digest = ?').run(tokenHash)
     return reply(null, 200, cookie('', 0))
+  }
+
+  if (method === 'PATCH') {
+    if (!isDeveloper(session.email, options.devEmail)) return reply(null, 403)
+    if (!slots.includes(body?.slot) || typeof body.revision !== 'string') return reply(null, 400)
+    const current = db
+      .prepare('SELECT data FROM farms WHERE subject = ? AND slot = ? AND revision = ?')
+      .get(session.subject, body.slot, body.revision)
+    if (!current) return reply(null, 409)
+    let data: string
+    try {
+      data = developerEdit(current.data as string, body.action)
+    } catch {
+      return reply(null, 400)
+    }
+    return writeSlot(db, session.subject, body.slot, body.revision, data, true)
   }
 
   if (method === 'PUT') {
