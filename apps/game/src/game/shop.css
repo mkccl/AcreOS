@@ -132,26 +132,56 @@
     justify-content: space-between;
     align-items: center;
     padding-inline: var(--gutter);
+    canvas,
     img {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
       object-fit: cover;
-      transition: transform 0.24s;
     }
-    img[src='/shop/workspace.svg'] {
+    .workspaceArt {
       object-fit: contain;
       background: radial-gradient(ellipse at 50% 45%, #46564d, #172120 75%);
       padding: 9%;
+      @media (prefers-reduced-motion: no-preference) {
+        transition: transform 0.24s;
+      }
+      &[data-zoom='true'] {
+        transform: scale(1.55);
+      }
     }
-    &[data-zoom='true'] img {
-      transform: scale(1.55);
+    canvas {
+      cursor: grab;
+      &:active {
+        cursor: grabbing;
+      }
+      &[aria-hidden='true'] {
+        visibility: hidden;
+      }
     }
-    .zoom {
+    .shopCamera,
+    small {
       position: absolute;
-      right: var(--gutter);
       bottom: var(--gutter);
+      display: flex;
+      gap: 6px;
+    }
+    small {
+      left: var(--gutter);
+      padding: 8px 12px;
+      border-radius: 20px;
+      color: white;
+      background: #0e1516bc;
+      pointer-events: none;
+      font-size: 13px;
+      svg {
+        width: 17px;
+        height: 17px;
+      }
+    }
+    .shopCamera {
+      right: var(--gutter);
     }
     button {
       position: relative;
@@ -463,11 +493,6 @@
     }
     .shopBuy:hover:enabled {
       background: #c5ff87;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .showroom img {
-      transition: none;
     }
   }
   @media (max-height: 900px) {
