@@ -14,6 +14,7 @@ import {
 } from './farm'
 import { eventTonight } from './events'
 import { buyer, offers } from './market'
+import { activeRules, formatRuleList, seasonNumber } from './seasons'
 import { createPlayer, scheduleStop, type Activity, type Clip } from './playback'
 import { newReport, recordCommit, type Report } from './runReport'
 import { useFarmAudio } from './useFarmAudio'
@@ -37,7 +38,8 @@ const milestones: Record<number, string> = {
   5: 'Cotton, sugarcane, strawberries, grapes, the winery and textile mill unlocked.',
   6: 'All 20 crops, Riverbend and the warehouse unlocked. Open the shop to expand.',
   9: 'Highmoor unlocked. Buy your third farm to supply the national retailers.',
-  [offers.length]: 'All ' + offers.length + ' buyers supplied! You can keep growing your farm.',
+  [offers.length]:
+    'All ' + offers.length + ' buyers supplied! Open Contracts to start a new season.',
 }
 
 export function unlocks(before: Farm, after: Farm) {
@@ -81,8 +83,24 @@ export function useSimulation(
       ]
     if (!progress) return welcome
     const field = farm.fields[fieldId]
+    const season = seasonNumber(farm)
+    const rules = activeRules(farm)
+    if (season > 1 && farm.day === 1 && farm.harvests === 0 && farm.deliveries === 0) {
+      return [
+        {
+          text: `Season ${season} · ${formatRuleList(rules)}`,
+          tone: 'success',
+        },
+        { text: 'Local bakery · 6 wheat by day 3 · $800' },
+        { text: 'Your saved scripts are ready in Schedules (unscheduled).', tone: 'sub' },
+      ]
+    }
     return [
-      { text: 'Farm restored · Day ' + farm.day, tone: 'success' },
+      {
+        text:
+          (season > 1 ? `Season ${season} restored` : 'Farm restored') + ' · Day ' + farm.day,
+        tone: 'success',
+      },
       { text: field.name + ' · ' + names[field.tool] + ' connected' },
     ]
   })

@@ -14,7 +14,7 @@ const contexts = [
   ['Crop', /\.(?:crop|seed)\s*[!=]==?\s*\w*$/],
   [
     'Crop',
-    /\bfarm\.(?:ship|ship_limit|shipLimit|haul|haul_limit|haulLimit|local_stock|localStock|margin|shortage|sow_by|sowBy|sowing_need|sowingNeed|can_plant|canPlant|affordable_rows|affordableRows|in_season|inSeason|expires)\(\s*\w*$/,
+    /\bfarm\.(?:ship|ship_limit|shipLimit|haul|haul_limit|haulLimit|local_stock|localStock|margin|shortage|sow_by|sowBy|sowing_need|sowingNeed|can_plant|canPlant|affordable_rows|affordableRows|in_season|inSeason|expires|water_use|waterUse)\(\s*\w*$/,
   ],
   ['Crop', /\btractor\.shuttle\(\s*\w*$/],
   ['Crop', /\btractor\.(?:work|work_pair|workPair|can_work|canWork|plant)\(\s*[^,()]+,\s*\w*$/],
@@ -29,6 +29,7 @@ const contexts = [
   ],
   ['Buyer', /\bfarm\.(?:supplied|accept|can_accept|canAccept|ready_for|readyFor)\(\s*\w*$/],
   ['Gear', /\bfarm\.buy\(\s*\w*$/],
+  ['Rule', /\bfarm\.(?:has_rule|hasRule)\(\s*\w*$/],
 ] as const
 
 export function valueContext(context: CompletionContext) {

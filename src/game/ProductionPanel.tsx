@@ -18,7 +18,7 @@ import {
   type Product,
 } from './industry'
 import type { Language } from './language'
-import { activeOffer, canDeliver, demand, saleValue } from './market'
+import { activeOffer, canDeliver, demand, saleValue, surplusPercent } from './market'
 import { build, buildBlock, processBatches, processLimit, shipLimit } from './production'
 import { allocation, storageSale, storageShipment } from './storage'
 import { productionScript } from './productionScript'
@@ -167,7 +167,8 @@ function ProductionLine({
           selling the raw crop after fees.
         </p>
         <small>
-          {demand(farm, product)} {name} at today’s rate. Extra crates sell at 65%.
+          {demand(farm, product)} {name} at today’s rate. Extra crates sell at{' '}
+          {surplusPercent(farm)}%.
         </small>
         {!plant && (
           <>

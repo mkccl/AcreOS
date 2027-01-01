@@ -96,7 +96,8 @@ const library = String.raw`
     get season() { return get("season") },
     get seasonDay() { return get("season_day") },
     get year() { return get("year") },
-    get rainExpected() { return get("rain") }
+    get rainExpected() { return get("rain") },
+    get rainMoisture() { return get("rain_moisture") }
   }
   const field = {
     get sections() { return get("sections") },
@@ -195,6 +196,11 @@ const library = String.raw`
     collect() { send("collect") },
     get balance() { return get("balance") },
     get day() { return get("day") },
+    get season() { return get("season_number") },
+    get rules() { const r = get("rules"); return r ? r.split(",") : [] },
+    get codeLimit() { return get("code_limit") || null },
+    hasRule(rule) { return get("has_rule", rule) },
+    waterUse(crop) { return get("water_use", crop) },
     get minutesLeft() { return get("minutes_left") },
     get storageLeft() { return get("storage_left") },
     get buyer() { return get("buyer") || null },

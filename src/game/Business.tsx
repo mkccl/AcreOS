@@ -27,6 +27,7 @@ import {
   discount,
   demand,
   saleValue,
+  surplusPercent,
   buyerGoal,
   dueDay,
   inventory,
@@ -46,7 +47,7 @@ import { itemInfo, items, products, productInfo, processing, type Item } from '.
 import { siteName } from './logistics'
 import { mission } from './scripts'
 import { calendar } from './crops'
-import { plantingBlock } from './growing'
+import { plantingBlock, rainCovers, rainMoisture, rowNeedsWater } from './growing'
 
 export type Department =
   'farms' | 'production' | 'crops' | 'contracts' | 'stock' | 'shop' | 'fields'
@@ -80,9 +81,23 @@ export function Cargo({ offer }: { offer: Offer }) {
 }
 
 function HarvestPlan({ farm, crop }: { farm: Farm; crop: Crop }) {
-  const { needed, packed, ripe, growing, dry, late, shortage, sowBy } = forecast(farm, crop)
+  const { needed, packed, ripe, growing, late, shortage, sowBy } = forecast(farm, crop)
   const remaining = needed - packed
   const atDepots = farm.depots.reduce((n, d) => n + d.stock[crop], 0)
+  const due = farm.contract?.due ?? farm.day
+  const dryTonight = farm.fields.reduce(
+    (sum, field) =>
+      sum +
+      field.rows.filter(
+        (row) =>
+          row.crop === crop &&
+          row.state === 'growing' &&
+          row.readyDay <= due &&
+          rowNeedsWater(row, farm) &&
+          !rainCovers(row, farm),
+      ).length,
+    0,
+  )
   const status = [
     atDepots && atDepots + ' at depots',
     ripe && ripe + ' ready to harvest',
@@ -103,9 +118,9 @@ function HarvestPlan({ farm, crop }: { farm: Farm; crop: Crop }) {
         </span>
       </div>
       {remaining > 0 && status && <small>{status}</small>}
-      {remaining > ripe && dry > 0 && !calendar(farm.day, farm.seed).rain && (
+      {remaining > ripe && dryTonight > 0 && (
         <small className="warning">
-          Water {dry} {dry === 1 ? 'row' : 'rows'} today
+          Water {dryTonight} {dryTonight === 1 ? 'row' : 'rows'} today
         </small>
       )}
       {shortage > 0 && (
@@ -122,7 +137,14 @@ function HarvestPlan({ farm, crop }: { farm: Farm; crop: Crop }) {
   )
 }
 
-export function Contracts({ farm, field, busy, trade, open }: BusinessProps) {
+export function Contracts({
+  farm,
+  field,
+  busy,
+  trade,
+  open,
+  onStartSeason,
+}: BusinessProps & { onStartSeason?: () => void }) {
   const active = activeOffer(farm)
   const [confirm, setConfirm] = useState<Offer | 'cancel'>()
   const due = farm.contract?.due ?? 0
@@ -170,7 +192,7 @@ export function Contracts({ farm, field, busy, trade, open }: BusinessProps) {
   }
   return (
     <>
-      <BuyerPath farm={farm} />
+      <BuyerPath farm={farm} onStartSeason={onStartSeason} />
       <RushOrder farm={farm} busy={busy} trade={trade} />
       {active ? (
         <section className="currentOrder">
@@ -492,8 +514,9 @@ export function Storage(props: BusinessProps) {
         </small>
       </div>
       <p>
-        Daily quotas reset each morning. Extra crates earn 65%. Each sale cuts tomorrow’s price by 5
-        percentage points per raw crate or 10 per finished product, up to 60%. Contracts stay fixed.
+        Daily quotas reset each morning. Extra crates earn {surplusPercent(farm)}%. Each sale cuts
+        tomorrow’s price by 5 percentage points per raw crate or 10 per finished product, up to 60%.
+        Contracts stay fixed.
       </p>
       <div className="actions">
         <button className="smallButton" onClick={() => setAll(!all)}>
@@ -603,7 +626,9 @@ export function Fields({
           <Sprout /> Crop planner
         </button>
         <small>
-          {calendar(farm.day, farm.seed).rain ? 'Rain tonight · +50 moisture' : 'Dry tonight'}
+          {calendar(farm.day, farm.seed).rain
+            ? `Rain tonight · +${rainMoisture(farm)} moisture`
+            : 'Dry tonight'}
         </small>
       </div>
       <FieldMap trip={trip} key={field.id} farm={farm} field={field} busy={busy} paused={paused} />

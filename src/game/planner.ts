@@ -11,9 +11,13 @@ import {
   frostSafe,
   pickBy,
   plantingBlock,
+  rainMoisture,
+  rowNeedsWater,
   rowYield,
+  waterUse,
   type Care,
 } from './growing.ts'
+import { activeRules, asRule, codeLimit, hasRule, seasonNumber } from './seasons.ts'
 import {
   asCrop,
   forecast,
@@ -26,7 +30,6 @@ import {
   worksDuringMove,
   changeMinutes,
   IneligibleRow,
-  needsWater,
   outstanding,
   sowingNeed,
   nextPassMinutes,
@@ -105,6 +108,7 @@ export function compilePlan(
   let morning: { program: Program; refusal: string } | undefined
   const prepared = new Map<Program, ReturnType<typeof bundle>>()
   let active: ReturnType<typeof bundle>
+  let activeLanguage: Language = options.language ?? 'python'
   function add(step: Step) {
     if (morning) step.program = morning.program.name
     // Five sections cost one command whether driving alone or working as we go.
@@ -122,8 +126,16 @@ export function compilePlan(
   function execute(script: ReturnType<typeof bundle>, language: Language = 'python') {
     const run = runners[language]
     if (!run) throw Error('Script runtime unavailable.')
+    const maxTokens = codeLimit(state, language)
+    if (maxTokens !== null && script.tokens > maxTokens) {
+      throw Error(
+        `Compact code limit: ${script.tokens}/${maxTokens} tokens (including helpers). Comments and spacing are free.`,
+      )
+    }
     const previous = active
+    const previousLanguage = activeLanguage
     active = script
+    activeLanguage = language
     try {
       run(
         trace && !morning
@@ -141,6 +153,7 @@ export function compilePlan(
       )
     } finally {
       active = previous
+      activeLanguage = previousLanguage
     }
   }
 
@@ -248,6 +261,18 @@ export function compilePlan(
             return frostSafe(row, field)
           case 'season_day':
             return calendar(state.day, state.seed).seasonDay
+          case 'rain_moisture':
+            return rainMoisture(state)
+          case 'water_use':
+            return waterUse(asCrop(String(key)), state)
+          case 'season_number':
+            return seasonNumber(state)
+          case 'rules':
+            return activeRules(state).join(',')
+          case 'has_rule':
+            return hasRule(state, asRule(String(key)))
+          case 'code_limit':
+            return codeLimit(state, activeLanguage) ?? 0
           case 'in_season':
             return inSeason(asCrop(String(key)), state.day)
           case 'affordable_rows':
@@ -287,7 +312,7 @@ export function compilePlan(
           case 'ready_day':
             return row.readyDay
           case 'dry':
-            return needsWater(row)
+            return rowNeedsWater(row, state)
           case 'minutes_left':
             return SHIFT_MINUTES - field.minutes
           case 'in_garage':

@@ -10,6 +10,7 @@ import {
   type Plants,
 } from './industry.ts'
 import { calendar, cropInfo, emptyStock, yearDays } from './crops.ts'
+import { hasRule, recordedSeasons, type SeasonRecord, type SeasonRule } from './seasons.ts'
 import { seededOffer, seededPrice } from './seededMarket.ts'
 import { beginEvents, rushOrder, type FarmEvents } from './events.ts'
 import { remember, type Seed } from './seeds.ts'
@@ -30,6 +31,10 @@ export interface Market extends Store {
   seed?: string
   // Absent on farms that play without events.
   events?: FarmEvents
+  // Absent on season 1 and existing saves.
+  season?: number
+  rules?: SeasonRule[]
+  seasons?: SeasonRecord[]
   depots: Depot[]
   warehouse: boolean
   pressure?: Partial<Record<Item, number>>
@@ -312,11 +317,18 @@ export function marketPrice(crop: Item, day: number, seed?: Seed): number {
 
 // Spot buyers pay today's full price for a limited quantity. Selling in smaller
 // lots cannot reset the tier. Contracts have separate negotiated rates.
+export function surplusRate(m?: { rules?: SeasonRule[] }) {
+  return hasRule(m, 'market') ? 0.5 : 0.65
+}
+export function surplusPercent(m?: { rules?: SeasonRule[] }) {
+  return hasRule(m, 'market') ? 50 : 65
+}
 export function demand(m: Market, item: Item) {
   const index = items.indexOf(item)
   const { seasonDay, year } = calendar(m.day, m.seed)
   const daily = (index * 5 + seasonDay * 3 + year * 7 + Math.floor((m.day - 1) / 7) * 4) % 11
-  const quota = isProduct(item) ? 4 + Math.floor(daily / 2) : 12 + daily
+  const base = isProduct(item) ? 4 + Math.floor(daily / 2) : 12 + daily
+  const quota = hasRule(m, 'market') ? Math.max(1, Math.floor(base / 2)) : base
   return Math.max(0, quota - (m.sold[item] ?? 0))
 }
 // Sales affect tomorrow's quote. An unsold item recovers over five nights.
@@ -336,7 +348,7 @@ export function spotPrice(m: Market, item: Item, ahead = 0) {
 export function saleValue(m: Market, item: Item, count: number) {
   const price = spotPrice(m, item)
   const full = Math.min(demand(m, item), count)
-  return price * full + Math.round(price * 0.65) * (count - full)
+  return price * full + Math.round(price * surplusRate(m)) * (count - full)
 }
 
 export function filled(m: Market, offer: Offer) {
@@ -419,14 +431,18 @@ export function deliver<T extends Market>(m: T): T {
   }
 
   const nextContract = offer.recurring ? { id: offer.id, due: m.contract.due + offer.days } : null
-
-  return beginEvents({
+  const served = m.served.includes(offer.id) ? m.served : [...m.served, offer.id]
+  const next: T = beginEvents({
     ...postCash(result, 'orders', offer.reward),
     deliveries: m.deliveries + 1,
-    served: m.served.includes(offer.id) ? m.served : [...m.served, offer.id],
+    served,
     contract: nextContract,
     availableFrom: { ...m.availableFrom, [offer.id]: m.contract.due + 1 },
   })
+  if (m.served.length < offers.length && served.length === offers.length) {
+    return { ...next, seasons: recordedSeasons(next, offers.length) }
+  }
+  return next
 }
 
 export function canDeliverRush(m: Market) {

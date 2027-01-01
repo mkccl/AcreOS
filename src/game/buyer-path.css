@@ -180,3 +180,302 @@
     clip-path: inset(0 0 100%);
   }
 }
+
+.app .seasonBadge {
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffda84;
+  background: #3b351e;
+  border: 1px solid #6d6138;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.app .pathRules {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #ffd089;
+}
+
+.app .activeRulesList ul {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.app .activeRulesList li {
+  font-size: 12.5px;
+  color: #d6e0da;
+}
+
+.app .activeRulesList b {
+  color: #ffda84;
+  font-weight: 600;
+}
+
+.app .newSeasonOffer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #232a20;
+  border: 1px solid #4e6644;
+  b {
+    display: block;
+    font-size: 14px;
+    color: #eff5f0;
+  }
+  small {
+    margin-top: 2px;
+  }
+  .primary {
+    margin: 0;
+    width: auto;
+    min-height: 36px;
+    height: auto;
+    font-size: 13px;
+  }
+}
+
+.app .seasonHistory {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff1a;
+  h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 0;
+  }
+}
+
+.app .masterBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #ffda84;
+  background: #3b351e;
+  border: 1px solid #6d6138;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.app .ruleMastery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid #3c4942;
+    color: #9fb0a7;
+    background: #17201c;
+  }
+  span[data-cleared='true'] {
+    border-color: #547b47;
+    color: #d6f5b0;
+    background: #21301e;
+  }
+}
+
+.app .seasonRecords {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 4px;
+  li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 12.5px;
+    padding: 4px 0;
+    border-top: 1px solid #ffffff10;
+  }
+  b {
+    color: #ffda84;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  span {
+    color: #d4dfd8;
+  }
+  small {
+    margin: 0;
+    white-space: nowrap;
+  }
+}
+
+.app .seasonSetup {
+  display: grid;
+  gap: 14px;
+  fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 8px;
+  }
+  legend {
+    font-size: 14px;
+    font-weight: 600;
+    color: #eff5f0;
+    margin-bottom: 6px;
+  }
+}
+
+.app .seasonCarry {
+  background: #19221e;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  p {
+    margin: 0;
+  }
+  b {
+    color: #eff5f0;
+  }
+}
+
+.app .seasonRuleOption,
+.app .seasonSlotOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid #35423b;
+  background: #161f1b;
+  cursor: pointer;
+  input {
+    margin-top: 3px;
+    min-height: auto;
+    flex-shrink: 0;
+  }
+  > span {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+  b {
+    color: #eff5f0;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+}
+
+.app .seasonRuleOption[data-checked='true'] {
+  border-color: #6b9158;
+  background: #1e2a1f;
+}
+
+.app .seasonRuleHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.app .seasonTag {
+  font-size: 11px;
+  color: #c7d6ce;
+  background: #25302b;
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.app .seasonCleared {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--leaf);
+}
+
+.app .seasonDifficulty {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #262519;
+  border: 1px solid #5c5330;
+  > span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #ffda84;
+    font-size: 13.5px;
+  }
+}
+
+.app .seasonMetaFields {
+  display: grid;
+  gap: 10px;
+  label {
+    display: grid;
+    gap: 4px;
+    font-size: 13px;
+    color: #d6e0da;
+  }
+}
+
+.app .seasonSeedRow .actions {
+  margin-top: 0;
+}
+
+.app .seasonSeedRow input {
+  flex: 1;
+}
+
+.app .seasonWarn {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px;
+  border-radius: 10px;
+  background: #30221a;
+  border: 1px solid #7f533a;
+  color: #ffd0b0;
+  h3 {
+    margin: 0 0 4px;
+    color: #fff2e8;
+  }
+  p {
+    margin: 0;
+    font-size: 13px;
+  }
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+}
+
+.app .tokenBudget {
+  font: 11.5px var(--mono);
+  color: #c8d8ce;
+  background: #232c28;
+  border: 1px solid #3c4b44;
+  border-radius: 6px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+.app .tokenBudget[data-over='true'] {
+  color: #ffccb3;
+  background: #3a231c;
+  border-color: #8a4b38;
+}

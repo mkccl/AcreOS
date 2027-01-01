@@ -71,6 +71,7 @@ class _Weather:
     season_day = property(lambda self: _get("season_day"))
     year = property(lambda self: _get("year"))
     rain_expected = property(lambda self: _get("rain"))
+    rain_moisture = property(lambda self: _get("rain_moisture"))
 class _Field:
     sections = property(lambda self: _get("sections"))
     site = property(lambda self: _get("site"))
@@ -182,6 +183,13 @@ class _Farm:
         _send("collect")
     balance = property(lambda self: _get("balance"))
     day = property(lambda self: _get("day"))
+    season = property(lambda self: _get("season_number"))
+    rules = property(lambda self: [r for r in _get("rules").split(",") if r])
+    code_limit = property(lambda self: _get("code_limit") or None)
+    def has_rule(self, rule):
+        return _get("has_rule", str(rule))
+    def water_use(self, crop):
+        return _get("water_use", str(crop))
     minutes_left = property(lambda self: _get("minutes_left"))
     storage_left = property(lambda self: _get("storage_left"))
     buyer = property(lambda self: _get("buyer") or None)

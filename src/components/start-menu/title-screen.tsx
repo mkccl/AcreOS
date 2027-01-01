@@ -2,6 +2,15 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
 import { ButtonSound, PixelButton } from '@/components/ui/pixel-button'
+import { offers } from '@/game/market'
+import {
+  activeRules,
+  formatRuleList,
+  recordedSeasons,
+  seasonMastery,
+  seasonNumber,
+  seasonStars,
+} from '@/game/seasons'
 import { stageReviewedDemoScript } from '@/game/scriptShare'
 import { TitleSharedScriptDialog, useSharedScriptHash } from '@/game/SharedScriptDialog'
 import { backupFilename, createBackup, restoreBackup } from '@/lib/backups'
@@ -141,6 +150,12 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
       farm && farm !== 'unavailable' ? [{ slot, farm }] : [],
     ) ?? []
   const seed = (selected?.farm.progress?.farm ?? selected?.farm)?.seed
+  const selectedGame = selected?.farm.progress?.farm
+  const selectedSeason = selectedGame ? seasonNumber(selectedGame) : 1
+  const selectedRules = selectedGame ? activeRules(selectedGame) : []
+  const selectedHistory = selectedGame ? recordedSeasons(selectedGame, offers.length) : []
+  const selectedMastery = seasonMastery(selectedHistory)
+  const latestSeason = latest?.farm.progress?.farm ? seasonNumber(latest.farm.progress.farm) : 1
   const canCreate = saves?.entries.some(({ farm }) => farm === null)
   const unavailable = saves?.entries.some(({ farm }) => farm === 'unavailable')
   const home = !section && !selected
@@ -168,7 +183,9 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                 <PixelButton className="menu-choice" onClick={() => resume(latest)}>
                   Continue
                   <small>
-                    <span>{latest.farm.name}</span> · Day {latest.farm.progress?.farm.day ?? 1}
+                    <span>{latest.farm.name}</span>
+                    {latestSeason > 1 && ` · Season ${latestSeason}`} · Day{' '}
+                    {latest.farm.progress?.farm.day ?? 1}
                   </small>
                 </PixelButton>
               )}
@@ -220,10 +237,29 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
             {selected ? (
               <>
                 <span className="pixel-label">
-                  {slotLabel(selected.slot)} · Day {selected.farm.progress?.farm.day ?? 1}
+                  {slotLabel(selected.slot)}
+                  {selectedSeason > 1 && ` · Season ${selectedSeason}`} · Day{' '}
+                  {selected.farm.progress?.farm.day ?? 1}
                 </span>
                 <h1>{selected.farm.name}</h1>
                 <p>Created {new Date(selected.farm.createdAt).toLocaleDateString()}</p>
+                {selectedRules.length > 0 && (
+                  <p>
+                    Season {selectedSeason} rules:{' '}
+                    <strong>{formatRuleList(selectedRules)}</strong>
+                  </p>
+                )}
+                {selectedHistory.length > 0 && (
+                  <p>
+                    {selectedHistory.length}{' '}
+                    {selectedHistory.length === 1 ? 'season' : 'seasons'} completed
+                    {selectedMastery.mastered
+                      ? ' · ★★★★ Master Season'
+                      : selectedMastery.bestRuleCount > 0
+                        ? ` · Best ${seasonStars(selectedMastery.bestRuleCount)}`
+                        : ''}
+                  </p>
+                )}
                 {seed && (
                   <p>
                     Seed <strong>{seed}</strong>

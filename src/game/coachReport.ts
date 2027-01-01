@@ -1,8 +1,9 @@
 import { calendar, type Stock } from './crops.ts'
 import { upcomingEvents } from './events.ts'
-import { needsWater, type Farm, type Field } from './farm.ts'
+import { rowNeedsWater, type Farm, type Field } from './farm.ts'
 import { capacity, siteIndex, siteName } from './logistics.ts'
 import { activeOffer } from './market.ts'
+import { activeRules, seasonNumber } from './seasons.ts'
 
 // Keep the report valid JSON even on 12-row fields with a full production yard.
 // Match the sensor rule used by scripts and the field map.
@@ -12,8 +13,12 @@ const crates = (stock: Stock) => Object.fromEntries(Object.entries(stock).filter
 export function coachReport(farm: Farm, field: Field, error: string, logs: { text: string }[]) {
   const { rows, stubble, ...tractor } = field
   const depot = farm.depots[siteIndex(field.id)]
+  const season = seasonNumber(farm)
+  const rules = activeRules(farm)
   const report = {
     day: farm.day,
+    ...(season > 1 && { season }),
+    ...(rules.length > 0 && { rules }),
     weather: calendar(farm.day, farm.seed),
     events: farm.events && upcomingEvents(farm),
     balance: farm.balance,
@@ -27,7 +32,7 @@ export function coachReport(farm: Farm, field: Field, error: string, logs: { tex
       r.state,
       r.crop,
       r.readyDay,
-      field.sensor ? r.moisture : needsWater(r) ? 'dry' : null,
+      field.sensor ? r.moisture : rowNeedsWater(r, farm) ? 'dry' : null,
       r.soil,
       r.fertility,
       r.weeds,
