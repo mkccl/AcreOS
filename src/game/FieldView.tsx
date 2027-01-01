@@ -33,6 +33,7 @@ import {
 } from './farm'
 import { siteName } from './logistics'
 import { FieldTable } from './FieldMap'
+import { EventNotices } from './Events'
 import { useTileGrid } from './TileGrid'
 import type { useSimulation } from './useSimulation'
 
@@ -163,6 +164,7 @@ export function FieldView({
             <ArrowRight />
           </button>
         )}
+        {!mission && <EventNotices farm={farm} open={open} />}
         {!mission && <BuyerWin farm={farm} demo={sim.demo} open={() => open('contracts')} />}
       </div>
       {fallback && <FieldTable field={field} farm={farm} task={task} />}

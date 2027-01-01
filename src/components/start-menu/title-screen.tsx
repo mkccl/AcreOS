@@ -127,11 +127,11 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
     setSaves(readMenuSaves())
   }
 
-  function confirm(name: string, seed: string) {
+  function confirm(name: string, seed: string, events?: number) {
     if (!action) return
     const { slot, farm, kind } = action
     const now = Date.now()
-    if (kind === 'create') save(slot, null, { name, createdAt: now, lastPlayedAt: now, seed })
+    if (kind === 'create') save(slot, null, { name, createdAt: now, lastPlayedAt: now, seed, events })
     else save(slot, farm, kind === 'delete' ? null : { ...farm, name })
   }
 

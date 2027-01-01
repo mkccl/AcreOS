@@ -241,12 +241,12 @@ test('farm memory and helpers survive restore with schedules off and invalid mem
   assert.throws(() => parseBackup(wrap(saved)), /damaged/)
 })
 
-test('a seeded farm keeps its seed through saves and backups, and a broken seed is refused', () => {
+test('a seeded farm keeps its seed and events through saves and backups, and a broken seed is refused', () => {
   storage.clear()
-  const fresh = { name: 'Seeded', createdAt: 100, lastPlayedAt: 100, seed: 'CLOVER' }
+  const fresh = { name: 'Seeded', createdAt: 100, lastPlayedAt: 100, seed: 'CLOVER', events: 2 }
   writeFarm(first, null, fresh)
   assert.deepEqual(parseBackup(createBackup(first, fresh)), fresh)
-  const progress = { ...farm.progress!, programs: [], fieldId: 0, farm: initial('CLOVER') }
+  const progress = { ...farm.progress!, programs: [], fieldId: 0, farm: initial('CLOVER', 2) }
   const played = { ...fresh, progress }
   writeFarm(first, fresh, played)
   assert.deepEqual(readFarm(first), played)

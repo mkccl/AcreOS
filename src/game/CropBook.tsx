@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { ArrowRight, CloudRain, LockKeyhole, Sprout, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CropIcon, type BusinessProps } from './Business'
+import { eventIcons } from './Events'
+import { eventNames, upcomingEvents } from './events'
 import { calendar, cropInfo, crops, seasonDays, type Crop } from './crops'
 import { cashChange, hasWide, money, type Farm } from './farm'
 import {
@@ -19,7 +21,9 @@ import { discount, demand, saleValue } from './market'
 import { careScript, plantingScript, scriptFor } from './scripts'
 import './planning.css'
 
-export function WeatherStrip({ farm: { day, seed } }: { farm: Farm }) {
+export function WeatherStrip({ farm }: { farm: Farm }) {
+  const { day, seed } = farm
+  const events = upcomingEvents(farm)
   const today = calendar(day, seed)
   return (
     <section aria-label="Weather forecast" className="forecast">
@@ -32,12 +36,21 @@ export function WeatherStrip({ farm: { day, seed } }: { farm: Farm }) {
       <div className="outlook">
         {Array.from({ length: 7 }, (_, i) => {
           const { season, rain } = calendar(day + i, seed)
-          const label = 'Day ' + (day + i) + ' · ' + season + (rain ? ' · rain' : ' · dry')
+          const event = events.find((e) => e.day === day + i)
+          const EventIcon = event && eventIcons[event.kind]
+          const label =
+            'Day ' +
+            (day + i) +
+            ' · ' +
+            season +
+            (rain ? ' · rain' : ' · dry') +
+            (event ? ' · ' + eventNames[event.kind].toLowerCase() : '')
           return (
             <span key={i} aria-label={label} title={label} data-rain={rain}>
               {i ? day + i : 'Today'}
               {rain ? <CloudRain /> : <Sun />}
               {rain ? 'Rain' : 'Dry'}
+              {EventIcon && <EventIcon className="eventIcon" data-kind={event.kind} />}
             </span>
           )
         })}

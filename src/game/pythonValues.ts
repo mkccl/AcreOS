@@ -1,3 +1,4 @@
+import { eventKinds } from './events.ts'
 import { directions, gear, stages, tools, tractors } from './farm.ts'
 import { products } from './industry.ts'
 import { crops, offers } from './market.ts'
@@ -12,6 +13,7 @@ export const pythonValues = {
   Buyer: offers.map((offer) => offer.id),
   TractorModel: Object.values(tractors).map((tractor) => tractor.code),
   Gear: Object.keys(gear),
+  FarmEvent: eventKinds,
 }
 
 export const member = (id: string) =>

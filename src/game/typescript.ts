@@ -54,6 +54,7 @@ const library = String.raw`
       get isReady() { return this.state === "ripe" },
       get isEmpty() { return this.state === "soil" || this.state === "tilled" },
       get needsWater() { return get("dry", index) },
+      get frostSafe() { return get("frost_safe", index) },
       get moisture() {
         if (!get("sensor")) throw Error("Buy a moisture sensor for this field to read row.moisture.")
         return get("moisture", index)
@@ -166,6 +167,13 @@ const library = String.raw`
     water(row) { use("sprayer", row) }
   }
   const farm = {
+    get events() {
+      return JSON.parse(get("events")).map(([kind, day, daysLeft, crop, crates, reward, sowBy]) =>
+        ({ kind, day, daysLeft, crop, crates, reward, sowBy }))
+    },
+    eventTonight(kind) { return get("event_tonight", kind) },
+    get canDeliverRush() { return get("can_deliver_rush") },
+    deliverRush() { send("rush") },
     get upkeep() { return get("upkeep") },
     discount(item) { return get("discount", item) },
     get netToday() { return get("net_today") },

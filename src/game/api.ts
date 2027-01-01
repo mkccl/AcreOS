@@ -2,6 +2,7 @@ import { OUTLOOK_DAYS } from './storage.ts'
 import type { Language } from './language.ts'
 import { member, pythonValues } from './pythonValues.ts'
 import { productInfo, products } from './industry.ts'
+import { EVENT_BUYERS, FROST_DELAY, FROST_MOISTURE, notice } from './events.ts'
 import { waterUse } from './growing.ts'
 import { buyerGoal, cropInfo, crops } from './market.ts'
 
@@ -51,6 +52,38 @@ function makeApi(language: Language) {
     [
       ts ? 'weather.rainExpected' : 'weather.rain_expected',
       'True when rain is forecast for tonight.',
+    ],
+    [
+      'farm.events',
+      `Announced events, soonest first. Empty on farms without events and before ${EVENT_BUYERS} buyers are supplied. Frost and gales are announced ${notice.frost} days ahead, rush orders ${notice.rush}. The same seed always brings the same events.`,
+    ],
+    [
+      ts ? 'event.kind · event.day · event.daysLeft' : 'event.kind · event.day · event.days_left',
+      `Read these from each event in farm.events. Compare event.kind with FarmEvent.Frost, FarmEvent.Gale or FarmEvent.Rush. Frost and gales strike in the night after event.day, and 0 days left means tonight. A rush order can be delivered through event.day.`,
+    ],
+    [
+      ts
+        ? 'event.crop · event.crates · event.reward · event.sowBy'
+        : 'event.crop · event.crates · event.reward · event.sow_by',
+      `What a rush order wants, what it pays and the last day to plant for it. All are ${ts ? 'null' : 'None'} for frost and gales.`,
+    ],
+    [
+      ts ? 'farm.eventTonight(FarmEvent.Frost)' : 'farm.event_tonight(FarmEvent.Frost)',
+      'True when this event strikes tonight, or when a rush order ends today.',
+    ],
+    [
+      ts ? 'row.frostSafe' : 'row.frost_safe',
+      `False when a frost tonight would set this growing row back ${FROST_DELAY} days. Water it to ${FROST_MOISTURE} moisture or more. Irrigation and greenhouses also protect it. Freshly sown rows start at 60.`,
+    ],
+    [
+      'FarmEvent.Gale',
+      'Destroys ripe rows left standing, greenhouses included. Harvest them first. Tractors left in the field start the next shift at 09:00, so call tractor.park().',
+    ],
+    [
+      ts
+        ? 'farm.canDeliverRush · farm.deliverRush()'
+        : 'farm.can_deliver_rush · farm.deliver_rush()',
+      'Check whether home storage holds the whole rush order, then ship it for its reward. It runs beside your contract and does not count as a new buyer.',
     ],
     [
       'row.soil · row.previous',
