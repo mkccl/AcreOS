@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { MAX_NAME, MAX_PROGRAMS, tractorName, type Farm, type Field, type Program } from './farm'
 import { languages, type Language } from './language'
+import { dailyReplacement } from './legacyDaily'
 import { prepare } from './prepare'
 import {
   assignProgram,
@@ -71,6 +72,11 @@ export function Programs({
   const returnFocus = useRef<HTMLButtonElement | null>(null)
   const assigned = (id: number) => programs.find((p) => p.fields.includes(id))
   const scheduled = programs.some((p) => p.fields.length > 0)
+
+  const updates = programs.flatMap((program) => {
+    const replacement = program.fields.length && dailyReplacement(program)
+    return replacement ? [{ program, replacement }] : []
+  })
 
   useEffect(() => {
     if (!edit) return
@@ -261,6 +267,42 @@ export function Programs({
           </select>
         </label>
       ))}
+      {updates.length > 0 && (
+        <p className="warning" role="status">
+          Daily routines now need scripted movement. Review each update or switch to Manual before
+          advancing.
+        </p>
+      )}
+      {updates.map(({ program, replacement }) => (
+        <details key={program.name} className="min-w-0">
+          <summary className="cursor-pointer wrap-anywhere">
+            Review update for {program.name} · {languages[programLanguage(program)].name}
+          </summary>
+          <small>
+            Only the saved code changes. Your crop, assignments and editor stay the same.
+          </small>
+          <div className="programCode">
+            <pre tabIndex={0} aria-label={'New Daily routine for ' + program.name}>
+              <code>{replacement.code}</code>
+            </pre>
+          </div>
+          <button
+            type="button"
+            className="smallButton"
+            disabled={busy}
+            onClick={() => {
+              if (busy) return
+              setError('')
+              save(
+                programs.map((p) => (p === program ? replacement : p)),
+                program.name + ' updated',
+              )
+            }}
+          >
+            Apply Daily routine
+          </button>
+        </details>
+      ))}
       {scheduled ? (
         <>
           <div className="actions">
@@ -275,7 +317,11 @@ export function Programs({
                 </option>
               ))}
             </select>
-            <Button className="primary" disabled={busy} onClick={() => advance(days)}>
+            <Button
+              className="primary"
+              disabled={busy || updates.length > 0}
+              onClick={() => advance(days)}
+            >
               <Play /> Run schedule
             </Button>
           </div>
