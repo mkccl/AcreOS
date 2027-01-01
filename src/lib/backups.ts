@@ -19,10 +19,22 @@ export function createBackup(slot: Slot, farm: Farm) {
   if (!current) {
     throw new Error('This save changed in another tab. Reload the page, then download it again.')
   }
+  return encodeBackup(farm)
+}
+
+function encodeBackup(farm: Farm) {
   const text = JSON.stringify({ format: FORMAT, version: VERSION, farm }, null, 2)
   if (new Blob([text]).size > MAX_BACKUP_BYTES) {
     throw new Error('This farm is over the 5 MB backup limit. Shorten its scripts and try again.')
   }
+  return text
+}
+
+// This copy comes from the live editor after a failed autosave. Do not touch
+// the slot, which may now contain a different farm in another tab.
+export function recoveryBackup(farm: Farm) {
+  const text = encodeBackup(farm)
+  parseBackup(text)
   return text
 }
 
