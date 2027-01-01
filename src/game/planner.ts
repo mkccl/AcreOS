@@ -1,5 +1,6 @@
 import {
   asCrop,
+  forecast,
   currentRow,
   position,
   rowRoute,
@@ -120,6 +121,8 @@ export function compilePlan(
             return currentRow(field)
           case 'index':
             return field.id
+          case 'crates_per_row':
+            return field.greenhouse ? 2 : 1
           case 'count':
             return field.rows.length
           case 'name':
@@ -178,6 +181,13 @@ export function compilePlan(
             return marketPrice(asCrop(String(key)), state.day)
           case 'need':
             return outstanding(state, asCrop(String(key)))
+          case 'shortage':
+          case 'sow_by': {
+            const projection = forecast(state, asCrop(String(key)))
+            if (what === 'shortage') return projection.shortage
+            // null signals a bridge error. Keep day zero distinct from no order.
+            return projection.needed ? projection.sowBy : ''
+          }
           case 'unlocked':
             return state.served.length >= cropInfo[asCrop(String(key))].unlock
           default:
