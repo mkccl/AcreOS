@@ -3,7 +3,7 @@ import { backupFilename, recoveryBackup } from '@/lib/backups'
 import { downloadBackup } from '@/components/start-menu/import-backup'
 import './simulation.css'
 import './operations.css'
-import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import {
   ArrowLeft,
   BookOpen,
@@ -15,11 +15,6 @@ import {
   Volume2,
   VolumeX,
   Music,
-  Play,
-  Square,
-  Pause,
-  ScanEye,
-  StepForward,
   Crosshair,
   RotateCcw,
   Settings2,
@@ -28,20 +23,16 @@ import {
   Trash2,
   X,
   Send,
-  Code2,
   FolderOpen,
   ArrowRight,
   MapPin,
   RotateCw,
-  LoaderCircle,
   Copy,
-  ChevronsRight,
   Truck,
   Warehouse,
   Store,
   CalendarClock,
   Save as SaveIcon,
-  Search,
 } from 'lucide-react'
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
@@ -49,9 +40,9 @@ import { cn } from '@/lib/utils'
 import { clockTime, initial, money, type Program } from './farm'
 import { activeOffer, canDeliver, capacity, deliver, stored } from './market'
 import { advise, mission, samplesFor, skipsRows } from './scripts'
-import { isLanguage, languages, type Language } from './language'
+import { languages } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
-import { ApiReference } from './ApiReference'
+import { RunBar, ScriptIcon, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
 import { coach } from './coach'
 import { Shop } from './Shop'
 import { Contracts, Fields, Storage, type Trade } from './Business'
@@ -60,9 +51,7 @@ import { FieldView } from './FieldView'
 import { RunReportPanel } from './RunReportPanel'
 import { RunPreview } from './RunPreview'
 import { unlocks, useSimulation, welcome, type RunResult } from './useSimulation'
-import type { EditorHandle } from './Editor'
 
-const Editor = lazy(() => import('./Editor'))
 const graphicsLabels = {
   unavailable: '3D unavailable',
   software: 'Software rendering',
@@ -116,30 +105,6 @@ function Star() {
     </svg>
   )
 }
-function ScriptIcon({ language }: { language: Language }) {
-  if (language === 'typescript')
-    return (
-      <span aria-hidden="true" className="tsIcon">
-        TS
-      </span>
-    )
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#66b7ee"
-        d="M12 1C6 1 6 3 6 5v2h6v1H4C0 8 0 16 4 16h1v-2c0-2 2-3 4-3h6c2 0 3-1 3-3V5c0-3-1-4-6-4"
-      />
-      <path
-        fill="#ffd45c"
-        d="M12 23c6 0 6-2 6-4v-2h-6v-1h8c4 0 4-8 0-8h-1v2c0 2-2 3-4 3H9c-2 0-3 1-3 3v3c0 3 1 4 6 4"
-      />
-      <g fill="#222">
-        <circle cx="9" cy="4" r="1" />
-        <circle cx="15" cy="20" r="1" />
-      </g>
-    </svg>
-  )
-}
 type GameProps =
   | { slot: Slot; save: Save; onExit: (latest: Save | null) => void }
   | {
@@ -158,8 +123,8 @@ export default function Game(props: GameProps) {
   const [editorReady, setEditorReady] = useState(false)
   const editorMounted = useCallback(() => setEditorReady(true), [])
   const [ready, setReady] = useState(false)
-  const sim = useSimulation(progress, ready, demo)
-  const { farm, field, fieldId, running, mode, speed, follow, logs, line, append } = sim
+  const sim = useSimulation(progress, ready, demo ? 'demo' : 'farm')
+  const { farm, field, fieldId, running, mode, speed, follow, logs, append } = sim
 
   useEffect(() => {
     if (!sim.sceneReady || !editorReady) return
@@ -208,9 +173,6 @@ export default function Game(props: GameProps) {
   const shopTrigger = useRef<HTMLButtonElement>(null)
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
   const [reference, setReference] = useState(false)
-  const [searchOpen, setSearchOpen] = useState(false)
-  const editorRef = useRef<EditorHandle>(null)
-  const pendingSearch = useRef(false)
   const [assistant, setAssistant] = useState(false)
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState<{ note: string; code: string; label: string }>()
@@ -486,31 +448,9 @@ export default function Game(props: GameProps) {
     else replace(objective.code)
   }
   useEffect(() => {
-    if (!reference && pendingSearch.current) {
-      pendingSearch.current = false
-      editorRef.current?.openSearch()
-    }
-  }, [reference])
-  useEffect(() => {
     if (shopping) return () => shopTrigger.current?.focus()
   }, [shopping])
-  const keyState = useRef({ shopping, modal, run })
-  keyState.current = { shopping, modal, run }
-  useEffect(() => {
-    function key(e: KeyboardEvent) {
-      const { shopping, modal, run } = keyState.current
-      if (modal) return
-      if (e.key === 'Escape') {
-        if (!shopping) setWide(false)
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !shopping) {
-        e.preventDefault()
-        run()
-      }
-    }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [])
+  useRunKeys(shopping || !!modal, run, () => setWide(false))
   async function ask(prompt = '') {
     if (thinking || running) return
     setThinking(true)
@@ -553,14 +493,6 @@ export default function Game(props: GameProps) {
     }
   }
 
-  const action =
-    mode === 'paused'
-      ? 'Resume'
-      : mode === 'running'
-        ? 'Pause'
-        : mode === 'loading'
-          ? 'Starting…'
-          : 'Run script'
   const navigation = objective.action || objective.target !== undefined
   const firstPreview = demo && farm === progress?.farm && code === starter
   const nextLabel = firstPreview
@@ -568,7 +500,6 @@ export default function Game(props: GameProps) {
     : navigation
       ? objective.title
       : (code === objective.code ? 'Run · ' : 'Load · ') + objective.title
-  const editorLocked = running && !sim.automatic
   const business = { farm, field, busy: running, trade, open: show }
   const manage = modal && (['fields', 'contracts', 'stock', 'programs'] as Modal[]).includes(modal)
   const game = (
@@ -648,7 +579,7 @@ export default function Game(props: GameProps) {
         sim={sim}
         wide={wide}
         setWide={setWide}
-        action={action}
+        action={runLabel(sim.mode)}
         run={() => run()}
         next={firstPreview ? () => run(0, true) : next}
         nextLabel={nextLabel}
@@ -657,53 +588,20 @@ export default function Game(props: GameProps) {
         open={show}
       />
       <aside className="workspace">
-        <nav className="tabs">
-          <button aria-pressed={!reference} onClick={() => setReference(false)}>
-            <ScriptIcon language={language} />
-            {file}
-          </button>
-          <button aria-pressed={reference} onClick={() => setReference(true)}>
-            <Code2 />
-            API
-          </button>
-          <select
-            className="language"
-            aria-label="Script language"
-            title="Switch language · each draft is saved separately"
-            value={language}
-            disabled={editorLocked}
-            onChange={(event) => {
-              const next = event.target.value
-              if (!isLanguage(next)) return
-              const example =
-                code === starter ? samplesFor(next)['One step'] : mission(farm, fieldId, next).code
-              openDraft(selectDraft(editor, next, example), reference)
-            }}
-          >
-            {Object.entries(languages).map(([id, option]) => (
-              <option key={id} value={id}>
-                {option.name}
-              </option>
-            ))}
-          </select>
-          <div className="spacer" />
-          <button
-            title="Find and replace (Ctrl/⌘F)"
-            aria-label={editorLocked ? 'Find in script' : 'Find and replace'}
-            aria-pressed={!reference && searchOpen}
-            disabled={!editorReady}
-            className="icon"
-            onClick={() => {
-              if (reference) {
-                pendingSearch.current = true
-                setReference(false)
-              } else {
-                editorRef.current?.toggleSearch()
-              }
-            }}
-          >
-            <Search />
-          </button>
+        <ScriptPane
+          sim={sim}
+          language={language}
+          code={code}
+          change={edit}
+          onReady={editorMounted}
+          reference={reference}
+          setReference={setReference}
+          switchLanguage={(next) => {
+            const example =
+              code === starter ? samplesFor(next)['One step'] : mission(farm, fieldId, next).code
+            openDraft(selectDraft(editor, next, example), reference)
+          }}
+        >
           <button
             title="Save and schedule script"
             aria-label="Save and schedule script"
@@ -731,91 +629,14 @@ export default function Game(props: GameProps) {
           >
             <RotateCcw />
           </button>
-        </nav>
-        <div className="editArea">
-          <div className="editorShell" hidden={reference}>
-            <Suspense fallback={null}>
-              <Editor
-                ref={editorRef}
-                language={language}
-                code={code}
-                change={edit}
-                locked={editorLocked}
-                line={line}
-                onReady={editorMounted}
-                onSearchOpenChange={setSearchOpen}
-              />
-            </Suspense>
-          </div>
-          {reference && <ApiReference language={language} />}
-        </div>
-        <div className="runbar">
-          <Button className="run" disabled={!ready || mode === 'loading'} onClick={() => run()}>
-            {mode === 'loading' ? (
-              <LoaderCircle className="spin" />
-            ) : mode === 'running' ? (
-              <Pause fill="currentColor" />
-            ) : (
-              <Play fill="currentColor" />
-            )}
-            {action}
-            {!running && (
-              <kbd suppressHydrationWarning>
-                {typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'}{' '}
-                ↵
-              </kbd>
-            )}
-          </Button>
-          {!running || modal === 'preview' ? (
-            <button
-              className="square inspectScript"
-              aria-label="Preview script"
-              title="Preview without changing the farm"
-              disabled={!ready || running}
-              onClick={() => run(0, true)}
-            >
-              <ScanEye />
-              Preview
-            </button>
-          ) : (
-            <>
-              {mode === 'paused' && (!sim.automatic || previewDays > 0) && (
-                <button
-                  className="square inspectScript"
-                  aria-label="Run one step"
-                  title="Run one step"
-                  onClick={sim.step}
-                >
-                  <StepForward />
-                  Step
-                </button>
-              )}
-              <button
-                className="square"
-                aria-label="Stop script"
-                title="Stop script"
-                onClick={() => sim.stop()}
-              >
-                <Square fill="currentColor" />
-              </button>
-            </>
-          )}
-          <div className="speed">
-            <ChevronsRight size={17} />
-            {speed}×<ChevronDown size={13} />
-            <select
-              aria-label="Simulation speed"
-              value={speed}
-              onChange={(e) => sim.changeSpeed(Number(e.target.value))}
-            >
-              {[1, 2, 5, 10].map((s) => (
-                <option key={s} value={s}>
-                  {s}× speed
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+        </ScriptPane>
+        <RunBar
+          sim={sim}
+          previewing={modal === 'preview'}
+          canStep={!sim.automatic || previewDays > 0}
+          run={() => run()}
+          preview={() => run(0, true)}
+        />
         <div className="bottom">
           <nav className="tabs consoleTabs">
             <button aria-pressed={!assistant} onClick={() => setAssistant(false)}>

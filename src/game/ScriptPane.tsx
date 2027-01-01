@@ -1,0 +1,275 @@
+import { lazy, Suspense, useState, useEffect, useRef, type ReactNode } from 'react'
+import {
+  ChevronDown,
+  ChevronsRight,
+  Code2,
+  LoaderCircle,
+  Pause,
+  Play,
+  ScanEye,
+  Search,
+  Square,
+  StepForward,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { ApiReference } from './ApiReference'
+import type { EditorHandle } from './Editor'
+import { isLanguage, languages, type Language } from './language'
+import type { useSimulation } from './useSimulation'
+
+const Editor = lazy(() => import('./Editor'))
+type Simulation = ReturnType<typeof useSimulation>
+
+export function useRunKeys(blocked: boolean, run: () => void, leaveFullView: () => void) {
+  const controls = useRef({ blocked, run, leaveFullView })
+  controls.current = { blocked, run, leaveFullView }
+  useEffect(() => {
+    function key(event: KeyboardEvent) {
+      if (event.defaultPrevented || controls.current.blocked) return
+      if (event.key === 'Escape') controls.current.leaveFullView()
+      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault()
+        if (!event.repeat) controls.current.run()
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
+}
+
+export function ScriptIcon({ language }: { language: Language }) {
+  if (language === 'typescript')
+    return (
+      <span aria-hidden="true" className="tsIcon">
+        TS
+      </span>
+    )
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#66b7ee"
+        d="M12 1C6 1 6 3 6 5v2h6v1H4C0 8 0 16 4 16h1v-2c0-2 2-3 4-3h6c2 0 3-1 3-3V5c0-3-1-4-6-4"
+      />
+      <path
+        fill="#ffd45c"
+        d="M12 23c6 0 6-2 6-4v-2h-6v-1h8c4 0 4-8 0-8h-1v2c0 2-2 3-4 3H9c-2 0-3 1-3 3v3c0 3 1 4 6 4"
+      />
+      <g fill="#222">
+        <circle cx="9" cy="4" r="1" />
+        <circle cx="15" cy="20" r="1" />
+      </g>
+    </svg>
+  )
+}
+
+export function ScriptPane({
+  sim,
+  language,
+  code,
+  change,
+  onReady,
+  reference,
+  setReference,
+  switchLanguage,
+  children,
+}: {
+  sim: Simulation
+  language: Language
+  code: string
+  change: (value: string) => void
+  onReady: () => void
+  reference: boolean
+  setReference: (show: boolean) => void
+  switchLanguage: (next: Language) => void
+  children: ReactNode
+}) {
+  const { file } = languages[language]
+  const editorLocked = sim.running && !sim.automatic
+  const [searchOpen, setSearchOpen] = useState(false)
+  const editorRef = useRef<EditorHandle>(null)
+  const pendingSearch = useRef(false)
+  useEffect(() => {
+    if (!reference && pendingSearch.current) {
+      pendingSearch.current = false
+      editorRef.current?.openSearch()
+    }
+  }, [reference])
+
+  return (
+    <>
+      <nav className="tabs">
+        <button aria-pressed={!reference} onClick={() => setReference(false)}>
+          <ScriptIcon language={language} />
+          {file}
+        </button>
+        <button aria-pressed={reference} onClick={() => setReference(true)}>
+          <Code2 />
+          API
+        </button>
+        <select
+          className="language"
+          aria-label="Script language"
+          title="Switch language · each draft is kept separately"
+          value={language}
+          disabled={editorLocked}
+          onChange={(event) => {
+            const next = event.target.value
+            if (isLanguage(next)) switchLanguage(next)
+          }}
+        >
+          {Object.entries(languages).map(([id, option]) => (
+            <option key={id} value={id}>
+              {option.name}
+            </option>
+          ))}
+        </select>
+        <div className="spacer" />
+        <button
+          title="Find and replace (Ctrl/⌘F)"
+          aria-label={editorLocked ? 'Find in script' : 'Find and replace'}
+          aria-pressed={!reference && searchOpen}
+          disabled={!sim.ready}
+          className="icon"
+          onClick={() => {
+            if (reference) {
+              pendingSearch.current = true
+              setReference(false)
+            } else {
+              editorRef.current?.toggleSearch()
+            }
+          }}
+        >
+          <Search />
+        </button>
+        {children}
+      </nav>
+      <div className="editArea">
+        <div className="editorShell" hidden={reference}>
+          <Suspense fallback={null}>
+            <Editor
+              ref={editorRef}
+              language={language}
+              code={code}
+              change={change}
+              locked={editorLocked}
+              line={sim.line}
+              onReady={onReady}
+              onSearchOpenChange={setSearchOpen}
+            />
+          </Suspense>
+        </div>
+        {reference && <ApiReference language={language} />}
+      </div>
+    </>
+  )
+}
+
+export function runLabel(mode: Simulation['mode']) {
+  return mode === 'paused'
+    ? 'Resume'
+    : mode === 'running'
+      ? 'Pause'
+      : mode === 'loading'
+        ? 'Starting…'
+        : 'Run script'
+}
+
+export function RunBar({
+  sim,
+  previewing,
+  canStep = true,
+  run,
+  preview,
+}: {
+  sim: Simulation
+  previewing: boolean
+  canStep?: boolean
+  run: () => void
+  preview: () => void
+}) {
+  const { mode, speed, running, ready } = sim
+  const action = runLabel(mode)
+  const bar = useRef<HTMLDivElement>(null)
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    // The preview trigger disappears on Play, leaving the browser no focus
+    // target. Wait for the native dialog to close and respect other controls.
+    if (wasOpen.current && !previewing) {
+      queueMicrotask(() => {
+        if (document.activeElement !== document.body) return
+        bar.current
+          ?.querySelector<HTMLButtonElement>(running ? '.run' : '.inspectScript')
+          ?.focus({ preventScroll: true })
+      })
+    }
+    wasOpen.current = previewing
+  }, [previewing, running])
+  return (
+    <div className="runbar" ref={bar}>
+      <Button className="run" disabled={!ready || mode === 'loading'} onClick={run}>
+        {mode === 'loading' ? (
+          <LoaderCircle className="spin" />
+        ) : mode === 'running' ? (
+          <Pause fill="currentColor" />
+        ) : (
+          <Play fill="currentColor" />
+        )}
+        {action}
+        {!running && (
+          <kbd suppressHydrationWarning>
+            {typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} ↵
+          </kbd>
+        )}
+      </Button>
+      {!running || previewing ? (
+        <button
+          className="square inspectScript"
+          aria-label="Preview script"
+          title="Preview without changing the farm"
+          disabled={!ready || running}
+          onClick={preview}
+        >
+          <ScanEye />
+          Preview
+        </button>
+      ) : (
+        <>
+          {mode === 'paused' && canStep && (
+            <button
+              className="square inspectScript"
+              aria-label="Run one step"
+              title="Run one step"
+              onClick={sim.step}
+            >
+              <StepForward />
+              Step
+            </button>
+          )}
+          <button
+            className="square"
+            aria-label="Stop script"
+            title="Stop script"
+            onClick={() => sim.stop()}
+          >
+            <Square fill="currentColor" />
+          </button>
+        </>
+      )}
+      <div className="speed">
+        <ChevronsRight size={17} />
+        {speed}×<ChevronDown size={13} />
+        <select
+          aria-label="Simulation speed"
+          value={speed}
+          onChange={(e) => sim.changeSpeed(Number(e.target.value))}
+        >
+          {[1, 2, 5, 10].map((s) => (
+            <option key={s} value={s}>
+              {s}× speed
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  )
+}

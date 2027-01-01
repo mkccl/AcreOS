@@ -36,7 +36,12 @@ export function unlocks(before: Farm, after: Farm) {
   }
 }
 
-export function useSimulation(progress: Progress | undefined, ready: boolean, demo = false) {
+export function useSimulation(
+  progress: Progress | undefined,
+  ready: boolean,
+  kind: 'farm' | 'demo' | 'practice',
+) {
+  const practiceStart = kind === 'practice' ? progress?.farm : undefined
   const [farm, setFarm] = useState(() => progress?.farm ?? initial())
   const [fieldId, setFieldId] = useState(progress?.fieldId ?? 0)
   const [mode, setMode] = useState<Mode>('idle')
@@ -46,25 +51,21 @@ export function useSimulation(progress: Progress | undefined, ready: boolean, de
   const recording = useRef<Report | null>(null)
   const [automatic, setAutomatic] = useState(false)
   const [speed, setSpeed] = useState(progress?.speed ?? 5)
-  const [logs, setLogs] = useState<Log[]>(
-    demo
-      ? [
-          { text: 'Automation demo · One buyer left', tone: 'success' },
-          {
-            text: 'Preview the delivery, then choose Run all. Watch South Field harvest the corn.',
-          },
-          { text: 'Demo changes are temporary. Your saves stay untouched.', tone: 'sub' },
-        ]
-      : progress
-        ? [
-            { text: 'Farm restored · Day ' + farm.day, tone: 'success' },
-            {
-              text:
-                farm.fields[fieldId].name + ' · ' + names[farm.fields[fieldId].tool] + ' connected',
-            },
-          ]
-        : welcome,
-  )
+  const [logs, setLogs] = useState<Log[]>(() => {
+    if (kind === 'practice') return []
+    if (kind === 'demo')
+      return [
+        { text: 'Automation demo · One buyer left', tone: 'success' },
+        { text: 'Preview the delivery, then choose Run all. Watch South Field harvest the corn.' },
+        { text: 'Demo changes are temporary. Your saves stay untouched.', tone: 'sub' },
+      ]
+    if (!progress) return welcome
+    const field = farm.fields[fieldId]
+    return [
+      { text: 'Farm restored · Day ' + farm.day, tone: 'success' },
+      { text: field.name + ' · ' + names[field.tool] + ' connected' },
+    ]
+  })
   const [line, setLine] = useState(0)
   const [overview, setOverview] = useState(progress?.follow === false)
   const [follow, setFollow] = useState(progress?.follow ?? true)
@@ -154,12 +155,10 @@ export function useSimulation(progress: Progress | undefined, ready: boolean, de
     setLine(0)
     if (!silent) {
       draw()
-      append(
-        scheduled
-          ? 'Stopped. Completed sections kept. Remaining work skipped until the next morning.'
-          : 'Stopped. Completed sections kept.',
-        'sub',
-      )
+      const message = scheduled
+        ? 'Stopped. Completed sections kept. Remaining work skipped until the next morning.'
+        : 'Stopped. Completed sections kept.'
+      append(practiceStart ? 'Stopped. The next run starts on a fresh field.' : message, 'sub')
     }
   }
 
@@ -179,7 +178,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean, de
         world.current = w
         if (initial.id !== selected.current || farm !== current.current) draw()
         if (follow !== autoFollow.current) w.view(autoFollow.current ? 'follow' : 'overview')
-        if (w.acceleration === 'software')
+        if (w.acceleration === 'software' && !practiceStart)
           append('Software rendering detected. See Settings for GPU acceleration tips.', 'sub')
         setAcceleration(w.acceleration)
       })
@@ -211,8 +210,10 @@ export function useSimulation(progress: Progress | undefined, ready: boolean, de
     inspect = false,
   ) {
     if (job.current || !ready) return
-    const before = current.current
-    const target = selected.current
+    // Every practice attempt uses the same field. Preserve the last visible result
+    // while reviewing a preview, including when it fails or the player cancels.
+    const before = practiceStart ?? current.current
+    const target = practiceStart ? 0 : selected.current
     const all: Step[] = []
     recording.current = programs.some((p) => p.fields.length) ? newReport() : null
     setAutomatic(days > 0)
@@ -237,7 +238,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean, de
         job.current = player.play({
           language,
           code: days ? 'farm.wait(1)' : source,
-          farm: current.current,
+          farm: remaining === days ? before : current.current,
           fieldId: target,
           programs: programs.filter((p) => p.fields.length),
           speed: () => rate.current,
@@ -245,6 +246,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean, de
           previewMornings: inspect ? days : 0,
           ready(clips) {
             if (inspect) setPreview(clips)
+            else if (practiceStart) commit(practiceStart)
             setMode(inspect ? 'paused' : 'running')
           },
           stepped: () => setMode('paused'),
@@ -299,7 +301,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean, de
                   : undefined,
             )
             const unlocked = unlocks(prior, f)
-            if (unlocked) append(unlocked, 'success')
+            if (unlocked && !practiceStart) append(unlocked, 'success')
           },
           done(steps) {
             all.push(...steps)
@@ -359,11 +361,13 @@ export function useSimulation(progress: Progress | undefined, ready: boolean, de
     running: mode !== 'idle',
     pause() {
       if (!job.current || mode === 'loading') return
+      if (preview && practiceStart) commit(practiceStart)
       setPreview(null)
       setMode(job.current.pause() ? 'paused' : 'running')
     },
     step() {
       if (!job.current || mode !== 'paused') return
+      if (preview && practiceStart) commit(practiceStart)
       setPreview(null)
       job.current.step()
       setMode('running')

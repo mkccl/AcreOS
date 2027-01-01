@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
   ArrowRight,
   Check,
@@ -44,7 +45,8 @@ type Props = {
   next: () => void
   nextLabel: string
   choose: (id: number) => void
-  advance: () => void
+  advance?: () => void
+  mission?: ReactNode
   open: (tab: 'fields' | 'contracts') => void
 }
 
@@ -58,6 +60,7 @@ export function FieldView({
   nextLabel,
   choose,
   advance,
+  mission,
   open,
 }: Props) {
   const { field, farm, activities, running, mode, ready, fallback, changeView } = sim
@@ -107,34 +110,36 @@ export function FieldView({
       )}
       <div className="vignette" />
       <div className="mission glass">
-        <button className="orderButton" onClick={() => open('contracts')}>
-          <span className="eyebrow">
-            <Truck size={16} />
-            {offer?.name ?? 'Contracts'}
-            <ChevronRight size={14} />
-          </span>
-          {offer ? (
-            <>
-              <span className="orderSummary">
-                <Cargo offer={offer} />
-                <b>{money(offer.reward)}</b>
-              </span>
-              <span className="progress">
-                <span className="meter">
-                  <span style={{ width: (100 * count) / total + '%' }} />
+        {mission ?? (
+          <button className="orderButton" onClick={() => open('contracts')}>
+            <span className="eyebrow">
+              <Truck size={16} />
+              {offer?.name ?? 'Contracts'}
+              <ChevronRight size={14} />
+            </span>
+            {offer ? (
+              <>
+                <span className="orderSummary">
+                  <Cargo offer={offer} />
+                  <b>{money(offer.reward)}</b>
                 </span>
-                <span>
-                  {count}/{total} ·{' '}
-                  {farm.contract?.due === farm.day ? 'Due today' : 'Due day ' + farm.contract?.due}
+                <span className="progress">
+                  <span className="meter">
+                    <span style={{ width: (100 * count) / total + '%' }} />
+                  </span>
+                  <span>
+                    {count}/{total} ·{' '}
+                    {farm.contract?.due === farm.day ? 'Due today' : 'Due day ' + farm.contract?.due}
+                  </span>
                 </span>
-              </span>
-            </>
-          ) : (
-            <b>
-              {farm.missed && !farm.deliveries ? 'Find another buyer' : 'Ready for a new order'}
-            </b>
-          )}
-        </button>
+              </>
+            ) : (
+              <b>
+                {farm.missed && !farm.deliveries ? 'Find another buyer' : 'Ready for a new order'}
+              </b>
+            )}
+          </button>
+        )}
         {running ? (
           <span className="jobLink">
             <Sprout />
@@ -147,7 +152,7 @@ export function FieldView({
             <ArrowRight />
           </button>
         )}
-        <BuyerWin farm={farm} open={() => open('contracts')} />
+        {!mission && <BuyerWin farm={farm} open={() => open('contracts')} />}
       </div>
       {fallback && (
         <div className="rows" role="list" aria-label="Field rows">
@@ -182,16 +187,18 @@ export function FieldView({
           ))}
         </div>
       )}
-      <button
-        className="glass tomorrow"
-        aria-label="Next day"
-        title="Next day"
-        disabled={!ready || running}
-        onClick={advance}
-      >
-        <Sunrise size={17} />
-        <span>Next day</span>
-      </button>
+      {advance && (
+        <button
+          className="glass tomorrow"
+          aria-label="Next day"
+          title="Next day"
+          disabled={!ready || running}
+          onClick={advance}
+        >
+          <Sunrise size={17} />
+          <span>Next day</span>
+        </button>
+      )}
       <button
         title={wide ? 'Exit full view' : 'Full view'}
         aria-label={wide ? 'Exit full view' : 'Full view'}

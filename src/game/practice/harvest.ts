@@ -64,10 +64,10 @@ function check(farm: Farm, steps: readonly Step[] = []) {
 export const harvest = {
   id: 'harvest',
   title: 'Beat the clock',
-  goal: 'It’s 16:00. Harvest all six ripe rows and deliver the Harvest bistro order before 18:00.',
+  goal: 'Harvest all six rows and deliver to the bistro before 18:00.',
   start,
   starter: {
-    python: `# Harvest one row at a time while the shift lasts.
+    python: `# Harvest one row per pass.
 for row in field.rows:
     tractor.move(row)
     if tractor.can_work(row):
@@ -79,7 +79,7 @@ if farm.can_deliver:
     farm.deliver()
 else:
     print("The order is still short.")`,
-    typescript: `// Harvest one row at a time while the shift lasts.
+    typescript: `// Harvest one row per pass.
 for (const row of field.rows) {
   tractor.move(row);
   if (tractor.canWork(row)) {

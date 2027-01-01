@@ -2,9 +2,21 @@
 
 Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Buy equipment, schedule harvests across three fields and supply all seven buyers, including the regional distributor with its 100-crate order.
 
-[Play AcreOS](https://acreos.hivedale.com/) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
+[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
 
 ![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
+
+## Practice on a fresh field
+
+Open [Coding practice](https://acreos.hivedale.com/practice) or choose **How to Play → Coding practice**. Pick Python or TypeScript, run the starter and check the field. Each starter leaves a job unfinished.
+
+| Exercise | What to change |
+| --- | --- |
+| Loops | Make the tractor cultivate all five sections of row 1 in one run. |
+| Conditions | Water the dry corn and leave the healthy rows alone. Click the goal to see moisture readings on the field map. |
+| Harvest | Pack the bistro order and deliver before 18:00. You have time for three passes. |
+
+Each run starts on the original field. **Preview** lets you inspect the plan and **Hints** offers two clues. Finish the run to check your solution. You can try the exercises in any order and keep a separate draft for each language. Practice uses no save slots. Use **Download script** in the editor to keep a copy before leaving or reloading.
 
 ## Try the automation demo
 
