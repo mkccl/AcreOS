@@ -227,10 +227,6 @@
     background: #ffffff27;
     overflow: hidden;
   }
-  .meter div {
-    background: var(--leaf);
-    height: 100%;
-  }
   .expand {
     right: 22px;
     top: 23px;

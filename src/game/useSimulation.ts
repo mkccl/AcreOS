@@ -1,0 +1,312 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Progress } from '@/lib/saves'
+import { clockTime, initial, names, shiftTime, type Farm, type Program, type Step } from './farm'
+import { canDeliver, capacity, offers, stored } from './market'
+import { createPlayer, type Activity } from './playback'
+import { useFarmAudio } from './useFarmAudio'
+import type { World, View } from './world'
+
+type Mode = 'idle' | 'loading' | 'running' | 'paused'
+export type Log = { text: string; tone?: 'success' | 'error' | 'sub' }
+export type RunResult = { before: Farm; after: Farm; fieldId: number; steps: Step[]; days: number }
+export const welcome: Log[] = [
+  { text: 'Local bakery · 6 wheat by day 3 · $800', tone: 'success' },
+  { text: 'Run farm.py to cultivate North Field.' },
+  { text: 'Load the next script here after each run.', tone: 'sub' },
+]
+
+export function unlocks(before: Farm, after: Farm) {
+  if (after.served.length === before.served.length) return ''
+  if (after.served.length === offers.length && before.served.length < offers.length)
+    return 'All seven buyers supplied! You can keep growing your farm.'
+  if (before.contract?.id === 'distributor' && !before.served.includes('distributor'))
+    return 'Regional supplier! You shipped 100 crates together.'
+  switch (after.served.length) {
+    case 1:
+      return 'Carrots and two new orders unlocked.'
+    case 2:
+      return 'Corn, East Field and recurring orders unlocked.'
+    case 4:
+      return 'South Field and the regional distributor unlocked.'
+    default:
+      return ''
+  }
+}
+
+export function useSimulation(progress: Progress | undefined) {
+  const [farm, setFarm] = useState(() => progress?.farm ?? initial())
+  const [fieldId, setFieldId] = useState(progress?.fieldId ?? 0)
+  const [mode, setMode] = useState<Mode>('idle')
+  const [activities, setActivities] = useState<Activity[]>([])
+  const [automatic, setAutomatic] = useState(false)
+  const [speed, setSpeed] = useState(progress?.speed ?? 5)
+  const [logs, setLogs] = useState<Log[]>(
+    progress
+      ? [
+          { text: 'Farm restored · Day ' + farm.day, tone: 'success' },
+          {
+            text:
+              farm.fields[fieldId].name + ' · ' + names[farm.fields[fieldId].tool] + ' connected',
+          },
+        ]
+      : welcome,
+  )
+  const [line, setLine] = useState(0)
+  const [overview, setOverview] = useState(progress?.follow === false)
+  const [follow, setFollow] = useState(progress?.follow ?? true)
+  const [ready, setReady] = useState(false)
+  const [fallback, setFallback] = useState(false)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const world = useRef<World | null>(null)
+  const [player] = useState(createPlayer)
+  const job = useRef<ReturnType<typeof player.play> | null>(null)
+  const clock = useRef<HTMLTimeElement>(null)
+  const [driving, setDriving] = useState(false)
+  const current = useRef(farm)
+  const selected = useRef(fieldId)
+  const frame = useRef<Activity[]>([])
+  const rate = useRef(speed)
+  const autoFollow = useRef(follow)
+  const active = activities.find((a) => a.step.field === fieldId)?.step
+  const sound = useFarmAudio(
+    mode === 'paused'
+      ? 'off'
+      : active?.kind !== 'work'
+        ? 'idle'
+        : driving
+          ? 'drive'
+          : farm.fields[fieldId].tool,
+  )
+
+  function sceneField() {
+    const f = current.current
+    return { ...f.fields[selected.current], silo: f.silo }
+  }
+
+  function append(text: string, tone?: Log['tone']) {
+    setLogs((l) => [...l.slice(-100), { text, tone }])
+  }
+
+  function draw() {
+    const id = selected.current
+    const action = frame.current.find((a) => a.step.field === id)
+    setDriving(world.current?.draw(sceneField(), action?.step, action?.progress) ?? false)
+  }
+
+  function updateClock() {
+    const action = frame.current.find((a) => a.step.field === selected.current)
+    const minutes = shiftTime(
+      current.current.fields[selected.current],
+      action?.step,
+      action?.progress,
+    )
+    const text = clockTime(Math.floor(minutes))
+    if (clock.current && clock.current.textContent !== text) clock.current.textContent = text
+  }
+
+  function choose(id: number) {
+    selected.current = id
+    setFieldId(id)
+    draw()
+    updateClock()
+  }
+
+  function commit(f: Farm) {
+    current.current = f
+    setFarm(f)
+    if (!f.fields[selected.current]) choose(0)
+    else world.current?.draw(sceneField())
+  }
+
+  function stop(silent = false) {
+    const scheduled = automatic || frame.current.some((a) => !!a.step.program)
+    job.current?.stop()
+    job.current = null
+    frame.current = []
+    updateClock()
+    setMode('idle')
+    setAutomatic(false)
+    setActivities([])
+    setLine(0)
+    if (!silent) {
+      draw()
+      append(
+        scheduled
+          ? 'Stopped. Completed passes kept. Remaining work skipped until the next morning.'
+          : 'Stopped. Completed passes kept.',
+        'sub',
+      )
+    }
+  }
+
+  useEffect(() => {
+    let alive = true
+    import('@/game/world')
+      .then(async (mod) => {
+        if (!alive) return
+        const w = await mod.makeWorld(canvas.current!, sceneField())
+        if (!alive) {
+          w.dispose()
+          return
+        }
+        world.current = w
+        draw()
+        if (!autoFollow.current) w.view('overview')
+        setReady(true)
+      })
+      .catch((e) => {
+        console.warn(e)
+        if (alive) {
+          setFallback(true)
+          setReady(true)
+        }
+      })
+    return () => {
+      alive = false
+      stop(true)
+      player.dispose()
+      world.current?.dispose()
+      world.current = null
+    }
+  }, [])
+
+  function changeView(view: View) {
+    if (view !== 'in' && view !== 'out') setOverview(view === 'overview')
+    world.current?.view(view)
+  }
+
+  function run(
+    source: string,
+    programs: Program[],
+    days: number,
+    finish: (result: RunResult) => void,
+    onFailure: (message: string) => void,
+  ) {
+    if (job.current || !ready) return
+    const before = current.current
+    const target = selected.current
+    const all: Step[] = []
+    setAutomatic(days > 0)
+    setLine(0)
+    append(days ? 'Advancing to day ' + (before.day + days) + '…' : 'Running farm.py…', 'success')
+    function fail(message: string) {
+      stop(true)
+      if (!days) setLine(Number(message.match(/Line (\d+)/)?.[1]) || 0)
+      append(message, 'error')
+      onFailure(message)
+    }
+    function launch(remaining: number) {
+      setMode('loading')
+      try {
+        job.current = player.play({
+          code: days ? 'farm.wait(1)' : source,
+          farm: current.current,
+          fieldId: target,
+          programs: programs.filter((p) => p.fields.length),
+          speed: () => rate.current,
+          ready: () => setMode('running'),
+          fail,
+          frame(actions) {
+            const previous = frame.current
+            frame.current = actions
+            updateClock()
+            if (actions.some((a) => a.step.field === selected.current && a.step.kind === 'work'))
+              draw()
+            if (
+              previous.length === actions.length &&
+              actions.every((a, i) => previous[i].step === a.step)
+            )
+              return
+            setActivities(actions)
+            const first = actions[0]?.step
+            if (!days) setLine(first?.program ? 0 : (first?.line ?? 0))
+          },
+          commit(step) {
+            const prior = current.current
+            const f = step.state
+            current.current = f
+            setFarm(f)
+            if (step.field === selected.current || step.kind === 'wait' || prior.silo !== f.silo)
+              world.current?.draw(sceneField())
+            const label = step.program
+              ? f.fields[step.field].name + ' · ' + step.program + ' · '
+              : ''
+            append(
+              label + step.message,
+              step.error
+                ? 'error'
+                : ['print', 'deliver', 'sell'].includes(step.kind)
+                  ? 'success'
+                  : undefined,
+            )
+            const unlocked = unlocks(prior, f)
+            if (unlocked) append(unlocked, 'success')
+          },
+          done(steps) {
+            all.push(...steps)
+            const after = current.current
+            const stopForOrder =
+              canDeliver(after) ||
+              after.contract?.due === after.day ||
+              after.deliveries > before.deliveries ||
+              stored(after) >= capacity(after)
+            if (remaining > 1 && !stopForOrder && !steps.some((s) => s.error)) {
+              job.current?.stop()
+              frame.current = []
+              setActivities([])
+              launch(remaining - 1)
+              return
+            }
+            stop(true)
+            draw()
+            finish({ before, after, fieldId: target, steps: all, days })
+          },
+        })
+      } catch (e) {
+        fail((e as Error).message)
+      }
+    }
+    launch(days)
+  }
+
+  return {
+    farm,
+    fieldId,
+    field: farm.fields[fieldId],
+    choose,
+    commit,
+    run,
+    stop,
+    mode,
+    activities,
+    automatic,
+    line,
+    setLine,
+    speed,
+    logs,
+    setLogs,
+    append,
+    overview,
+    follow,
+    ready,
+    fallback,
+    canvas,
+    sound,
+    clock,
+    changeView,
+    capture: () => world.current?.capture() ?? '',
+    running: mode !== 'idle',
+    pause() {
+      if (job.current && mode !== 'loading') setMode(job.current.pause() ? 'paused' : 'running')
+    },
+    changeSpeed(value: number) {
+      rate.current = value
+      setSpeed(value)
+    },
+    toggleFollow() {
+      autoFollow.current = !follow
+      setFollow(!follow)
+      changeView(follow ? 'overview' : 'follow')
+    },
+  }
+}

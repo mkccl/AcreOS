@@ -1,12 +1,22 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 
-import { initial } from '../src/game/farm.ts'
+import { initial, purchase, SHIFT_MINUTES, tomorrow } from '../src/game/farm.ts'
 import { readFarm, slots, writeFarm } from '../src/lib/saves.ts'
 
 const storage = new Map<string, string>()
 const farm = { name: 'Hawthorn', createdAt: 100, lastPlayedAt: 100 }
 const [first, second] = slots
+const legacy = {
+  rows: ['soil', 'tilled', 'growing', 'ripe', 'ripe', 'soil', 'soil', 'soil'],
+  day: 14,
+  balance: 2345,
+  harvests: 85,
+  distance: 9720,
+  turbo: true,
+  tool: 'harvester',
+  last: 5,
+}
 
 beforeEach(() => {
   storage.clear()
@@ -74,13 +84,162 @@ test('corrupt game data cannot be silently replaced by a fresh field', () => {
   for (const invalid of [
     null,
     { ...progress, speed: 0 },
+    { ...progress, backup: 1 },
     { ...progress, farm: { ...initial(), stubble: [6] } },
+    { ...progress, farm: { ...legacy, stubble: [1] } },
+    { ...progress, farm: { ...legacy, stubble: [8] } },
     { ...progress, farm: { ...initial(), rows: ['soil'] } },
+    { ...progress, farm: { ...legacy, rows: ['soil'] } },
+    { ...progress, farm: { ...legacy, rows: [...legacy.rows.slice(1), 'broken'] } },
+    { ...progress, farm: { ...legacy, last: 8 } },
+    { ...progress, farm: { ...legacy, balance: -1 } },
+    { ...progress, farm: { ...legacy, fields: [] } },
   ]) {
     const raw = JSON.stringify({ ...farm, progress: invalid })
     storage.set(key, raw)
     assert.throws(() => readFarm(first), /Invalid save/)
     assert.throws(() => writeFarm(first, null, farm), /Invalid save/)
     assert.equal(storage.get(key), raw)
+  }
+})
+
+test('old saves keep planted wheat, tractor progress and editor settings until the next write', () => {
+  const key = 'acreos:save:v1:' + first
+  const editor = { code: 'farm.wait(1)', speed: 10, follow: false }
+  const raw = JSON.stringify({ ...farm, progress: { ...editor, farm: legacy } })
+  storage.set(key, raw)
+  const loaded = readFarm(first)
+  assert.ok(loaded?.progress)
+  const { farm: game, ...settings } = loaded.progress
+  assert.deepEqual(settings, editor)
+  assert.deepEqual(game.contract, { id: 'bakery', due: 16 })
+  assert.deepEqual(game.stock, { wheat: 0, carrot: 0, corn: 0 })
+  assert.equal(game.fields.length, 1)
+  const field = game.fields[0]
+  assert.deepEqual(
+    field.rows.map((r) => r.state),
+    legacy.rows,
+  )
+  assert.deepEqual(
+    field.rows.map((r) => r.crop),
+    [null, null, 'wheat', 'wheat', 'wheat', null, null, null],
+  )
+  assert.deepEqual(
+    field.rows.map((r) => r.readyDay),
+    [0, 0, 15, 14, 14, 0, 0, 0],
+  )
+  assert.equal(field.minutes, 0)
+  assert.deepEqual(field.stubble, [])
+  assert.equal(tomorrow(game).fields[0].rows[2].state, 'ripe')
+  for (const key of ['day', 'balance', 'harvests'] as const) assert.equal(game[key], legacy[key])
+  for (const key of ['last', 'distance', 'tool', 'turbo'] as const)
+    assert.equal(field[key], legacy[key])
+  const secondTab = readFarm(first)
+  assert.deepEqual(secondTab, loaded)
+  assert.equal(storage.get(key), raw)
+  const renamed = { ...loaded, name: 'Wheatsheaf' }
+  writeFarm(first, loaded, renamed)
+  assert.deepEqual(JSON.parse(storage.get(key)!), renamed)
+  assert.throws(() => writeFarm(first, secondTab, null), /Save changed/)
+  assert.deepEqual(readFarm(first), renamed)
+})
+
+test('harvested rows from single-field saves retain stubble after migration', () => {
+  const progress = { farm: { ...legacy, stubble: [0, 5] }, code: '', speed: 5, follow: true }
+  storage.set('acreos:save:v1:' + first, JSON.stringify({ ...farm, progress }))
+  const migrated = readFarm(first)!
+  assert.deepEqual(migrated.progress?.farm.fields[0].stubble, [0, 5])
+  writeFarm(first, migrated, migrated)
+  assert.deepEqual(readFarm(first), migrated)
+})
+
+test('multi-field saves from before the stubble change still open and keep their assignments', () => {
+  const game = purchase(
+    { ...initial(), balance: 5000, deliveries: 2, served: ['bakery', 'stand'] },
+    0,
+    'field',
+  )
+  const programs = [{ name: 'Morning', code: 'print(farm.day)', fields: [1] }]
+  const progress = { farm: game, fieldId: 1, programs, code: 'print(1)', speed: 5, follow: true }
+  const raw = JSON.stringify({ ...farm, progress }, (k, v) => (k === 'stubble' ? undefined : v))
+  const key = 'acreos:save:v1:' + first
+  storage.set(key, raw)
+  const loaded = readFarm(first)!
+  assert.deepEqual(loaded.progress, progress)
+  assert.equal(storage.get(key), raw)
+  writeFarm(first, loaded, loaded)
+  assert.deepEqual(readFarm(first), loaded)
+})
+
+test('multi-field programs, stock and equipment round-trip within one slot', () => {
+  let game = { ...initial(), balance: 20_000, deliveries: 2, served: ['stand', 'bakery'] }
+  for (const item of ['field', 'sensor', 'wide', 'irrigation', 'greenhouse', 'silo'] as const) {
+    game = purchase(game, game.fields.length - 1, item)
+  }
+  game.fields[1].minutes = SHIFT_MINUTES
+  game.fields[1].tool = 'sprayer'
+  game.stock.wheat = 30
+  const progress = {
+    farm: game,
+    code: '',
+    backup: 'print("My previous draft")',
+    speed: 2,
+    follow: false,
+    fieldId: 1,
+    programs: [
+      { name: 'Morning', code: 'print(farm.day)', fields: [0, 1] },
+      { name: 'Spare', code: 'print(farm.balance)', fields: [] },
+    ],
+  }
+  writeFarm(first, null, { ...farm, progress })
+  writeFarm(second, null, farm)
+  assert.deepEqual(readFarm(first)?.progress, progress)
+  assert.equal(readFarm(second)?.progress, undefined)
+})
+
+test('broken schedules and invalid farm states never replace a playable save', () => {
+  const f = initial()
+  const field = f.fields[0]
+  const rows = field.rows.slice(1)
+  const program = { name: 'Morning', code: 'print(farm.day)', fields: [0] }
+  const progress = { farm: f, code: '', speed: 5, follow: true }
+  writeFarm(first, null, farm)
+  for (const invalid of [
+    { fieldId: 1 },
+    { programs: [program, { ...program, fields: [] }] },
+    { programs: [program, { ...program, name: 'Other' }] },
+    { programs: [{ ...program, fields: [1] }] },
+    { programs: [{ ...program, fields: [0, 0] }] },
+    { programs: [{ ...program, code: '  ' }] },
+    { programs: [{ ...program, code: '#'.repeat(12_001) }] },
+    { programs: [{ ...program, name: ' ' }] },
+    { programs: [{ ...program, name: 'a'.repeat(41) }] },
+    {
+      programs: Array.from({ length: 25 }, (_, i) => ({ ...program, name: String(i), fields: [] })),
+    },
+    { farm: { ...f, stock: { ...f.stock, corn: -1 } } },
+    { farm: { ...f, stock: { ...f.stock, wheat: 25 } } },
+    { farm: { ...f, served: ['unknown'], deliveries: 1 } },
+    { farm: { ...f, served: ['stand', 'stand'], deliveries: 2 } },
+    { farm: { ...f, availableFrom: { bakery: -10 } } },
+    { farm: { ...f, fields: [{ ...field, lastPair: true }] } },
+    { farm: { ...f, fields: [{ ...field, stubble: [6] }] } },
+    { farm: { ...f, contract: { id: 'missing', due: 2 } } },
+    { farm: { ...f, contract: { id: 'bakery', due: 0 } } },
+    { farm: { ...f, fields: [] } },
+    { farm: { ...f, fields: [field, field] } },
+    { farm: { ...f, fields: [{ ...field, minutes: SHIFT_MINUTES + 1 }] } },
+    ...[
+      { ...field.rows[0], moisture: 101 },
+      { ...field.rows[0], state: 'ripe' as const, readyDay: 1 },
+      { ...field.rows[0], state: 'growing' as const, crop: 'corn' as const, readyDay: 1 },
+      { ...field.rows[0], crop: 'wheat' as const },
+    ].map((row) => ({ farm: { ...f, fields: [{ ...field, rows: [row, ...rows] }] } })),
+  ]) {
+    assert.throws(
+      () => writeFarm(first, farm, { ...farm, progress: { ...progress, ...invalid } }),
+      /Invalid save/,
+    )
+    assert.deepEqual(readFarm(first), farm)
   }
 })
