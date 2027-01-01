@@ -2,6 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { acceleration, graphicsQuality, type Acceleration } from './graphics'
 import { SHIFT_MINUTES, shiftTime, type Field, type Row, type Step } from './farm'
 import {
   cropKit,
@@ -27,21 +28,27 @@ const themes = [
 export type View = 'follow' | 'overview' | 'in' | 'out' | 'reset'
 type SceneField = Field & { silo: boolean }
 export interface World {
+  acceleration: Acceleration
   // True while driving to a row with the implement raised.
   draw: (field: SceneField, step?: Step, t?: number) => boolean
   view: (mode: View) => void
   capture: () => string
   dispose: () => void
 }
-export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField): Promise<World> {
+export async function makeWorld(
+  canvas: HTMLCanvasElement,
+  initial: SceneField,
+  overview = false,
+): Promise<World> {
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: false,
     alpha: false,
     powerPreference: 'high-performance',
   })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
-  renderer.shadowMap.enabled = true
+  const status = acceleration(renderer.getContext())
+  const quality = graphicsQuality(status)
+  renderer.shadowMap.enabled = quality.shadows
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   const scene = new T.Scene()
@@ -63,7 +70,10 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
   for (const tex of [soil, tilled]) {
     tex.wrapS = tex.wrapT = T.MirroredRepeatWrapping
     tex.colorSpace = T.SRGBColorSpace
-    tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+    tex.anisotropy = Math.min(
+      status === 'software' ? 1 : 4,
+      renderer.capabilities.getMaxAnisotropy(),
+    )
   }
   const rig = gltf.scene
   scene.add(rig)
@@ -76,7 +86,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
   const sunrise = sun.color.clone()
   const midday = new T.Color(0xfff6e2)
   const dusk = new T.Color(0xffbf89)
-  sun.castShadow = true
+  sun.castShadow = quality.shadows
   sun.shadow.mapSize.set(1024, 1024)
   Object.assign(sun.shadow.camera, {
     top: 16,
@@ -253,11 +263,14 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
     geo.rotateX(-Math.PI / 2)
     const plane = new T.Mesh(geo, new T.MeshLambertMaterial({ map, color: c }))
     plane.position.set(x, y, z)
+    // Opaque soil and meadow go last so depth testing skips covered pixels.
+    plane.renderOrder = 2
     plane.receiveShadow = true
     scene.add(plane)
     return plane
   }
   const ground = tile(500, 500, 18, 18, -0.055, soil, 0x75b256)
+  ground.renderOrder = 3
   // Paint a mottled meadow texture in world units.
   const grassCanvas = document.createElement('canvas')
   grassCanvas.width = grassCanvas.height = 256
@@ -294,8 +307,6 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
       )
   }
   const headlands = [-5, 45].map((x) => tile(10.24, 100, x, 40, -0.023, soil, 0xc4b698))
-  const stalks = new T.Group()
-  scene.add(stalks)
   const passes = Array.from({ length: 12 }, (_, i) => {
     const plane = (y: number) => tile(length, gap, length / 2, i * gap, y, soil, 0xffffff)
     const cover = () => {
@@ -303,15 +314,26 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
       const m = new T.Mesh(geo, new T.MeshLambertMaterial())
       m.receiveShadow = true
       m.position.z = i * gap
-      scene.add(m)
       return m
     }
     const plants = new T.Mesh(boxGeo as T.BufferGeometry, foliage)
     plants.position.z = i * gap
-    plants.visible = false
-    stalks.add(plants)
     // Before and after versions of the ground and crop canopy meet at the tool.
-    return { base: plane(0), patch: plane(0.012), old: cover(), fresh: cover(), plants }
+    const patch = plane(0.012)
+    patch.renderOrder = 1
+    // A row's default bounding sphere is 40 m across in every direction.
+    // Use its actual footprint plus clearance for leaning corn.
+    const bounds = new T.Box3(
+      new T.Vector3(-1, -0.25, (i - 0.5) * gap - 1),
+      new T.Vector3(length + 1, 3, (i + 0.5) * gap + 1),
+    )
+    const row = new T.Group()
+    const base = plane(0),
+      old = cover(),
+      fresh = cover()
+    row.add(base, patch, old, fresh, plants)
+    scene.add(row)
+    return { row, bounds, base, patch, old, fresh, plants, hasPlants: false }
   })
   const colors = [0xf1dfc7, 0xfcebd9, 0xede3ce, 0xffe8c9]
   // Static details share geometry and vertex colors.
@@ -674,12 +696,12 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
     return g
   }
   const grass = new T.Mesh(
-    blades(5000, 65, 6),
+    blades(status === 'software' ? 900 : 5000, 65, 6),
     new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
   )
   grass.position.set(-11, -0.032, -7.25)
   scene.add(grass)
-  const crops = cropKit()
+  const crops = cropKit(status === 'software')
   const dustGeo = new T.BufferGeometry()
   const dustPos = new T.BufferAttribute(new Float32Array(162 * 3), 3)
   dustGeo.setAttribute('position', dustPos)
@@ -724,8 +746,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
     sunOffset = new T.Vector3(8, 19, 23),
     overviewOffset = new T.Vector3(0, 95, 9),
     followOffset = new T.Vector3(-34, 55, 52)
-  let overview = false,
-    field = initial,
+  let field = initial,
     anim: Step | undefined,
     progress = 0,
     odometer = 0
@@ -799,7 +820,12 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
       split,
     })
   }
+  const frustum = new T.Frustum()
+  const projection = new T.Matrix4()
+  let pending = 0
   const render = () => {
+    if (pending) cancelAnimationFrame(pending)
+    pending = 0
     // Keep the yard in shadow coverage when zooming out from the tractor.
     const extent = T.MathUtils.clamp((camera.right / camera.zoom) * 1.5, 16, 110)
     const shadow = sun.shadow.camera
@@ -815,22 +841,44 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
       renderer.shadowMap.needsUpdate = true
     }
     sun.position.copy(rig.position).addScaledVector(sunOffset, Math.max(1, extent / 20))
-    // Canopy textures carry the crop at map scale.
-    stalks.visible = camera.zoom > 0.34
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    for (const pass of passes) {
+      pass.row.visible = pass.base.visible && frustum.intersectsBox(pass.bounds)
+      // Canopy textures carry the crop at map scale.
+      pass.plants.visible = pass.hasPlants && camera.zoom > 0.34
+    }
     renderer.render(scene, camera)
+  }
+  function requestRender() {
+    if (!pending) pending = requestAnimationFrame(render)
+  }
+  let widthPx = 0,
+    heightPx = 0
+  function updateBufferSize() {
+    if (!widthPx || !heightPx) return
+    renderer.setDrawingBufferSize(
+      widthPx,
+      heightPx,
+      quality.ratio(widthPx, heightPx, window.devicePixelRatio),
+    )
   }
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas
-    if (!w || !h) return
+    if (!w || !h || (widthPx === w && heightPx === h)) return
+    widthPx = w
+    heightPx = h
     const width = Math.max(18.9, (16.3 * w) / h)
-    renderer.setSize(w, h, false)
+    updateBufferSize()
     camera.left = -width / 2
     camera.right = width / 2
     camera.top = (width * h) / w / 2
     camera.bottom = -camera.top
     if (overview) camera.zoom = fit()
     camera.updateProjectionMatrix()
-    render()
+    requestRender()
   }
   function fit() {
     // Leave room for the objective, tractor and the equipment yard.
@@ -878,7 +926,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
     m.scale.x = (to - from) / length
     m.position.x = (from + to) / 2
     const uv = m.geometry.attributes.uv
-    if (uv.getX(0) === from / unit && uv.getX(1) === to / unit) return
+    if (uv.getX(0) === Math.fround(from / unit) && uv.getX(1) === Math.fround(to / unit)) return
     for (let j = 0; j < 4; j++) uv.setX(j, (j % 2 ? to : from) / unit)
     uv.needsUpdate = true
   }
@@ -916,6 +964,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
   const produce = { wheat: 0xe5b23a, carrot: 0xf47a1c, corn: 0xffd23f }
   function draw(f: SceneField, step?: Step, t = 0) {
     settle(f)
+    const samePass = step?.kind === 'work' && anim === step && field.rows === f.rows
     const resized = field.rows.length !== f.rows.length || field.id !== f.id
     field = f
     anim = step
@@ -924,8 +973,12 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
       camera.zoom = fit()
       camera.updateProjectionMatrix()
     }
-    const theme = backdrop(f.id)
+    const theme = samePass ? themes[f.id] : backdrop(f.id)
     const work = step?.kind === 'work' ? plan(f, step) : undefined
+    if (quality.sample(work ? performance.now() : 0)) {
+      sun.castShadow = renderer.shadowMap.enabled = quality.shadows
+      updateBufferSize()
+    }
     const rest = work?.from ?? restFor(f)
     let pose = restPose(rest),
       u = 0,
@@ -1008,9 +1061,10 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
       const { base, patch, old, fresh, plants } = passes[i]
       const before = f.rows[i] as Row | undefined
       const current = !!work?.rows.includes(i)
+      if (samePass && !current) continue
       const after = (current && step?.state.fields[f.id]?.rows[i]) || before
       base.visible = !!before
-      patch.visible = old.visible = fresh.visible = plants.visible = false
+      patch.visible = old.visible = fresh.visible = passes[i].hasPlants = false
       probes[i].group.visible = !!before && f.sensor
       if (!before || !after) continue
       const parked = !work && f.last < 0 && before.state === 'soil' && rest.rows.includes(i)
@@ -1049,7 +1103,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
       const crop = was ?? next
       if (crop) {
         const [from, to] = was && (next || !done) ? [0, length] : was ? left : worked
-        plants.visible = to > from
+        passes[i].hasPlants = to > from
         plants.geometry = crop.geometry
         plants.onBeforeRender = () => crop.clip(from, to)
       }
@@ -1060,7 +1114,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
       dustLook.color.setHex(
         f.tool === 'harvester' && target?.crop ? produce[target.crop] : look.color,
       )
-      dustLook.size = look.size * Math.min(devicePixelRatio, 1.5) * sat(0.45 + camera.zoom * 0.55)
+      dustLook.size = look.size * sat(0.45 + camera.zoom * 0.55)
       dustLook.opacity = look.opacity
       const width = 7 * (1 + work.open)
       for (let i = 0; i < dustPos.count; i++) {
@@ -1085,14 +1139,16 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   resize()
+  camera.position.copy(overview ? overviewOffset : followOffset)
+  orbit.update()
   draw(initial)
-  view('reset')
-  orbit.addEventListener('change', render)
+  orbit.addEventListener('change', requestRender)
   return {
+    acceleration: status,
     draw,
     view,
     capture() {
-      draw(field, anim, progress)
+      render()
       const out = document.createElement('canvas')
       out.width = 800
       out.height = Math.round((800 * canvas.height) / canvas.width)
@@ -1100,6 +1156,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, initial: SceneField):
       return out.toDataURL('image/jpeg', 0.78).split(',')[1]
     },
     dispose() {
+      cancelAnimationFrame(pending)
       observer.disconnect()
       orbit.dispose()
       const owned = new Set<{ dispose: () => void }>([
