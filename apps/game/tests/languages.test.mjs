@@ -501,6 +501,128 @@ for (const language of ['python', 'typescript']) {
       assert.throws(() => execute('tractor.move(' + target + ')', initial()), /drive_to_field/)
   })
 
+  test(language + ' row edges stay fixed and tile follows the crossing in either direction', () => {
+    const empty = absent.toLowerCase()
+    const inspect =
+      'print(tractor.position.isRowStart, tractor.position.isRowEnd, tractor.position.isFirstRow, tractor.position.isLastRow, tractor.position.tile)'
+    const steps = execute(
+      [
+        inspect,
+        'tractor.move(Direction.Right)',
+        inspect,
+        'tractor.work()',
+        inspect,
+        'tractor.move(Direction.Left)',
+        inspect,
+        'tractor.move(field.rows[5])',
+        inspect,
+        'tractor.move(Direction.Right)\n'.repeat(5),
+        inspect,
+        'tractor.move(Direction.Up)',
+        inspect,
+        'tractor.move(Direction.Left)',
+        'tractor.work()',
+        inspect,
+        'tractor.park()',
+        inspect,
+      ].join('\n'),
+    )
+    assert.deepEqual(
+      steps.filter((s) => s.kind === 'print').map((s) => s.message.toLowerCase()),
+      [
+        'true false true false ' + empty,
+        'false false true false r1 c1',
+        'false false true false r1 c1',
+        'true false true false r1 c1',
+        'true false false true ' + empty,
+        'false true false true r6 c5',
+        'false true false false ' + empty,
+        'false false false false r5 c5',
+        'false false false false ' + empty,
+      ],
+    )
+  })
+
+  test(language + ' reads coordinates and field dimensions at the time of each snapshot', () => {
+    const declare = language === 'python' ? '' : 'const '
+    const steps = execute(
+      [
+        declare + 'start = tractor.position',
+        declare + 'size = field.size',
+        'farm.expand()',
+        'tractor.move(field.rows[5])',
+        'tractor.move(Direction.Right)',
+        'tractor.move(Direction.Right)',
+        'print(start.row, start.column, size.rows, size.columns, size.tiles)',
+        'print(tractor.position.row, tractor.position.column, tractor.position.tile)',
+        'print(field.size.rows, field.size.columns, field.size.tiles)',
+        'print(tractor.position.isLastRow)',
+        'tractor.move(field.rows[field.size.rows - 1])',
+        'print(tractor.position.row, tractor.position.column, tractor.position.isLastRow)',
+        'tractor.park()',
+        'print(tractor.position.row, tractor.position.column)',
+      ].join('\n'),
+      { ...arrived, balance: 20000 },
+    )
+    assert.deepEqual(
+      steps.filter((s) => s.kind === 'print').map((s) => s.message.toLowerCase()),
+      [
+        '0 0 6 5 30',
+        '5 2 r6 c2',
+        '8 5 40',
+        'false',
+        '7 2 true',
+        (absent + ' ' + absent).toLowerCase(),
+      ],
+    )
+  })
+
+  test(language + ' prints the current grid line even when crossing a tile to the left', () => {
+    const steps = execute(
+      [
+        'print(tractor.position)',
+        'tractor.move(Direction.Right)\n'.repeat(3),
+        'print(tractor.position)',
+        'tractor.move(Direction.Down)',
+        'print(tractor.position)',
+        'tractor.move(Direction.Left)',
+        'print(tractor.position, tractor.position.tile)',
+        'tractor.park()',
+        'print(tractor.position)',
+      ].join('\n'),
+    )
+    assert.deepEqual(
+      steps.filter((s) => s.kind === 'print').map((s) => s.message),
+      ['R1 C0', 'R1 C3', 'R2 C3', 'R2 C2 R2 C3', 'Garage'],
+    )
+  })
+
+  test(language + ' positions still add and save as numeric columns', () => {
+    const steps = execute(
+      [
+        'tractor.move(Direction.Right)',
+        'memory.set("column", tractor.position)',
+        'print(tractor.position, tractor.position + 1, memory.get("column"))',
+      ].join('\n'),
+    )
+    assert.equal(steps.at(-1).message, 'R1 C1 2 1')
+    assert.equal(steps.at(-1).state.memory.column, 1)
+  })
+
+  test(language + ' Back and forth steps down once between alternating passes', () => {
+    const steps = execute(samplesFor(language)['Back and forth'], initial())
+    assert.deepEqual(
+      steps.filter((s) => s.kind === 'print').map((s) => s.message),
+      ['R1 C5', 'R2 C1', 'R3 C5', 'R4 C1', 'R5 C5', 'R6 C1'],
+    )
+    const moves = steps.filter((s) => s.kind === 'move').map((s) => s.value)
+    const right = Array(5).fill('right')
+    const left = Array(5).fill('left')
+    const pair = [...right, 'down', ...left]
+    assert.deepEqual(moves, [...pair, 'down', ...pair, 'down', ...pair])
+    assert.ok(steps.at(-1).state.fields[0].rows.every((row) => row.state === 'tilled'))
+  })
+
   test(language + ' gaps and reversals only count each crossed section once', () => {
     const steps = execute(
       [
@@ -509,7 +631,7 @@ for (const language of ['python', 'typescript']) {
         'tractor.work()',
         'tractor.move("left")',
         'tractor.work()',
-        'print(tractor.position, tractor.row.completed)',
+        'print(tractor.position.column, tractor.row.completed)',
       ].join('\n'),
     )
     assert.equal(steps.at(-1).message, '1 1')

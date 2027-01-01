@@ -7,7 +7,7 @@ import {
   type PointerEvent,
 } from 'react'
 import { Grid3X3 } from 'lucide-react'
-import { SECTIONS, STEP_LENGTH } from './farm'
+import { SECTIONS, STEP_LENGTH, tileLabel } from './farm'
 import type { useSimulation } from './useSimulation'
 import './tile-grid.css'
 
@@ -46,9 +46,7 @@ const GridLines = memo(function GridLines({ rows }: { rows: number }) {
         {indices.map((row) =>
           columns.map((col) => (
             <g key={row + '-' + col} transform={`translate(${col + 0.5} ${row + 0.82})`}>
-              <text>
-                R{row + 1} C{col + 1}
-              </text>
+              <text>{tileLabel(row, col)}</text>
             </g>
           )),
         )}

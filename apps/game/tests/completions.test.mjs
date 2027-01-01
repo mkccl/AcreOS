@@ -189,6 +189,21 @@ test('movement overloads appear once and the current row suggests progress', () 
   }
 })
 
+test('position and field size properties complete only under their own objects', () => {
+  for (const language of ['python', 'typescript']) {
+    const complete = farmCompletions(language)
+    const labels = (doc) => complete(context(doc, language)).options.map((o) => o.label)
+    assert.deepEqual(labels('tractor.position.is').sort(), [
+      'column', 'isFirstRow', 'isLastRow', 'isRowEnd', 'isRowStart', 'row', 'tile',
+    ])
+    assert.deepEqual(labels('field.size.').sort(), ['columns', 'rows', 'tiles'])
+    assert.ok(labels('tractor.').includes('position'))
+    assert.ok(labels('field.').includes('size'))
+    assert.ok(!labels('tractor.').includes('isRowStart'))
+    assert.ok(!labels('tr').some((label) => label.includes('.')))
+  }
+})
+
 test('workspace helper completions handle paired quotes and exact script names', () => {
   const name = 'North "early"'
   for (const language of ['python', 'typescript']) {

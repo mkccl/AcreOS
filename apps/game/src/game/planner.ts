@@ -22,7 +22,7 @@ import {
   asCrop,
   forecast,
   currentRow,
-  position,
+  tractorPosition,
   rowRoute,
   isSectionMove,
   routeMinutes,
@@ -231,7 +231,13 @@ export function compilePlan(
           case 'error':
             return readError
           case 'position':
-            return position(field)
+            return JSON.stringify(tractorPosition(field))
+          case 'field_size':
+            return JSON.stringify({
+              rows: field.rows.length,
+              columns: SECTIONS,
+              tiles: field.rows.length * SECTIONS,
+            })
           case 'sections':
             return SECTIONS
           case 'work_minutes':

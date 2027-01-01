@@ -231,6 +231,18 @@ export const daily = [
 
 export const samples = {
   'First row': starter,
+  'Back and forth': `# Cultivate each row and print its last tile.
+${prepareTool('cultivator').join('\n')}
+tractor.move(field.rows[0])
+while True:
+    if tractor.can_work():
+        for direction in tractor.route:
+            tractor.move(direction)
+            tractor.work()
+        print(tractor.position.tile)
+    if tractor.position.isLastRow:
+        break
+    tractor.move(Direction.Down)`,
   Cultivate: cultivate,
   'Plant wheat': plant,
   Grow: wait,

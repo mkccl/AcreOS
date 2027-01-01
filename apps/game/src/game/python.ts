@@ -72,7 +72,12 @@ class _Weather:
     year = property(lambda self: _get("year"))
     rain_expected = property(lambda self: _get("rain"))
     rain_moisture = property(lambda self: _get("rain_moisture"))
+class _Size:
+    def __init__(self):
+        size = _json.loads(_get("field_size"))
+        self.rows, self.columns, self.tiles = size["rows"], size["columns"], size["tiles"]
 class _Field:
+    size = property(lambda self: _Size())
     sections = property(lambda self: _get("sections"))
     site = property(lambda self: _get("site"))
     remote = property(lambda self: _get("remote"))
@@ -87,8 +92,20 @@ class _Field:
     @property
     def rows(self):
         return [_Row(i) for i in range(_get("count"))]
+# Keep numeric position reads in existing scripts working.
+class _Position(int):
+    def __str__(self):
+        if self.row is None:
+            return "Garage"
+        return "R" + str(self.row + 1) + " C" + str(self.column)
 class _Tractor:
-    position = property(lambda self: _get("position"))
+    @property
+    def position(self):
+        data = _json.loads(_get("position"))
+        result = _Position(data["column"] or 0)
+        for key in data:
+            setattr(result, key, data[key])
+        return result
     route_minutes = property(lambda self: _get("route_minutes"))
     route = property(lambda self: _get("route").split(","))
     row = property(lambda self: _Row(_get("tractor_row")))
@@ -283,7 +300,7 @@ def _plain(value, depth=1):
             _plain(item, depth + 1)
     elif type(value) == float and not _isfinite(value):
         raise ValueError("Memory needs finite numbers.")
-    elif type(value) not in (int, float, str, bool):
+    elif type(value) not in (int, float, str, bool, _Position):
         raise ValueError("Memory needs plain data.")
 class _Memory:
     def get(self, key, fallback=None):
@@ -311,6 +328,10 @@ def _show(x, depth=0):
     t = type(x)
     if t is _Row:
         return "Row(" + str(x.index) + ")"
+    if t is _Position:
+        return "Position(row=" + str(x.row) + ", column=" + str(x.column) + ")"
+    if t is _Size:
+        return "Size(rows=" + str(x.rows) + ", columns=" + str(x.columns) + ")"
     if t is str:
         return _labels.get(x) or repr(x[:80]) + ("…" if len(x)>80 else "")
     if x is None or t is bool or t is float:
