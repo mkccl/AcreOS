@@ -1,5 +1,5 @@
-import { writeFarm, type Farm as Save, type Progress, type Slot } from '@/lib/saves'
-import { backupFilename, recoveryBackup } from '@/lib/backups'
+import { writeFarm, type Farm as Save, type Progress, type SavedFarm, type Slot } from '@/lib/saves'
+import { backupFilename, createBackup, recoveryBackup } from '@/lib/backups'
 import { downloadBackup } from '@/components/start-menu/import-backup'
 import './simulation.css'
 import './operations.css'
@@ -42,10 +42,10 @@ import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
 import { useCopy } from '@/lib/useCopy'
 import { cn } from '@/lib/utils'
-import { addEvents, EVENT_BUYERS } from './events'
-import { cashChange, clockTime, initial, money, type Program } from './farm'
+import { addEvents, DEFAULT_EVENTS, EVENT_BUYERS } from './events'
+import { cashChange, clockTime, money, resetFarm, type Program } from './farm'
 import { depotCapacity, estates, siteIndex } from './logistics'
-import { activeOffer, canDeliver, capacity, deliver, stored } from './market'
+import { activeOffer, canDeliver, capacity, deliver, stored, surplusPercent } from './market'
 import { advise, mission, samplesFor, skipsRows } from './scripts'
 import { languages } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
@@ -59,8 +59,11 @@ import { Programs } from './Programs'
 import { Production } from './ProductionPanel'
 import { Farms } from './Farms'
 import { CropBook } from './CropBook'
+import { NewSeasonDialog } from './NewSeasonDialog'
 import { calendar, type Crop } from './crops'
 import { FieldView } from './FieldView'
+import { bundledCodeSize } from './prepare'
+import { activeRules, codeLimit, formatRuleList, seasonNumber } from './seasons'
 import { RunReportPanel } from './RunReportPanel'
 import { RunPreview } from './RunPreview'
 import { GameSharedScriptDialog, useSharedScriptHash } from './SharedScriptDialog'
@@ -89,6 +92,7 @@ const titles = {
   programs: 'Scripts & schedules',
   report: 'Run report',
   preview: 'Script preview',
+  newSeason: 'Start a new season',
 }
 type Modal = keyof typeof titles | null
 const departments = [
@@ -135,7 +139,12 @@ function Star() {
   )
 }
 type GameProps =
-  | { slot: Slot; save: Save; onExit: (latest: Save | null) => void }
+  | {
+      slot: Slot
+      save: Save
+      onExit: (latest: Save | null) => void
+      onSwitchSave?: (next: SavedFarm) => void
+    }
   | {
       slot: null
       save: { name: string; progress: Progress }
@@ -314,6 +323,39 @@ export default function Game(props: GameProps) {
     if (!saved) return show('discard')
     if (persist()) onExit(latest.current)
     else report('This tab could not save. Your changes are still here.', true)
+  }
+  function backupFinishedFarm() {
+    if (slot === null || !latest.current) return false
+    if (pending.current && !persist()) {
+      report('This tab could not save. Download a recovery copy from Settings first.', true)
+      return false
+    }
+    try {
+      downloadBackup(createBackup(slot, latest.current), backupFilename(latest.current))
+      return true
+    } catch (e) {
+      report((e as Error).message, true)
+      return false
+    }
+  }
+  function startNewSeason(targetSlot: Slot, nextSave: Save) {
+    if (slot === null || !latest.current) return
+    if (pending.current && !persist()) {
+      throw new Error('This tab could not save. Resolve the save conflict in Settings first.')
+    }
+    if (targetSlot === slot) {
+      writeFarm(slot, latest.current, nextSave)
+    } else {
+      writeFarm(targetSlot, null, nextSave)
+    }
+    window.clearTimeout(saveTimer.current)
+    pending.current = null
+    if (targetSlot === slot) latest.current = nextSave
+    if ('onSwitchSave' in props && props.onSwitchSave) {
+      props.onSwitchSave({ slot: targetSlot, farm: nextSave })
+    } else {
+      onExit(nextSave)
+    }
   }
   function recover() {
     if (!latest.current || !pending.current) return
@@ -547,11 +589,27 @@ export default function Game(props: GameProps) {
       ? objective.title
       : (code === objective.code ? 'Run · ' : 'Load · ') + objective.title
   const weather = calendar(farm.day, farm.seed)
+  const compactMax = codeLimit(farm, language)
+  const tokenBudget =
+    compactMax !== null
+      ? { used: bundledCodeSize(code, language, programs), limit: compactMax }
+      : undefined
+  const activeSeason = seasonNumber(farm)
+  const seasonRules = activeRules(farm)
   const business = { farm, field, busy: running, trade, open: show }
   const manage =
     modal &&
     (
-      ['fields', 'farms', 'contracts', 'stock', 'programs', 'crops', 'production'] as Modal[]
+      [
+        'fields',
+        'farms',
+        'contracts',
+        'stock',
+        'programs',
+        'crops',
+        'production',
+        'newSeason',
+      ] as Modal[]
     ).includes(modal)
   const game = (
     <main
@@ -660,6 +718,7 @@ export default function Game(props: GameProps) {
           share={{
             onStatus: (text, error) => append(text, error ? 'error' : 'success'),
           }}
+          tokenBudget={tokenBudget}
         >
           <button
             title="Save and schedule script"
@@ -884,7 +943,25 @@ export default function Game(props: GameProps) {
               close={() => show(schedulePreview ? 'programs' : null)}
             />
           )}
-          {modal === 'contracts' && <Contracts {...business} />}
+          {modal === 'contracts' && (
+            <Contracts
+              {...business}
+              onStartSeason={
+                !demo && !running ? () => show('newSeason') : undefined
+              }
+            />
+          )}
+          {modal === 'newSeason' && slot !== null && latest.current && (
+            <NewSeasonDialog
+              slot={slot}
+              save={latest.current}
+              progress={{ farm, fieldId, ...editor, programs, speed, follow }}
+              busy={running}
+              onCancel={() => show('contracts')}
+              onBackup={backupFinishedFarm}
+              onStart={startNewSeason}
+            />
+          )}
           {modal === 'crops' && (
             <CropBook {...business} initialCrop={selectedCrop} language={language} load={replace} />
           )}
@@ -1079,9 +1156,11 @@ export default function Game(props: GameProps) {
                 <b>9. Run a year</b>
                 <p>
                   Compare crop margins in Crops. Buyers pay the full market price up to today’s
-                  demand, then 65%. Check cash flow under Farms &amp; logistics. Open Schedules and
-                  load Farm manager and improve its wheat and carrot routine. Assign it to each
-                  field and select 28 mornings for a full year.
+                  demand, then {surplusPercent(farm)}%. Check cash flow under Farms &amp; logistics.
+                  Open Schedules and load Farm manager and improve its wheat and carrot routine.
+                  Assign it to each field and select 28 mornings for a full year.
+                  {tokenBudget &&
+                    ` Under Compact code, trim larger examples such as Farm manager to fit the ${tokenBudget.limit}-token limit.`}
                 </p>
               </div>
               <p>
@@ -1153,7 +1232,14 @@ export default function Game(props: GameProps) {
                     <Snowflake />
                     Farm events
                     <span>
-                      {farm.served.length < EVENT_BUYERS ? `After buyer ${EVENT_BUYERS}` : 'On'}
+                      {farm.served.length < EVENT_BUYERS
+                        ? `After buyer ${EVENT_BUYERS}` +
+                          (farm.events.perSeason > DEFAULT_EVENTS
+                            ? ` · ${farm.events.perSeason}/week`
+                            : '')
+                        : farm.events.perSeason > DEFAULT_EVENTS
+                          ? `On · ${farm.events.perSeason}/week`
+                          : 'On'}
                     </span>
                   </div>
                 ) : (
@@ -1170,6 +1256,13 @@ export default function Game(props: GameProps) {
                     <span>Can’t be undone</span>
                   </button>
                 ))}
+              {activeSeason > 1 && (
+                <div className="detail">
+                  <Sprout />
+                  Season {activeSeason}
+                  <span>{formatRuleList(seasonRules)}</span>
+                </div>
+              )}
               <div className="detail">
                 <Monitor />
                 GPU acceleration
@@ -1265,18 +1358,30 @@ export default function Game(props: GameProps) {
               <p>
                 {demo
                   ? 'Return to day 39 with the original scripts? This clears your demo changes.'
-                  : 'Start again with six rows, $1,250 and the bakery order? This clears your progress, purchases, saved scripts and schedules in this slot.'}
+                  : activeSeason > 1
+                    ? `Start Season ${activeSeason} again with six rows, $1,250 and the bakery order? This clears your progress, purchases, saved scripts and schedules in this slot, while keeping Season ${activeSeason} rules and past season records.`
+                    : 'Start again with six rows, $1,250 and the bakery order? This clears your progress, purchases, saved scripts and schedules in this slot.'}
               </p>
               <Button
                 className="primary"
                 onClick={() => {
                   if (props.slot === null) return props.onRestartDemo()
-                  sim.commit(initial(farm.seed, farm.events?.perSeason))
+                  sim.commit(resetFarm(farm))
                   sim.choose(0)
                   setPrograms([])
                   openDraft({ language, code: starter })
                   sim.clearReport()
-                  sim.setLogs(welcome)
+                  sim.setLogs(
+                    activeSeason > 1
+                      ? [
+                          {
+                            text: `Season ${activeSeason} · ${formatRuleList(seasonRules)}`,
+                            tone: 'success',
+                          },
+                          { text: 'Local bakery · 6 wheat by day 3 · $800' },
+                        ]
+                      : welcome,
+                  )
                   sim.changeView(follow ? 'follow' : 'overview')
                 }}
               >

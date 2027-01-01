@@ -1,5 +1,7 @@
 import { PixelButton } from '@/components/ui/pixel-button'
 import { money } from '@/game/farm'
+import { offers } from '@/game/market'
+import { recordedSeasons, seasonMastery, seasonNumber, seasonStars } from '@/game/seasons'
 import { slotLabel, type readMenuSaves, type Slot, type Farm } from '@/lib/saves'
 import { ImportBackup } from './import-backup'
 
@@ -17,6 +19,9 @@ export function SavePicker({ creating, entries, onSelect, onImport }: SavePicker
       {entries.map(({ slot, farm }) => {
         const unavailable = farm === 'unavailable'
         const occupied = farm !== null && !unavailable
+        const game = occupied ? farm.progress?.farm : undefined
+        const season = game ? seasonNumber(game) : 1
+        const mastery = game ? seasonMastery(recordedSeasons(game, offers.length)) : undefined
         return (
           <PixelButton
             key={slot}
@@ -30,8 +35,12 @@ export function SavePicker({ creating, entries, onSelect, onImport }: SavePicker
             <span className="slot-info">
               <span className="pixel-label">
                 {slotLabel(slot)}
-                {occupied && <span> · Day {farm.progress?.farm.day ?? 1}</span>}
-                {occupied && farm.progress && <span> · {money(farm.progress.farm.balance)}</span>}
+                {season > 1 && <span> · S{season}</span>}
+                {occupied && <span> · Day {game?.day ?? 1}</span>}
+                {game && <span> · {money(game.balance)}</span>}
+                {mastery && mastery.bestRuleCount > 0 && (
+                  <span> · {seasonStars(mastery.bestRuleCount)}</span>
+                )}
               </span>
               <span className="slot-title">
                 {unavailable ? 'Unavailable' : (farm?.name ?? 'Empty slot')}

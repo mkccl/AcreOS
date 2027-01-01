@@ -18,7 +18,7 @@ function tend(tool: string, state: string) {
     if (tool === Attachment.Harvester && row.crates > farm.localLeft) continue;
     if (tool === Attachment.Sprayer) {
       // Wet rows survive a frost. Otherwise only water dry ones.
-      if (frost ? row.frostSafe : !row.needsWater || weather.rainExpected) continue;
+      if (frost ? row.frostSafe : !row.needsWater || (weather.rainExpected && !farm.hasRule(Rule.Dry))) continue;
     }
     if (field.drill && state === RowState.Soil) {
       const started = row.completed > 0 && !row.seed;
@@ -94,7 +94,7 @@ def tend(tool, state):
             continue
         if tool == Attachment.Sprayer:
             # Wet rows survive a frost. Otherwise only water dry ones.
-            if row.frost_safe if frost else not row.needs_water or weather.rain_expected:
+            if row.frost_safe if frost else not row.needs_water or (weather.rain_expected and not farm.has_rule(Rule.Dry)):
                 continue
         if field.drill and state == RowState.Soil:
             started = row.completed > 0 and not row.seed

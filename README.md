@@ -245,7 +245,7 @@ Update older scripts to include these trips and explicit tool changes. Helpers l
 
 Starter crops yield one crate per row at normal fertility. A greenhouse doubles the harvest. A dry row pauses growth until watered. Check `row.needs_water`, use `tractor.water(row)`, or install drip irrigation. A moisture sensor unlocks `row.moisture`. The field report shows individual rows, expected harvest days and tractor assignments.
 
-- **Contracts** shows how many crates are stored, growing and ready to harvest. Expand the progress bar to see unlocks, your delivery record and the buyers still waiting for their first shipment. Supply all 19 for a gold trophy in Contracts. Each buyer takes one shipment per pickup window. A late order closes and the crops stay yours. A supermarket order includes a planting day and renews every three days after the first pickup window.
+- **Contracts** shows how many crates are stored, growing and ready to harvest. Expand the progress bar to see unlocks, your delivery record and the buyers still waiting for their first shipment. Supply all 19 for a gold trophy in Contracts and the option to [start a new season](#start-a-new-season). Each buyer takes one shipment per pickup window. A late order closes and the crops stay yours. A supermarket order includes a planting day and renews every three days after the first pickup window.
 - **Storage** holds 24 raw crates at home. Buy a silo for 150 slots and a warehouse for 320. Finished goods stay at their plants. Expand a crop’s seven-day price outlook to plan a sale. **Sell surplus** keeps the crates reserved for the current order. Selling reserved crates or sending them to a plant by hand requires confirmation. Scripted sales still use the quantity you specify.
 - **Storage → Cash flow** shows the last seven game days of deliveries, market sales, seed, purchases and operating costs such as fertilizer, freight and processing. Select a day to see its closing balance. Older farms start recording with the next transaction. The upgrade budget leaves enough cash to plant wheat across all owned rows.
 - **Shop** sells tractors, two-row expansions, equipment and new fields. Purchases leave enough cash for a full planting of wheat.
@@ -328,6 +328,29 @@ Schedule **Harvest** on Brook Field and **Shuttle wheat** on Marsh Field, in eit
 In Python and TypeScript, call `tractor.park()` then `tractor.shuttle(Crop.Wheat, 6)`. Either tractor at that depot can carry 1–6 crates of one crop. A round trip costs 120 shift minutes even for one crate, plus any time needed to park. Save those minutes for fieldwork if the next pickup can wait. The tractor returns to its garage with the same tool. Step commits the whole trip. Stop during the trip leaves the load and shift unchanged.
 
 Morning scripts reserve crates and home space in field order, even when fieldwork plays in parallel. Each trip waits for preceding work to finish. A request that no longer fits reports how many crates can move. A failed routine loses its own actions and memory writes. Later routines still run against the remaining stock. To require a successful harvest first, end the harvester script with `memory.set("brook", farm.day)` and check that `memory.get("brook")` equals today's day before sending Marsh.
+
+### Start a new season
+
+Once all 19 buyers have been supplied on a farm (including existing completed saves), **Contracts** offers **Start a new season**. Choose one or more rule changes before starting, with each rule’s exact numbers shown up front:
+
+| Rule | Enum | Effect |
+| --- | --- | --- |
+| **Dry climate** | `Rule.Dry` | Crops use 50% more water each night (38% for starter crops, up to 68% for rice). Rain adds +25 moisture instead of +50. |
+| **High upkeep** | `Rule.Upkeep` | Nightly upkeep starts on day 1 and doubles ($32/row, +$70/row for greenhouses, +$16/row for irrigation). |
+| **Tight market** | `Rule.Market` | Daily full-price demand is halved (6–11 raw crates, 2–4 finished goods). Extra crates sell at 50% instead of 65%. |
+| **Compact code** | `Rule.Compact` | Every script you run or schedule (including helpers loaded with `use()`) must fit within 400 tokens in Python or 500 in TypeScript. Comments and spacing are free. |
+| **More events** | `Rule.Events` | Farm events run at 3 per 7-day season (up from 2): frosts, gales and rush orders arrive every week after buyer 3. |
+
+Your saved scripts (unscheduled), editor drafts and season history carry over. Cash ($1,250), day 1, North Field (six rows), equipment, plants, storage, farm memory and buyers reset so every new season is a fresh campaign from scratch.
+
+Saving a new season to an empty slot keeps your finished farm untouched. Replacing the current slot asks for explicit confirmation and offers a one-click backup download first. Completed seasons, cleared rules, star ratings (one star per active rule) and the five-star **Master Season** badge for clearing all five rules together are recorded in **Contracts**, the main menu save cards and farm backups.
+
+Scripts can inspect active season rules in both languages:
+
+- `farm.season` and `farm.rules` give the season number and active rule IDs.
+- `farm.has_rule(Rule.Dry)` / `farm.hasRule(Rule.Dry)` checks a specific rule (`Rule.Dry`, `Rule.Upkeep`, `Rule.Market`, `Rule.Compact`, `Rule.Events`).
+- `weather.rain_moisture` / `weather.rainMoisture`, `farm.water_use(Crop.Corn)` / `farm.waterUse(Crop.Corn)` and `farm.code_limit` / `farm.codeLimit` expose the active numbers.
+- Forecasts, crop margins, storage rates, upkeep totals, field reports and hints automatically reflect the active rules. Demo, Coding practice and Challenges are unaffected.
 
 ## Choose a tractor
 
@@ -444,3 +467,5 @@ Editable scenes for the root lifter, cotton picker, cane cutter, farm and wareho
 Tests compare both runtimes across all examples, exercise mixed-language schedules and play from a new save through both large supply orders. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, seeded farms, farm events, skipped-row recovery and the Gemini adapter with a simulated response.
 
 Each seed's weather, soil, prices and orders are calculated from its text in `src/game/seeds.ts` and `src/game/seededMarket.ts`. Saves store only the seed, so changing those formulas changes farms in progress. The tests play the first orders on 250 seeds and the full campaign on 20 to check that every sampled farm can be won.
+
+New Season rules live in `src/game/seasons.ts`. `tests/seasons.test.mjs` verifies each rule, both language APIs, legacy saves, backups and the full five-rule playthrough. Run `node benchmarks/seasons.mjs` to check every single rule and the five-rule combination in both Python and TypeScript.

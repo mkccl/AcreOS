@@ -4,7 +4,6 @@ import {
   facesRight,
   hasWide,
   names,
-  needsWater,
   nextTool,
   plan,
   position,
@@ -21,7 +20,16 @@ import {
 } from './farm.ts'
 import { calendar, cropInfo } from './crops.ts'
 import { eventTonight } from './events.ts'
-import { careTools, frostSafe, pickBy, rowYield, type Care } from './growing.ts'
+import {
+  careTools,
+  frostSafe,
+  pickBy,
+  rainCovers,
+  rainMoisture,
+  rowNeedsWater,
+  rowYield,
+  type Care,
+} from './growing.ts'
 
 export type MapSection = { state: Stage; worked: boolean; gap: boolean }
 export type Command = { kind: Step['kind']; value: string }
@@ -114,10 +122,10 @@ export function tractorPlace(field: Field) {
 export function rowStatus(field: Field, row: Row, farm?: Farm) {
   const job = rowJob(field, row)
   const done = row.progress && row.progress.sections.length + '/' + SECTIONS
-  const dry = !field.irrigation && needsWater(row)
+  const dry = !field.irrigation && rowNeedsWater(row, farm)
   let text: string
   if (row.progress?.care) text = done + ' ' + job.done
-  else if (dry && farm && calendar(farm.day, farm.seed).rain) text = 'Rain tonight'
+  else if (dry && farm && rainCovers(row, farm)) text = 'Rain tonight'
   else if (dry) text = 'Water now' + (done ? ' · ' + done : '')
   else if (done) text = done + ' ' + job.done
   else if (farm && !frostSafe(row, field) && eventTonight(farm, 'frost')) text = 'Frost tonight'
@@ -215,16 +223,20 @@ export function rowReport(farm: Farm, field: Field, index: number) {
   const days = row.readyDay - farm.day
 
   const rain = calendar(farm.day, farm.seed).rain
+  const coveredByRain = rainCovers(row, farm)
   if (row.state === 'growing') {
     const count = rowYield(row, field)
     facts.push('Expected harvest · ' + count + (count === 1 ? ' crate.' : ' crates.'))
     facts.push(
-      status.dry && rain
+      status.dry && coveredByRain
         ? 'Rain tonight will water this row.'
         : status.dry && care
           ? 'Water this row after finishing care. Each dry night adds a day.'
           : status.dry
             ? 'Dry. ' +
+              (rain
+                ? 'Tonight’s rain (+' + rainMoisture(farm) + '%) won’t be enough. '
+                : '') +
               (row.progress ? 'Finish watering' : 'Water the whole row') +
               ' today to ripen on day ' +
               row.readyDay +
@@ -289,7 +301,7 @@ export function rowReport(farm: Farm, field: Field, index: number) {
     if (!match) facts.push('Finish it with single-row work. No neighbour has the same gaps.')
   }
 
-  const needed = row.state !== 'growing' || (status.dry && !rain) || !!row.progress
+  const needed = row.state !== 'growing' || (status.dry && !coveredByRain) || !!row.progress
   const { steps, commands } = needed
     ? route(field, index, left)
     : { steps: [] as string[], commands: [] as Command[] }
@@ -331,7 +343,7 @@ export function rowLabel(field: Field, index: number, farm?: Farm) {
     row.state,
     text,
     row.progress && sectionNames(row.progress.sections) + ' done',
-    row.state === 'growing' && (row.progress || needsWater(row)) && 'ripe day ' + row.readyDay,
+    row.state === 'growing' && (row.progress || rowNeedsWater(row, farm)) && 'ripe day ' + row.readyDay,
     moisture && 'moisture ' + moisture,
     here && 'tractor here',
   ]

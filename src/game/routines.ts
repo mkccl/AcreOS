@@ -10,7 +10,7 @@ export const tendPython = (managed = false) => `def tend(tool, state):
         if row.state != state or row.care:
             continue
 ${managed ? '        if tool == Attachment.Harvester and row.crates > farm.local_left:\n            continue\n' : ''}        if tool == Attachment.Sprayer:
-            if not row.needs_water or weather.rain_expected:
+            if not row.needs_water or (weather.rain_expected and not farm.has_rule(Rule.Dry)):
                 continue
         if field.drill and state == RowState.Soil:
             # Finish a partial cultivation before drilling.
@@ -51,7 +51,7 @@ ${
 export const tendTypeScript = (managed = false) => `function tend(tool: string, state: string) {
   for (const row of field.rows) {
     if (row.state !== state || row.care) continue;
-${managed ? '    if (tool === Attachment.Harvester && row.crates > farm.localLeft) continue;\n' : ''}    if (tool === Attachment.Sprayer && (!row.needsWater || weather.rainExpected)) continue;
+${managed ? '    if (tool === Attachment.Harvester && row.crates > farm.localLeft) continue;\n' : ''}    if (tool === Attachment.Sprayer && (!row.needsWater || (weather.rainExpected && !farm.hasRule(Rule.Dry)))) continue;
     if (field.drill && state === RowState.Soil) {
       // Finish a partial cultivation before drilling.
       const started = row.completed > 0 && !row.seed;

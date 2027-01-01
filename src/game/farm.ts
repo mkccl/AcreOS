@@ -29,6 +29,7 @@ export { fieldNames } from './logistics.ts'
 import { build, processBatches, ship } from './production.ts'
 import type { Seed } from './seeds.ts'
 import { eventTonight, FROST_DELAY, GALE_REPAIR, type FarmEvents } from './events.ts'
+import { seasonNumber } from './seasons.ts'
 import type { Language } from './language.ts'
 import { postCash } from './cashFlow.ts'
 import {
@@ -41,10 +42,10 @@ import {
   frostSafe,
   grow,
   headerNames,
-  needsWater,
   pickBy,
   picked,
   plantingBlock,
+  rowNeedsWater,
   rowYield,
   upkeep,
   seedReserve,
@@ -53,7 +54,15 @@ import {
   type Row,
   type Stage,
 } from './growing.ts'
-export { needsWater, stages, type Row, type Stage } from './growing.ts'
+export {
+  needsWater,
+  rainCovers,
+  rainMoisture,
+  rowNeedsWater,
+  stages,
+  type Row,
+  type Stage,
+} from './growing.ts'
 import {
   accept,
   activeOffer,
@@ -293,6 +302,17 @@ export function initial(seed?: Seed, eventsPerSeason?: FarmEvents['perSeason']):
     ownedTractors: ['a84'],
     fields: [newField(0, seed)],
     harvests: 0,
+  }
+}
+
+export function resetFarm(farm: Farm): Farm {
+  const current = seasonNumber(farm)
+  const prior = farm.seasons?.filter((r) => r.season < current)
+  return {
+    ...initial(farm.seed, farm.events?.perSeason),
+    ...(farm.season !== undefined && { season: farm.season }),
+    ...(farm.rules !== undefined && { rules: farm.rules }),
+    ...(prior?.length && { seasons: prior }),
   }
 }
 
@@ -552,7 +572,7 @@ export function tomorrow(farm: Farm): Farm {
         spoiled += rowYield(r, f)
         return picked(r, next.day, f.irrigation)
       }
-      return grow(r, f, farm.day, farm.seed, frost)
+      return grow(r, f, farm.day, farm.seed, frost, farm)
     }),
   }))
   return { ...next, fields, spoiled }
@@ -1148,7 +1168,7 @@ export function forecast(farm: Farm, crop: Crop) {
       else if (row.readyDay > due) late += yieldPerRow
       else {
         growing += yieldPerRow
-        if (needsWater(row)) dry++
+        if (rowNeedsWater(row, farm)) dry++
       }
     }
   }

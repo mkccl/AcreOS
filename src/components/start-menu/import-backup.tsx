@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { PixelButton } from '@/components/ui/pixel-button'
 import { money } from '@/game/farm'
+import { offers } from '@/game/market'
+import { activeRules, formatRuleList, recordedSeasons, seasonNumber } from '@/game/seasons'
 import { backupScripts, readBackup } from '@/lib/backups'
 import { slotLabel, type Farm, type readMenuSaves, type Slot } from '@/lib/saves'
 
@@ -86,6 +88,9 @@ export function RestoreDialog({ backup, entries, onCancel, onRestore, error }: R
   // Another tab can fill the chosen slot while this preview is open. Never pick a new one silently.
   const slot = choice && empty.includes(choice) ? choice : undefined
   const game = backup.progress?.farm
+  const season = game ? seasonNumber(game) : 1
+  const rules = game ? activeRules(game) : []
+  const completedSeasons = game ? recordedSeasons(game, offers.length).length : 0
   const scripts = backupScripts(backup)
   const scheduled = scripts.filter((s) => s.fields.length)
 
@@ -136,6 +141,17 @@ export function RestoreDialog({ backup, entries, onCancel, onRestore, error }: R
                 <dt>Deliveries</dt>
                 <dd>{game.deliveries}</dd>
               </div>
+              {(season > 1 || completedSeasons > 0) && (
+                <div>
+                  <dt>Season</dt>
+                  <dd>
+                    Season {season}
+                    {rules.length > 0 && ` · ${formatRuleList(rules)}`}
+                    {completedSeasons > 0 &&
+                      ` · ${completedSeasons} won`}
+                  </dd>
+                </div>
+              )}
             </>
           )}
           <div>
