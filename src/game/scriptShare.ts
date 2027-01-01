@@ -320,7 +320,7 @@ export function addSharedScriptToSave(
     farm: initial(save.seed, save.events),
     fieldId: 0,
     language: 'python',
-    code: samplesFor('python')['One step'],
+    code: samplesFor('python')['First row'],
     programs: [],
     speed: 5,
     follow: true,

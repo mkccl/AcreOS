@@ -6,7 +6,7 @@ import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 
 import { gameCompletions } from '../src/game/gameCompletions.ts'
 import { farmCompletions } from '../src/game/completions.ts'
-import { equipTractor, initial, purchase, routeMinutes, SHIFT_MINUTES } from '../src/game/farm.ts'
+import { equipTractor, initial, purchase, routeMinutes, SHIFT_MINUTES, tractors } from '../src/game/farm.ts'
 import { accept, canDeliver, offers } from '../src/game/market.ts'
 import { priceOutlook } from '../src/game/storage.ts'
 import { timeline } from '../src/game/playback.ts'
@@ -392,9 +392,17 @@ for (const language of ['python', 'typescript']) {
     const farm = interruptedPlanting(100)
     farm.contract = null
     const field = farm.fields[0]
-    field.minutes = SHIFT_MINUTES - routeMinutes(field)
-    for (const code of [mission(farm, 0, language).code, samplesFor(language)['Daily routine']]) {
-      const after = execute(code, farm).at(-1).state
+    const travel = 2 * tractors[field.tractor].travel
+    const entrance = { ...field, last: 0, position: 0, pendingSection: undefined }
+    for (const [minutes, fromGarage] of [
+      [routeMinutes(field), false],
+      [routeMinutes(entrance) + travel, true],
+    ]) {
+      field.minutes = SHIFT_MINUTES - minutes
+      const code = fromGarage
+        ? mission(farm, 0, language).code
+        : samplesFor(language)['Daily routine']
+      const after = run(code, farm, { language, fromGarage }).at(-1).state
       assert.equal(after.fields[0].minutes, SHIFT_MINUTES)
       assert.equal(after.fields[0].rows[0].crop, 'carrot')
       assert.equal(after.fields[0].rows[1].progress.seed, 'wheat')
@@ -404,7 +412,11 @@ for (const language of ['python', 'typescript']) {
   })
 
   test(language + ' alternates explicit movement and work without finishing a row', () => {
-    const starter = samplesFor(language)['One step']
+    const starter =
+      (language === 'python'
+        ? 'if tractor.in_garage:\n    tractor.drive_to_field()'
+        : 'if (tractor.inGarage) tractor.driveToField()') +
+      '\ntractor.move(Direction.Right)\ntractor.work()'
     const farm = initial()
     const first = execute(starter, farm)
     assert.deepEqual(
@@ -449,12 +461,12 @@ for (const language of ['python', 'typescript']) {
   })
 
   test(
-    language + ' delivers the bakery order from the one-step starter and the next scripts',
+    language + ' delivers the bakery order from the first-row starter and the next scripts',
     () => {
-      let farm = execute(samplesFor(language)['One step'], initial()).at(-1).state
+      let farm = execute(samplesFor(language)['First row'], initial()).at(-1).state
       for (let i = 0; i < 5; i++) {
         const job = mission(farm, 0, language)
-        const steps = execute(job.code, farm)
+        const steps = run(job.code, farm, { language, fromGarage: true })
         const clips = timeline(farm, steps)
         assert.ok(
           steps.every((s) => !s.error),
@@ -468,8 +480,8 @@ for (const language of ['python', 'typescript']) {
     },
   )
 
-  test(language + ' schedules resume the starter section and deliver on day three', () => {
-    const farm = execute(samplesFor(language)['One step'], initial()).at(-1).state
+  test(language + ' schedules resume after the starter row and deliver on day three', () => {
+    const farm = execute(samplesFor(language)['First row'], initial()).at(-1).state
     const code = samplesFor(language)['Daily routine']
     const programs = [{ name: 'Morning', fields: [0], language, code }]
     const steps = run('farm.wait(2)', farm, { programs, language })

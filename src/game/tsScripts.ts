@@ -119,12 +119,12 @@ const plant = tsScriptFor('tilled', 'wheat', false)
 const harvest = tsScriptFor('ripe', 'wheat', false)
 
 export const tsSamples = {
-  'One step': `// Move 8 m and cultivate just that section.
+  'First row': `// Cultivate row 1, one 8 m section at a time.
 ${prepareTool('cultivator')}
-tractor.move(Direction.Right);
-tractor.work();
-
-// Repeat the last two lines to continue.`,
+for (const direction of tractor.route) {
+  tractor.move(direction);
+  tractor.work();
+}`,
   Cultivate: cultivate,
   'Plant wheat': plant,
   Grow: wait,

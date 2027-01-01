@@ -139,6 +139,7 @@ type Playback = {
   done: (steps: Step[]) => void
   fail: (message: string, snapshot?: Snapshot) => void
   manual?: boolean
+  fromGarage?: boolean
   debugHelpers?: string[]
   breakpoint?: (snapshot: Snapshot) => boolean
   inspectLine?: (snapshot: Snapshot) => void
@@ -173,6 +174,7 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
     worker.postMessage({
       id,
       manual: options.manual,
+      fromGarage: options.fromGarage,
       debug: !!options.breakpoint,
       debugHelpers: options.debugHelpers,
       language: options.language,
