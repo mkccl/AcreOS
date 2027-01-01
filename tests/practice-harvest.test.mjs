@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import { passMinutes, SHIFT_MINUTES } from '../src/game/farm.ts'
-import { accept } from '../src/game/market.ts'
+import { accept, deliver } from '../src/game/market.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { timeline } from '../src/game/playback.ts'
 import { harvest } from '../src/game/practice/harvest.ts'
@@ -156,4 +156,13 @@ for (const language of languages) {
 test('harvest does not mistake a newly accepted bistro order for the original', () => {
   const farm = { ...harvest.start(), day: 7, contract: null, availableFrom: { bistro: 7 } }
   assert.equal(result(accept(farm, 'bistro')).progress, 'Order missed')
+})
+
+test('a later bistro shipment cannot erase an on-time delivery in the same run', () => {
+  const start = harvest.start()
+  const steps = compilePlan(runners, edited.python, start, { language: 'python' })
+  const first = steps.at(-1).state
+  const later = deliver(accept({ ...first, day: 9, stock: { wheat: 6, carrot: 4, corn: 0 } }, 'bistro'))
+  assert.notEqual(first.availableFrom.bistro, later.availableFrom.bistro)
+  assert.equal(harvest.check(later, steps).done, true)
 })

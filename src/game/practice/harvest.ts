@@ -9,6 +9,7 @@ import {
   SHIFT_MINUTES,
   tomorrow,
   type Farm,
+  type Step,
 } from '../farm.ts'
 import { postCash } from '../cashFlow.ts'
 import { accept, cropInfo, deliver } from '../market.ts'
@@ -33,10 +34,13 @@ function start(): Farm {
   return plan(farm, 'drive', '', 0).state
 }
 
-function check(farm: Farm) {
+function check(farm: Farm, steps: readonly Step[] = []) {
   // Delivery closes the pickup window the day after the deadline. A missed order
   // reopens later, so neither a late bistro order nor another buyer can match.
-  if (farm.served.includes('bistro') && farm.availableFrom.bistro === DUE + 1)
+  // Later orders can overwrite the pickup date. In that case the first
+  // shipment still records whether this particular order made the deadline.
+  const firstDelivery = steps.find((step) => step.kind === 'deliver')?.state ?? farm
+  if (firstDelivery.served.includes('bistro') && firstDelivery.availableFrom.bistro === DUE + 1)
     return {
       done: true,
       progress: 'Order delivered',
