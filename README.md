@@ -33,6 +33,8 @@ The folder button opens example scripts. Search the **API** tab by name or descr
 
 Use the language selector above the editor to switch between **Python** (farm.py) and **TypeScript** (farm.ts). Each farm keeps a separate draft and previous script for each language. Switching opens the other draft, starting with the current task on first use. Existing saves open in Python. Examples, completions, the API tab and hints follow the selection.
 
+To edit a long routine, use the magnifying glass or press Ctrl or ⌘ + F inside the editor. Enter and Shift + Enter move between matches. Replace one or all matches, then press Escape to return to the code. Ctrl or ⌘ + Z undoes the replacement. During manual playback you can still search the locked draft.
+
 The starter moves 8 m and cultivates one section. Pair each horizontal move with a work call to use the tool as the tractor moves. Leave out the work call to skip that section.
 
 ```python

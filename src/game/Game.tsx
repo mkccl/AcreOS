@@ -38,6 +38,7 @@ import {
   Store,
   CalendarClock,
   Save as SaveIcon,
+  Search,
 } from 'lucide-react'
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
@@ -56,6 +57,7 @@ import { FieldView } from './FieldView'
 import { RunReportPanel } from './RunReportPanel'
 import { RunPreview } from './RunPreview'
 import { unlocks, useSimulation, welcome, type RunResult } from './useSimulation'
+import type { EditorHandle } from './Editor'
 
 const Editor = lazy(() => import('./Editor'))
 const graphicsLabels = {
@@ -192,6 +194,9 @@ export default function Game({ slot, save, onExit }: GameProps) {
   const shopTrigger = useRef<HTMLButtonElement>(null)
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
   const [reference, setReference] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const editorRef = useRef<EditorHandle>(null)
+  const pendingSearch = useRef(false)
   const [assistant, setAssistant] = useState(false)
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState<{ note: string; code: string; label: string }>()
@@ -426,6 +431,12 @@ export default function Game({ slot, save, onExit }: GameProps) {
     else replace(objective.code)
   }
   useEffect(() => {
+    if (!reference && pendingSearch.current) {
+      pendingSearch.current = false
+      editorRef.current?.openSearch()
+    }
+  }, [reference])
+  useEffect(() => {
     if (shopping) return () => shopTrigger.current?.focus()
   }, [shopping])
   const keyState = useRef({ shopping, modal, run })
@@ -499,6 +510,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
   const nextLabel = navigation
     ? objective.title
     : (code === objective.code ? 'Run · ' : 'Load · ') + objective.title
+  const editorLocked = running && !sim.automatic
   const business = { farm, field, busy: running, trade, open: show }
   const manage = modal && (['fields', 'contracts', 'stock', 'programs'] as Modal[]).includes(modal)
   const game = (
@@ -595,7 +607,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
             aria-label="Script language"
             title="Switch language · each draft is saved separately"
             value={language}
-            disabled={running && !sim.automatic}
+            disabled={editorLocked}
             onChange={(event) => {
               const next = event.target.value
               if (!isLanguage(next)) return
@@ -611,6 +623,23 @@ export default function Game({ slot, save, onExit }: GameProps) {
             ))}
           </select>
           <div className="spacer" />
+          <button
+            title="Find and replace (Ctrl/⌘F)"
+            aria-label={editorLocked ? 'Find in script' : 'Find and replace'}
+            aria-pressed={!reference && searchOpen}
+            disabled={!editorReady}
+            className="icon"
+            onClick={() => {
+              if (reference) {
+                pendingSearch.current = true
+                setReference(false)
+              } else {
+                editorRef.current?.toggleSearch()
+              }
+            }}
+          >
+            <Search />
+          </button>
           <button
             title="Save and schedule script"
             aria-label="Save and schedule script"
@@ -643,12 +672,14 @@ export default function Game({ slot, save, onExit }: GameProps) {
           <div className="editorShell" hidden={reference}>
             <Suspense fallback={null}>
               <Editor
+                ref={editorRef}
                 language={language}
                 code={code}
                 change={edit}
-                locked={running && !sim.automatic}
+                locked={editorLocked}
                 line={line}
                 onReady={editorMounted}
+                onSearchOpenChange={setSearchOpen}
               />
             </Suspense>
           </div>
@@ -993,8 +1024,9 @@ export default function Game({ slot, save, onExit }: GameProps) {
               </div>
               <p>
                 Drag to orbit, scroll to zoom, or use the map to check coverage. Press Ctrl or ⌘ +
-                Enter to run or pause. Stop keeps completed sections. Five section moves or work
-                calls count as one of the 300 commands per run.
+                Enter to run or pause, and Ctrl or ⌘ + F inside the editor (or the search button
+                above the script) to find and replace. Stop keeps completed sections. Five section
+                moves or work calls count as one of the 300 commands per run.
               </p>
               <Button className="primary" onClick={() => show('examples')} disabled={running}>
                 <FolderOpen /> Example scripts
