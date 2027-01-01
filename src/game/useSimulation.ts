@@ -206,7 +206,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
     const before = current.current
     const target = selected.current
     const all: Step[] = []
-    recording.current = days || programs.some((p) => p.fields.length) ? newReport() : null
+    recording.current = programs.some((p) => p.fields.length) ? newReport() : null
     setAutomatic(days > 0)
     setLine(0)
     if (!inspect)

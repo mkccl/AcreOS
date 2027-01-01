@@ -132,3 +132,17 @@ test('seven busy mornings outlive console eviction without retaining steps or sn
   assert.equal(report.omitted, 10)
   assert.doesNotMatch(JSON.stringify(report), /verbose output|fields|stock|state/)
 })
+
+test('a shared routine reports acceptance on the correct field even when names match', () => {
+  const farm = twoFields()
+  farm.contract = null
+  farm.fields[1].name = farm.fields[0].name
+  const morning = plan(farm, 'wait', '1', 1)
+  const accept = { ...plan(morning.state, 'accept', 'grain', 2, 0), program: 'Rotate' }
+  const read = { ...plan(accept.state, 'print', 'grain', 3, 1), program: 'Rotate' }
+  const report = replay(farm, [morning, accept, read])
+  const [north, east] = report.days[0].tractors
+  assert.match(north.events[0], /Grain supplier accepted/)
+  assert.equal(east.fieldId, 1)
+  assert.deepEqual(east.events, [])
+})
