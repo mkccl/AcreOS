@@ -47,6 +47,7 @@ import { languages } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
 import { RunBar, ScriptIcon, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
 import { coach } from './coach'
+import { coachReport } from './coachReport'
 import { Shop } from './Shop'
 import { Contracts, Fields, Storage, type Trade } from './Business'
 import { Programs } from './Programs'
@@ -492,21 +493,7 @@ export default function Game(props: GameProps) {
           question:
             prompt.trim() || 'Explain the current field, any mistakes and the best next script.',
           image: sim.capture(),
-          report: JSON.stringify({
-            field,
-            in_garage: field.last === -1,
-            day: farm.day,
-            weather: calendar(farm.day),
-            plants: farm.plants,
-            balance: farm.balance,
-            stock: farm.stock,
-            capacity: capacity(farm),
-            served: farm.served,
-            order: offer,
-            due: farm.contract?.due,
-            error: err,
-            last: logs.slice(-3),
-          }).slice(0, 3000),
+          report: coachReport(farm, field, err, logs),
         },
       })
       if (request.current === id)

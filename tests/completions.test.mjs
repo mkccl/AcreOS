@@ -46,6 +46,36 @@ function context(doc, language = 'python', pos = doc.length) {
   return new CompletionContext(state, pos, false)
 }
 
+test('item arguments include products and crops, while recipes and rows keep their own namespaces', () => {
+  for (const language of ['python', 'typescript']) {
+    for (const call of ['stock', 'sell', 'demand', 'need', 'price', 'target', 'unlocked']) {
+      const prefix = 'farm.' + call + '('
+      const result = gameCompletions(context(prefix + 'Fl', language))
+      assert.equal(result.from, prefix.length)
+      assert.deepEqual(
+        result.options.map((o) => o.label),
+        ['Product.Flour'],
+      )
+      assert.deepEqual(result.getMatch(result.options[0]), [8, 10])
+      const wheat = gameCompletions(context(prefix + 'Wh', language))
+      assert.deepEqual(
+        wheat.options.map((o) => o.label),
+        ['Crop.Wheat'],
+      )
+    }
+    for (const [prefix, ns] of [
+      ['farm.process(', 'Product'],
+      ['farm.ship(', 'Crop'],
+      ['farm.accept(', 'Buyer'],
+      ['row.seed == ', 'Crop'],
+    ]) {
+      const result = gameCompletions(context(prefix, language))
+      assert.ok(result.options.length > 0)
+      assert.ok(result.options.every((o) => o.label.startsWith(ns + '.')))
+    }
+  }
+})
+
 test('farm globals complete in both languages and recover a transposed name', () => {
   for (const language of ['python', 'typescript']) {
     const complete = farmCompletions(language)
