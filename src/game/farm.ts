@@ -20,6 +20,8 @@ import {
   newDepot,
   room,
   setRoute,
+  shuttle,
+  shuttleMinutes,
   siteIndex,
   siteName,
 } from './logistics.ts'
@@ -188,6 +190,7 @@ export type Step = {
     | 'process'
     | 'accept'
     | 'route'
+    | 'shuttle'
     | 'haul'
     | 'collect'
   field: number
@@ -971,6 +974,20 @@ export function plan(
         ...step,
         state: setRoute(farm, siteIndex(fieldId), auto),
         message: siteName(fieldId) + (auto ? ' · automatic pickup on' : ' · manual pickup'),
+      }
+    }
+    case 'shuttle': {
+      if (siteIndex(fieldId) < 0) throw Error('Choose a tractor on an outlying farm to shuttle crops.')
+      if (field.last !== -1) throw Error('Call tractor.park() before a shuttle trip.')
+      checkTime(field, shuttleMinutes)
+      const cargo = asCrop(crop)
+      const count = Number(value)
+      const next = shuttle(farm, siteIndex(fieldId), cargo, count)
+      return {
+        ...step,
+        crop: cargo,
+        message: `${siteName(fieldId)} → Home → garage · ${count} ${cropInfo[cargo].name.toLowerCase()} · ${shuttleMinutes} min`,
+        state: updateField(next, { ...field, minutes: field.minutes + shuttleMinutes }),
       }
     }
     case 'collect':

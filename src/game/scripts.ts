@@ -235,6 +235,13 @@ export const samples = {
   Grow: wait,
   Harvest: harvest,
   'Full season': [cultivate, plant, wait, harvest].join('\n\n'),
+  'Shuttle wheat': `# Schedule on Marsh or Vale after its neighbour harvests.
+if field.remote:
+    farm.collect()
+    load = min(6, farm.local_stock(Crop.Wheat), farm.storage_left)
+    if load and farm.minutes_left >= 120 + (0 if tractor.in_garage else tractor.travel_minutes):
+        tractor.park()
+        tractor.shuttle(Crop.Wheat, load)`,
   'Check demand': `short = False
 for crop in [${cropList}]:
     missing = farm.shortage(crop)

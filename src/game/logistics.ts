@@ -9,6 +9,8 @@ export const estates = [
 export const fieldNames = [...homeFields, ...estates.flatMap((site) => site.fields)]
 export const depotCapacity = 96
 export const haulCapacity = 36
+export const shuttleCapacity = 6
+export const shuttleMinutes = 120
 export const warehouseCapacity = 320
 export type Lot = { crop: Crop; count: number; expires: number }
 export type Store = { stock: Stock; lots: Lot[] }
@@ -116,6 +118,30 @@ export function haul<T extends Market>(m: T, site: number, crop: Crop, count: nu
     throw Error(
       'Can haul ' + max + ' crates. Check depot stock, daily haul limit and home storage.',
     )
+  return transfer(m, site, crop, count, depot.hauled + count)
+}
+
+export function shuttle<T extends Market>(m: T, site: number, crop: Crop, count: number): T {
+  const depot = owned(m, site)
+  assertCrop(crop)
+  assertPositiveInt(count, 'Crate count')
+  const max = Math.min(shuttleCapacity, depot.stock[crop], capacity(m) - stored(m))
+  if (count > max)
+    throw Error(
+      `Can shuttle ${max} ${cropInfo[crop].name.toLowerCase()} now. Check depot stock, home storage and the ${shuttleCapacity}-crate carrier.`,
+    )
+  return transfer(m, site, crop, count, depot.hauled)
+}
+
+// Both carriers take the oldest crates first and preserve their expiry.
+function transfer<T extends Market>(
+  m: T,
+  site: number,
+  crop: Crop,
+  count: number,
+  hauled: number,
+): T {
+  const depot = m.depots[site]
   let next = m
   if (cropInfo[crop].shelfLife) {
     let left = count
@@ -126,7 +152,7 @@ export function haul<T extends Market>(m: T, site: number, crop: Crop, count: nu
       left -= moved
     }
   } else next = put(next, crop, count)
-  return replaceDepot(next, site, { ...takeCrop(depot, crop, count), hauled: depot.hauled + count })
+  return replaceDepot(next, site, { ...takeCrop(depot, crop, count), hauled })
 }
 
 export function collect<T extends Market>(m: T, site: number): T {

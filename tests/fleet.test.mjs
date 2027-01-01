@@ -41,6 +41,7 @@ import {
 } from '../src/game/market.ts'
 import { build, ship } from '../src/game/production.ts'
 import { compilePlan } from '../src/game/planner.ts'
+import { newReport, recordCommit, reportTotals } from '../src/game/runReport.ts'
 import { timeline } from '../src/game/playback.ts'
 import { pythonRunner } from '../src/game/python.ts'
 import { careScript, mission, plantingScript, samplesFor } from '../src/game/scripts.ts'
@@ -688,3 +689,79 @@ for (const language of ['python', 'typescript']) {
     )
   }
 }
+
+test('Brook harvests and Marsh shuttles overflow after the shared pickup', () => {
+  const farm = storeCrop(fleet(), 'wheat', 36, 3)
+  for (const row of farm.fields[3].rows)
+    Object.assign(row, { state: 'ripe', crop: 'wheat', readyDay: 1 })
+  for (const language of ['python', 'typescript']) {
+    const harvest = { name: 'Brook', fields: [3], language, code: samplesFor(language).Harvest }
+    const other = language === 'python' ? 'typescript' : 'python'
+    const partner = {
+      name: 'Marsh',
+      fields: [4],
+      language: other,
+      code: samplesFor(other)['Shuttle wheat'],
+    }
+    const alone = run(farm, 'farm.wait(1)', {
+      programs: [harvest, { ...partner, code: 'farm.collect()' }],
+    }).at(-1).state
+    const steps = run(farm, 'farm.wait(1)', { programs: [partner, harvest] })
+    const clips = timeline(farm, steps)
+    const trip = clips.at(-1)
+    assert.equal(trip.step.kind, 'shuttle')
+    assert.equal(trip.start, clips.at(-2).end)
+    assert.deepEqual(trip.step.state, steps.at(-1).state)
+    const after = trip.step.state
+    assert.equal(stored(alone), 36)
+    assert.equal(stored(after), 42)
+    assert.equal(after.depots[0].hauled, 36)
+    assert.equal(after.fields[4].minutes, 120)
+    assert.equal(after.fields[4].last, -1)
+    assert.deepEqual(after.fields[3], alone.fields[3])
+    const report = newReport()
+    clips.forEach(({ step }, i) => recordCommit(report, clips[i - 1]?.step.state ?? farm, step))
+    assert.equal(reportTotals(report.days).crates, 6)
+    assert.equal(
+      report.days[0].tractors.find((t) => t.fieldId === 4).events.at(-1),
+      trip.step.message,
+    )
+  }
+})
+
+test('shuttle conflicts and routine failures roll back only the failing tractor', () => {
+  const farm = storeCrop(fleet(), 'wheat', 6, 3)
+  const code = 'tractor.shuttle(Crop.Wheat, 6)'
+  const first = { name: 'Brook', fields: [3], code }
+  const second = { name: 'Marsh', fields: [4], code }
+  const conflict = run(farm, 'farm.wait(1)', { programs: [second, first] })
+  assert.match(conflict.at(-1).message, /Can shuttle 0 wheat/)
+  assert.equal(conflict.at(-1).state.stock.wheat, 6)
+  assert.equal(conflict.at(-1).state.fields[4].minutes, 0)
+  const failed = {
+    ...first,
+    code: code + '\nmemory.set("sent", farm.day)\nraise ValueError("oops")',
+  }
+  const retry = run(farm, 'farm.wait(1)', { programs: [failed, second] })
+  assert.match(retry[1].message, /oops/)
+  const after = retry.at(-1).state
+  assert.equal(after.memory?.sent, undefined)
+  assert.equal(after.fields[3].minutes, 0)
+  assert.equal(after.fields[4].minutes, 120)
+  assert.equal(after.stock.wheat, 6)
+})
+
+test('manual shuttles respect the garage, shift, trailer, expiry and home slots', () => {
+  const farm = storeCrop(fleet(), 'lettuce', 8, 3)
+  const code = 'tractor.shuttle(Crop.Lettuce, 6)'
+  const opts = { fieldId: 4 }
+  assert.throws(() => run(farm, code), /outlying/)
+  assert.throws(() => run(farm, 'tractor.drive_to_field()\n' + code, opts), /park/)
+  assert.throws(() => run(farm, code.replace('6', '7'), opts), /carrier/)
+  assert.throws(() => run(storeCrop(farm, 'corn', 315), code, opts), /Can shuttle 5/)
+  const after = run(farm, code, opts)[0].state
+  assert.deepEqual(after.lots, [{ ...farm.depots[0].lots[0], count: 6 }])
+  assert.equal(after.depots[0].hauled, 0)
+  farm.fields[4].minutes = 601
+  assert.throws(() => run(farm, code, opts), /Shift ends/)
+})

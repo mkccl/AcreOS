@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { shuttleCapacity } from './logistics'
 import { cropInfo } from './crops'
 import { farmModels, openerRadius } from './farmModels'
 import { industryModels, plantIds, type Plant } from './industryModels'
@@ -147,7 +148,17 @@ export async function makeWorld(
   farmyard.scene.traverse((m) => {
     if (m instanceof T.Mesh) m.castShadow = m.receiveShadow = true
   })
-  rig.add(tank, boom)
+  const carrier = new T.Group()
+  box(carrier, 0x36434a, -2.95, 0.78, 0, 1.24, 0.16, 3.08)
+  const crates = Array.from({ length: shuttleCapacity }, (_, i) => {
+    const crate = new T.Group()
+    crate.position.set(-2.95, 0.86 + Math.floor(i / 3) * 0.74, ((i % 3) - 1) * 1.01)
+    box(crate, 0x92512c, 0, 0.34, 0, 1.08, 0.68, 0.94)
+    for (const y of [0.1, 0.55]) box(crate, 0xe7ac60, 0, y, 0, 1.12, 0.15, 0.98)
+    carrier.add(crate)
+    return crate
+  })
+  rig.add(tank, boom, carrier)
   // Wide implements are the same machines on half-width folding wings. Opened,
   // the three sections cover exactly two rows.
   // Only the middle section needs a hitch, so trim it from the outer frames.
@@ -724,6 +735,7 @@ export async function makeWorld(
       step?.kind === 'work' ||
       step?.kind === 'move' ||
       step?.kind === 'drive' ||
+      step?.kind === 'shuttle' ||
       step?.kind === 'park'
     const samePass = moving && anim === step && field.rows === f.rows
     if (anim !== step) {
@@ -731,7 +743,7 @@ export async function makeWorld(
         const end = anim.state.fields[f.id]
         if (end.last === f.last && end.distance === f.distance) odometer += path.rotationDistance
       }
-      path = moving ? drivePath(f, step.state.fields[f.id]) : undefined
+      path = moving ? drivePath(f, step.state.fields[f.id], step.kind === 'shuttle') : undefined
     }
     const resized =
       field.rows.length !== f.rows.length ||
@@ -773,16 +785,21 @@ export async function makeWorld(
     const active = !!work && u > 0
     const target = work && f.rows[work[0]]
     const attachment = harvestHeader(f, work?.[0])
+    carrier.visible = step?.kind === 'shuttle'
+    if (carrier.visible)
+      crates.forEach((crate, i) => {
+        crate.visible = t < 0.5 && i < Number(step?.value)
+      })
     for (const s of sections) {
       s.reel.visible = !attachment
       s.lifter.visible = attachment === 'lifter'
       s.picker.visible = attachment === 'picker'
       s.cutter.visible = attachment === 'cutter'
-      s.tool.visible = f.tool === 'cultivator'
-      s.drill.visible = f.tool === 'seeder'
+      s.tool.visible = !carrier.visible && f.tool === 'cultivator'
+      s.drill.visible = !carrier.visible && f.tool === 'seeder'
       s.openers.visible = f.drill
-      s.header.visible = f.tool === 'harvester'
-      s.boom.visible = f.tool === 'sprayer'
+      s.header.visible = !carrier.visible && f.tool === 'harvester'
+      s.boom.visible = !carrier.visible && f.tool === 'sprayer'
       s.tool.rotation.z = -lift * 0.17
       s.tool.position.y = hitchY + lift * 0.05
       s.drill.position.y = s.header.position.y = 0.36 * lift
@@ -792,7 +809,7 @@ export async function makeWorld(
       for (const gang of s.discs) gang.rotation.z = -travel / openerRadius
       s.mist.visible = active && (!s.folds || open === 1)
     }
-    tank.visible = f.tool === 'sprayer'
+    tank.visible = !carrier.visible && f.tool === 'sprayer'
     for (const { hinge, side } of wings) {
       hinge.visible = hasWide(f)
       hinge.rotation.x = -side * 1.72 * (1 - open)
