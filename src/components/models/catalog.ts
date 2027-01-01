@@ -2,7 +2,8 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 import { cropInfo, crops } from '../../game/market.ts'
-import { fieldNames } from '../../game/farm.ts'
+import { tractorRig } from '../../game/tractorRig.ts'
+import { fieldNames, tractorModels, tractors } from '../../game/farm.ts'
 import { farmModels } from '../../game/farmModels.ts'
 import { cropKit, random } from '../../game/fieldWorld.ts'
 
@@ -26,29 +27,50 @@ export async function loadModels(files: string[], load = loadScene) {
   }
 
   const scenes = await Promise.all(files.map((url) => load(url).catch(() => null)))
+  const bodiesUrl = '/models/tractors.glb'
+  const bodies = scenes[files.indexOf(bodiesUrl)]
+  if (files.includes(bodiesUrl) && (!bodies || !scenes[files.indexOf('/models/a84.glb')])) {
+    failed.push(bodiesUrl)
+  }
+
   files.forEach((url, i) => {
+    if (url === bodiesUrl) return
     const scene = scenes[i]
     if (!scene || new T.Box3().setFromObject(scene).isEmpty()) {
       failed.push(url)
       return
     }
-    // The tractor and implements ship in two bundles. Keep moving parts
-    // (wheels, roller and reel) with the machine they belong to.
     if (url === '/models/a84.glb') {
-      const tractor = scene.getObjectByName('Tractor')
-      const cultivator = scene.getObjectByName('Cultivator')
-      if (!tractor || !cultivator) {
-        add('A84 tractor', 'Machinery', scene)
-        return
+      function addTractor(code: string, body: T.Object3D) {
+        body.traverse((part) => {
+          if (part instanceof T.Mesh && part.material.name === 'Cab glass') {
+            part.material.transmission = 0
+            part.material.color.setHex(0x244759)
+          }
+        })
+        add(code + ' tractor', 'Machinery', body, 0.81, 0.29)
       }
-      tractor.traverse((part) => {
-        if (part instanceof T.Mesh && part.material.name === 'Cab glass') {
-          part.material.transmission = 0
-          part.material.color.setHex(0x244759)
+
+      // The C65 and H180 share the A84's wheels. Assemble the same mounts
+      // as the game, keeping the original A84 intact if a bundle is broken.
+      if (bodies) {
+        try {
+          const { fleet } = tractorRig(scene.clone(), bodies, new T.Group())
+          for (const model of tractorModels) {
+            const { body, engine } = fleet[model]
+            body.visible = true
+            engine.removeFromParent()
+            addTractor(tractors[model].code, body)
+          }
+        } catch {
+          failed.push(bodiesUrl)
         }
-      })
-      add('A84 tractor', 'Machinery', tractor, 0.81, 0.29)
-      add('Cultivator', 'Machinery', cultivator, -1.05, 0.48)
+      }
+      if (!bodies || failed.includes(bodiesUrl)) {
+        addTractor(tractors.a84.code, scene.getObjectByName('Tractor') ?? scene)
+      }
+      const cultivator = scene.getObjectByName('Cultivator')
+      if (cultivator) add('Cultivator', 'Machinery', cultivator, -1.05, 0.48)
     } else if (url === '/models/implements.glb') {
       const header = scene.getObjectByName('Harvester')
       const seeder = scene.getObjectByName('Seeder')

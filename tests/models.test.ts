@@ -9,14 +9,25 @@ import { fieldNames, names, tools } from '../src/game/farm.ts'
 import { cropInfo, crops } from '../src/game/market.ts'
 
 test('the gallery separates bundled machines and keeps their moving parts attached', async () => {
-  const files = ['/models/a84.glb', '/models/implements.glb', '/models/farmyard.glb']
+  const files = [
+    '/models/tractors.glb',
+    '/models/a84.glb',
+    '/models/implements.glb',
+    '/models/farmyard.glb',
+  ]
   const { models, failed } = await loadModels(files, async (url) => {
     const data = await readFile(new URL('../public' + url, import.meta.url))
     return (await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, '')).scene
   })
   assert.deepEqual(failed, [])
   const byName = new Map(models.map((model) => [model.name, model.object]))
-  assert.ok(byName.get('A84 tractor')?.getObjectByName('WheelFrontR'))
+  for (const code of ['A84', 'C65', 'H180']) {
+    const body = byName.get(code + ' tractor')
+    assert.ok(body?.visible, code)
+    for (const wheel of ['WheelFrontR', 'WheelFrontL', 'WheelRearR', 'WheelRearL']) {
+      assert.ok(body.getObjectByName(wheel), code + ' ' + wheel)
+    }
+  }
   assert.ok(byName.get('Cultivator')?.getObjectByName('Cage_roller'))
   assert.ok(byName.get('Harvester')?.getObjectByName('Reel'))
   for (const name of [
