@@ -111,6 +111,7 @@ export function FieldView({
       ? harvestMachine(field, task?.worked?.[0], farm.ownedHarvesters)
       : undefined
   const machine = harvester && harvesterNames[harvester]
+  const followLabel = sim.following ? 'Release camera' : machine ? 'Follow harvester' : 'Follow tractor'
   const preview = harvester ? '/farm/harvesters/' + harvester + '.webp' : model.preview
   let label = field.last === -1 ? 'Parked' : 'In field'
   let operation = task?.program ?? 'Running…'
@@ -259,9 +260,10 @@ export function FieldView({
             <Minus />
           </button>
           <button
-            aria-label="Follow tractor"
-            title="Follow tractor"
-            onClick={() => changeView('follow')}
+            aria-label={followLabel}
+            title={followLabel}
+            aria-pressed={sim.following}
+            onClick={sim.toggleFollow}
           >
             <Crosshair />
           </button>

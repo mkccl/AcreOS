@@ -32,9 +32,16 @@ export function sunriseCamera(background: T.Texture) {
     fog,
     // Use the existing orbit controls so toggling the grid keeps the same
     // target, azimuth and zoom. Rise above buildings as the player zooms out.
-    follow(center: T.Vector3, angle: number, pitchDelta: number, zoom: number, aspect: number) {
+    follow(
+      center: T.Vector3,
+      angle: number,
+      pitchDelta: number,
+      zoom: number,
+      aspect: number,
+      framingAspect = aspect,
+    ) {
       const tilt = T.MathUtils.clamp(0.19 - pitchDelta + 1.45 * Math.max(0, 1 - zoom), 0.1, 1.5)
-      const distance = Math.max(16, 19 / aspect) / zoom
+      const distance = Math.max(16, 19 / framingAspect) / zoom
       fog.near = distance + Math.max(6, distance * 0.4)
       fog.far = fog.near + 90
       camera.near = Math.max(0.1, distance * 0.1 - 2)

@@ -70,7 +70,7 @@ function axisLabel(axis: 'R' | 'C', i: number, active: boolean) {
   )
 }
 
-export function useTileGrid({ field, grid, changeView }: ReturnType<typeof useSimulation>) {
+export function useTileGrid({ field, grid, changeView, pickVehicle }: ReturnType<typeof useSimulation>) {
   const [enabled, setEnabled] = useState(false)
   const [picked, setPicked] = useState<Tile>()
   const [hovered, setHovered] = useState<Tile>()
@@ -156,37 +156,40 @@ export function useTileGrid({ field, grid, changeView }: ReturnType<typeof useSi
 
   return {
     enabled,
-    controls: enabled
-      ? {
-          onPointerMove(event: PointerEvent) {
-            const start = down.current
-            if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 6)
-              down.current = null
-            if (event.buttons || event.pointerType === 'touch') return
-            const next = locate(event)
-            if (next?.col !== hovered?.col || next?.row !== hovered?.row) setHovered(next)
-          },
-          onPointerLeave: () => setHovered(undefined),
-          onPointerDown(event: PointerEvent) {
-            down.current =
-              event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY } : null
-            setHovered(undefined)
-          },
-          onPointerUp(event: PointerEvent) {
-            const start = down.current
-            down.current = null
-            if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 6) return
-            const next = locate(event)
-            setPicked(next?.row === picked?.row && next?.col === picked?.col ? undefined : next)
-          },
-          onPointerCancel: () => {
-            down.current = null
-          },
-          tabIndex: 0,
-          'aria-description': hint,
-          onKeyDown: navigate,
+    controls: {
+      onPointerMoveCapture(event: PointerEvent) {
+        const start = down.current
+        if (start) {
+          // Intercept tap jitter before MapControls handles pointermove on document.
+          if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) {
+            event.stopPropagation()
+            return
+          }
+          down.current = null
         }
-      : undefined,
+        if (!enabled || event.buttons || event.pointerType === 'touch') return
+        const next = locate(event)
+        if (next?.col !== hovered?.col || next?.row !== hovered?.row) setHovered(next)
+      },
+      onPointerLeave: () => setHovered(undefined),
+      onPointerDown(event: PointerEvent) {
+        down.current =
+          event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY } : null
+        setHovered(undefined)
+      },
+      onPointerUp(event: PointerEvent) {
+        const start = down.current
+        down.current = null
+        if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 6) return
+        if (pickVehicle(event.clientX, event.clientY) || !enabled) return
+        const next = locate(event)
+        setPicked(next?.row === picked?.row && next?.col === picked?.col ? undefined : next)
+      },
+      onPointerCancel: () => {
+        down.current = null
+      },
+      ...(enabled && { tabIndex: 0, 'aria-description': hint, onKeyDown: navigate }),
+    },
     button: (
       <button
         className="gridToggle"
