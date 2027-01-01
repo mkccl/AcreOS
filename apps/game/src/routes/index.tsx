@@ -3,7 +3,6 @@ import { lazy, Suspense, useState } from 'react'
 
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { TitleScreen } from '@/components/start-menu/title-screen'
-import type { TutorialLevel } from '@/game/tutorial/levels'
 import { pageHead, publicPageMeta } from '@/lib/seo'
 import type { FarmStore } from '@/lib/farmStore'
 import type { SavedFarm, Slot } from '@/lib/saves'
@@ -17,7 +16,7 @@ export const Route = createFileRoute('/')({
 
 function Home() {
   const [playing, setPlaying] = useState<
-    (SavedFarm & { store: FarmStore; tutorial?: TutorialLevel }) | null
+    (SavedFarm & { store: FarmStore; tutorial?: boolean }) | null
   >(null)
   const [session, setSession] = useState(0)
   const [manage, setManage] = useState<{ slot: Slot; session?: string } | null>(null)

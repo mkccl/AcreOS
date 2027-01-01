@@ -4,16 +4,9 @@ import { useState } from 'react'
 import { PixelButton } from '@/components/ui/pixel-button'
 import { DEFAULT_EVENTS } from '@/game/events'
 import { MAX_SEED, parseSeed, randomSeed } from '@/game/seeds'
-import { levels, type TutorialLevel } from '@/game/tutorial/levels'
 import { useCopy } from '@/lib/useCopy'
 import { MAX_FARM_NAME, slotLabel, type Farm, type Slot } from '@/lib/saves'
 import './farm-dialog.css'
-
-const levelHelp: Record<TutorialLevel, string> = {
-  beginner: 'No code required. Learn every step from scratch.',
-  intermediate: 'Know the basics? Take a shorter walkthrough.',
-  expert: 'Code often? Get a quick reference.',
-}
 
 export type FarmAction =
   | { kind: 'create'; slot: Slot; farm: null }
@@ -23,14 +16,13 @@ type DialogProps = {
   action: FarmAction
   busy: boolean
   onCancel: () => void
-  onConfirm: (name: string, seed: string, events?: number, level?: TutorialLevel) => void
+  onConfirm: (name: string, seed: string, events?: number) => void
   error: string | null
 }
 
 export function FarmDialog({ action, busy, onCancel, onConfirm, error }: DialogProps) {
   const [name, setName] = useState(action.farm?.name ?? '')
   const [events, setEvents] = useState(true)
-  const [level, setLevel] = useState<TutorialLevel>('beginner')
   const [seedText, setSeedText] = useState(randomSeed)
   const seed = parseSeed(seedText)
   const [copyLabel, copy] = useCopy(seed, 'Copy')
@@ -50,14 +42,7 @@ export function FarmDialog({ action, busy, onCancel, onConfirm, error }: DialogP
         inert={busy}
         onSubmit={(event) => {
           event.preventDefault()
-          if (ready) {
-            onConfirm(
-              name.trim(),
-              seed,
-              events ? DEFAULT_EVENTS : undefined,
-              creating ? level : undefined,
-            )
-          }
+          if (ready) onConfirm(name.trim(), seed, events ? DEFAULT_EVENTS : undefined)
         }}
       >
         <span className="pixel-label">{slotLabel(action.slot)}</span>
@@ -81,29 +66,6 @@ export function FarmDialog({ action, busy, onCancel, onConfirm, error }: DialogP
               autoComplete="off"
             />
           </label>
-        )}
-        {creating && (
-          <fieldset className="level-picker" aria-describedby="level-help">
-            <legend>Coding experience</legend>
-            <div className="level-options">
-              {(Object.keys(levels) as TutorialLevel[]).map((key) => (
-                <label key={key} className="level-option">
-                  <input
-                    type="radio"
-                    name="tutorial-level"
-                    value={key}
-                    checked={level === key}
-                    onChange={() => setLevel(key)}
-                    aria-labelledby={`level-${key}`}
-                    aria-describedby={`level-${key}-help`}
-                  />
-                  <strong id={`level-${key}`}>{levels[key]}</strong>
-                  <span id={`level-${key}-help`}>{levelHelp[key]}</span>
-                </label>
-              ))}
-            </div>
-            <p id="level-help">Every tutorial covers the tractor, tiles and shop.</p>
-          </fieldset>
         )}
         {creating && (
           <div className="seed-picker">
