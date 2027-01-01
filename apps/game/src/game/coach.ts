@@ -28,10 +28,10 @@ async function coachApi(method: string, session?: string, data?: unknown) {
   if (response.status === 401)
     throw new CoachError(
       response.status,
-      'Your sign-in changed. Reopen Gemini to check your account.',
+      'Your sign-in changed. Select “Diagnose with Gemini” to sign in again.',
     )
   if (response.status === 403)
-    throw new CoachError(response.status, 'Reopen Gemini to confirm access.')
+    throw new CoachError(response.status, 'Select “Diagnose with Gemini” to confirm access.')
   if (response.status === 429)
     throw new CoachError(response.status, 'Gemini request limit reached. Try again later.')
   if (!response.ok) throw new CoachError(response.status, 'Gemini is unavailable.')
