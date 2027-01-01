@@ -1,33 +1,33 @@
 # AcreOS
 
-Program 3D tractors in Python or TypeScript, fill orders and reinvest in your farm. Start with six rows of wheat and grow into a three-field operation. Supply all seven buyers, including the regional distributor’s 100-crate order.
+Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Buy equipment, schedule harvests across three fields and supply all seven buyers, including the regional distributor with its 100-crate order.
+
+[Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Production](#plan-production) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
+
+![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
 
 ## Run locally
 
-Use Node.js 24 and pnpm 10.
+From the repository root, use Node.js 24 and pnpm 10.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open http://localhost:3000 in a WebGL 2 browser. The simulation, both script runtimes and local hints work without an API key. A simplified row display is available if 3D rendering fails. Progress, editor contents, and playback preferences live in the current browser.
+Open [localhost:3000](http://localhost:3000) in a browser with WebGL 2. Both languages and local debugging hints work without an API key. The browser stores your [saves and settings](#main-menu). If 3D playback is slow, see [graphics settings](#graphics-settings).
 
-**Settings → GPU acceleration** shows what the active WebGL renderer reports. “Likely enabled” means the browser identified a GPU. “Unknown” means the renderer is hidden or unrecognized. The game cannot read the browser’s acceleration switch directly. The renderer name stays local.
+## First delivery
 
-Software rendering starts with fewer plants, lower resolution and contact shadows. If playback stays slow, the game reduces detail in steps for the current session. This leaves the editor, controls and simulation rules unchanged. If Settings shows software rendering, check whether your browser offers graphics acceleration, enable it if available and restart the browser.
+Choose **New Game**, pick an empty slot, name your farm and select **Start Game**. The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
 
-## Main menu
+1. Select **Run script** in the editor. The cultivator prepares six rows on North Field.
+2. Select **Load next script** in the console, then run it. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
+3. Choose **Next day** or run the suggested `farm.wait(1)` script. The wheat ripens on day 2.
+4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
+5. Choose another buyer in **Contracts**. The village grocer wants ten carrots in five days. With six rows, you’ll need two harvests. Plant the first batch today.
 
-**Continue** returns to the farm you last played. **Load Game** opens the save picker to resume, rename or delete a farm. Both appear once you have a save. **New Game** uses an empty slot and never overwrites an existing farm.
-
-Use the arrow keys and Enter to choose an option, or click or tap it. Escape goes back. **Settings** controls sound, in-game music and fullscreen on supported browsers.
-
-## Model gallery
-
-Choose **Model Gallery** on the main menu or visit [the gallery](http://localhost:3000/models) without opening a save. Filter by category and select a preview. Drag or use the arrow keys to rotate, scroll or pinch to zoom, and right-drag or use two fingers to pan. Escape closes the viewer.
-
-The gallery discovers `.glb` and `.gltf` files under `public/models` at build time. New files appear under **Other**. For a custom label, a bundled scene with multiple machines, or a model generated in code, add an entry in [the catalog](src/components/models/catalog.ts).
+The folder button opens example scripts. The **API** tab lists commands for the selected language and the **Guide** explains the farm controls. Drag to orbit, scroll to zoom, or use the map to inspect the full field. Ctrl or ⌘ + Enter runs or pauses a script.
 
 ## Choose a language
 
@@ -48,18 +48,6 @@ for (const row of field.rows) {
 ```
 
 Python uses MicroPython. TypeScript supports synchronous scripts with JavaScript syntax and optional type annotations. The runtime strips those annotations without type checking. Use camelCase in TypeScript, such as `row.needsWater`, `tractor.canWork(row, Crop.Wheat, true)` and `tractor.workPair(row)`. Use `console.log()` or `print()` for console output. Neither language needs imports.
-
-## First delivery
-
-Choose **New Game**, pick an empty slot, name your farm and select **Start Game**. The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
-
-1. Select **Run script** in the editor. The cultivator prepares six rows on North Field.
-2. Select **Load next script** in the console, then run it. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
-3. Choose **Next day** or run the suggested `farm.wait(1)` script. The wheat ripens on day 2.
-4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
-5. Choose another buyer in **Contracts**. The village grocer wants ten carrots in five days. With six rows, you’ll need two harvests. Plant the first batch today.
-
-The folder button opens example scripts. The **API** tab lists commands for the selected language and the **Guide** explains the farm controls. Drag to orbit, scroll to zoom, or use the map to inspect the full field. Ctrl or ⌘ + Enter runs or pauses a script.
 
 Type `RowState.` or `Attachment.` in the editor to see the available choices. These names work in both manual and scheduled scripts without imports.
 
@@ -123,11 +111,43 @@ if surplus > 0:
 
 ## Visual debugging demo
 
-On a fresh field, open the folder menu, choose **Debug skipped rows**, then run. The Python slice or TypeScript index check skips rows 2, 4 and 6. The camera switches to the overview. Select **Diagnose with Gemini** and review the suggestion. **Use this script** loads it into the editor. Run it to finish just the untouched rows.
+On a new farm, open **Example scripts** (the folder icon), choose **Debug skipped rows** and select **Run script**. The camera switches to the field overview. The dark strips are the rows you cultivated. The console lists the three you missed.
+
+![TypeScript skips every other row, leaving rows 2, 4 and 6 untilled in the field overview](docs/screenshots/skipped-rows.webp)
+
+In Python, `field.rows[::2]` takes every other row. In TypeScript, `if (row.index % 2 === 1) continue;` skips the same rows because indexes start at zero. Remove the slice or the index check and run the script again. The soil check keeps the tractor on rows 2, 4 and 6.
+
+To try the built-in help instead, select **Diagnose with Gemini** in the console after the first run. Review the suggestion, select **Use this script** to load it into the editor, then run it yourself.
+
+### Optional Gemini setup
 
 For live advice, copy [.env.example](.env.example) to `.env.local`, set `GEMINI_API_KEY` and restart the server. Override `GEMINI_MODEL` with a multimodal model supporting structured output as needed. For a hosted build, supply those values to the server process. Do not expose the provider key in client code. Add access and usage limits before sharing a key-backed deployment publicly.
 
 Analysis sends the current field image (when WebGL is available), script, question and game report to the server. When configured, the server forwards them to Gemini. With a missing key or unavailable provider, labeled local hints use the game state and script. No suggestion runs automatically.
+
+## Main menu
+
+| Saved farms | Model gallery |
+| --- | --- |
+| ![AcreOS main menu with Continue selected for the Clover Creek save](docs/screenshots/main-menu.webp) | ![Model gallery showing the A84, C65 and H180 tractors alongside their implements](docs/screenshots/model-gallery.webp) |
+
+**Continue** returns to the farm you last played. **Load Game** opens the save picker to resume, rename or delete a farm. Both appear once you have a save. **New Game** uses an empty slot and never overwrites an existing farm.
+
+Use the arrow keys and Enter to choose an option, or click or tap it. Escape goes back. **Settings** controls sound, in-game music and fullscreen on supported browsers.
+
+### Model gallery
+
+Choose **Model Gallery** on the main menu or visit [the gallery](http://localhost:3000/models) without opening a save. Filter by category and select a preview. Drag or use the arrow keys to rotate, scroll or pinch to zoom, and right-drag or use two fingers to pan. Escape closes the viewer.
+
+The gallery discovers `.glb` and `.gltf` files under `public/models` at build time. New files appear under **Other**. For a custom label, a bundled scene with multiple machines, or a model generated in code, add an entry in [the catalog](src/components/models/catalog.ts).
+
+## Graphics settings
+
+If 3D rendering fails, the game switches to a simplified row display.
+
+With a farm open, go to **Settings → GPU acceleration** to see what the active WebGL renderer reports. “Likely enabled” means the browser identified a GPU. “Unknown” means the renderer is hidden or unrecognized. The game cannot read the browser’s acceleration switch directly. The renderer name stays local.
+
+Software rendering starts with fewer plants, lower resolution and contact shadows. If playback stays slow, the game reduces detail in steps for the current session. This leaves the editor, controls and simulation rules unchanged. If Settings shows software rendering, check whether your browser offers graphics acceleration, enable it if available and restart the browser.
 
 ## Implementation and checks
 
