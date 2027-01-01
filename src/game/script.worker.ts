@@ -12,7 +12,10 @@ type Job = RunOptions & { id: number; code: string; farm: Farm }
 
 self.onmessage = async ({ data }: MessageEvent<Job>) => {
   const { id, code, farm, language = 'python', programs = [] } = data
-  const required = new Set([language, ...programs.map((p) => p.language ?? 'python')])
+  const required = new Set([
+    language,
+    ...programs.filter((p) => p.fields.length).map((p) => p.language ?? 'python'),
+  ])
   try {
     const runners: Runners = {}
     if (required.has('python')) {

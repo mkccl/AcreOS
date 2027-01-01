@@ -42,6 +42,7 @@ function duration(step: Step, before: Farm) {
       return 4000
     case 'attach':
       return field.tool === step.value ? 40 : tractors[field.tractor].attach * 250
+    case 'memory':
     case 'print':
       return 40
     default:

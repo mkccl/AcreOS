@@ -1114,3 +1114,113 @@ for (const language of ['python', 'typescript']) {
     assert.equal(run(code, farm, { language }).length, 0)
   })
 }
+
+test('memory commits at playback boundaries and round trips data between languages', () => {
+  const start = initial()
+  const plan = run(
+    'memory.set("a", {"list": [1.5, True, "🌽"]})\nprint(1)\nmemory.set("a", 2)',
+    start,
+    { language: 'python' },
+  )
+  const clips = timeline(start, plan)
+  assert.equal(start.memory, undefined)
+  const stopped = clips[1].step.state
+  assert.deepEqual(stopped.memory, { a: { list: [1.5, true, '🌽'] } })
+  assert.equal(clips[2].step.state.memory.a, 2)
+  const next = run(
+    'const x = memory.get("a"); x.list.push(false); memory.set("__proto__", x.list)',
+    stopped,
+  ).at(-1).state
+  assert.deepEqual(next.memory.a, stopped.memory.a)
+  assert.equal(
+    run('print(memory.get("__proto__")[3])', next, { language: 'python' })[0].value,
+    'False',
+  )
+})
+
+test('scheduled helpers coordinate in field order and failed writes roll back', () => {
+  const farm = purchase(unlocked(), 0, 'field')
+  const programs = [
+    {
+      name: 'Count',
+      helper: true,
+      fields: [],
+      code: 'def count():\n    memory.set("n", memory.get("n", 0) + 1)',
+    },
+    { name: 'First', fields: [0], code: 'use("Count")\ncount()' },
+    {
+      name: 'Second',
+      fields: [1],
+      language: 'typescript',
+      code: 'memory.set("n",memory.get("n")+2)',
+    },
+  ]
+  const source = 'farm.wait(); print(memory.get("n"))'
+  assert.equal(run(source, farm, { programs }).at(-1).value, '3')
+  programs[2].code += '; throw Error("failed")'
+  const steps = run(source, farm, { programs })
+  assert.equal(steps.at(-1).value, '1')
+  assert.match(steps.find((s) => s.error).message, /failed/)
+  assert.equal(timeline(farm, steps).at(-1).step.state.memory.n, 1)
+})
+
+for (const language of ['python', 'typescript']) {
+  test(
+    language + ' resolves helpers once, maps errors and rejects incompatible dependencies',
+    () => {
+      const helper = {
+        language,
+        name: 'Tools',
+        fields: [],
+        helper: true,
+        code:
+          language === 'python'
+            ? 'print(1)\ndef check():\n    missing()'
+            : 'print(1)\nfunction check() {\n missing()\n}',
+      }
+      const execute = (code, programs = [helper]) => run(code, initial(), { language, programs })
+      const use = 'use("Tools")\n'
+      assert.throws(() => execute(use + 'check()'), /Tools · Line 3/)
+      assert.equal(execute(use + use + 'print(2)').length, 2)
+      assert.equal(execute(use + 'print(2)').at(-1).line, 2)
+      assert.throws(() => execute(use + 'missing()'), /^Error: Line 2/)
+      assert.throws(() => execute(use, [{ ...helper, helper: false }]), /missing or disabled/)
+      assert.throws(() => execute(use, [{ ...helper, name: 'Renamed' }]), /rename/)
+      assert.throws(
+        () =>
+          execute(use, [{ ...helper, language: language === 'python' ? 'typescript' : 'python' }]),
+        /same language/,
+      )
+      assert.throws(() => execute(use, [{ ...helper, code: use }]), /Circular/)
+      assert.throws(() => execute('memory.set("x","' + 'é'.repeat(4200) + '")'), /8 KiB/)
+      assert.throws(() => execute('memory.set("x", [print])'), /plain data/)
+      for (const [doc, label] of [
+        ['memory.', 'set'],
+        ['memory.', 'get'],
+        ['us', 'use'],
+      ]) {
+        const context = new CompletionContext(EditorState.create({ doc }), doc.length, true)
+        assert.ok(farmCompletions(language)(context).options.some((o) => o.label === label))
+      }
+    },
+  )
+}
+
+test('Python classes support constructors while imports and private access stay disabled', () => {
+  const code =
+    'class Plan:\n    def __init__(self, day):\n        self.day = day\nprint(Plan(5).day)'
+  assert.equal(run(code, initial(), { language: 'python' })[0].value, '5')
+  for (const statement of ['import os', 'open("file")', 'self.__class__', 'self.__init__()'])
+    assert.throws(
+      () => prepare('class Plan:\n    def read(self):\n        ' + statement),
+      /system access/,
+    )
+})
+
+test('Python rejects non-finite memory values before JSON encoding', () => {
+  for (const value of ['nan', 'inf', '-inf'])
+    assert.throws(
+      () => run(`memory.set("x", [float("${value}")])`, initial(), { language: 'python' }),
+      /Line 1 · ValueError: Memory needs finite numbers/,
+    )
+})

@@ -227,3 +227,16 @@ test('file names stay safe and recognisable', () => {
   )
   assert.equal(backupFilename({ ...farm, name: '🌾' }), 'acreos-farm-day-1.json')
 })
+
+test('farm memory and helpers survive restore with schedules off and invalid memory is refused', () => {
+  const saved = structuredClone(farm)
+  saved.progress!.farm.memory = { plan: ['wheat', 2, true] }
+  saved.progress!.programs![0].helper = true
+  restoreBackup(first, parseBackup(wrap(saved)), false)
+  const restored = readFarm(first)!.progress!
+  assert.deepEqual(restored.farm.memory, saved.progress!.farm.memory)
+  assert.equal(restored.programs![0].helper, true)
+  assert.deepEqual(restored.programs![0].fields, [])
+  saved.progress!.farm.memory = { large: 'x'.repeat(8192) }
+  assert.throws(() => parseBackup(wrap(saved)), /damaged/)
+})

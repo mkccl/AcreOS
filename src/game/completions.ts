@@ -100,7 +100,7 @@ export function farmCompletions(language: Language): CompletionSource {
       members.set(object, options)
     }
   }
-  const globals = [...members.keys()]
+  const globals: Completion[] = [...members.keys()]
     .filter((name) => name !== 'row')
     .map((label) => ({
       label,
@@ -110,6 +110,13 @@ export function farmCompletions(language: Language): CompletionSource {
       boost: label === 'console' ? -1 : 20,
     }))
 
+  globals.push({
+    label: 'use',
+    detail: '("Helper name")',
+    type: 'function',
+    apply: insertMethod,
+    info: 'Load a same-language helper enabled in Schedules.',
+  })
   return ifNotIn(
     ['String', 'FormatString', 'TemplateString', 'LineComment', 'BlockComment', 'Comment'],
     (context) => {

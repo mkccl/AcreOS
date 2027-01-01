@@ -255,6 +255,14 @@ if farm.buyer is None:
     print("No active order. Choose a buyer in Contracts.")
 elif not short:
     print("Enough crops are stored or on track. Check water before nightfall.")`,
+  'Remember visits': `# Save as Visits and mark Helper in Schedules.
+# In another script, write use("Visits") then visit() on the next line.
+def visit():
+    memory.set("visits", memory.get("visits", 0) + 1)
+    print(memory.get("visits"))
+
+# Remove this call before saving as a helper.
+visit()`,
   'Daily routine': daily,
   'Sell surplus': `surplus = farm.surplus(Crop.Wheat)
 print("Surplus", surplus)
