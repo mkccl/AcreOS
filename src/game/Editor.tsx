@@ -1,5 +1,5 @@
 import { javascript, localCompletionSource as tsLocals } from '@codemirror/lang-javascript'
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useImperativeHandle, useRef, type Ref } from 'react'
 import { EditorState, Compartment, Prec, StateEffect, StateField } from '@codemirror/state'
 import {
   EditorView,
@@ -29,6 +29,21 @@ import {
 import { languages, type Language } from './language'
 import { gameCompletions, valueContext } from './gameCompletions.ts'
 import { farmCompletions, rowArgument } from './completions'
+import {
+  closeSearchPanel,
+  editorSearchExtension,
+  openSearchPanel,
+  searchKeymap,
+  searchPanelOpen,
+  toggleEditorSearch,
+} from './editorSearch'
+import './editorSearch.css'
+
+export type EditorHandle = {
+  openSearch: () => void
+  toggleSearch: () => void
+  closeSearch: () => void
+}
 
 const lineFx = StateEffect.define<number>()
 const current = StateField.define({
@@ -48,25 +63,53 @@ const readOnly = new Compartment()
 const config = (locked: boolean) => [
   EditorState.readOnly.of(locked),
   EditorView.editable.of(!locked),
+  ...(locked
+    ? [EditorView.contentAttributes.of({ tabindex: '0', 'aria-readonly': 'true' })]
+    : []),
 ]
 export default memo(function Editor({
+  ref,
   language,
   code,
   change,
   locked,
   line,
   onReady,
+  onSearchOpenChange,
 }: {
+  ref?: Ref<EditorHandle>
   language: Language
   code: string
   change: (v: string) => void
   locked: boolean
   line: number
   onReady: () => void
+  onSearchOpenChange?: (open: boolean) => void
 }) {
-  const ref = useRef<HTMLDivElement>(null)
+  const refEl = useRef<HTMLDivElement>(null)
   const editor = useRef<EditorView | null>(null)
+  const searchOpenChange = useRef(onSearchOpenChange)
+  searchOpenChange.current = onSearchOpenChange
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      openSearch() {
+        if (editor.current) openSearchPanel(editor.current)
+      },
+      toggleSearch() {
+        if (editor.current) toggleEditorSearch(editor.current)
+      },
+      closeSearch() {
+        if (editor.current) closeSearchPanel(editor.current)
+      },
+    }),
+    [],
+  )
+
   useEffect(() => {
+    let active = true
+    let lastSearchOpen = false
     const syntax = language === 'python' ? python() : javascript({ typescript: true })
     // Keep local names in argument lists, but drop unrelated keywords and built-ins.
     const localSource = language === 'python' ? pythonLocals : tsLocals
@@ -83,7 +126,7 @@ export default memo(function Editor({
         return row || valueContext(context) ? null : source(context)
       })
     const v = new EditorView({
-      parent: ref.current!,
+      parent: refEl.current!,
       doc: code,
       extensions: [
         lineNumbers(),
@@ -100,6 +143,7 @@ export default memo(function Editor({
           'aria-label': languages[language].name + ' script',
           spellcheck: 'false',
         }),
+        editorSearchExtension(),
         autocompletion({
           override: [gameCompletions, farmCompletions(language), ...native],
           activateOnTypingDelay: 60,
@@ -112,6 +156,7 @@ export default memo(function Editor({
           ...closeBracketsKeymap,
           // The game owns Mod-Enter for run/pause. CodeMirror would insert a blank line first.
           ...defaultKeymap.filter((binding) => binding.key !== 'Mod-Enter'),
+          ...searchKeymap,
           ...historyKeymap,
           indentWithTab,
         ]),
@@ -126,13 +171,21 @@ export default memo(function Editor({
             : Decoration.none
         }),
         EditorView.updateListener.of((u) => {
+          if (!active) return
           if (u.docChanged) change(u.state.doc.toString())
+          const open = searchPanelOpen(u.state)
+          if (open !== lastSearchOpen) {
+            lastSearchOpen = open
+            searchOpenChange.current?.(open)
+          }
         }),
       ],
     })
     editor.current = v
+    searchOpenChange.current?.(false)
     onReady()
     return () => {
+      active = false
       v.destroy()
       editor.current = null
     }
@@ -155,5 +208,5 @@ export default memo(function Editor({
       ],
     })
   }, [line])
-  return <div ref={ref} className="editor" />
+  return <div ref={refEl} className="editor" />
 })
