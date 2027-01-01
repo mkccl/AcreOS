@@ -405,7 +405,9 @@ Scripts can inspect active season rules in both languages:
 
 ## Choose a tractor
 
-Select a field, open **Shop** and inspect a tractor. Choose an engine upgrade or compatible wide implements in the workshop, check the total and select **Buy & equip**. Use **Buy upgrades** on your equipped tractor. Escape returns to the catalog, then to the farm. A purchase unlocks the model for the whole farm. Use **Equip** to switch any field for free, including back to its starter A84. The field keeps its attached tool, upgrades, remaining fuel, shift progress and schedule.
+Select a field and open **Shop**. Choose equipment or a farm expansion to inspect it in 3D. The Script workspace upgrade has a zoomable illustration. Drag to rotate, scroll or pinch to zoom, and use **Reset view** to return to the starting angle. With the 3D view focused, use the arrow keys to rotate, **+** and **−** to zoom, and **Home** to reset. **Q** and **E** switch items.
+
+Select a tractor. Choose an engine upgrade or compatible wide implements in the workshop, check the total and select **Buy & equip**. Use **Buy upgrades** on your equipped tractor. Escape returns to the catalog, then to the farm. A purchase unlocks the model for the whole farm. Use **Equip** to switch any field for free, including back to its starter A84. The field keeps its attached tool, upgrades, remaining fuel, shift progress and schedule.
 
 | Model | Price | HP | Minutes per 40 m pass | With engine upgrade | Minutes per trip / hitch | Fuel per pass | Wide implements |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
