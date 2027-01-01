@@ -183,6 +183,13 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
               <PixelButton className="menu-choice" onClick={() => openSection('load')}>
                 Load Game
               </PixelButton>
+              <Link
+                className="menu-choice"
+                to="/challenges"
+                onClick={sound.muted ? undefined : playSound}
+              >
+                Challenges
+              </Link>
               <PixelButton className="menu-choice" onClick={() => openSection('guide')}>
                 How to Play
               </PixelButton>

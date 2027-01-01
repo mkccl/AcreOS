@@ -2,7 +2,7 @@
 
 Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and schedule seven tractors across three farms. Supply 19 buyers, from the local bakery to the national retailers with their 320-crate order.
 
-[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
+[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Challenges](https://acreos.hivedale.com/challenges) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
 
 ![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
 
@@ -26,6 +26,23 @@ Open [Coding practice](https://acreos.hivedale.com/practice) or choose **How to 
 | 12 | Two fields | Use `farm.shortage()` so North Field plants carrots while East Field’s scheduled harvester covers wheat for the bistro order. |
 
 Each run starts on the original field. Use the header picker (or previous/next buttons) to browse exercises in order and see your progress. **Preview** lets you inspect the plan and **Hints** offers two clues. Finish the run to check your solution. You can try the exercises in any order and keep a separate draft for each language. Solved exercises are remembered in your browser without using any farm save slot. Use **Download script** in the editor to keep a copy of a draft before leaving or reloading.
+
+## Earn medals in challenges
+
+Choose **Challenges** in the main menu or open [Challenges](https://acreos.hivedale.com/challenges). Each of the six challenges starts from its own fixed farm, and every run starts fresh.
+
+| Challenge | Job | Scored on |
+| --- | --- | --- |
+| First furrows | Cultivate six rows on day 1. | Shift minutes, fuel, code size |
+| Dry spell | Leave no corn row dry tonight. | Shift minutes, fuel, code size |
+| Same-day turnaround | Store six rows of wheat and sow them again on day 1. | Shift minutes, fuel, code size |
+| Corn against the clock | Store six crates of corn. | Game days, fuel, code size |
+| Read the soil | Store 12 crates of oats. | Game days, fuel, code size |
+| Three-crop relay | Store six crates each of wheat, carrots and corn. | Game days, fuel, code size |
+
+Open **Medals** below the editor to see the limits for bronze, silver and gold. A medal needs every limit in its column. Code size counts each word, number and symbol, including text in quotes, and a very long word counts once per 20 characters. Comments, spacing and descriptive names are free. Python and TypeScript have their own code limits. Buying equipment ends the run without a score.
+
+Your browser keeps a personal best and its script for each challenge and language. A better medal always wins. With the same medal, time decides first, then fuel, then code size. After each scored run you see the change against your best. Use the restore button in the editor to load your best script again. Challenges use no save slots and never change a farm.
 
 ## Try the automation demo
 
@@ -359,6 +376,8 @@ pnpm typecheck
 pnpm build
 pnpm preview
 ```
+
+Challenges live in `src/game/challenges`. `registry.ts` holds the farms, goals and medal limits, and `scoreRun` in `score.ts` scores planned steps without React or a browser. `tests/fixtures/challenge-solutions.mjs` keeps a script for every medal in both languages. If a rule or limit changes, `pnpm test` shows whether each medal is still reachable.
 
 Editable scenes for the root lifter, cotton picker, cane cutter, farm and warehouse previews are in [crop-shop.blend](art/crop-shop.blend). The shop loads the rendered WebP files from `public/shop`.
 
