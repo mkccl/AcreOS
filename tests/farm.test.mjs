@@ -2,11 +2,39 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import { compile } from '../src/game/python.ts'
+import { api } from '../src/game/api.ts'
+import { pythonValues } from '../src/game/pythonValues.ts'
 import { initial, purchase } from '../src/game/farm.ts'
 import { advise, mission, samples, scriptFor } from '../src/game/scripts.ts'
 
 const mp = await loadMicroPython()
 const play = (code, f = initial()) => compile(mp, code, f).at(-1)?.state ?? f
+
+test('the starter, examples and API teach named game values', () => {
+  assert.match(samples.Cultivate, /tractor\.attach\(Attachment\.Cultivator\)/)
+  assert.match(samples.Cultivate, /if row\.state == RowState\.Soil:/)
+  const ids = Object.values(pythonValues).flat().join('|')
+  const quoted = new RegExp(`["'](?:${ids})["']`)
+  for (const text of [...Object.values(samples), ...api.flat()]) assert.doesNotMatch(text, quoted)
+})
+
+test('named values follow live changes and work alongside saved string-based scripts', () => {
+  const farm = play(`row = field.rows[0]
+if row.state == "soil":
+    tractor.attach("cultivator")
+    tractor.work(row)
+assert row.state == RowState.Tilled
+tractor.attach(Attachment.Seeder)
+assert tractor.tool == Attachment.Seeder
+tractor.work(row, Crop.Wheat)
+assert row.crop == Crop.Wheat and row.state == RowState.Growing
+farm.buy(Gear.Sensor)
+farm.wait()
+assert row.state == RowState.Ripe`)
+  assert.ok(farm.fields[0].sensor)
+  assert.throws(() => play('Attachment.Seeder = Attachment.Sprayer'), /read-only/)
+  assert.throws(() => play('tractor.attach(Attachment.Seedr)'), /Line 1 .*Seedr/)
+})
 
 test('real MicroPython executes a whole season and stores wheat for delivery', () => {
   const f = play(samples['Full season'])

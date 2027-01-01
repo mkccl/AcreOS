@@ -41,15 +41,26 @@ Choose **New Game**, pick an empty slot, name your farm and select **Start Game*
 
 The folder button opens example scripts. The **API** tab lists the Python commands and the **Guide** explains the farm controls. Drag to orbit, scroll to zoom, or use the map to inspect the full field. Ctrl or ⌘ + Enter runs or pauses a script.
 
+Type `RowState.` or `Attachment.` in the editor to see the available choices. These names work in both manual and scheduled scripts without imports.
+
+```python
+tractor.attach(Attachment.Cultivator)
+for row in field.rows:
+    if row.state == RowState.Soil and tractor.can_work(row):
+        tractor.work(row)
+```
+
+Check the planted crop with `row.crop == Crop.Wheat`, the current tool with `tractor.tool == Attachment.Seeder` and the model with `tractor.model == TractorModel.C65`. Use `Gear` for shop purchases such as `farm.buy(Gear.Sensor)`.
+
 ## Plan production
 
 The clock shows the selected tractor’s shift, from 06:00 to 18:00. Each tractor has its own shift. All fields share the day, money, storage and active order. Editing and changing playback speed cost no game time.
 
-| Crop ID | Unlock | Seed per row | Growth | Water |
+| Python crop | Unlock | Seed per row | Growth | Water |
 | --- | --- | ---: | --- | --- |
-| `wheat` | Start | $25 | 1 night | Included at planting |
-| `carrot` | Supply 1 buyer | $40 | 2 nights | Included at planting |
-| `corn` | Supply 2 different buyers | $60 | 3 nights | Water before night 3 |
+| `Crop.Wheat` | Start | $25 | 1 night | Included at planting |
+| `Crop.Carrot` | Supply 1 buyer | $40 | 2 nights | Included at planting |
+| `Crop.Corn` | Supply 2 different buyers | $60 | 3 nights | Water before night 3 |
 
 Each row yields one crate, or two with a greenhouse. A dry row pauses growth until watered. Check `row.needs_water`, use `tractor.water(row)`, or install drip irrigation. A moisture sensor unlocks `row.moisture`. The field report shows individual rows, expected harvest days and tractor assignments.
 
@@ -74,7 +85,7 @@ Manual and scheduled Python can check `field.wide`, `tractor.model`, `tractor.fu
 
 ## Automate the mornings
 
-1. Open **Schedules → Load daily routine example**. The example harvests, delivers a ready order, waters dry rows and replants. Change `crop = "wheat"` to another unlocked crop to specialize a field.
+1. Open **Schedules → Load daily routine example**. The example harvests, delivers a ready order, waters dry rows and replants. Change `crop = Crop.Wheat` to another unlocked crop to specialize a field.
 2. Open **Schedules**, name the script and choose **Save & schedule**. Use **Save** for a library copy without an assignment. A saved program can serve multiple tractors. Each tractor runs at most one program per morning.
 3. Advance the day or choose **Run schedule** for up to seven mornings. You can edit the current draft while the saved routines play. Use **Update** to publish an edit to assigned tractors or choose **Manual** to suspend an assignment.
 
@@ -83,9 +94,9 @@ The schedule runs when you advance game time. Closing the tab pauses the farm. E
 For example, add this to a wheat routine to keep 30 crates for the grain supplier and sell the excess.
 
 ```python
-surplus = farm.stock("wheat") - 30
+surplus = farm.stock(Crop.Wheat) - 30
 if surplus > 0:
-    farm.sell("wheat", surplus)
+    farm.sell(Crop.Wheat, surplus)
 ```
 
 **Stop** keeps completed passes and skips the rest of the run. To finish an interrupted morning, load a state-aware saved routine and run it manually. Each of the three slots keeps its own farm, draft, program library, assignments, field selection, speed and camera preference. **Settings → Manage save & exit** opens the rename, delete and main menu controls. Existing single-field saves retain their crops, upgrades, finances and editor contents.
