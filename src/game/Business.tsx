@@ -1,43 +1,20 @@
 import type { Language } from './language'
 import { useState } from 'react'
-import {
-  ArrowRight,
-  Check,
-  ChevronRight,
-  CircleAlert,
-  Droplets,
-  Gauge,
-  House,
-  LandPlot,
-  MoveHorizontal,
-  RadioTower,
-  RefreshCw,
-  Tractor,
-  Truck,
-  Warehouse,
-} from 'lucide-react'
+import { ArrowRight, Check, CircleAlert, RefreshCw, Truck, Warehouse } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   clockTime,
-  equipTractor,
   forecast,
   money,
   names,
   needsWater,
   passMinutes,
-  purchase,
-  quote,
-  seedReserve,
   tractorName,
-  tractorModels,
-  tractorQuote,
   tractors,
   TANK_LITRES,
-  REFILL_MINUTES,
   type Farm,
   type Field,
   type Program,
-  type Purchase,
 } from './farm'
 import {
   accept,
@@ -67,7 +44,7 @@ type BusinessProps = {
   field: Field
   busy: boolean
   trade: Trade
-  open: (tab: Department | 'programs') => void
+  open: (tab: Department | 'programs' | 'silo') => void
 }
 
 export function CropIcon({ crop }: { crop: Crop }) {
@@ -430,7 +407,7 @@ export function Storage(props: BusinessProps) {
           <Truck /> {canDeliver(farm) ? 'Order ready' : 'Contracts'}
         </button>
         {!farm.silo && (
-          <button className="link" onClick={() => open('shop')}>
+          <button className="link" onClick={() => open('silo')}>
             Buy a silo <ArrowRight />
           </button>
         )}
@@ -438,156 +415,6 @@ export function Storage(props: BusinessProps) {
     </>
   )
 }
-const icons = {
-  expand: LandPlot,
-  field: Tractor,
-  sensor: RadioTower,
-  irrigation: Droplets,
-  greenhouse: House,
-  turbo: Gauge,
-  wide: MoveHorizontal,
-  silo: Warehouse,
-}
-function TractorShop({ farm, field, busy, trade }: BusinessProps) {
-  return (
-    <>
-      <h3>Tractors · {field.name}</h3>
-      <small>Buy once for all fields. Switch models freely and keep your upgrades.</small>
-      <div className="tractorShop">
-        {tractorModels.map((model) => {
-          const { code, role, hp, preview, attach, travel, wide, fuel, pass } = tractors[model]
-          const { price, owned, reason } = tractorQuote(farm, model)
-          const active = model === field.tractor
-          const action = owned ? 'Equip' : 'Buy & equip'
-          return (
-            <section key={model} className="tractorCard" data-active={active}>
-              <img src={preview} alt="" />
-              <div>
-                <b>
-                  {code} · {role}
-                </b>
-                <small>
-                  {hp} HP · {fuel} L/pass
-                </small>
-                <small>
-                  {field.turbo ? (
-                    <>
-                      <s>{pass}</s> {passMinutes({ ...field, tractor: model })}
-                    </>
-                  ) : (
-                    pass
-                  )}{' '}
-                  min/pass
-                </small>
-                <small>
-                  {travel} min/trip · {attach} min/hitch
-                </small>
-                <small>{wide ? 'Wide compatible' : 'Single rows only'}</small>
-              </div>
-              <div className="tractorAction">
-                <strong>{owned ? (model === 'a84' ? 'Starter' : 'Owned') : money(price)}</strong>
-                {active ? (
-                  <span className="owned">
-                    <Check /> Equipped
-                  </span>
-                ) : (
-                  <button
-                    className="smallButton"
-                    disabled={busy || !!reason}
-                    aria-label={
-                      action +
-                      ' ' +
-                      code +
-                      ' on ' +
-                      field.name +
-                      (owned ? '' : ' for ' + money(price))
-                    }
-                    onClick={() =>
-                      trade(
-                        (f) => equipTractor(f, field.id, model),
-                        code + ' equipped on ' + field.name + (owned ? '' : ' · −' + money(price)),
-                      )
-                    }
-                  >
-                    {action}
-                  </button>
-                )}
-              </div>
-              {reason && <small className="warning">{reason}</small>}
-            </section>
-          )
-        })}
-      </div>
-      <small>
-        {field.turbo && 'Engine upgrade applied. '}
-        Each field starts with {TANK_LITRES} L at 06:00. An automatic refill takes {REFILL_MINUTES}{' '}
-        min. Wide implements are sold separately.
-      </small>
-    </>
-  )
-}
-export function Shop(props: BusinessProps) {
-  const { farm, field, busy, trade, open } = props
-  function listing(item: Purchase) {
-    const { name, price, reason, owned, detail } = quote(farm, field, item)
-    const Icon = icons[item]
-    return (
-      <div className="listing" key={item}>
-        <Icon />
-        <div className="listingBody">
-          <b>{name}</b>
-          <small>{detail}</small>
-          {!owned && reason && <small className="warning">{reason}</small>}
-        </div>
-        {owned ? (
-          <span className="owned">
-            <Check />
-            {item === 'expand' ? 'Max' : 'Owned'}
-          </span>
-        ) : (
-          <button
-            className="smallButton"
-            disabled={busy || !!reason}
-            aria-label={'Buy ' + name + ' for ' + money(price)}
-            onClick={() =>
-              trade((f) => purchase(f, field.id, item), name + ' purchased · −' + money(price))
-            }
-          >
-            {!reason && 'Buy '}
-            {money(price)}
-          </button>
-        )}
-      </div>
-    )
-  }
-  return (
-    <>
-      <div className="ledger">
-        <button onClick={() => open('fields')}>
-          {field.name} <ChevronRight />
-        </button>
-        <span>
-          {money(farm.balance)} · {money(seedReserve(farm))} for seed
-        </span>
-      </div>
-      <TractorShop {...props} />
-      <h3>Across the farm</h3>
-      {listing('field')}
-      {listing('silo')}
-      <h3>
-        {field.name} · {tractorName(field)}
-      </h3>
-      {listing('expand')}
-      {listing('turbo')}
-      {listing('wide')}
-      {listing('sensor')}
-      {listing('irrigation')}
-      {listing('greenhouse')}
-      <p>Every purchase leaves enough cash to plant wheat on all your land.</p>
-    </>
-  )
-}
-
 type FleetProps = BusinessProps & {
   language: Language
   programs: Program[]
