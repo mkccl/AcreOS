@@ -110,7 +110,7 @@ export type MachineLog = {
   fuel: number
   minutes: number
   metres: number
-  // Running cost is settled with the rest of the farm's nightly operating expenses.
+  // Settled with nightly operating expenses.
   cost: number
   morning?: number
 }

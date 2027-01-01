@@ -244,13 +244,14 @@ export default function Game(props: GameProps) {
         : demoBase?.otherDrafts?.[language]?.code) ?? samples['First row'])
     : samples['First row']
   const [wide, setWide] = useState(false)
+  const [dispatching, setDispatching] = useState(false)
   const [showScript, setShowScript] = useState(false)
   // Morning routines keep the editor unlocked. Previews and breakpoints need the full workspace.
   const playing = running && mode !== 'loading' && !sim.automatic && !sim.preview && !sim.snapshot
   const openField = playing && !showScript && !wide
   const lines = useMemo(() => (playing ? code.split('\n') : []), [playing, code])
   const activity = sim.activities.find((a) => a.step.field === fieldId) ?? sim.activities[0]
-  const line = activity?.step.program ? 0 : sim.line
+  const line = dispatching || activity?.step.program ? 0 : sim.line
   useEffect(() => {
     if (sim.snapshot) {
       setWide(false)
@@ -628,6 +629,7 @@ export default function Game(props: GameProps) {
     setPreviewDays(inspect ? days : 0)
     show(inspect ? 'preview' : null)
     if (autosave?.pending) void persist()
+    setDispatching(false)
     sim.run(code, language, programs, days, complete, setErr, inspect, activeFile, developerLimits)
   }
   function dispatch(source: string) {
@@ -636,6 +638,7 @@ export default function Game(props: GameProps) {
     setFinished(false)
     show(null)
     sim.changeView('follow')
+    setDispatching(true)
     sim.run(source, language, [], 0, complete, setErr, false, 'Harvester dispatch', developerLimits)
   }
   function playPreview(single: boolean) {
@@ -970,7 +973,7 @@ export default function Game(props: GameProps) {
             }}
           >
             <span>
-              <strong>{activity?.step.program ?? file}</strong>
+              <strong>{activity?.step.program ?? (dispatching ? 'Harvester dispatch' : file)}</strong>
               {line > 0 && <small>Line {line}</small>}
               <span>Show script</span>
             </span>

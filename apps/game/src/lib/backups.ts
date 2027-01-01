@@ -108,9 +108,18 @@ export function prepareRestore(backup: Farm, keepSchedules: boolean): Farm {
     ...(progress && {
       progress: {
         ...progress,
-        ...(!keepSchedules && progress.farm.fleet && {
-          farm: {...progress.farm, fleet:Object.fromEntries(Object.entries(progress.farm.fleet).map(([id,{morning: _morning,...log}])=>[id,log]))},
-        }),
+        ...(!keepSchedules &&
+          progress.farm.fleet && {
+            farm: {
+              ...progress.farm,
+              fleet: Object.fromEntries(
+                Object.entries(progress.farm.fleet).map(([id, { morning: _morning, ...log }]) => [
+                  id,
+                  log,
+                ]),
+              ),
+            },
+          }),
         ...(progress.programs &&
           !keepSchedules && { programs: progress.programs.map((p) => ({ ...p, fields: [] })) }),
       },

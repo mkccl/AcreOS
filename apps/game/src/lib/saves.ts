@@ -148,15 +148,9 @@ function validField(f: Field, id: number, day: number, buyers: number, machines:
       )
     }) &&
     tools.includes(f.tool) &&
-    [
-      f.turbo,
-      f.wide,
-      f.drill,
-      f.sensor,
-      f.irrigation,
-      f.greenhouse,
-      f.lastPair,
-    ].every((v) => typeof v === 'boolean') &&
+    [f.turbo, f.wide, f.drill, f.sensor, f.irrigation, f.greenhouse, f.lastPair].every(
+      (v) => typeof v === 'boolean',
+    ) &&
     (!f.lastPair ||
       (f.wide && typeof f.last === 'number' && f.last >= 0 && f.last + 1 < f.rows.length)) &&
     (f.lastDirection === undefined || f.lastDirection === 1 || f.lastDirection === -1) &&
@@ -274,11 +268,25 @@ function validProgress(data: Progress) {
     f.ownedHarvesters.includes('grain') &&
     new Set(f.ownedHarvesters).size === f.ownedHarvesters.length &&
     f.ownedHarvesters.every((id) => typeof id === 'string' && isHarvester(id)) &&
-    (f.fleet === undefined || (f.fleet !== null && typeof f.fleet === 'object' && !Array.isArray(f.fleet) &&
-     Object.entries(f.fleet).every(([kind,log])=>isHarvester(kind) && f.ownedHarvesters.includes(kind) &&
-       log && typeof log.fuel === 'number' && isCount(log.fuel * 10) && log.fuel <= machineSpecs[kind].tank &&
-       isCount(log.minutes) && log.minutes <= SHIFT_MINUTES && isCount(log.metres) && log.metres % 8 === 0 && isCount(log.cost) &&
-       (log.morning === undefined || (isCount(log.morning) && log.morning < f.fields.length))))) &&
+    (f.fleet === undefined ||
+      (f.fleet !== null &&
+        typeof f.fleet === 'object' &&
+        !Array.isArray(f.fleet) &&
+        Object.entries(f.fleet).every(
+          ([kind, log]) =>
+            isHarvester(kind) &&
+            f.ownedHarvesters.includes(kind) &&
+            log &&
+            typeof log.fuel === 'number' &&
+            isCount(log.fuel * 10) &&
+            log.fuel <= machineSpecs[kind].tank &&
+            isCount(log.minutes) &&
+            log.minutes <= SHIFT_MINUTES &&
+            isCount(log.metres) &&
+            log.metres % 8 === 0 &&
+            isCount(log.cost) &&
+            (log.morning === undefined || (isCount(log.morning) && log.morning < f.fields.length)),
+        ))) &&
     Array.isArray(f.ownedTractors) &&
     f.ownedTractors.includes('a84') &&
     new Set(f.ownedTractors).size === f.ownedTractors.length &&

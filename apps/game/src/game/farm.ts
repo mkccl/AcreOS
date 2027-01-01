@@ -1,5 +1,14 @@
 import {
-  harvesterBlock, harvesterFor, machineSpecs, machineLog, resetFleet, bayTravel, serviceInterval, serviceMinutes, serviceCost, type Fleet,
+  harvesterBlock,
+  harvesterFor,
+  machineSpecs,
+  machineLog,
+  resetFleet,
+  bayTravel,
+  serviceInterval,
+  serviceMinutes,
+  serviceCost,
+  type Fleet,
   harvesterNames,
   harvesterPrices,
   isHarvester,
@@ -264,7 +273,8 @@ export function worksDuringMove(move?: Step, work?: Step) {
     !!move &&
     isSectionMove(move) &&
     work?.kind === 'work' &&
-    !work.vehicle && !move.vehicle &&
+    !work.vehicle &&
+    !move.vehicle &&
     work.field === move.field &&
     work.program === move.program
   )
@@ -294,7 +304,10 @@ export const nextPassMinutes = (field: Field) =>
   passMinutes(field) + (needsFuel(field) ? REFILL_MINUTES : 0)
 export function shiftTime(field: Field, step?: Step, progress = 0) {
   if (!step || step.kind === 'wait') return field.minutes
-  if (step.vehicle) return step.vehicle.from.minutes + (step.vehicle.to.minutes-step.vehicle.from.minutes)*progress
+  if (step.vehicle)
+    return (
+      step.vehicle.from.minutes + (step.vehicle.to.minutes - step.vehicle.from.minutes) * progress
+    )
   const end = step.state.fields[field.id].minutes
   return field.minutes + (end - field.minutes) * progress
 }
@@ -303,7 +316,10 @@ export const clockTime = (minutes: number) =>
 export const money = (dollars: number) => '$' + dollars.toLocaleString('en-US')
 export const cashChange = (amount: number) =>
   (amount < 0 ? '−' : amount > 0 ? '+' : '') + money(Math.abs(amount))
-export const tractorName = (field: Field) => field.activeHarvester ? harvesterNames[field.activeHarvester] : tractors[field.tractor].code + '–0' + (field.id + 1)
+export const tractorName = (field: Field) =>
+  field.activeHarvester
+    ? harvesterNames[field.activeHarvester]
+    : tractors[field.tractor].code + '–0' + (field.id + 1)
 
 export function newField(id: number, seed: Seed): Field {
   return {
@@ -739,7 +755,8 @@ function meter(farm: Farm, kind: Harvester, sections: number, preview = false) {
     if (log.metres % ROW_LENGTH === 0 && farm.served.length >= 3) log.cost += spec.fuel
   }
   if (farm.runLimits?.shift) log.minutes = 0
-  if (!preview && log.minutes > SHIFT_MINUTES) throw new IneligibleRow(harvesterNames[kind] + ' is out of shift time. Try again tomorrow.')
+  if (!preview && log.minutes > SHIFT_MINUTES)
+    throw new IneligibleRow(harvesterNames[kind] + ' is out of shift time. Try again tomorrow.')
   return { ...farm, fleet: { ...farm.fleet, [kind]: log } }
 }
 
@@ -799,9 +816,13 @@ export function workRows(
     let checked = farm
     for (const i of worked) {
       const row = field.rows[i]
-      const count = field.pendingSection === undefined ? SECTIONS - (row.progress?.sections.length ?? 0)
-        : row.progress?.sections.includes(field.pendingSection) ? 0 : 1
-      checked = meter(checked,harvesterFor[row.crop!],count)
+      const count =
+        field.pendingSection === undefined
+          ? SECTIONS - (row.progress?.sections.length ?? 0)
+          : row.progress?.sections.includes(field.pendingSection)
+            ? 0
+            : 1
+      checked = meter(checked, harvesterFor[row.crop!], count)
     }
   }
   if (index !== currentRow(field))
@@ -1082,77 +1103,128 @@ export function canDispatch(farm: Farm, row: Row, travelling = true) {
   if (!row.crop || row.state !== 'ripe' || row.progress?.care) return false
   const kind = harvesterFor[row.crop]
   if (!farm.ownedHarvesters.includes(kind)) return false
-  const next = meter(farm,kind,SECTIONS - (row.progress?.sections.length ?? 0),true)
+  const next = meter(farm, kind, SECTIONS - (row.progress?.sections.length ?? 0), true)
   const travel = travelling && !farm.runLimits?.shift ? 2 * bayTravel : 0
-  return machineLog(next.fleet,kind).minutes + travel <= SHIFT_MINUTES
+  return machineLog(next.fleet, kind).minutes + travel <= SHIFT_MINUTES
 }
 
 // Only the renderer sees the vehicle pose. The tractor keeps its actual
 // tool, shift, tank and location even if playback stops mid-row.
 export function dispatchHarvester(start: Farm, id: number, kind: Harvester, line = 0, crop?: Crop) {
   if (!start.fields[id]) throw Error('Choose an owned field.')
-  if (!start.ownedHarvesters.includes(kind)) throw Error('Buy the ' + harvesterNames[kind] + ' first.')
+  if (!start.ownedHarvesters.includes(kind))
+    throw Error('Buy the ' + harvesterNames[kind] + ' first.')
   let state = start
   const steps: Step[] = []
   const name = harvesterNames[kind]
   const log = () => machineLog(state.fleet, kind)
   const field = start.fields[id]
   let pose: Field = {
-    ...field, tool: 'harvester', activeHarvester: kind, last: -1, lastPair: false,
-    facesRight: false, position: 0, pendingSection: undefined, lastDirection: undefined,
-    distance: log().metres, fuel: log().fuel, minutes: log().minutes,
+    ...field,
+    tool: 'harvester',
+    activeHarvester: kind,
+    last: -1,
+    lastPair: false,
+    facesRight: false,
+    position: 0,
+    pendingSection: undefined,
+    lastDirection: undefined,
+    distance: log().metres,
+    fuel: log().fuel,
+    minutes: log().minutes,
   }
-  function push(action: Pick<Step, 'kind' | 'message' | 'section' | 'worked' | 'crop'>, next: Field) {
-    steps.push({ ...action, field: id, line, state, value: kind,
-      message: name + ' · ' + action.message, vehicle: { from: pose, to: next } })
+  function push(
+    action: Pick<Step, 'kind' | 'message' | 'section' | 'worked' | 'crop'>,
+    next: Field,
+  ) {
+    steps.push({
+      ...action,
+      field: id,
+      line,
+      state,
+      value: kind,
+      message: name + ' · ' + action.message,
+      vehicle: { from: pose, to: next },
+    })
     pose = next
   }
   let blocked = ''
-  for (const [index,row] of field.rows.entries()) {
-    if (row.state !== 'ripe' || !row.crop || row.progress?.care || harvesterFor[row.crop] !== kind || (crop && row.crop !== crop)) continue
-    if (rowYield(row,field) > room(state,id)) {
+  for (const [index, row] of field.rows.entries()) {
+    if (
+      row.state !== 'ripe' ||
+      !row.crop ||
+      row.progress?.care ||
+      harvesterFor[row.crop] !== kind ||
+      (crop && row.crop !== crop)
+    )
+      continue
+    if (rowYield(row, field) > room(state, id)) {
       blocked = 'Not enough storage on ' + field.name + '. Sell or haul crates.'
       continue
     }
     // Reserve the entire return trip up front. Stop never leaves a vehicle
     // stranded or refunds minutes for sections already committed.
     const travel = steps.length || start.runLimits?.shift ? 0 : bayTravel * 2
-    if (!canDispatch(state,row,!steps.length)) {
+    if (!canDispatch(state, row, !steps.length)) {
       blocked = 'Shift full. Try again tomorrow.'
       break
     }
     if (!steps.length) {
-      state = { ...state, fleet: { ...state.fleet, [kind]: { ...log(), minutes: log().minutes + travel } } }
-      push({kind:'drive',message:'Departed for ' + field.name}, {...pose,last:'entrance',facesRight:true, minutes: pose.minutes+travel/2})
+      state = {
+        ...state,
+        fleet: { ...state.fleet, [kind]: { ...log(), minutes: log().minutes + travel } },
+      }
+      push(
+        { kind: 'drive', message: 'Departed for ' + field.name },
+        { ...pose, last: 'entrance', facesRight: true, minutes: pose.minutes + travel / 2 },
+      )
     }
     const right = position(pose) === 0
-    push({kind:'move',message:'Row ' + (index+1)}, {...pose,last:index,facesRight:right})
-    for (let n=0;n<SECTIONS;n++) {
-      const section = right ? n : SECTIONS-1-n
+    push(
+      { kind: 'move', message: 'Row ' + (index + 1) },
+      { ...pose, last: index, facesRight: right },
+    )
+    for (let n = 0; n < SECTIONS; n++) {
+      const section = right ? n : SECTIONS - 1 - n
       const skip = row.progress?.sections.includes(section)
       const tractor = state.fields[id]
       const before = log()
       let message = 'Crossed finished section'
       if (!skip) {
-        const done = work(state,{...pose,pendingSection:section},[index],row.crop)
-        const { rows,stubble } = done.state.fields[id]
-        state = updateField(done.state,{...tractor,rows,stubble})
+        const done = work(state, { ...pose, pendingSection: section }, [index], row.crop)
+        const { rows, stubble } = done.state.fields[id]
+        state = updateField(done.state, { ...tractor, rows, stubble })
         message = done.message
       }
       const after = log()
       if (after.fuel > before.fuel) message += ' · Refueled'
       if (after.cost - before.cost >= serviceCost) message += ' · Serviced'
-      push(skip ? {kind:'move',message} : {kind:'work',message,worked:[index],section,crop:row.crop},
-        {...pose,rows:state.fields[id].rows,stubble:state.fields[id].stubble,
-          position:right ? section+1 : section, distance:pose.distance+STEP_LENGTH,
-          minutes: pose.minutes + after.minutes-before.minutes, fuel:after.fuel})
+      push(
+        skip
+          ? { kind: 'move', message }
+          : { kind: 'work', message, worked: [index], section, crop: row.crop },
+        {
+          ...pose,
+          rows: state.fields[id].rows,
+          stubble: state.fields[id].stubble,
+          position: right ? section + 1 : section,
+          distance: pose.distance + STEP_LENGTH,
+          minutes: pose.minutes + after.minutes - before.minutes,
+          fuel: after.fuel,
+        },
+      )
     }
   }
-  if (steps.length) push({kind:'park',message:'Returned to bay'}, {...pose,last:-1,position:0,minutes:log().minutes})
-  if (blocked || (!steps.length && !crop)) steps.push({
-    ...plan(state,'notice',name + ' · ' + (blocked || 'No matching ripe rows'),line,id),
-    error: !!blocked,
-  })
+  if (steps.length)
+    push(
+      { kind: 'park', message: 'Returned to bay' },
+      { ...pose, last: -1, position: 0, minutes: log().minutes },
+    )
+  if (blocked || (!steps.length && !crop))
+    steps.push({
+      ...plan(state, 'notice', name + ' · ' + (blocked || 'No matching ripe rows'), line, id),
+      error: !!blocked,
+    })
   return steps
 }
 

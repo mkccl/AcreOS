@@ -54,7 +54,8 @@ export function RunReportPanel({ report }: { report: Report }) {
             {day.tractors.map((t, i) => (
               <div key={i}>
                 <h4>
-                  {t.field} · {t.model} · {t.program ?? 'Manual script'}
+                  {t.field} · {t.model}
+                  {t.program !== t.model && ' · ' + (t.program ?? 'Manual script')}
                 </h4>
                 {t.work.map((w) => (
                   <p key={w.label}>

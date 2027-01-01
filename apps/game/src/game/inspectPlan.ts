@@ -79,7 +79,7 @@ export function inspectPlan(farm: Farm, clips: Clip[], index: number) {
     previousDay: before.day,
     totals,
     fields: after.fields.map((field, id) => {
-      const vehicle = clips.slice(first,last+1).find(c=>c.step.field===id)?.step.vehicle
+      const vehicle = clips.slice(first, last + 1).find((c) => c.step.field === id)?.step.vehicle
       const previous = vehicle?.from ?? before.fields[id]
       if (vehicle) field = vehicle.to
       return {

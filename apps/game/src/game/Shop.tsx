@@ -61,15 +61,7 @@ const categories = [
   {
     title: 'Field upgrades',
     icon: Wrench,
-    items: [
-      'expand',
-      'turbo',
-      'wide',
-      'drill',
-      'sensor',
-      'irrigation',
-      'greenhouse',
-    ],
+    items: ['expand', 'turbo', 'wide', 'drill', 'sensor', 'irrigation', 'greenhouse'],
   },
 ] as const
 const filters = [all, ...categories]
@@ -103,8 +95,7 @@ function listing(farm: Farm, field: Field, item: Item) {
       preview: '/farm/harvesters/' + item + '.webp',
       status: item === 'grain' ? 'Starter' : owned ? 'Owned' : '',
       action: owned ? '' : 'Buy',
-      detail:
-        'Harvests ' + crops.map((c) => c.name.toLowerCase()).join(', ') + '.',
+      detail: 'Harvests ' + crops.map((c) => c.name.toLowerCase()).join(', ') + '.',
       reason: owned ? '' : reason,
       change: (f: Farm) => buyHarvester(f, item),
       receipt: name + ' purchased · −' + money(price),
@@ -280,8 +271,12 @@ function Workshop({
                   <Stat icon={LandPlot} label="Access">
                     All fields
                   </Stat>
-                  <Stat icon={Clock3} label="Time per row">{harvester.pass} min</Stat>
-                  <Stat icon={Fuel} label="Fuel per row">{harvester.fuel} L · {harvester.tank} L tank</Stat>
+                  <Stat icon={Clock3} label="Time per row">
+                    {harvester.pass} min
+                  </Stat>
+                  <Stat icon={Fuel} label="Fuel per row">
+                    {harvester.fuel} L · {harvester.tank} L tank
+                  </Stat>
                 </>
               ) : item === 'workspace' ? (
                 <>

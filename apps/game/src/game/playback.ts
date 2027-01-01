@@ -28,7 +28,12 @@ export function scheduleStop(before: Farm, after: Farm, error: boolean) {
 }
 
 function duration(step: Step, before: Farm) {
-  if (step.vehicle) return step.kind === 'work' ? Math.max(300,(step.vehicle.to.minutes-step.vehicle.from.minutes)*100) : step.kind === 'move' ? 1000 : 4000
+  if (step.vehicle)
+    return step.kind === 'work'
+      ? Math.max(300, (step.vehicle.to.minutes - step.vehicle.from.minutes) * 100)
+      : step.kind === 'move'
+        ? 1000
+        : 4000
   const field = before.fields[step.field]
   switch (step.kind) {
     case 'move': {
@@ -230,7 +235,15 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
     // Give each morning the same time and command budget as Run schedule. Keep the
     // exact replies so playing the preview never executes a routine a second time.
     const after = batch.at(-1)?.state
-    if (remaining > 1 && after && !scheduleStop(farm, after, batch.some((s) => s.error))) {
+    if (
+      remaining > 1 &&
+      after &&
+      !scheduleStop(
+        farm,
+        after,
+        batch.some((s) => s.error),
+      )
+    ) {
       remaining--
       planFrom(after)
       return

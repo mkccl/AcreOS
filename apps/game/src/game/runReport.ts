@@ -67,12 +67,15 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
   if (!day) return
   const field = step.vehicle?.from ?? before.fields[step.field]
   const program = step.program
-  let entry = day.tractors.find((t) => t.fieldId === field.id && t.program === program)
+  const model = tractorName(field)
+  let entry = day.tractors.find(
+    (t) => t.fieldId === field.id && t.program === program && t.model === model,
+  )
   if (!entry) {
     entry = {
       fieldId: field.id,
       field: field.name,
-      model: tractorName(field),
+      model,
       program,
       earned: 0,
       spent: 0,

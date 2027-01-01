@@ -193,7 +193,7 @@ export function compilePlan(
       const id = state.fleet?.[kind]?.morning
       if (id === undefined) continue
       const route = dispatchHarvester(state, id, kind)
-      if (!route.some(s=>s.vehicle || s.error)) continue
+      if (!route.some((s) => s.vehicle || s.error)) continue
       for (const step of route) {
         step.program = harvesterNames[kind]
         steps.push(step)
@@ -494,9 +494,24 @@ export function compilePlan(
       try {
         if (kind === 'dispatch') {
           const selected = asCrop(value)
-          const route = dispatchHarvester(state,fieldId,harvesterFor[selected],active.location(line).editorLine,selected)
-          for(const step of route) add(step)
-          if (!route.length) add(plan(state,'notice','No ripe ' + cropInfo[selected].name.toLowerCase(),active.location(line).editorLine,fieldId))
+          const route = dispatchHarvester(
+            state,
+            fieldId,
+            harvesterFor[selected],
+            active.location(line).editorLine,
+            selected,
+          )
+          for (const step of route) add(step)
+          if (!route.length)
+            add(
+              plan(
+                state,
+                'notice',
+                'No ripe ' + cropInfo[selected].name.toLowerCase(),
+                active.location(line).editorLine,
+                fieldId,
+              ),
+            )
           return exceeded ? commandLimit : ''
         }
         if (tractorActions.has(kind)) bringHome()
@@ -563,7 +578,9 @@ export function compilePlan(
   }
   if (exceeded) throw Error(commandLimit)
   // Park a tractor this script drove. One last used by a morning routine stays put.
-  const used = steps.filter((s) => s.field === primary && !s.vehicle && tractorActions.has(s.kind)).at(-1)
+  const used = steps
+    .filter((s) => s.field === primary && !s.vehicle && tractorActions.has(s.kind))
+    .at(-1)
   if (options.fromGarage && used && !used.program && state.fields[primary].last !== -1)
     steps.push(returnHome(state, primary, 'Returned to the garage'))
   return steps

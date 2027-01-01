@@ -4,9 +4,21 @@ Open **Model Gallery → Harvesters** to rotate and zoom in on the machines. In 
 
 Your farm starts with a grain combine. Buy other machines in **Shop → Harvesters** before planting. A single purchase covers every field, including land you buy later. Open **Crops → View harvester** to inspect the machine, check its price and buy it. The shop protects your wheat seed budget. A new season starts with the grain combine again.
 
-Existing saves receive the machines needed for standing crops and partially sown rows at no charge. Fixed challenges and practice lessons supply their required equipment.
+## Use your fleet
 
-Use `Attachment.Harvester` in Python or TypeScript. The game chooses the vehicle by row. A wide harvest shows two machines working side by side, with the cutting or picking points aligned even when the crops differ. Your equipped tractor still determines fuel consumption, work time and wide-pass eligibility. The root lifter, cotton picker and cane cutter upgrades still apply to the same crops.
+Open **Fleet** and select a numbered bay. Choose a field and **Harvest** to collect its ripe rows, or **Load script** to put the commands in your editor. The field overview shows the yard west of the farm.
+
+In Python or TypeScript, `farm.harvest(Crop.Wheat)` sends the grain combine to harvest only wheat on the current field. The machine leaves its own bay, works in 8 m sections and returns. Each trip reserves eight minutes each way. Stopping keeps completed work and the time reserved for both journeys. Run again to finish any gaps. The tractor keeps its attachment, position, fuel and shift.
+
+For daily automation, select a field under **Every morning at 06:00**. Each assigned machine collects all its compatible ripe crops there, in purchase order, before tractor scripts run. A machine with no matching work stays parked. **Schedules** lets you preview or run the morning. Full storage or an exhausted shift leaves unfinished crops in place.
+
+Each machine shares one tank, 12-hour shift and service history across fields. Tanks refill at dawn. A mid-shift refill takes 12 minutes. After each 1,000 m, automatic service before the next section takes 30 minutes and costs $25. After three different buyers, fuel also costs $1 per litre for each complete 40 m of work. Costs settle with nightly operations, with wheat seed money protected.
+
+Existing tractor scripts can still use `Attachment.Harvester` and wide passes. These use tractor travel and work time as well as the matching machines’ working time, fuel and service. Use the independent command to leave the tractor available.
+
+## Older farms
+
+The separate root lifter, cotton picker and cane cutter field upgrades have retired. The root lifter grants the potato and onion harvester and the sugar beet harvester. The picker and cutter grant the cotton and sugarcane machines. Each grant applies across the farm. Saves predating the shop also receive the machines needed for standing crops and partially sown rows. Remove calls to purchase retired gear from custom scripts. Practice and challenges supply the equipment they require.
 
 ## Field guide
 

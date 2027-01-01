@@ -482,8 +482,7 @@ export function Programs({
         </button>
       </div>
       <small>
-        Start on your home field. Farm manager supplies three buyers, then rotates corn, carrots and
-        wheat. Try adding soybeans or peas to restore fertility, timing sales or taking more orders.
+        Start on your home field. Buy the carrot top-lifter for the grocer and the corn combine for the full Farm manager rotation. Try adding soybeans or peas to restore fertility, timing sales or taking more orders.
       </small>
       <h3>
         {activeFile ? 'Save a copy of ' : 'Save '}

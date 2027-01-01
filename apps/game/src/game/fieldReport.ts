@@ -19,6 +19,7 @@ import {
   type Step,
   type Tool,
 } from './farm.ts'
+import { harvesterNames, harvesterFor } from './harvesters.ts'
 import { calendar, cropInfo } from './crops.ts'
 import { eventTonight } from './events.ts'
 import {
@@ -206,6 +207,7 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
   const coveredByRain = rainCovers(row, farm)
   if (row.state === 'growing') {
     const count = rowYield(row, field)
+    if (row.crop) facts.push('Fleet · ' + harvesterNames[harvesterFor[row.crop]] + ' has its own shift. The directions below use the tractor.')
     facts.push('Expected harvest · ' + count + (count === 1 ? ' crate.' : ' crates.'))
     facts.push(
       status.dry && coveredByRain
@@ -229,6 +231,7 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
   }
   if (row.state === 'ripe' && care !== 'clear') {
     const count = rowYield(row, field)
+    if (row.crop) facts.push('Fleet · ' + harvesterNames[harvesterFor[row.crop]] + ' has its own shift. The directions below use the tractor.')
     facts.push(
       'Ready to harvest. ' +
         count +

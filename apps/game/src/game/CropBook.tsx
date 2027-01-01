@@ -210,12 +210,7 @@ export function CropBook({
               <button
                 className="smallButton"
                 onClick={() =>
-                  locked
-                    ? open('contracts')
-                    : open(
-                        'shop',
-                        needsMachine ? machine : 'greenhouse',
-                      )
+                  locked ? open('contracts') : open('shop', needsMachine ? machine : 'greenhouse')
                 }
               >
                 {locked ? 'Contracts' : needsMachine ? 'View harvester' : 'Equipment shop'}{' '}
@@ -223,7 +218,11 @@ export function CropBook({
               </button>
             )
           )}
-          {!needsMachine && <button className="link" onClick={() => open('fleet',machine)}>Harvester garage <ArrowRight/></button>}
+          {!needsMachine && (
+            <button className="link" onClick={() => open('fleet', machine)}>
+              Harvester garage <ArrowRight />
+            </button>
+          )}
           <button className="link" onClick={() => open('stock')}>
             Storage <ArrowRight />
           </button>

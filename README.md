@@ -408,7 +408,7 @@ Both languages expose `field.drill`. Load the **Direct drill** example for a sin
 - Each row has loam, sand or clay. A preferred soil earns one extra crate. Fertility of at least 85 gains one, below 35 loses one. Harvest costs 10 fertility, or 20 for the same crop again. Peas and soybeans restore 30 instead. Fertilizing adds 40 for $20 before ripening.
 - A specialty crop gets weeds when it repeats or the soil is a poor match. Weeds cost one crate. The minimum harvest is one crate before the greenhouse multiplier. Inspect `row.crates` in a script or open **Fields & tractors**. Care scripts in **Crops** use time and fuel.
 - The grain combine comes with the farm. Buy the other 13 machines once per farm under **Shop → Harvesters** before planting their crops. The shop keeps enough cash for wheat seed on every row. **Crops → View harvester** opens the matching listing.
-- Some machines also need a field upgrade. Buy the root lifter for potatoes and sugar beets, the picker for cotton or the cutter for sugarcane. Keep using `Attachment.Harvester` for every crop. The game selects the [harvesting machine](docs/harvesters.md) for each row automatically.
+- Open **Fleet** to dispatch a [harvesting machine](docs/harvesters.md) now or assign it a field for 06:00. In Python and TypeScript, `farm.harvest(Crop.Wheat)` collects the current field’s ripe wheat with the grain combine. The tractor keeps its position, tool, shift and fuel.
 - Pick lettuce and strawberries within two days of ripening, tomatoes within three, onions within six. Stored crates last the same number of days from harvest. A lot expiring on day 8 must leave by the end of day 7. Sales and deliveries take the oldest first. Planting perishables or perennial fruit keeps $25 for wheat in case a crop spoils or you clear it.
 - Strawberries, grapes and apples regrow in two, three and four nights respectively. Clearing those rows removes the plants and any remaining fruit.
 
@@ -603,7 +603,7 @@ pnpm preview
 
 Challenges live in `apps/game/src/game/challenges`. `registry.ts` holds the farms, goals and medal limits, and `scoreRun` in `score.ts` scores planned steps without React or a browser. `apps/game/tests/fixtures/challenge-solutions.mjs` keeps a script for every medal in both languages. If a rule or limit changes, `pnpm test` shows whether each medal is still reachable. `daily.ts` builds the daily challenge and its limits from the UTC date. The tests earn every medal in both languages on the first 120 days. Set `DAYS=2000` to check further ahead. Changing a job in `daily.ts` also changes past days.
 
-Editable scenes for the root lifter, cotton picker, cane cutter, farm and warehouse previews are in [crop-shop.blend](apps/game/art/crop-shop.blend). The shop loads the rendered WebP files from `apps/game/public/shop`.
+Editable scenes for the farm and warehouse previews are in [crop-shop.blend](apps/game/art/crop-shop.blend). The shop loads the rendered WebP files from `apps/game/public/shop`.
 
 Tests compare both runtimes across all examples, exercise mixed-language schedules and play from a new save through both large supply orders. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, seeded farms, farm events, skipped-row recovery and the Gemini adapter with a simulated response.
 
