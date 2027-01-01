@@ -1,5 +1,13 @@
 import type { Language } from './language.ts'
-import { currentRow, plan, tractors, type Farm, type Program, type Step } from './farm.ts'
+import {
+  currentRow,
+  plan,
+  tractors,
+  worksDuringMove,
+  type Farm,
+  type Program,
+  type Step,
+} from './farm.ts'
 
 export type Clip = { step: Step; move?: Step; start: number; end: number }
 export type Activity = { step: Step; progress: number; line: number }
@@ -66,13 +74,7 @@ export function timeline(initial: Farm, steps: Step[]) {
     let step = steps[i]
     let move: Step | undefined
     const next = steps[i + 1]
-    if (
-      step.kind === 'move' &&
-      ['left', 'right'].includes(step.value) &&
-      next?.kind === 'work' &&
-      next.field === step.field &&
-      next.program === step.program
-    ) {
+    if (worksDuringMove(step, next)) {
       move = step
       step = steps[++i]
       if (move.state.fields[move.field].fuel > before.fields[move.field].fuel)

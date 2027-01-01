@@ -146,6 +146,21 @@ export type Step = {
   error?: boolean
 }
 
+export const isSectionMove = (step: Step) =>
+  step.kind === 'move' && (step.value === 'left' || step.value === 'right')
+
+// Both planning and playback treat work on the section just crossed as part
+// of the move. Never join actions from separate tractors or routines.
+export function worksDuringMove(move?: Step, work?: Step) {
+  return (
+    !!move &&
+    isSectionMove(move) &&
+    work?.kind === 'work' &&
+    work.field === move.field &&
+    work.program === move.program
+  )
+}
+
 export const MAX_PROGRAMS = 24
 export const MAX_NAME = 40
 export const MAX_CODE = 12000
