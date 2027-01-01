@@ -40,6 +40,7 @@ import {
 import './editorSearch.css'
 
 export type EditorHandle = {
+  commands?: () => void
   openSearch: () => void
   toggleSearch: () => void
 }
