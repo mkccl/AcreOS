@@ -27,34 +27,26 @@ export const welcome: Log[] = [
   { text: 'Load the next script here after each run.', tone: 'sub' },
 ]
 
+const milestones: Record<number, string> = {
+  1: 'Carrots and two new orders unlocked.',
+  2: 'Corn, Direct drill, East Field and recurring orders unlocked.',
+  3: 'Six crops, the flour mill and oil press unlocked. Open Production to build.',
+  4: 'South Field, six crops, the sugar factory and regional distributor unlocked.',
+  5: 'Cotton, sugarcane, strawberries, grapes, the winery and textile mill unlocked.',
+  6: 'All 20 crops, Riverbend and the warehouse unlocked. Open the shop to expand.',
+  9: 'Highmoor unlocked. Buy your third farm to supply the national retailers.',
+  [offers.length]: 'All ' + offers.length + ' buyers supplied! You can keep growing your farm.',
+}
+
 export function unlocks(before: Farm, after: Farm) {
   if (after.served.length === before.served.length) return ''
-  if (after.served.length === offers.length && before.served.length < offers.length)
-    return 'All ' + offers.length + ' buyers supplied! You can keep growing your farm.'
-  if (
-    before.contract?.id === 'distributor' &&
-    !before.served.includes('distributor') &&
-    ![6, 9].includes(after.served.length)
-  )
-    return 'Regional supplier! You shipped 100 crates together.'
-  switch (after.served.length) {
-    case 1:
-      return 'Carrots and two new orders unlocked.'
-    case 2:
-      return 'Corn, Direct drill, East Field and recurring orders unlocked.'
-    case 3:
-      return 'Six crops, the flour mill and oil press unlocked. Open Production to build.'
-    case 4:
-      return 'South Field, six crops, the sugar factory and regional distributor unlocked.'
-    case 5:
-      return 'Cotton, sugarcane, strawberries, grapes, the winery and textile mill unlocked.'
-    case 6:
-      return 'All 20 crops, Riverbend and the warehouse unlocked. Open the shop to expand.'
-    case 9:
-      return 'Highmoor unlocked. Buy your third farm to supply the national retailers.'
-    default:
-      return ''
-  }
+  const messages: string[] = []
+  if (after.served.includes('distributor') && !before.served.includes('distributor'))
+    messages.push('Regional supplier! You shipped 100 crates together.')
+  // Fast runs commit a whole morning, possibly with several new deliveries.
+  for (let count = before.served.length + 1; count <= after.served.length; count++)
+    if (milestones[count]) messages.push(milestones[count])
+  return messages.join(' ')
 }
 
 export function useSimulation(

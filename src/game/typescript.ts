@@ -163,6 +163,7 @@ const library = String.raw`
     inSeason(crop) { return get("in_season", crop) },
     affordableRows(crop) { return get("affordable_rows", crop) },
     canPlant(crop) { return get("can_plant", crop) },
+    expiringTonight(item) { return get("expiring_tonight", item) },
     expires(crop) { return get("expires", crop) || null },
     stock(crop) { return get("stock", crop) },
     surplus(crop) { return get("surplus", crop) },

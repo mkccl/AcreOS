@@ -181,6 +181,8 @@ class _Farm:
         return _get("affordable_rows", str(crop))
     def can_plant(self, crop):
         return _get("can_plant", str(crop))
+    def expiring_tonight(self, item):
+        return _get("expiring_tonight", str(item))
     def expires(self, crop):
         return _get("expires", str(crop)) or None
     def stock(self, crop):

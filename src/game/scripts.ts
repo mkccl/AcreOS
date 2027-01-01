@@ -178,8 +178,9 @@ export function careScript(care: Care, language: Language = 'python', resume = f
     '        changing = tractor.tool != Attachment.' + member(careTools[care]),
     '        travel = tractor.travel_minutes if changing or tractor.in_garage else 0',
     '        cost = travel + (tractor.change_minutes if changing else 0)',
-    '        if farm.minutes_left <= cost:',
-    '            break',
+    '        minutes = row.work_minutes if row.completed else cost + tractor.pass_minutes',
+    '        if farm.minutes_left < minutes:',
+    '            continue',
     ...prepareTool(careTools[care]).map((line) => '        ' + line),
     '        tractor.move(row)',
     '        if farm.minutes_left < tractor.route_minutes:',
@@ -367,6 +368,7 @@ function planting(farm: Farm, field: Field) {
   const slots = field.rows.filter((r) => !r.crop && !r.progress?.seed && !r.progress?.care)
   const offer = activeOffer(farm)
   const needed = crops.filter((c) => offer?.needs[c])
+  let blocked: Crop | undefined
   for (const crop of needed.sort((a, b) => cropInfo[b].days - cropInfo[a].days)) {
     const { shortage, late } = forecast(farm, crop)
     const paid = prepared.reduce(
@@ -377,13 +379,20 @@ function planting(farm: Farm, field: Field) {
       0,
     )
     let count = shortage - late - paid
+    // Finish the part of a mixed order this field can grow before directing
+    // the player to another field for a different season or header.
+    if (count > 0 && plantingBlock(farm, field, crop)) {
+      blocked ??= crop
+      continue
+    }
     while (count > 0 && seeds.length < slots.length) {
       count -= rowYield(sown(slots[seeds.length], crop, farm.day, field.irrigation), field)
       seeds.push(crop)
     }
   }
   // Keep the remaining order in row order, including paid rows beyond the shortage.
-  if (!prepared.some((row) => row.progress?.seed)) return seeds
+  if (!prepared.some((row) => row.progress?.seed))
+    return !seeds.length && slots.length && blocked ? [blocked] : seeds
   return prepared.map((row) => row.progress?.seed ?? seeds.shift() ?? null)
 }
 function plantScript(seeds: (Crop | null)[], wide: boolean, language: Language, drill: boolean) {
@@ -676,7 +685,9 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
     const blocked = !resuming && seeds.find((c) => c && plantingBlock(farm, field, c))
     if (blocked) {
       const other = farm.fields.find(
-        (f) => !plantingBlock(farm, f, blocked) && f.rows.some((r) => !r.crop),
+        (f) =>
+          !plantingBlock(farm, f, blocked) &&
+          f.rows.some((r) => !r.crop && !r.progress?.seed && !r.progress?.care),
       )
       return {
         ...base,

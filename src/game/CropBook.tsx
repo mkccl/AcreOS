@@ -170,7 +170,7 @@ export function CropBook({
         {!reason && free.length > affordableRows(farm, crop) && (
           <small className="warning">
             You can afford {affordableRows(farm, crop)} of {free.length} rows.
-            {seedFloor(crop) > 0 && ' Keep $25 for wheat in case the harvest spoils.'}
+            {seedFloor(crop) > 0 && ' Keep $25 for wheat in case you lose this crop.'}
           </small>
         )}
         <div className="actions">

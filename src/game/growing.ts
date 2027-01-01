@@ -41,8 +41,9 @@ export function bareRow(field: number, index: number): Row {
   }
 }
 
-// Perishable crops may leave nothing to sell. Keep enough cash for one wheat planting.
-export const seedFloor = (crop: Crop) => (cropInfo[crop].shelfLife ? cropInfo.wheat.seed : 0)
+// Spoilage or clearing a perennial can leave nothing to sell.
+export const seedFloor = (crop: Crop) =>
+  cropInfo[crop].shelfLife || cropInfo[crop].regrow ? cropInfo.wheat.seed : 0
 
 export function affordableRows(farm: Farm, crop: Crop) {
   return Math.max(0, Math.floor((farm.balance - seedFloor(crop)) / cropInfo[crop].seed))

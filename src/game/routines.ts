@@ -171,7 +171,8 @@ for (const item of goods) {
   const spare = farm.stock(item) - reserve - (keep.get(item) ?? 0);
   if (spare <= 0) continue;
   const urgent = farm.storageLeft < 24 || farm.balance < 500;
-  const sell = urgent ? spare : Math.min(spare, farm.demand(item));
+  const wanted = Math.max(farm.demand(item), farm.expiringTonight(item));
+  const sell = urgent ? spare : Math.min(spare, wanted);
   if (sell > 0) farm.sell(item, sell);
 }
 
@@ -250,7 +251,8 @@ for item in goods:
     if spare <= 0:
         continue
     urgent = farm.storage_left < 24 or farm.balance < 500
-    sell = spare if urgent else min(spare, farm.demand(item))
+    wanted = max(farm.demand(item), farm.expiring_tonight(item))
+    sell = spare if urgent else min(spare, wanted)
     if sell > 0:
         farm.sell(item, sell)
 

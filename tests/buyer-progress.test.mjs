@@ -125,6 +125,15 @@ test('each milestone matches the rule that actually opens the item', () => {
   }
 })
 
+test('a fast morning reports unlocks even when several tractors supply new buyers', () => {
+  const opening = unlocks(served(1), served(3))
+  assert.match(opening, /East Field/)
+  assert.match(opening, /flour mill/)
+  assert.match(unlocks(served(5), served(7)), /Riverbend/)
+  assert.match(unlocks(served(8), served(10)), /Highmoor/)
+  assert.equal(unlocks(served(10), served(10)), '')
+})
+
 test('repeating one buyer pays again without moving the path', () => {
   const once = supply({ ...initial(), contract: null }, 'bakery')
   const twice = supply(once, 'bakery')
