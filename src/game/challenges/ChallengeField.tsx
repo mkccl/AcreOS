@@ -25,7 +25,9 @@ import { type Language, languages } from '../language'
 import { downloadProgram } from '../programFiles'
 import { RunPreview } from '../RunPreview'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from '../ScriptPane'
+import { PracticeSharedScriptDialog, useSharedScriptHash } from '../SharedScriptDialog'
 import { useSimulation, type RunResult } from '../useSimulation'
+import { challengeShareBaseUrl } from './challengeShare'
 import type { Best } from './records'
 import { challenges } from './registry'
 import { ScorePanel, type Finished } from './ScorePanel'
@@ -45,6 +47,7 @@ type Props = {
   setSpeed: (speed: number) => void
   code: string
   change: (code: string) => void
+  loadDraft: (code: string, language: Language) => void
   best?: Best
   save: (run: Best) => { previous?: Best; improved: boolean; saved: boolean }
 }
@@ -58,6 +61,7 @@ export function ChallengeField({
   setSpeed,
   code,
   change,
+  loadDraft,
   best,
   save,
 }: Props) {
@@ -79,6 +83,7 @@ export function ChallengeField({
   const [finished, setFinished] = useState<Finished>()
   const [error, setError] = useState('')
   const [panel, show] = useState<keyof typeof titles | null>(null)
+  const shared = useSharedScriptHash()
   const dialog = useRef<HTMLDialogElement>(null)
   const consoleArea = useRef<HTMLDivElement>(null)
   const scoreTab = useRef<HTMLButtonElement>(null)
@@ -90,7 +95,7 @@ export function ChallengeField({
   const { progress } = outcome ?? challenge.check(farm)
   const bestMedal = best && medalFor(challenge, language, best.score)
 
-  useRunKeys(!!panel, run, () => setWide(false))
+  useRunKeys(!!panel || (ready && !!shared.incoming), run, () => setWide(false))
   useEffect(() => {
     if (editorReady && sim.sceneReady) setReady(true)
   }, [editorReady, sim.sceneReady])
@@ -132,7 +137,7 @@ export function ChallengeField({
       const result = scoreRun(challenge, steps, code, language)
       setOutcome(result)
       if (!result.score) return
-      setFinished({ score: result.score, ...save({ score: result.score, code }) })
+      setFinished({ score: result.score, code, ...save({ score: result.score, code }) })
       showScores(true)
     }
     sim.run(code, language, [], 0, finish, setError, inspect)
@@ -259,6 +264,17 @@ export function ChallengeField({
               sim.setLogs([])
               sim.setLine(0)
               sim.commit(setup.farm)
+            }}
+            share={{
+              name: challenge.title,
+              baseUrl:
+                typeof window === 'undefined'
+                  ? undefined
+                  : challengeShareBaseUrl(window.location.origin, challenge.id),
+              onStatus: (text, isError) => {
+                showScores(false)
+                sim.append(text, isError ? 'error' : 'success')
+              },
             }}
           >
             <button
@@ -411,6 +427,30 @@ export function ChallengeField({
             )}
           </article>
         </dialog>
+        <PracticeSharedScriptDialog
+          incoming={ready ? shared.incoming : null}
+          lessonTitle={challenge.title}
+          contextHint={
+            shared.incoming?.ok
+              ? `Loading replaces your ${languages[shared.incoming.script.language].name} draft for ${challenge.title} without running it or changing your personal bests. If you run it and it beats your best, it replaces your best score and script.`
+              : undefined
+          }
+          busy={running}
+          onLoadEditor={(sharedCode, sharedLanguage) => {
+            loadDraft(sharedCode, sharedLanguage)
+            sim.commit(setup.farm)
+            sim.setLogs([])
+            sim.setLine(0)
+            clearResult()
+            showScores(false)
+            setReference(false)
+            sim.append(
+              `Loaded shared ${languages[sharedLanguage].name} script into editor. Run it to compute its medal and score.`,
+              'success',
+            )
+          }}
+          onClose={shared.dismiss}
+        />
       </main>
     </>
   )

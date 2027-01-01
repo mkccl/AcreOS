@@ -1,6 +1,10 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Check, Copy, Link2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { copySnippet } from '../apiSearch'
 import { languages, type Language } from '../language'
+import { ManualCopyUrlDialog } from '../SharedScriptDialog'
+import { buildChallengeShareUrl, formatChallengeResultText } from './challengeShare'
 import type { Best } from './records'
 import {
   measures,
@@ -13,7 +17,20 @@ import {
   type Score,
 } from './score'
 
-export type Finished = { score: Score; previous?: Best; improved: boolean; saved: boolean }
+export type Finished = {
+  score: Score
+  code: string
+  previous?: Best
+  improved: boolean
+  saved: boolean
+}
+
+type ManualCopyState = {
+  text: string
+  title: string
+  description: string
+  label: string
+}
 
 export function ScorePanel({
   challenge,
@@ -28,9 +45,76 @@ export function ScorePanel({
   finished?: Finished
   children?: ReactNode
 }) {
+  const [copied, setCopied] = useState<'result' | 'link' | null>(null)
+  const [shareError, setShareError] = useState('')
+  const [manualCopy, setManualCopy] = useState<ManualCopyState | null>(null)
+  const copyTimer = useRef<number | undefined>(undefined)
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), [])
+  useEffect(() => {
+    setCopied(null)
+    setShareError('')
+    setManualCopy(null)
+  }, [challenge.id, language, finished, best])
+
   const medal = finished && medalFor(challenge, language, finished.score)
   const changes =
     finished?.previous && scoreChanges(challenge, language, finished.score, finished.previous.score)
+  const shareTarget = finished
+    ? { label: 'this run', score: finished.score, code: finished.code }
+    : best
+      ? { label: 'your best', score: best.score, code: best.code }
+      : null
+
+  function markCopied(kind: 'result' | 'link') {
+    setCopied(kind)
+    window.clearTimeout(copyTimer.current)
+    copyTimer.current = window.setTimeout(() => setCopied(null), 2000)
+  }
+
+  async function copyResultText() {
+    if (!shareTarget) return
+    setShareError('')
+    const text = formatChallengeResultText(challenge, language, shareTarget.score)
+    const method = await copySnippet(text)
+    if (method === 'manual') {
+      setManualCopy({
+        text,
+        title: 'Copy challenge result',
+        description: 'Clipboard access is unavailable. Copy this result summary manually.',
+        label: 'Challenge result text',
+      })
+    } else {
+      markCopied('result')
+    }
+  }
+
+  async function copyChallengeLink() {
+    if (!shareTarget) return
+    setShareError('')
+    try {
+      const url = await buildChallengeShareUrl(window.location.origin, challenge.id, {
+        code: shareTarget.code,
+        language,
+        name: challenge.title,
+      })
+      const method = await copySnippet(url)
+      if (method === 'manual') {
+        setManualCopy({
+          text: url,
+          title: 'Copy challenge link',
+          description:
+            'Clipboard access is unavailable. Copy this link manually — the script stays after # and the result is recomputed when run.',
+          label: 'Shareable challenge link',
+        })
+      } else {
+        markCopied('link')
+      }
+    } catch (error) {
+      setShareError((error as Error).message)
+    }
+  }
+
   return (
     <div className="scorePanel">
       {finished && (
@@ -64,6 +148,34 @@ export function ScorePanel({
             </p>
           )}
         </div>
+      )}
+      {shareTarget && (
+        <div className="scoreShare">
+          <span className="scoreShareLabel">Share {shareTarget.label}</span>
+          <button
+            type="button"
+            className="smallButton"
+            aria-label={`Copy result text for ${challenge.title} (${shareTarget.label})`}
+            onClick={() => void copyResultText()}
+          >
+            {copied === 'result' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            {copied === 'result' ? 'Result copied' : 'Copy result'}
+          </button>
+          <button
+            type="button"
+            className="smallButton"
+            aria-label={`Copy challenge link for ${challenge.title} (${shareTarget.label})`}
+            onClick={() => void copyChallengeLink()}
+          >
+            {copied === 'link' ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
+            {copied === 'link' ? 'Link copied' : 'Copy link'}
+          </button>
+        </div>
+      )}
+      {shareError && (
+        <p className="worse" role="alert">
+          {shareError}
+        </p>
       )}
       <table>
         <caption className="sr-only">{languages[language].name} score and medal limits</caption>
@@ -105,6 +217,13 @@ export function ScorePanel({
         including text in quotes. Comments and spacing are free.
       </p>
       {children}
+      <ManualCopyUrlDialog
+        url={manualCopy?.text ?? null}
+        title={manualCopy?.title}
+        description={manualCopy?.description}
+        label={manualCopy?.label}
+        onClose={() => setManualCopy(null)}
+      />
     </div>
   )
 }
