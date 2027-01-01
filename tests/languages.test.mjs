@@ -112,6 +112,16 @@ test('typed functions read live rows and report original lines in playback and e
   )
 })
 
+test('TypeScript recursion reports the script line and leaves the runtime usable', () => {
+  const code = 'function recurse() { recurse(); } recurse();'
+  assert.throws(() => run(code), /Line 1 .*stack overflow/i)
+  const programs = [{ name: 'Recursive', fields: [0], language: 'typescript', code }]
+  const steps = run('farm.wait(); console.log(farm.day);', initial(), { programs })
+  assert.match(steps[1].message, /Line 1 .*stack overflow/i)
+  assert.equal(steps.at(-1).message, '2')
+  assert.equal(run('console.log(42);')[0].message, '42')
+})
+
 test('Python and TypeScript can each advance a mixed schedule with independent scopes', () => {
   const farm = purchase(unlocked(), 0, 'field')
   const programs = [

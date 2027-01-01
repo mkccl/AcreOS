@@ -266,10 +266,10 @@ export default function Game({ slot, save, onExit }: GameProps) {
       current.code === value ? current : { ...current, code: value, loadedScript: false },
     )
   }, [])
-  function openDraft(next: EditorDrafts) {
+  function openDraft(next: EditorDrafts, showReference = false) {
     invalidateHint()
     setEditor(next)
-    setReference(false)
+    setReference(showReference)
     setWide(false)
     show(null)
     setAssistant(false)
@@ -538,7 +538,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
             onChange={(event) => {
               const next = event.target.value
               if (isLanguage(next))
-                openDraft(selectDraft(editor, next, mission(farm, fieldId, next).code))
+                openDraft(selectDraft(editor, next, mission(farm, fieldId, next).code), reference)
             }}
           >
             {Object.entries(languages).map(([id, option]) => (
