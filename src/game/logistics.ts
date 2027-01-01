@@ -128,7 +128,7 @@ export function shuttle<T extends Market>(m: T, site: number, crop: Crop, count:
   const max = Math.min(shuttleCapacity, depot.stock[crop], capacity(m) - stored(m))
   if (count > max)
     throw Error(
-      `Can shuttle ${max} ${crop} now. Check depot stock, home storage and the ${shuttleCapacity}-crate carrier.`,
+      `Can shuttle ${max} ${cropInfo[crop].name.toLowerCase()} now. Check depot stock, home storage and the ${shuttleCapacity}-crate carrier.`,
     )
   return transfer(m, site, crop, count, depot.hauled)
 }
