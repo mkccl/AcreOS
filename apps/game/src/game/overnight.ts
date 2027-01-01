@@ -20,13 +20,18 @@ export function nightFrame(t: number) {
   }
 }
 
-export type NightFrame = ReturnType<typeof nightFrame> & { sky: HTMLCanvasElement; haze: string }
+export type NightFrame = ReturnType<typeof nightFrame> & {
+  sky: HTMLCanvasElement
+  resized: boolean
+  haze: string
+}
 
 export function paintSky(ctx: CanvasRenderingContext2D, t: number, aspect: number): NightFrame {
   const sky = ctx.canvas
   const w = Math.round(640 * Math.min(aspect, 2))
   const h = Math.round(w / aspect)
-  if (sky.width !== w || sky.height !== h) {
+  const resized = sky.width !== w || sky.height !== h
+  if (resized) {
     sky.width = w
     sky.height = h
   }
@@ -101,5 +106,5 @@ export function paintSky(ctx: CanvasRenderingContext2D, t: number, aspect: numbe
     ctx.fillRect(left + 0.27 * width * w, top - 2 * unit, 0.22 * width * w, unit)
   }
   ctx.globalAlpha = 1
-  return { ...frame, sky, haze }
+  return { ...frame, sky, resized, haze }
 }

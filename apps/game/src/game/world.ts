@@ -620,7 +620,9 @@ export async function makeWorld(
       aim()
     } else {
       const { sky, haze, zoom, night, dawn } = frame
-      if (!nightSky) {
+      // WebGL texture storage keeps its original size when the canvas resizes.
+      if (!nightSky || frame.resized) {
+        nightSky?.dispose()
         nightSky = new T.CanvasTexture(sky)
         nightSky.colorSpace = T.SRGBColorSpace
         nightSky.generateMipmaps = false
