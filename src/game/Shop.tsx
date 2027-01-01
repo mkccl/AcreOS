@@ -11,6 +11,9 @@ import {
   Fuel,
   Gauge,
   LandPlot,
+  LayoutGrid,
+  ZoomIn,
+  ZoomOut,
   LockKeyhole,
   MapPin,
   MoveHorizontal,
@@ -24,7 +27,9 @@ import {
 } from 'lucide-react'
 import type { Trade } from './Business'
 import {
-  equipTractor,
+  gear,
+  hasWide,
+  tractorOrder,
   money,
   passMinutes,
   purchase,
@@ -45,16 +50,21 @@ import { capacity, stored } from './market'
 import './shop.css'
 
 type Item = TractorModel | Purchase
-const tractorTip = 'Buy once for all fields. Switch for free and keep your upgrades.'
+const tractorTip = 'Models unlock for all fields. Upgrades stay with the selected field.'
+const all = { title: 'All equipment', icon: LayoutGrid }
 const categories = [
   { title: 'Tractors', icon: Tractor, items: tractorModels },
+  { title: 'Farm', icon: Warehouse, items: ['field', 'silo'] },
   {
     title: 'Field upgrades',
     icon: Wrench,
     items: ['expand', 'turbo', 'wide', 'sensor', 'irrigation', 'greenhouse'],
   },
-  { title: 'Farm', icon: Warehouse, items: ['field', 'silo'] },
 ] as const
+const filters = [all, ...categories]
+function categoryOf(item: Item) {
+  return categories.find((group) => group.items.some((key) => key === item))!
+}
 function isTractor(item: Item): item is TractorModel {
   return item in tractors
 }
@@ -62,18 +72,15 @@ function isTractor(item: Item): item is TractorModel {
 function listing(farm: Farm, field: Field, item: Item) {
   if (isTractor(item)) {
     const { code, role, preview } = tractors[item]
-    const { price, reason, owned } = tractorQuote(farm, item)
+    const { price, owned } = tractorQuote(farm, item)
     const equipped = field.tractor === item
     return {
       name: code,
       role,
       preview,
       price,
-      reason,
       status: equipped ? 'Equipped' : item === 'a84' ? 'Starter' : owned ? 'Owned' : '',
       action: equipped ? '' : owned ? 'Equip' : 'Buy & equip',
-      change: (f: Farm) => equipTractor(f, field.id, item),
-      receipt: code + ' equipped on ' + field.name + (owned ? '' : ' · −' + money(price)),
     }
   }
   const { name, price, detail, reason, owned } = quote(farm, field, item)
@@ -137,13 +144,12 @@ function TractorSpecs({ model, field }: { model: TractorModel; field: Field }) {
           {attach} min
         </Stat>
         <Stat icon={MoveHorizontal} label="Implements">
-          {wide ? 'Wide compatible' : 'Single row'}
+          {hasWide(field) ? 'Two rows' : 'Single row'}
         </Stat>
       </dl>
       <p className="shopNote">
-        {field.turbo && 'Engine upgrade applied. '}
         {TANK_LITRES} L at 06:00 · {REFILL_MINUTES} min per refill.
-        {wide && ' Wide implements sold separately.'}
+        {!wide && field.wide && ' Wide implements stored.'}
       </p>
     </>
   )
@@ -156,68 +162,267 @@ type ShopProps = {
   trade: Trade
   choose: (id: number) => void
   back: () => void
-  initialItem: Item
+  initialItem?: Item
   notice?: { text: string; error?: boolean }
   clearNotice: () => void
 }
 
-export function Shop({
+function Workshop({
   farm,
   field,
   busy,
   trade,
-  choose,
-  back,
-  initialItem,
   notice,
   clearNotice,
-}: ShopProps) {
-  const [selected, setSelected] = useState(initialItem)
-  const category = categories.find(({ items }) => items.some((item) => item === selected))!
-  const items: readonly Item[] = category.items
-  const index = items.indexOf(selected)
-  const product = listing(farm, field, selected)
-  const selectedCard = useRef<HTMLButtonElement>(null)
-  const farmWide = selected === 'field' || selected === 'silo'
-
-  useEffect(() => {
-    const card = selectedCard.current!
-    const row = card.parentElement!
-    const left = card.offsetLeft - row.scrollLeft
-    if (left < 0 || left + card.offsetWidth > row.clientWidth)
-      row.scrollLeft = card.offsetLeft - (row.clientWidth - card.offsetWidth) / 2
-    if (row.contains(document.activeElement)) card.focus({ preventScroll: true })
-  }, [selected])
-
-  function select(item: Item) {
-    if (selected === item) return
-    clearNotice()
-    setSelected(item)
-  }
-  function browse(group: (typeof categories)[number]) {
-    if (group !== category) select(group.items === tractorModels ? field.tractor : group.items[0])
-  }
-  function step(delta: number) {
-    select(items[(index + delta + items.length) % items.length])
+  item,
+  step,
+}: ShopProps & {
+  item: Item
+  step: (delta: number) => void
+}) {
+  const [turbo, setTurbo] = useState(false)
+  const [wide, setWide] = useState(false)
+  const [zoom, setZoom] = useState(false)
+  const entry = listing(farm, field, item)
+  const order = isTractor(item) ? tractorOrder(farm, field, item, turbo, wide) : undefined
+  const total = order?.total ?? entry.price
+  const action = entry.action || (order?.extras ? 'Buy upgrades' : '')
+  const reason = busy
+    ? 'Finish or stop the script to make changes.'
+    : (order?.reason ?? entry.reason)
+  const group = categoryOf(item)
+  const farmWide = item === 'field' || item === 'silo'
+  function buy() {
+    if (order) {
+      trade(order.change, entry.name + ' on ' + field.name + (total ? ' · −' + money(total) : ''))
+    } else if (entry.change) trade(entry.change, entry.receipt)
   }
   return (
-    <main
-      className="shopScreen"
-      aria-labelledby="shop-title"
-      onKeyDown={(e) => {
-        if (e.target instanceof HTMLSelectElement || e.altKey || e.ctrlKey || e.metaKey) return
-        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-          e.preventDefault()
-          step(e.key === 'ArrowRight' ? 1 : -1)
-        }
-      }}
-    >
-      <header className="shopHeader">
-        <button className="shopBack" onClick={back} aria-label="Back to farm" autoFocus>
-          <ArrowLeft />
-          <span>Back to farm</span>
+    <>
+      <div className="showroom" data-zoom={zoom}>
+        <img src={'/shop/' + item + '.webp'} alt={entry.name} />
+        <button aria-label="Previous item" onClick={() => step(-1)}>
+          <ChevronLeft />
         </button>
-        <h1 id="shop-title">Equipment shop</h1>
+        <button aria-label="Next item" onClick={() => step(1)}>
+          <ChevronRight />
+        </button>
+        <button
+          className="zoom"
+          aria-label={zoom ? 'Zoom out' : 'Zoom in'}
+          onClick={() => setZoom(!zoom)}
+        >
+          {zoom ? <ZoomOut /> : <ZoomIn />}
+        </button>
+      </div>
+      <section className="shopDetails" aria-label="Equipment details">
+        <div className="shopInfo">
+          <div className="shopType">
+            <group.icon />
+            {entry.role ?? (farmWide ? 'Farm expansion' : 'Field upgrade')}
+          </div>
+          <h2 aria-live="polite">{entry.name}</h2>
+          {order && isTractor(item) ? (
+            <>
+              <fieldset>
+                <legend>Configuration</legend>
+                {(['turbo', 'wide'] as const).map((key) => {
+                  const enabled = key !== 'wide' || tractors[item].wide
+                  const installed = field[key]
+                  return (
+                    <label key={key}>
+                      <input
+                        type="checkbox"
+                        checked={enabled && order.preview[key]}
+                        disabled={busy || installed || !enabled}
+                        onChange={(e) => {
+                          clearNotice()
+                          if (key === 'wide') setWide(e.target.checked)
+                          else setTurbo(e.target.checked)
+                        }}
+                      />
+                      {gear[key].name}
+                      <span>
+                        {!enabled
+                          ? 'Unavailable'
+                          : installed
+                            ? 'Installed'
+                            : '+' + money(gear[key].price)}
+                      </span>
+                    </label>
+                  )
+                })}
+              </fieldset>
+              <TractorSpecs model={item} field={order.preview} />
+            </>
+          ) : (
+            <>
+              <p>{entry.detail}</p>
+              <dl>
+                {farmWide ? (
+                  <>
+                    <Stat icon={LandPlot} label="Fields">
+                      {farm.fields.length}
+                    </Stat>
+                    <Stat icon={Warehouse} label="Storage">
+                      {stored(farm)} / {capacity(farm)} crates
+                    </Stat>
+                  </>
+                ) : (
+                  <>
+                    <Stat icon={MapPin} label="Field">
+                      {field.name}
+                    </Stat>
+                    <Stat icon={Tractor} label="Tractor">
+                      {tractorName(field)}
+                    </Stat>
+                    <Stat icon={LandPlot} label="Rows">
+                      {field.rows.length}
+                    </Stat>
+                  </>
+                )}
+              </dl>
+            </>
+          )}
+        </div>
+        <div className="shopCheckout">
+          {order && <p className="shopNote">{tractorTip}</p>}
+          {order && action && (
+            <dl className="cost">
+              <div>
+                <dt>Base price</dt>
+                <dd>{entry.price ? money(entry.price) : 'Owned'}</dd>
+              </div>
+              <div>
+                <dt>Options</dt>
+                <dd>+{money(order.extras)}</dd>
+              </div>
+              <div>
+                <dt>Total</dt>
+                <dd>{money(total)}</dd>
+              </div>
+            </dl>
+          )}
+          {notice && (
+            <p className="shopReceipt" role={notice.error ? 'alert' : 'status'}>
+              {notice.text}
+            </p>
+          )}
+          {action ? (
+            <>
+              {reason && (
+                <p className="shopWarning" id="shop-reason">
+                  <LockKeyhole />
+                  {reason}
+                </p>
+              )}
+              <button
+                className="shopBuy"
+                disabled={!!reason}
+                aria-describedby={reason ? 'shop-reason' : undefined}
+                aria-label={
+                  action +
+                  ' ' +
+                  entry.name +
+                  (farmWide ? '' : ' on ' + field.name) +
+                  (total ? ' for ' + money(total) : '')
+                }
+                onClick={buy}
+              >
+                {total > 0 && <ShoppingCart />}
+                {action}
+                {total > 0 && <strong>{money(total)}</strong>}
+              </button>
+            </>
+          ) : (
+            <div className="shopOwned">
+              <Check />
+              {entry.status}
+              {order && ' on ' + field.name}
+            </div>
+          )}
+        </div>
+      </section>
+    </>
+  )
+}
+
+export function Shop(props: ShopProps) {
+  const { farm, field, back, initialItem, choose, clearNotice } = props
+  const [selected, setSelected] = useState<Item>(initialItem ?? field.tractor)
+  const [details, setDetails] = useState(!!initialItem)
+  const [filter, setFilter] = useState(0)
+  const current = useRef<HTMLButtonElement>(null)
+  const backButton = useRef<HTMLButtonElement>(null)
+  const visible = filter ? [categories[filter - 1]] : categories
+  const group = categoryOf(selected)
+  const items: readonly Item[] = group.items
+  function leave() {
+    if (!details) return back()
+    clearNotice()
+    setDetails(false)
+  }
+  function browse(index: number) {
+    setFilter(index)
+    const group = categories[index - 1]
+    setSelected(!group || group.items === tractorModels ? field.tractor : group.items[0])
+  }
+  function step(delta: number) {
+    clearNotice()
+    if (details) setSelected(items[(items.indexOf(selected) + delta + items.length) % items.length])
+    else browse((filter + delta + filters.length) % filters.length)
+  }
+  useEffect(() => {
+    if (details) backButton.current?.focus({ preventScroll: true })
+    else current.current?.focus()
+  }, [details, filter])
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') e.preventDefault()
+      if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
+      if (e.key === 'Escape') {
+        if (!e.repeat) leave()
+        return
+      }
+      if (e.target instanceof HTMLSelectElement) return
+      const k = e.key.toLowerCase()
+      if (k === 'q' || k === 'e' || (details && (k === 'arrowright' || k === 'arrowleft'))) {
+        e.preventDefault()
+        step(k === 'q' || k === 'arrowleft' ? -1 : 1)
+      } else if (!details && k.startsWith('arrow')) {
+        const card = current.current
+        if (!card) return
+        const buttons = Array.from(card.closest('.shopCatalog')!.querySelectorAll('button'))
+        const dx = k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0
+        const dy = k === 'arrowup' ? -1 : k === 'arrowdown' ? 1 : 0
+        const distance = (b: HTMLButtonElement) => {
+          const x = b.offsetLeft - card.offsetLeft,
+            y = b.offsetTop - card.offsetTop
+          if (dx * x + dy * y <= 0) return Infinity
+          return Math.abs(x) * (dx ? 1 : 3) + Math.abs(y) * (dy ? 1 : 3)
+        }
+        const target = buttons.sort((a, b) => distance(a) - distance(b))[0]
+        if (target && Number.isFinite(distance(target))) target.focus()
+        e.preventDefault()
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  const title = details ? 'Workshop' : 'Equipment shop'
+  return (
+    <main className="shopScreen" data-details={details} aria-labelledby="shop-title">
+      <header className="shopHeader">
+        <button
+          ref={backButton}
+          className="shopBack"
+          onClick={leave}
+          aria-label={details ? 'Back to catalog' : 'Back to farm'}
+        >
+          <ArrowLeft />
+          <span>{details ? 'Catalog' : 'Back to farm'}</span>
+        </button>
+        <h1 id="shop-title">{title}</h1>
         <label className="shopField">
           <MapPin />
           <select
@@ -248,149 +453,77 @@ export function Shop({
           </span>
         </div>
       </header>
-
-      <div className="showroom">
-        <img key={selected} src={'/shop/' + selected + '.webp'} alt={product.name} />
-        <button aria-label="Previous item" onClick={() => step(-1)}>
-          <ChevronLeft />
-        </button>
-        <button aria-label="Next item" onClick={() => step(1)}>
-          <ChevronRight />
-        </button>
-      </div>
-
-      <section className="shopCatalog" aria-label="Equipment catalog">
-        <nav aria-label="Equipment categories">
-          {categories.map((group) => (
-            <button
-              key={group.title}
-              aria-pressed={group === category}
-              onClick={() => browse(group)}
-            >
-              <group.icon />
-              {group.title}
-            </button>
-          ))}
-          {isTractor(selected) && <p className="shopNote">{tractorTip}</p>}
-          <span>
-            {index + 1} / {items.length}
-          </span>
-        </nav>
-        <div className="shopItems" data-upgrades={!isTractor(selected) && !farmWide}>
-          {items.map((item) => {
-            const entry = listing(farm, field, item)
-            return (
-              <button
-                key={item}
-                ref={selected === item ? selectedCard : undefined}
-                aria-pressed={selected === item}
-                onClick={() => select(item)}
-              >
-                <img src={entry.preview} alt="" />
-                <span>
-                  <b>
-                    {entry.name}
-                    {entry.role && <em> · {entry.role}</em>}
-                  </b>
-                  {entry.status ? (
-                    <small>
-                      <Check />
-                      {entry.status}
-                    </small>
-                  ) : (
-                    <strong>{money(entry.price)}</strong>
-                  )}
-                </span>
+      {details ? (
+        <Workshop key={selected + '-' + field.id} {...props} item={selected} step={step} />
+      ) : (
+        <>
+          <nav aria-label="Equipment categories">
+            {filters.map((g, i) => (
+              <button key={g.title} aria-pressed={i === filter} onClick={() => browse(i)}>
+                <g.icon />
+                {g.title}
               </button>
-            )
-          })}
-        </div>
-      </section>
-
-      <section className="shopDetails" aria-label="Equipment details">
-        <div className="shopInfo">
-          <div className="shopType">
-            <category.icon />
-            {product.role ?? (farmWide ? 'Farm expansion' : 'Field upgrade')}
-          </div>
-          <h2 aria-live="polite">{product.name}</h2>
-          {isTractor(selected) ? (
-            <TractorSpecs model={selected} field={field} />
-          ) : (
-            <>
-              <p>{product.detail}</p>
-              <dl>
-                {farmWide ? (
-                  <>
-                    <Stat icon={LandPlot} label="Fields">
-                      {farm.fields.length}
-                    </Stat>
-                    <Stat icon={Warehouse} label="Storage">
-                      {stored(farm)} / {capacity(farm)} crates
-                    </Stat>
-                  </>
-                ) : (
-                  <>
-                    <Stat icon={MapPin} label="Field">
-                      {field.name}
-                    </Stat>
-                    <Stat icon={Tractor} label="Tractor">
-                      {tractorName(field)}
-                    </Stat>
-                    <Stat icon={LandPlot} label="Rows">
-                      {field.rows.length}
-                    </Stat>
-                  </>
-                )}
-              </dl>
-            </>
-          )}
-        </div>
-        <div className="shopCheckout">
-          {isTractor(selected) && <p className="shopNote">{tractorTip}</p>}
-          {notice && (
-            <p className="shopReceipt" role={notice.error ? 'alert' : 'status'}>
-              {notice.text}
-            </p>
-          )}
-          {product.action ? (
-            <>
-              {(busy || product.reason) && (
-                <p className="shopWarning" id="shop-reason">
-                  <LockKeyhole />
-                  {busy ? 'Finish or stop the script to make changes.' : product.reason}
-                </p>
-              )}
-              <button
-                className="shopBuy"
-                disabled={busy || !!product.reason}
-                aria-describedby={busy || product.reason ? 'shop-reason' : undefined}
-                aria-label={
-                  product.action +
-                  ' ' +
-                  product.name +
-                  (farmWide ? '' : ' on ' + field.name) +
-                  (product.price ? ' for ' + money(product.price) : '')
-                }
-                onClick={() => {
-                  trade(product.change, product.receipt)
-                  selectedCard.current?.focus({ preventScroll: true })
-                }}
-              >
-                {product.price > 0 && <ShoppingCart />}
-                {product.action}
-                {product.price > 0 && <strong>{money(product.price)}</strong>}
-              </button>
-            </>
-          ) : (
-            <div className="shopOwned">
-              <Check />
-              {product.status}
-              {isTractor(selected) && ' on ' + field.name}
-            </div>
-          )}
-        </div>
-      </section>
+            ))}
+          </nav>
+          <section className="shopCatalog" aria-label="Equipment catalog">
+            {visible.map((g) => (
+              <section key={g.title}>
+                <h2>
+                  <g.icon />
+                  {g.title}
+                </h2>
+                <div className="shopItems">
+                  {g.items.map((item) => {
+                    const entry = listing(farm, field, item)
+                    return (
+                      <button
+                        key={item}
+                        ref={selected === item ? current : undefined}
+                        data-selected={selected === item}
+                        onFocus={() => setSelected(item)}
+                        onClick={() => {
+                          setSelected(item)
+                          setDetails(true)
+                        }}
+                      >
+                        <img src={entry.preview} alt="" />
+                        <b>
+                          {entry.name}
+                          {entry.role && <em> · {entry.role}</em>}
+                        </b>
+                        {entry.status ? (
+                          <small>
+                            <Check />
+                            {entry.status}
+                          </small>
+                        ) : (
+                          <strong>{money(entry.price)}</strong>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
+            ))}
+          </section>
+        </>
+      )}
+      <footer>
+        <button onClick={() => step(-1)}>
+          <kbd>Q</kbd>Previous {details ? 'item' : 'category'}
+        </button>
+        <button onClick={() => step(1)}>
+          <kbd>E</kbd>Next {details ? 'item' : 'category'}
+        </button>
+        {!details && (
+          <button onClick={() => setDetails(true)}>
+            <kbd>Enter</kbd>Inspect
+          </button>
+        )}
+        <button onClick={leave}>
+          <kbd>Esc</kbd>Back
+        </button>
+      </footer>
     </main>
   )
 }

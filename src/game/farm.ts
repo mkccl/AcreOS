@@ -292,6 +292,39 @@ export function purchase(farm: Farm, fieldId: number, item: Purchase): Farm {
   return updateField(next, upgraded)
 }
 
+// A shop order previews field-specific upgrades and commits the whole set together.
+export function tractorOrder(
+  farm: Farm,
+  field: Field,
+  model: TractorModel,
+  turbo: boolean,
+  wide: boolean,
+) {
+  const base = tractorQuote(farm, model)
+  const addEngine = turbo && !field.turbo
+  const addWide = wide && !field.wide && tractors[model].wide
+  const extras = (addEngine ? gear.turbo.price : 0) + (addWide ? gear.wide.price : 0)
+  const total = base.price + extras
+  const preview = {
+    ...field,
+    tractor: model,
+    turbo: field.turbo || addEngine,
+    wide: field.wide || addWide,
+  }
+  return {
+    preview,
+    extras,
+    total,
+    reason: total ? budgetWarning(farm, total) : '',
+    change(current: Farm) {
+      let next = equipTractor(current, field.id, model)
+      if (addEngine) next = purchase(next, field.id, 'turbo')
+      if (addWide) next = purchase(next, field.id, 'wide')
+      return next
+    },
+  }
+}
+
 export function asCrop(name: string): Crop {
   const crop = name as Crop
   if (!crops.includes(crop)) throw Error('Choose Crop.Wheat, Crop.Carrot or Crop.Corn.')

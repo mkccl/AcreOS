@@ -419,8 +419,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
       const { shopping, modal, run } = keyState.current
       if (modal) return
       if (e.key === 'Escape') {
-        if (shopping) show(null)
-        else setWide(false)
+        if (!shopping) setWide(false)
       }
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !shopping) {
         e.preventDefault()
@@ -1069,7 +1068,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
       {shopping && (
         <Shop
           {...business}
-          initialItem={panel === 'silo' ? 'silo' : field.tractor}
+          initialItem={panel === 'silo' ? 'silo' : undefined}
           choose={choose}
           back={() => show(null)}
           notice={notice}
