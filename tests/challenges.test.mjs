@@ -111,6 +111,11 @@ test('personal bests are kept per challenge and language and only improve', () =
     scoreChanges(challenge, 'python', run(116, 50).score, run(150).score).map((c) => c.text),
     ['−34 min', '+10 tokens'],
   )
+  const relay = { days: 5, minutes: 860, fuel: 42, code: 150 }
+  assert.deepEqual(
+    scoreChanges(findChallenge('crop-relay'), 'python', { ...relay, days: 4 }, relay),
+    [{ better: true, text: '−1 day' }],
+  )
   const both = recordRun(better.records, challenge, 'typescript', run(200)).records
   assert.deepEqual(both['first-furrows'], { python: run(116, 50), typescript: run(200) })
   // A medal outranks a faster run that misses one of its limits.

@@ -20,7 +20,8 @@ export function Challenges({ id }: { id?: string }) {
   useEffect(() => {
     function refresh() {
       try {
-        setRecords(readRecords())
+        const stored = readRecords()
+        setRecords((session) => mergeRecords(stored, session, challenges))
       } catch {
         // Browser storage is blocked. Keep this session's results in memory.
       }

@@ -102,8 +102,10 @@ export function scoreChanges(
   return measures(challenge, language).flatMap(({ metric }) => {
     const change = Math.round((score[metric] - previous[metric]) * 10) / 10
     if (!change) return []
+    const size = Math.abs(change)
     const { unit } = metrics[metric]
-    return [{ better: change < 0, text: `${change < 0 ? '−' : '+'}${Math.abs(change)} ${unit}` }]
+    const name = size === 1 ? unit.replace(/s$/, '') : unit
+    return [{ better: change < 0, text: `${change < 0 ? '−' : '+'}${size} ${name}` }]
   })
 }
 
