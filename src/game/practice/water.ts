@@ -20,7 +20,7 @@ function start(): Farm {
 
 export const water = {
   id: 'water' as const,
-  title: 'Water Dry Corn',
+  title: 'Water dry corn',
   goal: 'Water every dry corn row before nightfall. Leave the healthy rows unchanged.',
   start,
   starter: {

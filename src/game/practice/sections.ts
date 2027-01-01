@@ -4,11 +4,11 @@ import { stored } from '../market.ts'
 const INITIAL_ROWS = 6
 
 const starter = {
-  python: `# Move 8 m and cultivate one section at a time.
+  python: `# Work one 8 m section per move.
 for step in range(1):
     tractor.move(Direction.Right)
     tractor.work()`,
-  typescript: `// Move 8 m and cultivate one section at a time.
+  typescript: `// Work one 8 m section per move.
 for (let i = 0; i < 1; i++) {
   tractor.move(Direction.Right);
   tractor.work();
@@ -142,7 +142,7 @@ function check(farm: Farm) {
 export const sections = {
   id: 'sections' as const,
   title: 'Complete row 1',
-  goal: 'Cultivate all five 8 m sections of row 1 in one run without disturbing the other rows.',
+  goal: 'Cultivate all five sections of row 1 today. Leave the other rows untouched.',
   start: (): Farm => plan(initial(), 'drive', '', 0).state,
   starter,
   hints,
