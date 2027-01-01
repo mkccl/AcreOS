@@ -16,6 +16,9 @@ test('typing part of a game value keeps its qualified completion and replaces ju
     ['if row.crop == ', 'Ca', 'Crop.Carrot'],
     ['if tractor.model == ', 'C', 'TractorModel.C65'],
     ['farm.buy(', 'Se', 'Gear.Sensor'],
+    ['farm.shortage(', 'Wh', 'Crop.Wheat'],
+    ['farm.sow_by(', 'Ca', 'Crop.Carrot'],
+    ['farm.sowBy(', 'Co', 'Crop.Corn'],
     ['farm.sell(', 'Wh', 'Crop.Wheat'],
     ['tractor.work_pair(field.rows[0], ', 'Ca', 'Crop.Carrot'],
   ]) {

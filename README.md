@@ -126,6 +126,12 @@ Each row yields one crate, or two with a greenhouse. A dry row pauses growth unt
 - **Shop** sells tractors, two-row expansions, equipment and new fields. Purchases leave enough cash for a full planting of wheat.
 - **Fields & tractors** opens from the tractor panel. East Field unlocks after supplying two different buyers, South Field after four. Each includes its own tractor. Switch fields during playback to follow another tractor.
 
+### Plan an order from code
+
+**Example scripts → Check demand** compares every crop with your current order. `farm.need(Crop.Wheat)` counts crates still missing from storage. `farm.shortage(Crop.Wheat)` also credits ripe crops and growing rows projected to be ready on time, across every field. Thirsty crops can fall behind if you leave them dry. Incomplete planting counts only after the row is finished.
+
+Use `farm.sow_by(Crop.Wheat)` in Python or `farm.sowBy(Crop.Wheat)` in TypeScript to check the last planting day. It can be in the past. Crops outside the order return `None` or `null`. Divide the shortage by `field.crates_per_row` or `field.cratesPerRow` and round up to get the number of rows needed on this field.
+
 ### Sow in one pass
 
 After supplying two different buyers, open **Shop → Field upgrades → Direct drill**. The $2,100 upgrade fits the selected field’s seeder. With it, each horizontal move and work call prepares and plants one 8 m section of bare ground. A row you already started cultivating still needs the cultivator to finish that job.

@@ -93,6 +93,25 @@ tractor.work();
   Grow: wait,
   Harvest: harvest,
   'Full season': [cultivate, plant, wait, harvest].join('\n\n'),
+  'Check demand': `let short = false;
+for (const crop of [Crop.Wheat, Crop.Carrot, Crop.Corn]) {
+  const missing = farm.shortage(crop);
+  if (missing > 0) {
+    short = true;
+    const deadline = farm.sowBy(crop);
+    if (deadline < farm.day) {
+      console.log(crop, missing, "short, too late to plant");
+    } else {
+      console.log(crop, missing, "short, plant by day", deadline);
+    }
+  }
+}
+
+if (farm.buyer === null) {
+  console.log("No active order. Choose a buyer in Contracts.");
+} else if (!short) {
+  console.log("Enough crops are stored or on track. Check water before nightfall.");
+}`,
   'Daily routine': `// Save and assign this to a tractor
 const crop: string = Crop.Wheat;
 
