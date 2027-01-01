@@ -2,9 +2,17 @@
 
 Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Buy equipment, schedule harvests across three fields and supply all seven buyers, including the regional distributor with its 100-crate order.
 
-[Play AcreOS](https://acreos.hivedale.com/) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
+[Play AcreOS](https://acreos.hivedale.com/) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
 
 ![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
+
+## Try the automation demo
+
+Open [Clover Steps on day 39](https://acreos.hivedale.com/demo) or choose **How to Play → Try automation demo**. This farm has three tractors, six buyers supplied and one morning left to fill the supermarket order. Two corn crates are in storage. South Field has eight more ripening overnight.
+
+Choose **Preview delivery**, review the plan and select **Run all**. Switch fields to follow the tractors, then open **Run report** to see how the Python and TypeScript routines worked together. The supermarket pays $2,500 and the next planting costs $780, leaving $28,093. **Settings → Restart demo** puts you back on day 39.
+
+The demo runs in memory, even with all three slots occupied. You can edit and test its scripts without changing any saved farm. Reloading or leaving resets the demo.
 
 ## Run locally
 
@@ -139,6 +147,8 @@ Use `farm.sow_by(Crop.Wheat)` in Python or `farm.sowBy(Crop.Wheat)` in TypeScrip
 After supplying two different buyers, open **Shop → Field upgrades → Direct drill**. The $2,100 upgrade fits the selected field’s seeder. With it, each horizontal move and work call prepares and plants one 8 m section of bare ground. A row you already started cultivating still needs the cultivator to finish that job.
 
 Both languages expose `field.drill`. Load the **Direct drill** example for a single-row implement, or use the suggested planting script for compatible wide implements. Check `row.seed` before resuming an interrupted pass. The first section pays for the row and the fifth starts crop growth. Reload the latest **Daily routine** example to use the upgrade in an existing schedule.
+
+![The equipment catalog showing three tractors, two farm expansions and seven field upgrades, including the direct drill](docs/screenshots/equipment-catalog.webp)
 
 ## Choose a tractor
 

@@ -3,6 +3,7 @@ import './simulation.css'
 import './operations.css'
 import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react'
 import {
+  ArrowLeft,
   BookOpen,
   ChevronDown,
   ChevronRight,
@@ -136,20 +137,25 @@ function ScriptIcon({ language }: { language: Language }) {
     </svg>
   )
 }
-type GameProps = {
-  slot: Slot
-  save: Save
-  onExit: (latest: Save | null) => void
-}
+type GameProps =
+  | { slot: Slot; save: Save; onExit: (latest: Save | null) => void }
+  | {
+      slot: null
+      save: { name: string; progress: Progress }
+      onExit: () => void
+      onRestartDemo: () => void
+    }
 
-export default function Game({ slot, save, onExit }: GameProps) {
-  const latest = useRef(save)
+export default function Game(props: GameProps) {
+  const { slot, save, onExit } = props
+  const demo = slot === null
+  const latest = useRef(demo ? null : save)
   const progress = save.progress
   const app = useRef<HTMLElement>(null)
   const [editorReady, setEditorReady] = useState(false)
   const editorMounted = useCallback(() => setEditorReady(true), [])
   const [ready, setReady] = useState(false)
-  const sim = useSimulation(progress, ready)
+  const sim = useSimulation(progress, ready, demo)
   const { farm, field, fieldId, running, mode, speed, follow, logs, line, append } = sim
 
   useEffect(() => {
@@ -185,7 +191,11 @@ export default function Game({ slot, save, onExit }: GameProps) {
   const driveCommand =
     language === 'typescript' ? 'tractor.driveToField()' : 'tractor.drive_to_field()'
   const samples = samplesFor(language)
-  const starter = samples['One step']
+  const starter = demo
+    ? ((progress?.language === language
+        ? progress.code
+        : progress?.otherDrafts?.[language]?.code) ?? samples['One step'])
+    : samples['One step']
   const [programs, setPrograms] = useState<Program[]>(progress?.programs ?? [])
   const [wide, setWide] = useState(false)
   const [panel, setPanel] = useState<Modal | 'shop' | 'silo'>(null)
@@ -216,6 +226,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
   const saveTimer = useRef<number | undefined>(undefined)
 
   function persist() {
+    if (slot === null || !latest.current) return false
     window.clearTimeout(saveTimer.current)
     const update = pending.current
     if (!update) return saved
@@ -233,6 +244,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
   }
 
   useEffect(() => {
+    if (slot === null || !latest.current) return
     pending.current = { farm, fieldId, ...editor, programs, speed, follow }
     const last = latest.current.progress
     // Keep completed passes and management actions durable. Coalesce editor keystrokes only.
@@ -251,6 +263,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
     } else persist()
   }, [slot, farm, fieldId, editor, programs, speed, follow])
   useEffect(() => {
+    if (slot === null) return
     function flush() {
       if (pending.current) persist()
     }
@@ -507,9 +520,12 @@ export default function Game({ slot, save, onExit }: GameProps) {
           ? 'Starting…'
           : 'Run script'
   const navigation = objective.action || objective.target !== undefined
-  const nextLabel = navigation
-    ? objective.title
-    : (code === objective.code ? 'Run · ' : 'Load · ') + objective.title
+  const firstPreview = demo && farm === progress?.farm && code === starter
+  const nextLabel = firstPreview
+    ? 'Preview delivery'
+    : navigation
+      ? objective.title
+      : (code === objective.code ? 'Run · ' : 'Load · ') + objective.title
   const editorLocked = running && !sim.automatic
   const business = { farm, field, busy: running, trade, open: show }
   const manage = modal && (['fields', 'contracts', 'stock', 'programs'] as Modal[]).includes(modal)
@@ -520,10 +536,16 @@ export default function Game({ slot, save, onExit }: GameProps) {
       className={cn('app', wide && 'wide', shopping && 'away')}
     >
       <header className="top">
-        <div className="brand">
-          <Logo />
-          Acre<span>OS</span>
-        </div>
+        {demo ? (
+          <button className="exitDemo" onClick={onExit} title="Return to the main menu">
+            <ArrowLeft size={16} /> Exit demo
+          </button>
+        ) : (
+          <div className="brand">
+            <Logo />
+            Acre<span>OS</span>
+          </div>
+        )}
         <div className="divide" />
         <button className="place" title="Fields and tractors" onClick={() => show('fields')}>
           <MapPin size={16} />
@@ -586,7 +608,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
         setWide={setWide}
         action={action}
         run={() => run()}
-        next={next}
+        next={firstPreview ? () => run(0, true) : next}
         nextLabel={nextLabel}
         choose={choose}
         advance={() => advance(1)}
@@ -900,7 +922,9 @@ export default function Game({ slot, save, onExit }: GameProps) {
       >
         <article>
           <header>
-            <h2 id="modal-heading">{modal && titles[modal]}</h2>
+            <h2 id="modal-heading">
+              {demo && modal === 'reset' ? 'Restart demo?' : modal && titles[modal]}
+            </h2>
             <button className="icon" aria-label="Close" onClick={() => show(null)}>
               <X />
             </button>
@@ -929,6 +953,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
           {modal === 'fields' && (
             <Fields
               {...business}
+              paused={mode === 'paused'}
               language={language}
               programs={programs}
               choose={choose}
@@ -1049,9 +1074,11 @@ export default function Game({ slot, save, onExit }: GameProps) {
             <>
               <div className="detail">
                 <Check />
-                {saved
-                  ? 'Saved in this browser'
-                  : 'Unsaved changes · copy your script before leaving'}
+                {demo
+                  ? 'Demo changes are temporary. Your saves stay untouched.'
+                  : saved
+                    ? 'Saved in this browser'
+                    : 'Unsaved changes · copy your script before leaving'}
               </div>
               <div className="detail">
                 <Monitor />
@@ -1095,28 +1122,32 @@ export default function Game({ slot, save, onExit }: GameProps) {
               <button
                 className="example"
                 disabled={running}
-                onClick={() => onExit(persist() ? latest.current : null)}
+                onClick={() => (demo ? onExit() : onExit(persist() ? latest.current : null))}
               >
                 <FolderOpen />
-                {saved ? 'Manage save & exit' : 'Leave without saving'}
+                {demo ? 'Exit demo' : saved ? 'Manage save & exit' : 'Leave without saving'}
                 <ChevronRight />
               </button>
               <button className="example" disabled={running} onClick={() => show('reset')}>
                 <RotateCw />
-                Reset farm
+                {demo ? 'Restart demo' : 'Reset farm'}
                 <ChevronRight />
               </button>
               <p>
-                Your scripts and farm stay in this browser. Asking Gemini sends your current field,
-                editor and recent log to the server for diagnosis.
+                {demo
+                  ? 'Copy any scripts you want to keep before leaving.'
+                  : 'Your scripts and farm stay in this browser.'}{' '}
+                Asking Gemini sends your current field, editor and recent log to the server for
+                diagnosis.
               </p>
             </>
           )}
           {modal === 'restore' && (
             <>
               <p>
-                Replace your draft with the original cultivation example? Your farm and saved
-                scripts stay as they are.
+                Replace your draft with the original{' '}
+                {demo ? 'delivery demo' : 'cultivation example'}? Your farm and saved scripts stay
+                as they are.
               </p>
               <Button className="primary" onClick={() => replace(starter)}>
                 Restore script
@@ -1126,12 +1157,14 @@ export default function Game({ slot, save, onExit }: GameProps) {
           {modal === 'reset' && (
             <>
               <p>
-                Start again with six rows, $1,250 and the bakery order? This clears your progress,
-                purchases, saved scripts and schedules in this slot.
+                {demo
+                  ? 'Return to day 39 with the original scripts? This clears your demo changes.'
+                  : 'Start again with six rows, $1,250 and the bakery order? This clears your progress, purchases, saved scripts and schedules in this slot.'}
               </p>
               <Button
                 className="primary"
                 onClick={() => {
+                  if (props.slot === null) return props.onRestartDemo()
                   sim.commit(initial())
                   sim.choose(0)
                   setPrograms([])
@@ -1141,7 +1174,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
                   sim.changeView(follow ? 'follow' : 'overview')
                 }}
               >
-                Reset farm
+                {demo ? 'Restart demo' : 'Reset farm'}
               </Button>
             </>
           )}
@@ -1171,7 +1204,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
       )}
       {!ready && (
         <FarmLoading
-          slot={slot}
+          slot={slot ?? 'wheat'}
           name={save.name}
           status={
             !sim.sceneReady

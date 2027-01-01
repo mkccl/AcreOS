@@ -238,7 +238,18 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                     />
                   )}
                   {section === 'settings' && <Settings sound={sound} />}
-                  {section === 'guide' && <Guide />}
+                  {section === 'guide' && (
+                    <>
+                      <Guide />
+                      <Link
+                        className="pixel-button"
+                        to="/demo"
+                        onClick={sound.muted ? undefined : playSound}
+                      >
+                        Try automation demo
+                      </Link>
+                    </>
+                  )}
                 </>
               )
             )}
@@ -314,8 +325,8 @@ function Guide() {
         </li>
       </ol>
       <p>
-        Choose your next buyer in <strong>Contracts</strong>. Your farm saves automatically in this
-        browser. To move it, download a backup from <strong>Load Game</strong>.
+        Choose your next buyer in <strong>Contracts</strong>. Your farm saves in this browser.
+        Try the demo below to run three tractors without using a save slot.
       </p>
     </div>
   )
