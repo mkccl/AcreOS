@@ -187,6 +187,16 @@
   .compactLocation {
     display: none;
   }
+  .attachedTool {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .attachedTool svg,
+  .attachedTool strong {
+    color: var(--leaf);
+  }
   .machine .muted {
     display: block;
   }
@@ -579,11 +589,19 @@
       .orderButton b {
         display: none;
       }
-      &:has(.plots) .machine {
-        display: none;
-      }
       .machineControls {
         bottom: 14px;
+      }
+      /* Keep the last grid row clear when the field switcher is visible. */
+      .machineControls:has(.plots) {
+        bottom: 6px;
+        gap: 3px;
+        .machine {
+          padding: 3px 12px;
+        }
+        .machine :is(img, b, .muted, .divide, .machineState) {
+          display: none;
+        }
       }
     }
   }
