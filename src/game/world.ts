@@ -122,7 +122,9 @@ export async function makeWorld(
   const reel = equipment.scene.getObjectByName('Reel')!
   header.add(reel)
   rig.add(drill, header)
-  farmyard.scene.position.z = -15
+  // Keep the tree lines outside the new service lanes and moisture probes.
+  farmyard.scene.scale.setScalar(1.07)
+  farmyard.scene.position.set(((1 - farmyard.scene.scale.x) * length) / 2, 0, -15)
   scene.add(farmyard.scene)
   farmyard.scene.traverse((m) => {
     if (m instanceof T.Mesh) m.castShadow = m.receiveShadow = true
@@ -259,9 +261,11 @@ export async function makeWorld(
   const gravel = new T.CanvasTexture(gravelCanvas)
   gravel.wrapS = gravel.wrapT = T.RepeatWrapping
   gravel.colorSpace = T.SRGBColorSpace
-  const lane = tile(90, 9, 5, garage.z, -0.03, gravel, 0xe6d6c6)
-  tile(30, 12, -25, 0, -0.035, gravel, 0xe6d6c6)
-  tile(12, 12, -34, garage.z / 2, -0.033, gravel, 0xe6d6c6)
+  const lanes = [
+    tile(90, 9, 5, garage.z, -0.03, gravel, 0xe6d6c6),
+    tile(30, 12, -25, 0, -0.035, gravel, 0xe6d6c6),
+    tile(12, 12, -34, garage.z / 2, -0.033, gravel, 0xe6d6c6),
+  ]
   const foliage = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   // Crops bow under the tractor instead of growing through its hood.
   const press = { value: new T.Vector4(0, 0, 1, 0) }
@@ -331,7 +335,7 @@ export async function makeWorld(
     const theme = themes[key]
     ground.material.color.setHex(theme.meadow).multiplyScalar(theme.light)
     grass.material.color.setHex(theme.grass).multiplyScalar(theme.light)
-    lane.material.color.setHex(theme.lane)
+    lanes.forEach((lane) => lane.material.color.setHex(theme.lane))
     headlands.forEach((h) => h.material.color.setHex(theme.lane))
     // The creek takes the back half of the meadow strip.
     grass.scale.z = key === 1 ? 0.3 : 1
@@ -359,7 +363,8 @@ export async function makeWorld(
   const ledGeo = new T.SphereGeometry(0.27, 16, 10)
   const probes = Array.from({ length: 12 }, (_, i) => {
     const g = new T.Group()
-    g.position.set(-10.7, 0, i * gap)
+    // Clear the west driveway and the full swing of an unfolded implement on east turns.
+    g.position.set(length + 18, 0, i * gap)
     box(g, 0xf4f3ec, 0, 0.55, 0, 0.17, 1.1, 0.17)
     const led = new T.Mesh(ledGeo, new T.MeshBasicMaterial())
     led.position.y = 1.25
@@ -606,14 +611,14 @@ export async function makeWorld(
     // Leave room for the objective, tractor and the equipment yard.
     const height = Math.max(0.6, 1 - 245 / Math.max(1, canvas.clientHeight))
     return Math.min(
-      (camera.right * 2) / 96,
+      (camera.right * 2) / 104,
       (camera.top * 2 * height) / (field.rows.length * gap + 27),
     )
   }
   function aim() {
     center.set(
       overview
-        ? 6
+        ? 9
         : rig.position.x - (field.tractor === 'heavy' ? 0.4 : 1.42) * Math.cos(rig.rotation.y),
       overview ? 0 : 1,
       overview ? ((field.rows.length - 1) * gap - 15) * 0.5 : rig.position.z - 0.42,
