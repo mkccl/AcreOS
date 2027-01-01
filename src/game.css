@@ -149,6 +149,18 @@
   margin-top: 0;
 }
 
+.game-panel .event-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.game-panel .seed-picker .event-choice input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--game-light);
+}
+
 .restore-dialog {
   width: min(560px, 94vw);
 }

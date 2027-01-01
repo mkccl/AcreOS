@@ -140,6 +140,33 @@
   .jobLink svg:last-child {
     margin-left: auto;
   }
+  .eventNotice span {
+    display: grid;
+    gap: 2px;
+  }
+  .eventNotice b {
+    font-size: 13px;
+  }
+  .eventNotice small {
+    color: #b7c3bb;
+    font-size: 11px;
+    font-weight: 450;
+  }
+  .eventNotice[data-kind='frost'] {
+    color: #a9dcff;
+  }
+  .eventNotice[data-kind='gale'] {
+    color: #ffc38a;
+  }
+  .eventNotice[data-kind='rush'] {
+    color: #ffda84;
+  }
+  .eventNotice[data-now='true'] {
+    background: #ffffff14;
+  }
+  .jobLink.eventNotice svg {
+    margin-left: 0;
+  }
   .tomorrow {
     top: 23px;
     right: 72px;

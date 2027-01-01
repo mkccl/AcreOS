@@ -18,6 +18,7 @@ import {
   Crosshair,
   RotateCcw,
   Settings2,
+  Snowflake,
   Sun,
   Sprout,
   CloudRain,
@@ -41,6 +42,7 @@ import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
 import { useCopy } from '@/lib/useCopy'
 import { cn } from '@/lib/utils'
+import { addEvents, EVENT_BUYERS } from './events'
 import { cashChange, clockTime, initial, money, type Program } from './farm'
 import { depotCapacity, estates, siteIndex } from './logistics'
 import { activeOffer, canDeliver, capacity, deliver, stored } from './market'
@@ -150,7 +152,7 @@ export default function Game(props: GameProps) {
   const [editorReady, setEditorReady] = useState(false)
   const editorMounted = useCallback(() => setEditorReady(true), [])
   const [ready, setReady] = useState(false)
-  const sim = useSimulation(progress, ready, demo ? 'demo' : 'farm', demo ? undefined : save.seed)
+  const sim = useSimulation(progress, ready, demo ? 'demo' : 'farm', demo ? undefined : save.seed, demo ? undefined : save.events)
   const { farm, field, fieldId, running, mode, speed, follow, logs, append } = sim
 
   useEffect(() => {
@@ -408,7 +410,7 @@ export default function Game(props: GameProps) {
       return
     }
     if (deliveries) {
-      const receipt = steps.filter((s) => s.kind === 'deliver').at(-1)
+      const receipt = steps.filter((s) => s.kind === 'deliver' || s.kind === 'rush').at(-1)
       append(
         (receipt?.message ?? 'Order delivered') + ' · Balance ' + money(after.balance),
         'success',
@@ -1046,6 +1048,17 @@ export default function Game(props: GameProps) {
                 </p>
               </div>
               <div className="entry">
+                <b>Prepare for events</b>
+                <p>
+                  {(demo || !farm.events) && 'New farms can have frost, gales and rush orders. '}
+                  {!demo && !farm.events && 'Turn them on for this farm in Settings. '}
+                  Events start after buyer three and are announced days ahead. Water growing rows
+                  before a frost. Harvest ripe rows and park before a gale. Grow rush orders early.
+                  Scripts read the same notices from <code>farm.events</code>. Load “Prepare for
+                  events” for a daily routine that handles all three.
+                </p>
+              </div>
+              <div className="entry">
                 <b>7. Make finished goods</b>
                 <p>
                   Supply three buyers to open your first mill. In Production, build a plant and ship
@@ -1134,6 +1147,29 @@ export default function Game(props: GameProps) {
                 </>
               )}
               {farm.seed && <SeedLine seed={farm.seed} />}
+              {!demo &&
+                (farm.events ? (
+                  <div className="detail">
+                    <Snowflake />
+                    Farm events
+                    <span>
+                      {farm.served.length < EVENT_BUYERS ? `After buyer ${EVENT_BUYERS}` : 'On'}
+                    </span>
+                  </div>
+                ) : (
+                  <button
+                    className="example"
+                    disabled={running}
+                    onClick={() => {
+                      sim.commit(addEvents(farm))
+                      report('Farm events are on. Each one is announced days ahead.')
+                    }}
+                  >
+                    <Snowflake />
+                    Turn on farm events
+                    <span>Can’t be undone</span>
+                  </button>
+                ))}
               <div className="detail">
                 <Monitor />
                 GPU acceleration
@@ -1235,7 +1271,7 @@ export default function Game(props: GameProps) {
                 className="primary"
                 onClick={() => {
                   if (props.slot === null) return props.onRestartDemo()
-                  sim.commit(initial(farm.seed))
+                  sim.commit(initial(farm.seed, farm.events?.perSeason))
                   sim.choose(0)
                   setPrograms([])
                   openDraft({ language, code: starter })

@@ -15,7 +15,13 @@ type TractorReport = {
   events: string[]
   errors: string[]
 }
-type Morning = { day: number; overnight?: number; tractors: TractorReport[]; warning?: string }
+type Morning = {
+  day: number
+  overnight?: number
+  tractors: TractorReport[]
+  warning?: string
+  events?: string[]
+}
 export type Report = { days: Morning[]; omitted: number; stopped: boolean }
 
 export function newReport(): Report {
@@ -53,6 +59,7 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
       overnight: after.balance - before.balance,
       tractors: [],
       warning: step.error ? step.message : undefined,
+      events: step.night,
     })
     return
   }
@@ -90,6 +97,7 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
       'accept',
       'buy',
       'deliver',
+      'rush',
       'sell',
       'notice',
       'build',

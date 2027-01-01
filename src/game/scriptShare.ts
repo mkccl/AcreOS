@@ -317,7 +317,7 @@ export function addSharedScriptToSave(
   rawName: string,
 ): { save: Farm; program: Program; message: string } {
   const existingProgress: Progress = save.progress ?? {
-    farm: initial(save.seed),
+    farm: initial(save.seed, save.events),
     fieldId: 0,
     language: 'python',
     code: samplesFor('python')['One step'],

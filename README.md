@@ -2,7 +2,7 @@
 
 Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and schedule seven tractors across three farms. Supply 19 buyers, from the local bakery to the national retailers with their 320-crate order.
 
-[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Challenges](https://acreos.hivedale.com/challenges) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
+[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Challenges](https://acreos.hivedale.com/challenges) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Events](#farm-events) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
 
 ![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
 
@@ -81,11 +81,35 @@ The folder button opens example scripts. Search the **API** tab by name or descr
 
 ## Farm seeds
 
-Every new farm grows from a seed. It sets which nights it rains, the soil in each row, how each price rises and falls, and how much most buyers order and pay. Keep the suggested seed, choose **New seed**, or enter your own with up to 16 letters, numbers or hyphens. Capitals don't matter.
+Every new farm grows from a seed. It sets which nights it rains, the soil in each row, how each price rises and falls, how much most buyers order and pay, and when [events](#farm-events) strike. Keep the suggested seed, choose **New seed**, or enter your own with up to 16 letters, numbers or hyphens. Capitals don't matter.
 
 The same seed gives the same farm in every browser. To race a friend, send them your seed. You can copy it in **New Game**, from the farm in **Load Game**, or in **Settings** while you play. Reloading, previewing or resetting the farm never changes its seed, and the rain forecast always comes true. The price outlook only changes when you sell.
 
 Every farm has an easy start. The bakery order is always the same, and the first four buyers never ask for more or pay less than on a farm without a seed. Farms started before seeds, the demo and the practice exercises have no seed and keep their original weather, soil, prices and orders.
+
+## Farm events
+
+New farms can have events. They start once you have supplied three buyers, and there are about two per season. Each one needs a different response:
+
+| Event | Notice | What happens | How to prepare |
+| --- | --- | --- | --- |
+| Frost | 3 days | Growing rows below 70 moisture fall two days behind. Never in summer or on a rainy night. | Water growing rows that day. Irrigation and greenhouses also protect them. Sow after the frost, because fresh rows start at 60. |
+| Gale | 3 days | Ripe rows are destroyed, even in a greenhouse. Tractors left in the field start the next shift at 09:00. | Harvest every ripe row, then call `tractor.park()`. |
+| Rush order | 5 days | A buyer pays twice the usual price for one crop. It runs beside your contract and does not count as a new buyer. | Plant the crop early and keep the crates until you have them all. Missing it costs nothing. |
+
+The field view, **Crops** and **Contracts** show each event as soon as it is announced. On a frost day, the rows that would freeze turn white until you water them. On a gale day, the crops bend. Scripts read the same notices:
+
+```python
+for event in farm.events:
+    print(event.kind, event.day, event.days_left)
+
+if farm.event_tonight(FarmEvent.Gale) and farm.minutes_left >= tractor.travel_minutes:
+    tractor.park()
+```
+
+TypeScript uses `event.daysLeft` and `farm.eventTonight(FarmEvent.Gale)`. Check `row.frost_safe` before a frost. For a rush order, read `event.crop`, `event.crates`, `event.reward` and `event.sow_by`, then call `farm.deliver_rush()` when `farm.can_deliver_rush` is true. Load **Example scripts → Prepare for events** for a daily routine that handles all three. Run reports list what each event did overnight.
+
+Events come from the farm seed, so reloading, previewing or skipping days never changes them. Clear **Farm events** in **New Game** to play without them. Farms from before events keep playing without them until you choose **Settings → Turn on farm events**, which can't be undone. The demo, practice and challenges have no events.
 
 ## Choose a language
 
@@ -417,6 +441,6 @@ Challenges live in `src/game/challenges`. `registry.ts` holds the farms, goals a
 
 Editable scenes for the root lifter, cotton picker, cane cutter, farm and warehouse previews are in [crop-shop.blend](art/crop-shop.blend). The shop loads the rendered WebP files from `public/shop`.
 
-Tests compare both runtimes across all examples, exercise mixed-language schedules and play from a new save through both large supply orders. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, seeded farms, skipped-row recovery and the Gemini adapter with a simulated response.
+Tests compare both runtimes across all examples, exercise mixed-language schedules and play from a new save through both large supply orders. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, seeded farms, farm events, skipped-row recovery and the Gemini adapter with a simulated response.
 
 Each seed's weather, soil, prices and orders are calculated from its text in `src/game/seeds.ts` and `src/game/seededMarket.ts`. Saves store only the seed, so changing those formulas changes farms in progress. The tests play the first orders on 250 seeds and the full campaign on 20 to check that every sampled farm can be won.

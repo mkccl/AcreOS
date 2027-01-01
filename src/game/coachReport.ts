@@ -1,4 +1,5 @@
 import { calendar, type Stock } from './crops.ts'
+import { upcomingEvents } from './events.ts'
 import { needsWater, type Farm, type Field } from './farm.ts'
 import { capacity, siteIndex, siteName } from './logistics.ts'
 import { activeOffer } from './market.ts'
@@ -14,6 +15,7 @@ export function coachReport(farm: Farm, field: Field, error: string, logs: { tex
   const report = {
     day: farm.day,
     weather: calendar(farm.day, farm.seed),
+    events: farm.events && upcomingEvents(farm),
     balance: farm.balance,
     order: farm.contract && { ...farm.contract, needs: activeOffer(farm)?.needs },
     site: siteName(field.id),

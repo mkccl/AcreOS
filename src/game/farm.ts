@@ -28,6 +28,7 @@ import {
 export { fieldNames } from './logistics.ts'
 import { build, processBatches, ship } from './production.ts'
 import type { Seed } from './seeds.ts'
+import { eventTonight, FROST_DELAY, GALE_REPAIR, type FarmEvents } from './events.ts'
 import type { Language } from './language.ts'
 import { postCash } from './cashFlow.ts'
 import {
@@ -37,6 +38,7 @@ import {
   careTools,
   cleared,
   fertilizerCost,
+  frostSafe,
   grow,
   headerNames,
   needsWater,
@@ -60,6 +62,7 @@ import {
   cropInfo,
   crops,
   deliver,
+  deliverRush,
   initialMarket,
   inventory,
   nextMarketDay,
@@ -182,6 +185,7 @@ export type Step = {
     | 'buy'
     | 'print'
     | 'deliver'
+    | 'rush'
     | 'sell'
     | 'memory'
     | 'notice'
@@ -204,6 +208,8 @@ export type Step = {
   care?: Care
   program?: string
   error?: boolean
+  // What last night's events did to the farm.
+  night?: string[]
 }
 
 export const isSectionMove = (step: Step) =>
@@ -279,10 +285,11 @@ function newField(id: number, seed: Seed): Field {
     minutes: 0,
   }
 }
-export function initial(seed?: Seed): Farm {
+export function initial(seed?: Seed, eventsPerSeason?: FarmEvents['perSeason']): Farm {
   return {
     ...initialMarket(),
     ...(seed && { seed }),
+    ...(eventsPerSeason && { events: { perSeason: eventsPerSeason } }),
     ownedTractors: ['a84'],
     fields: [newField(0, seed)],
     harvests: 0,
@@ -532,19 +539,48 @@ export function tomorrow(farm: Farm): Farm {
     aid ? postCash(farm, 'aid', aid) : postCash(farm, 'operations', upkeep(farm)),
   )
   let spoiled = next.spoiled
+  const frost = eventTonight(farm, 'frost')
+  const gale = eventTonight(farm, 'gale')
   const fields = farm.fields.map((f) => ({
     ...f,
-    minutes: 0,
+    // Repairs after a gale take the first hours of the shift.
+    minutes: gale && f.last !== -1 ? GALE_REPAIR : 0,
     fuel: TANK_LITRES,
     rows: f.rows.map((r) => {
+      if (gale && r.state === 'ripe') return picked(r, next.day, f.irrigation)
       if (r.state === 'ripe' && pickBy(r) === farm.day) {
         spoiled += rowYield(r, f)
         return picked(r, next.day, f.irrigation)
       }
-      return grow(r, f, farm.day, farm.seed)
+      return grow(r, f, farm.day, farm.seed, frost)
     }),
   }))
   return { ...next, fields, spoiled }
+}
+
+// Describe what tonight's events will do. Uses the same rules as tomorrow().
+function nightNews(farm: Farm) {
+  const news: string[] = []
+  const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's')
+  if (eventTonight(farm, 'frost')) {
+    const hit = farm.fields.flatMap((f) => f.rows.filter((r) => !frostSafe(r, f))).length
+    news.push(
+      hit ? `Frost set ${plural(hit, 'row')} back ${FROST_DELAY} days` : 'Frost did no damage',
+    )
+  }
+  if (eventTonight(farm, 'gale')) {
+    const lost = farm.fields
+      .flatMap((f) => f.rows.map((r) => (r.state === 'ripe' ? rowYield(r, f) : 0)))
+      .reduce((a, b) => a + b, 0)
+    const out = farm.fields.filter((f) => f.last !== -1).length
+    const damage = [
+      lost && plural(lost, 'ripe crate') + ' lost',
+      out && plural(out, 'tractor') + ' under repair until 09:00',
+    ].filter(Boolean)
+    news.push(damage.length ? 'Gale · ' + damage.join(' · ') : 'Gale did no damage')
+  }
+  if (eventTonight(farm, 'rush')) news.push('Rush order expired')
+  return news
 }
 const required: Record<Tool, Stage> = {
   cultivator: 'soil',
@@ -943,15 +979,20 @@ export function plan(
       if (!Number.isInteger(days) || days < 1 || days > 30)
         throw Error('Wait between 1 and 30 days.')
       let state = farm
-      for (let d = 0; d < days; d++) state = tomorrow(state)
+      const night: string[] = []
+      for (let d = 0; d < days; d++) {
+        night.push(...nightNews(state))
+        state = tomorrow(state)
+      }
       let message = 'Day ' + state.day + ' · 06:00'
       const moved = state.depots.reduce((n, d) => n + d.hauled, 0)
       if (moved) message += ' · ' + moved + ' hauled home'
       if (state.spoiled > farm.spoiled)
         message += ' · ' + (state.spoiled - farm.spoiled) + ' crates spoiled'
+      for (const news of night) message += ' · ' + news
       const error = state.missed > farm.missed
       if (error) message += ' · Missed ' + activeOffer(farm)?.name + '. Stock kept.'
-      return { ...step, state, message, error }
+      return { ...step, state, message, error, ...(night.length && { night }) }
     }
     case 'buy': {
       const item = value as Purchase
@@ -1004,6 +1045,14 @@ export function plan(
         ...step,
         state,
         message: activeOffer(farm)!.name + ' delivered · +' + money(state.balance - farm.balance),
+      }
+    }
+    case 'rush': {
+      const state = deliverRush(farm)
+      return {
+        ...step,
+        state,
+        message: 'Rush order delivered · +' + money(state.balance - farm.balance),
       }
     }
     case 'build': {

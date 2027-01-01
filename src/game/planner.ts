@@ -1,5 +1,6 @@
 import { todayNet } from './cashFlow.ts'
 import { asItem, asProduct, itemInfo, processing, space, truckLeft } from './industry.ts'
+import { asEvent, eventTonight, sowRushBy, upcomingEvents } from './events.ts'
 import { buildBlock, processLimit, shipLimit } from './production.ts'
 import { calendar, inSeason } from './crops.ts'
 import { haulCapacity, haulLimit, localStore, room, siteIndex, siteName } from './logistics.ts'
@@ -7,6 +8,7 @@ import {
   upkeep,
   affordableRows,
   cropPlan,
+  frostSafe,
   pickBy,
   plantingBlock,
   rowYield,
@@ -42,6 +44,7 @@ import {
   activeOffer,
   canAccept,
   canDeliver,
+  canDeliverRush,
   capacity,
   inventory,
   cropInfo,
@@ -224,6 +227,25 @@ export function compilePlan(
           case 'rain':
           case 'year':
             return calendar(state.day, state.seed)[what]
+          case 'events':
+            // The bridge only carries primitives. Keep this order in both languages.
+            return JSON.stringify(
+              upcomingEvents(state).map((event) => [
+                event.kind,
+                event.day,
+                event.day - state.day,
+                event.rush?.crop ?? null,
+                event.rush?.crates ?? null,
+                event.rush?.reward ?? null,
+                event.rush ? sowRushBy(event) : null,
+              ]),
+            )
+          case 'event_tonight':
+            return eventTonight(state, asEvent(String(key)))
+          case 'can_deliver_rush':
+            return canDeliverRush(state)
+          case 'frost_safe':
+            return frostSafe(row, field)
           case 'season_day':
             return calendar(state.day, state.seed).seasonDay
           case 'in_season':
