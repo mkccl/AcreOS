@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ChallengesRouteImport } from './routes/challenges'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as ModelsRouteImport } from './routes/models'
 import { Route as PracticeRouteImport } from './routes/practice'
@@ -17,6 +18,11 @@ import { Route as PracticeRouteImport } from './routes/practice'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChallengesRoute = ChallengesRouteImport.update({
+  id: '/challenges',
+  path: '/challenges',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DemoRoute = DemoRouteImport.update({
@@ -37,12 +43,14 @@ const PracticeRoute = PracticeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/challenges': typeof ChallengesRoute
   '/demo': typeof DemoRoute
   '/models': typeof ModelsRoute
   '/practice': typeof PracticeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/challenges': typeof ChallengesRoute
   '/demo': typeof DemoRoute
   '/models': typeof ModelsRoute
   '/practice': typeof PracticeRoute
@@ -50,20 +58,22 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/challenges': typeof ChallengesRoute
   '/demo': typeof DemoRoute
   '/models': typeof ModelsRoute
   '/practice': typeof PracticeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/demo' | '/models' | '/practice'
+  fullPaths: '/' | '/challenges' | '/demo' | '/models' | '/practice'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/demo' | '/models' | '/practice'
-  id: '__root__' | '/' | '/demo' | '/models' | '/practice'
+  to: '/' | '/challenges' | '/demo' | '/models' | '/practice'
+  id: '__root__' | '/' | '/challenges' | '/demo' | '/models' | '/practice'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ChallengesRoute: typeof ChallengesRoute
   DemoRoute: typeof DemoRoute
   ModelsRoute: typeof ModelsRoute
   PracticeRoute: typeof PracticeRoute
@@ -76,6 +86,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/challenges': {
+      id: '/challenges'
+      path: '/challenges'
+      fullPath: '/challenges'
+      preLoaderRoute: typeof ChallengesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/demo': {
@@ -104,6 +121,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ChallengesRoute: ChallengesRoute,
   DemoRoute: DemoRoute,
   ModelsRoute: ModelsRoute,
   PracticeRoute: PracticeRoute,
