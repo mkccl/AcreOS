@@ -1,4 +1,6 @@
-type Mode = 'idle' | 'drive' | 'cultivator' | 'seeder' | 'harvester' | 'off'
+import type { Tool } from './farm'
+
+type Mode = 'idle' | 'drive' | Tool | 'off'
 
 export const fadeOutSeconds = 0.25
 
@@ -129,7 +131,7 @@ export function createFarmAudio(ctx: AudioContext) {
         mode === 'cultivator' ? 0.13 : 0,
         mode === 'seeder' ? 0.115 : 0,
         mode === 'harvester' ? 0.12 : 0,
-        0.085,
+        mode === 'sprayer' ? 0.18 : 0.085,
         0.014,
         music ? 0.052 : 0,
       ]

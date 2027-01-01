@@ -2,18 +2,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import { compile } from '../src/game/python.ts'
-import { advise, initial, mission, plan, samples, scriptFor } from '../src/game/farm.ts'
+import { initial, purchase } from '../src/game/farm.ts'
+import { advise, mission, samples, scriptFor } from '../src/game/scripts.ts'
 
 const mp = await loadMicroPython()
 const play = (code, f = initial()) => compile(mp, code, f).at(-1)?.state ?? f
 
-test('real MicroPython executes a whole season and sells wheat', () => {
+test('real MicroPython executes a whole season and stores wheat for delivery', () => {
   const f = play(samples['Full season'])
-  assert.deepEqual(f.rows, initial().rows)
-  assert.equal(f.balance, 1850)
+  assert.deepEqual(f.fields[0].rows, initial().fields[0].rows)
+  assert.equal(f.balance, 1100)
+  assert.equal(f.stock.wheat, 6)
+  assert.equal(play('farm.deliver()', f).balance, 1900)
   assert.equal(f.harvests, 6)
   assert.equal(f.day, 2)
-  assert.equal(f.distance, 720)
+  assert.equal(f.fields[0].distance, 720)
 })
 test('skipped strips can be diagnosed and worked without repeating finished rows', () => {
   const skipped = play(samples['Debug skipped rows'])
@@ -30,14 +33,14 @@ test('skipped strips can be diagnosed and worked without repeating finished rows
 test('a stopped harvest can resume from its first completed row', () => {
   const f = play([samples.Cultivate, samples['Plant wheat'], samples.Grow].join('\n'))
   const one = compile(mp, samples.Harvest, f).find((s) => s.kind === 'work').state
-  assert.deepEqual(one.stubble, [0])
-  assert.equal(one.rows[0], 'soil')
+  assert.deepEqual(one.fields[0].stubble, [0])
+  assert.equal(one.fields[0].rows[0].state, 'soil')
   const cultivated = play(samples.Cultivate, one)
-  assert.deepEqual(cultivated.stubble, [])
-  assert.deepEqual(one.stubble, [0])
+  assert.deepEqual(cultivated.fields[0].stubble, [])
+  assert.deepEqual(one.fields[0].stubble, [0])
   assert.equal(mission(one).stage, 'ripe')
   assert.equal(mission(one).count, 1)
-  assert.equal(play(scriptFor(mission(one).stage), one).balance, 1850)
+  assert.equal(play(scriptFor(mission(one).stage), one).stock.wheat, 6)
 })
 test('bad tools, wrong stages, out-of-bounds indices and invalid code fail before committing', () => {
   const f = initial()
@@ -56,16 +59,19 @@ test('bad tools, wrong stages, out-of-bounds indices and invalid code fail befor
 })
 test('field and engine upgrades charge once, enforce field limits and preserve seed money', () => {
   let farm = play(samples['Expand field'])
-  assert.equal(farm.rows.length, 8)
+  assert.equal(farm.fields[0].rows.length, 8)
   assert.equal(farm.balance, 650)
   assert.throws(() => play(samples['Engine upgrade'], farm))
   farm = play(samples['Full season'], farm)
-  assert.equal(farm.balance, 1450)
+  farm = play('farm.deliver()', farm)
+  assert.equal(farm.balance, 1250)
   farm = play(samples['Engine upgrade'], farm)
-  assert.ok(farm.turbo)
+  assert.ok(farm.fields[0].turbo)
   assert.throws(() => play(samples['Engine upgrade'], farm))
-  assert.throws(() => plan({ ...farm, balance: 600 }, 'expand', '', 1))
-  assert.throws(() => plan({ ...farm, rows: Array(12).fill('soil'), balance: 2000 }, 'expand', '', 1))
+  assert.throws(() => purchase({ ...farm, balance: 600 }, 0, 'expand'))
+  farm = { ...farm, balance: 5000 }
+  farm = purchase(purchase(farm, 0, 'expand'), 0, 'expand')
+  assert.throws(() => purchase(farm, 0, 'expand'), /Maximum/)
 })
 test('Python can branch on live game state', () => {
   const steps = compile(
@@ -80,7 +86,9 @@ test('multi-season functions run against updated rows and cash', () => {
   const f = play(samples['Automate three seasons'])
   assert.equal(f.day, 4)
   assert.equal(f.harvests, 18)
-  assert.equal(f.balance, 3050)
+  assert.equal(f.balance, 1600)
+  assert.equal(f.deliveries, 1)
+  assert.equal(f.stock.wheat, 12)
 })
 
 test('coach sends the snapshot and script, then returns an editable proposal', async () => {
@@ -97,7 +105,9 @@ test('coach sends the snapshot and script, then returns an editable proposal', a
     const parts = JSON.parse(options.body).contents[0].parts
     assert.equal(JSON.parse(parts[0].text).script, input.code)
     assert.deepEqual(parts[1].inlineData, { mimeType: 'image/jpeg', data: input.image })
-    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(expected) }] } }] })
+    return Response.json({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(expected) }] } }],
+    })
   })
   assert.deepEqual(answer, expected)
   await assert.rejects(

@@ -1,6 +1,6 @@
 # AcreOS
 
-Drive a 3D tractor with Python in a browser. Each pass changes North Field. Cultivate, plant wheat, advance a day, then harvest and reinvest the proceeds.
+Program 3D tractors in Python, fill orders and reinvest in your farm. Start with six rows of wheat and grow into a three-field operation. Supply all seven buyers, including the regional distributor’s 100-crate order.
 
 ## Run locally
 
@@ -13,13 +13,52 @@ pnpm dev
 
 Open http://localhost:3000 in a WebGL 2 browser. The simulation, Python interpreter, and local hints work without an API key. A simplified row display is available if 3D rendering fails. Progress, editor contents, and playback preferences live in the current browser.
 
-## First run
+## First delivery
 
-Choose a slot, name your farm and select **Start Game**. Selecting an existing farm resumes it. **Settings → Manage save & exit** opens the rename, delete and main menu controls. Each of the three slots keeps its own field, Python code, speed and camera preference.
+Choose a save slot, name your farm and select **Start Game**. The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
 
-1. Set playback to 5× or 10×. Run the starter in **farm.py**. Drag the field to rotate or use the map to see every row.
-2. Select **Load next script** in the console after each step. Each 40 m row costs $25 to plant and pays $125 at harvest. The first six rows take the balance from $1,250 to $1,850.
-3. Open the folder menu for a full season, a three-season function example, a two-row expansion, or an engine upgrade. The API tab lists the commands. Stop retains fully completed passes.
+1. Select **Run script** in **farm.py**. The cultivator prepares six rows on North Field.
+2. Select **Load next script** in the console, then run it. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
+3. Choose **Next day** or run the suggested `farm.wait(1)` script. The wheat ripens on day 2.
+4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
+5. Choose another buyer in **Contracts**. The village grocer wants ten carrots in five days. With six rows, you’ll need two harvests. Plant the first batch today.
+
+The folder button opens example scripts. The **API** tab lists the Python commands and the **Guide** explains the farm controls. Drag to orbit, scroll to zoom, or use the map to inspect the full field. Ctrl or ⌘ + Enter runs or pauses a script.
+
+## Plan production
+
+The clock shows the selected tractor’s shift, from 06:00 to 18:00. A 40 m pass takes 36 minutes and changing tools costs 12 minutes. Each tractor has its own shift. All fields share the day, money, storage and active order. Editing and changing playback speed cost no game time.
+
+| Crop ID | Unlock | Seed per row | Growth | Water |
+| --- | --- | ---: | --- | --- |
+| `wheat` | Start | $25 | 1 night | Included at planting |
+| `carrot` | Supply 1 buyer | $40 | 2 nights | Included at planting |
+| `corn` | Supply 2 different buyers | $60 | 3 nights | Water before night 3 |
+
+Each row yields one crate, or two with a greenhouse. A dry row pauses growth until watered. Check `row.needs_water`, use `tractor.water(row)`, or install drip irrigation. A moisture sensor unlocks `row.moisture`. The field report shows individual rows, expected harvest days and tractor assignments.
+
+- **Contracts** shows how many crates are stored, growing and ready to harvest. Each buyer takes one shipment per pickup window. A late order closes and the crops stay yours. A supermarket order includes a planting day and renews every three days after the first pickup window.
+- **Storage** holds 24 crates. Sell surplus at the daily market price or buy a silo for 150 crates. A sale can use crops needed for an order.
+- **Shop** sells two-row expansions, equipment and new fields. Purchases leave enough cash for a full planting of wheat. An engine upgrade cuts a pass to 24 minutes. Wide implements let `tractor.work_pair(row)` cover this row and its next neighbor in a single pass.
+- **Fields & tractors** opens from the tractor panel. East Field unlocks after supplying two different buyers, South Field after four. Each includes its own tractor. Switch fields during playback to follow another tractor.
+
+## Automate the mornings
+
+1. Open **Schedules → Load daily routine example**. The example harvests, delivers a ready order, waters dry rows and replants. Change `crop = "wheat"` to another unlocked crop to specialize a field.
+2. Open **Schedules**, name the script and choose **Save & schedule**. Use **Save** for a library copy without an assignment. A saved program can serve multiple tractors. Each tractor runs at most one program per morning.
+3. Advance the day or choose **Run schedule** for up to seven mornings. You can edit the current draft while the saved routines play. Use **Update** to publish an edit to assigned tractors or choose **Manual** to suspend an assignment.
+
+The schedule runs when you advance game time. Closing the tab pauses the farm. Each morning resets shifts and grows crops before running assigned scripts. The multi-morning control stops for deliveries, deadlines, full storage and script errors. A manual `farm.wait(n)` advances the number of days you specify, including any scheduled work, so check the deadline first. Keep `farm.wait()` out of a daily routine.
+
+For example, add this to a wheat routine to keep 30 crates for the grain supplier and sell the excess.
+
+```python
+surplus = farm.stock("wheat") - 30
+if surplus > 0:
+    farm.sell("wheat", surplus)
+```
+
+**Stop** keeps completed passes and skips the rest of the run. To finish an interrupted morning, load a state-aware saved routine and run it manually. Each of the three slots keeps its own farm, draft, program library, assignments, field selection, speed and camera preference. **Settings → Manage save & exit** opens the rename, delete and main menu controls. Existing single-field saves retain their crops, upgrades, finances and editor contents.
 
 ## Visual debugging demo
 
@@ -27,11 +66,15 @@ On a fresh field, open the folder menu, choose **Debug skipped rows**, then run.
 
 For live advice, copy [.env.example](.env.example) to `.env.local`, set `GEMINI_API_KEY` and restart the server. Override `GEMINI_MODEL` with a multimodal model supporting structured output as needed. For a hosted build, supply those values to the server process. Do not expose the provider key in client code. Add access and usage limits before sharing a key-backed deployment publicly.
 
-Analysis sends the current field image (when WebGL is available), script, question and game report to the server. When configured, the server forwards them to Gemini. With a missing key or unavailable provider, labeled local hints use script and row state only. No suggestion runs automatically.
+Analysis sends the current field image (when WebGL is available), script, question and game report to the server. When configured, the server forwards them to Gemini. With a missing key or unavailable provider, labeled local hints use the game state and script. No suggestion runs automatically.
 
 ## Implementation and checks
 
-TanStack Start, React, TypeScript, Tailwind and shadcn/ui provide the game screen. Three.js renders the original A84 GLB, animated tool assemblies and Blender-baked soil. CodeMirror edits Python. A fresh worker runs MicroPython for each script against a private farm snapshot, then the main thread plays the resulting commands. Imports and system operations are restricted. Scripts are limited to 12,000 characters, 300 commands and 2.2 seconds of planning. Only run code you trust.
+TanStack Start, React, TypeScript, Tailwind and shadcn/ui provide the game screen. Three.js renders the A84, farmyard, implements and crops. Wheat and corn leave stubble until the next cultivation. Python sees harvested rows as soil. Settings controls game sound and optional music.
+
+CodeMirror edits Python. A reusable worker starts a fresh MicroPython interpreter on a private snapshot for each run. Each scheduled routine gets a fresh Python scope. An uncaught routine error rolls back its own planned work and leaves the other tractors available. Shared resources are reserved in field order. The main thread animates independent passes together and synchronizes transactions before saving each completed step.
+
+The editor accepts up to 12,000 characters per runnable script. The planner limits each run to 300 commands and 2.2 seconds, including any morning routines triggered by that run. Hitting a limit cancels the plan before playback. The multi-morning control plans one day at a time. Imports and system operations are restricted. Only run code you trust.
 
 ```sh
 pnpm test
@@ -40,4 +83,4 @@ pnpm build
 pnpm preview
 ```
 
-Tests run the bundled Python runtime, check farming and upgrade rules, exercise skipped-row recovery and validate the Gemini adapter with a simulated response.
+Tests use the bundled MicroPython runtime to play a campaign from the first harvest through all seven buyers and a recurring order. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, skipped-row recovery and the Gemini adapter with a simulated response.

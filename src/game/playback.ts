@@ -1,0 +1,169 @@
+import { passMinutes, plan, type Farm, type Program, type Step } from './farm.ts'
+
+export type Clip = { step: Step; start: number; end: number }
+export type Activity = { step: Step; progress: number }
+function duration(step: Step) {
+  switch (step.kind) {
+    case 'work':
+      return passMinutes(step.state.fields[step.field]) * 100
+    case 'attach':
+      return 600
+    case 'print':
+      return 40
+    default:
+      return 500
+  }
+}
+
+// Python reserves shared resources in tractor order. Replay independent passes together,
+// joining at transactions and day boundaries. Each end time is a valid save/stop point.
+export function timeline(initial: Farm, steps: Step[]) {
+  const clips: Clip[] = []
+  let time = 0
+  let state = initial
+  let group: Clip[] = []
+  const clocks = new Map<number, number>()
+  function flush() {
+    if (!group.length) return
+    group.sort((a, b) => a.end - b.end)
+    for (const clip of group) {
+      const { step } = clip
+      if (clocks.size > 1) {
+        const after = step.state.fields[step.field].rows[Number(step.value)]
+        const crop = after?.crop ?? 'wheat'
+        const merged = plan(
+          state,
+          step.kind,
+          step.value,
+          step.line,
+          step.field,
+          crop,
+          step.worked?.length === 2,
+        )
+        clip.step = { ...step, state: merged.state }
+      }
+      state = clip.step.state
+      time = clip.end
+      clips.push(clip)
+    }
+    group = []
+    clocks.clear()
+  }
+  for (const step of steps) {
+    if (step.program && !['buy', 'sell', 'deliver'].includes(step.kind)) {
+      const start = clocks.get(step.field) ?? time
+      const end = start + duration(step)
+      group.push({ step, start, end })
+      clocks.set(step.field, end)
+    } else {
+      flush()
+      const start = time
+      time += duration(step)
+      clips.push({ step, start, end: time })
+      state = step.state
+    }
+  }
+  flush()
+  return clips
+}
+
+type Playback = {
+  code: string
+  farm: Farm
+  fieldId: number
+  programs: Program[]
+  speed: () => number
+  ready: () => void
+  frame: (activities: Activity[]) => void
+  commit: (step: Step) => void
+  done: (steps: Step[]) => void
+  fail: (message: string) => void
+}
+
+// Reuse the loaded worker between jobs, with a fresh interpreter for each plan.
+export function createPlayer() {
+  let worker: Worker | undefined
+  let sequence = 0
+  function dispose() {
+    worker?.terminate()
+    worker = undefined
+  }
+  return {
+    dispose,
+    play(options: Playback) {
+      worker ??= new Worker(new URL('./python.worker.ts', import.meta.url), { type: 'module' })
+      return play(options, worker, ++sequence, dispose)
+    },
+  }
+}
+
+function play(options: Playback, worker: Worker, id: number, dispose: () => void) {
+  const { code, farm, fieldId, programs, fail } = options
+  let compiling = true
+  let timer = window.setTimeout(() => fail('Python failed to load. Try again.'), 15000)
+  let frame = 0
+  let stopped = false
+  let paused = false
+  worker.onerror = () => {
+    if (!stopped) fail('Python could not start. Reload the page and try again.')
+  }
+  worker.onmessage = ({ data }) => {
+    if (stopped || data.id !== id) return
+    clearTimeout(timer)
+    if (data.ready) {
+      timer = window.setTimeout(
+        () => fail('Time limit reached. Check your loops and daily scripts.'),
+        2200,
+      )
+      return
+    }
+    if (data.error) return fail(data.error)
+    compiling = false
+    let clips: Clip[]
+    try {
+      clips = timeline(farm, data.steps)
+    } catch (e) {
+      return fail((e as Error).message)
+    }
+    options.ready()
+    let i = 0
+    let time = 0
+    let previous = performance.now()
+    function tick(now: number) {
+      if (stopped) return
+      const delta = Math.min(110, Math.max(0, now - previous))
+      previous = now
+      if (!paused) {
+        time += delta * options.speed()
+        while (i < clips.length && clips[i].end <= time) options.commit(clips[i++].step)
+        if (i === clips.length) {
+          options.done(data.steps)
+          return
+        }
+        const activities: Activity[] = []
+        for (let j = i; j < clips.length; j++) {
+          const { start, end, step } = clips[j]
+          if (start <= time) activities.push({ step, progress: (time - start) / (end - start) })
+          if (!step.program || activities.length === farm.fields.length) break
+        }
+        options.frame(activities)
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+  }
+  worker.postMessage({ id, code, farm, fieldId, programs })
+  return {
+    pause() {
+      paused = !paused
+      return paused
+    },
+    stop() {
+      stopped = true
+      worker.onmessage = worker.onerror = null
+      if (compiling) dispose()
+      window.clearTimeout(timer)
+      cancelAnimationFrame(frame)
+    },
+  }
+}
