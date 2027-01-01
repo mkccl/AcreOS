@@ -187,7 +187,7 @@ export default function Game(props: GameProps) {
 
   const [editor, setEditor] = useState<EditorDrafts>(() => ({
     language: progress?.language ?? 'python',
-    code: progress?.code ?? samplesFor('python')['One step'],
+    code: progress?.code ?? samplesFor('python')['First row'],
     backup: progress?.backup,
     loadedScript: progress?.loadedScript,
     otherDrafts: progress?.otherDrafts,
@@ -202,8 +202,8 @@ export default function Game(props: GameProps) {
   const starter = demo
     ? ((demoBase?.language === language
         ? demoBase.code
-        : demoBase?.otherDrafts?.[language]?.code) ?? samples['One step'])
-    : samples['One step']
+        : demoBase?.otherDrafts?.[language]?.code) ?? samples['First row'])
+    : samples['First row']
   const [programs, setPrograms] = useState<Program[]>(progress?.programs ?? [])
   const [wide, setWide] = useState(false)
   const [panel, setPanel] = useState<Modal | 'shop' | 'silo'>(null)
@@ -712,7 +712,7 @@ export default function Game(props: GameProps) {
           setReference={setReference}
           switchLanguage={(next) => {
             const example =
-              code === starter ? samplesFor(next)['One step'] : mission(farm, fieldId, next).code
+              code === starter ? samplesFor(next)['First row'] : mission(farm, fieldId, next).code
             openDraft(selectDraft(editor, next, example), reference)
           }}
           share={{
@@ -1073,10 +1073,10 @@ export default function Game(props: GameProps) {
               <div className="entry">
                 <b>1. Supply the bakery</b>
                 <p>
-                  Run {file} to cultivate the first 8 m. Repeat{' '}
-                  <code>tractor.move(Direction.Right)</code> and <code>tractor.work()</code> for
-                  each section. Five sections complete a row. Use “Load next script” to finish the
-                  field with a loop, then plant, grow and harvest.
+                  Run {file} to cultivate row 1. The loop over <code>tractor.route</code> moves and
+                  works one 8 m section at a time. Five sections complete a row. Use “Load next
+                  script” to finish the field, then plant, grow and harvest. The tractor returns to
+                  the garage each time you run a script that uses it.
                 </p>
               </div>
               <div className="entry">

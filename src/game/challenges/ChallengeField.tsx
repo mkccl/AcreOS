@@ -403,7 +403,13 @@ export function ChallengeField({
             {panel === 'map' && (
               <>
                 <p>{challenge.goal}</p>
-                <FieldMap farm={farm} field={field} busy={running} paused={mode === 'paused'} />
+                <FieldMap
+                  farm={farm}
+                  field={field}
+                  busy={running}
+                  paused={mode === 'paused'}
+                  fromGarage={false}
+                />
               </>
             )}
             {panel === 'restore' && (

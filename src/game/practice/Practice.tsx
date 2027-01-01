@@ -611,7 +611,13 @@ function PracticeField({
                     ))}
                   </div>
                 )}
-                <FieldMap farm={farm} field={field} busy={running} paused={mode === 'paused'} />
+                <FieldMap
+                  farm={farm}
+                  field={field}
+                  busy={running}
+                  paused={mode === 'paused'}
+                  fromGarage={false}
+                />
               </>
             )}
             {panel === 'restore' && (

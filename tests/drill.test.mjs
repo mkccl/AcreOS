@@ -7,7 +7,15 @@ import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import { apiReferenceFor, filterApiEntries } from '../src/game/apiSearch.ts'
 import { cashStatement } from '../src/game/cashFlow.ts'
 import { farmCompletions } from '../src/game/completions.ts'
-import { initial, plan, purchase, quote, sectionResult, SHIFT_MINUTES } from '../src/game/farm.ts'
+import {
+  initial,
+  plan,
+  purchase,
+  quote,
+  sectionResult,
+  returnHome,
+  SHIFT_MINUTES,
+} from '../src/game/farm.ts'
 import { mapSections, rowReport, rowStatus } from '../src/game/fieldReport.ts'
 import { gameCompletions } from '../src/game/gameCompletions.ts'
 import { accept, canDeliver } from '../src/game/market.ts'
@@ -217,7 +225,7 @@ test('the field map gives drill directions that finish every kind of bare row', 
       farm.fields[0].rows[1] = { ...soil, ...(value && { progress: value }) }
       const report = rowReport(farm, farm.fields[0], 1)
       assert.equal(report.blocker, '')
-      let state = farm
+      let state = returnHome(farm, 0).state
       for (const { kind, value: target } of report.commands)
         state = command(state, kind, target, value?.seed ?? 'wheat')
       const expected = value && !value.seed ? 'tilled' : 'growing'
@@ -351,9 +359,15 @@ for (const language of ['python', 'typescript']) {
 
   test(language + ' finishes a paid drilled row in the last minutes of the shift', () => {
     const farm = pass(inField(withDrill(), 'seeder'), 0, 2, 'carrot')
-    farm.fields[0].minutes = SHIFT_MINUTES - 22
-    for (const code of [next(farm).code, samplesFor(language)['Daily routine']]) {
-      const after = play(code, farm)
+    // A scheduled routine resumes in place. A manual run needs 16 minutes of
+    // travel and crosses the two finished sections again.
+    for (const [minutes, fromGarage] of [
+      [22, false],
+      [52, true],
+    ]) {
+      farm.fields[0].minutes = SHIFT_MINUTES - minutes
+      const code = fromGarage ? next(farm).code : samplesFor(language)['Daily routine']
+      const after = compilePlan(runners, code, farm, { language, fromGarage }).at(-1).state
       assert.equal(after.fields[0].rows[0].crop, 'carrot')
       assert.equal(after.balance, farm.balance)
       assert.ok(after.fields[0].minutes <= SHIFT_MINUTES)

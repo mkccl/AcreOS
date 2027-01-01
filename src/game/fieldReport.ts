@@ -2,11 +2,13 @@ import {
   canSow,
   currentRow,
   facesRight,
+  garaged,
   hasWide,
   names,
   nextTool,
   plan,
   position,
+  returnHome,
   rowRoute,
   SECTIONS,
   sectionResult,
@@ -199,7 +201,8 @@ function route(field: Field, index: number, left: number[]) {
 }
 
 // Read-only directions for one row. The player still issues every move in a script.
-export function rowReport(farm: Farm, field: Field, index: number) {
+// On a farm the next run starts in the garage. Practice and challenge runs start as shown.
+export function rowReport(farm: Farm, field: Field, index: number, fromGarage = true) {
   const row = field.rows[index]
   const job = rowJob(field, row)
   const { tool } = job
@@ -303,14 +306,17 @@ export function rowReport(farm: Farm, field: Field, index: number) {
 
   const needed = row.state !== 'growing' || (status.dry && !coveredByRain) || !!row.progress
   const { steps, commands } = needed
-    ? route(field, index, left)
+    ? route(fromGarage ? garaged(field) : field, index, left)
     : { steps: [] as string[], commands: [] as Command[] }
+
+  const returning = fromGarage && field.last !== -1 && commands.length > 0
+  if (returning) steps.unshift('Start a new run to bring the tractor back to the garage.')
 
   // Dry-run the directions through the game rules for an honest time and any blocker.
   let minutes = 0
   let blocker = ''
   try {
-    let preview = farm
+    let preview = returning ? returnHome(farm, field.id).state : farm
     for (const { kind, value } of commands)
       preview = plan(preview, kind, value, 0, field.id, seed ?? 'wheat', false, care).state
     minutes = preview.fields[field.id].minutes - field.minutes

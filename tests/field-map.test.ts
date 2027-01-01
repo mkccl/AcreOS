@@ -4,7 +4,15 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer, type ViteDevServer } from 'vite'
 import { fileURLToPath } from 'node:url'
-import { initial, plan, SECTIONS, type Farm, type Field, type Row } from '../src/game/farm.ts'
+import {
+  initial,
+  plan,
+  returnHome,
+  SECTIONS,
+  type Farm,
+  type Field,
+  type Row,
+} from '../src/game/farm.ts'
 import {
   mapSections,
   mapSelection,
@@ -143,16 +151,22 @@ test('directions finish every possible gap from every stop, tool and place', () 
           // Locked corn is normally unlocked by the time it can be planted.
           farm.served = ['bakery', 'market']
           const original = structuredClone(farm)
-          const report = rowReport(farm, field, 2)
-          assert.equal(report.blocker, '')
-          let state = farm
-          for (const { kind, value } of report.commands)
-            state = plan(state, kind, value, 1, 0, progress.seed ?? 'wheat').state
-          const after = state.fields[0]
-          assert.equal(after.rows[2].progress, undefined, JSON.stringify({ place, sections, tool }))
-          assert.notDeepEqual(after.rows[2], row)
-          assert.equal(after.minutes - field.minutes, report.minutes)
-          assert.deepEqual(farm, original, 'reading the map never changes the farm')
+          for (const fromGarage of [true, false]) {
+            const report = rowReport(farm, field, 2, fromGarage)
+            assert.equal(report.blocker, '')
+            let state = fromGarage ? returnHome(farm, 0).state : farm
+            for (const { kind, value } of report.commands)
+              state = plan(state, kind, value, 1, 0, progress.seed ?? 'wheat').state
+            const after = state.fields[0]
+            assert.equal(
+              after.rows[2].progress,
+              undefined,
+              JSON.stringify({ place, sections, tool }),
+            )
+            assert.notDeepEqual(after.rows[2], row)
+            assert.equal(after.minutes - field.minutes, report.minutes)
+            assert.deepEqual(farm, original, 'reading the map never changes the farm')
+          }
         }
 })
 
@@ -174,7 +188,14 @@ test('readiness is precise and watering is requested only when dry or unfinished
   const water = rowReport(dry.farm, dry.field, 0)
   assert.equal(water.status.text, 'Water now')
   assert.match(water.facts.join(' '), /Each dry night adds a day/)
-  assert.match(water.steps[0], /Park in the garage and attach the sprayer/)
+  assert.match(water.steps[0], /new run to bring the tractor back to the garage/)
+  assert.equal(water.steps[1], 'Attach the sprayer.')
+  // Practice fields can start at the entrance, with no trip to make or pay for.
+  const entrance = setup(soil, { last: 'entrance' })
+  const practice = rowReport(entrance.farm, entrance.field, 0, false)
+  assert.equal(practice.minutes, 36)
+  assert.match(practice.steps[0], /^Move right/)
+  assert.equal(rowReport(entrance.farm, entrance.field, 0).minutes, 52)
   assert.match(facts(ripe, { greenhouse: true }), /2 crates are stored/)
 })
 
