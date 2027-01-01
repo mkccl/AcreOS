@@ -18,7 +18,7 @@ import {
   type Program,
   type Step,
 } from './farm.ts'
-import { canDeliver, capacity, cropInfo, marketPrice, stored } from './market.ts'
+import { canAccept, canDeliver, capacity, cropInfo, marketPrice, stored } from './market.ts'
 import type { Language } from './language.ts'
 import { prepare, waitError } from './prepare.ts'
 
@@ -163,6 +163,10 @@ export function compilePlan(
             return state[what]
           case 'storage_left':
             return capacity(state) - stored(state)
+          case 'buyer':
+            return state.contract?.id ?? ''
+          case 'can_accept':
+            return canAccept(state, String(key))
           case 'can_deliver':
             return canDeliver(state)
           case 'due':

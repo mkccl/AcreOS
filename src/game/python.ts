@@ -116,6 +116,11 @@ class _Farm:
     day = property(lambda self: _get("day"))
     minutes_left = property(lambda self: _get("minutes_left"))
     storage_left = property(lambda self: _get("storage_left"))
+    buyer = property(lambda self: _get("buyer") or None)
+    def can_accept(self, buyer):
+        return _get("can_accept", str(buyer))
+    def accept(self, buyer):
+        _send("accept", buyer)
     can_deliver = property(lambda self: _get("can_deliver"))
     due = property(lambda self: _get("due") or None)
     def stock(self, crop):
