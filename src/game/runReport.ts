@@ -21,6 +21,22 @@ export function newReport(): Report {
   return { days: [], omitted: 0, stopped: false }
 }
 
+// A row can be harvested, cultivated and planted again in the same shift.
+// Only completed harvests contribute to the farm's output.
+export function reportTotals(days: Morning[]) {
+  let crates = 0,
+    deliveries = 0,
+    net = 0
+  for (const day of days) {
+    for (const tractor of day.tractors) {
+      for (const work of tractor.work) crates += work.crates
+      deliveries += tractor.deliveries
+      net += tractor.earned - tractor.spent
+    }
+  }
+  return { crates, deliveries, net }
+}
+
 // Consume only playback commits. A merged move/work clip can finish ahead of
 // another field's earlier planned commands, so compare adjacent live states.
 export function recordCommit(report: Report, before: Farm, step: Step) {
@@ -66,7 +82,7 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
   entry.earned += Math.max(0, delta)
   entry.spent += Math.max(0, -delta)
   entry.deliveries += after.deliveries - before.deliveries
-  if (['accept', 'deliver', 'notice'].includes(step.kind) && entry.events.length < 6)
+  if (['accept', 'buy', 'deliver', 'sell', 'notice'].includes(step.kind) && entry.events.length < 6)
     entry.events.push(step.message.slice(0, 300))
   if (step.kind !== 'work' || step.section === undefined) return
   for (const index of step.worked ?? []) {
