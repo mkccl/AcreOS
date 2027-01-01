@@ -721,15 +721,15 @@
   clip-path: var(--pixel-corners);
 }
 
-/* The account stays clear of the main menu and moves into its flow on phones. */
+/* Keep sign-in and cloud saves in the menu, directly below Settings. */
 .account-badge {
-  position: absolute;
-  top: clamp(16px, 4svh, 42px);
-  right: clamp(16px, 4vw, 72px);
-  max-width: min(42vw, 340px);
+  justify-self: start;
+  margin-top: 16px;
+  max-width: min(100%, 340px);
 }
 
 .account-login {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: 10px;
@@ -781,25 +781,43 @@
   gap: 10px;
 }
 
-@media (max-width: 740px), (max-aspect-ratio: 4/5) {
+@media (width > 740px) and (aspect-ratio > 4/5) {
   .account-badge {
-    position: static;
-    justify-self: start;
-    margin-top: 16px;
-    max-width: 100%;
+    max-width: min(38vw, 340px);
   }
 
-  .account-login {
-    position: relative;
-    inset: auto;
+  .main-menu:has(.account-badge) .wordmark {
+    max-width: 52svh;
+    margin-bottom: 2.5svh;
+  }
+
+  .menu-choices:has(.account-badge) {
+    font-size: clamp(1.5rem, min(4.5vw, 6.5svh - 15px), 5rem);
   }
 }
 
 @media (max-height: 580px) and (min-aspect-ratio: 4/3) {
+  .main-menu:has(.account-badge) .wordmark {
+    max-width: 38svh;
+    margin-bottom: 1.5svh;
+  }
+
+  .menu-choices:has(.account-badge) {
+    font-size: max(1.25rem, 6svh);
+  }
+
+  .menu-choices:has(.account-badge) .menu-choice {
+    padding-block: 0;
+  }
+
   .account-badge {
-    position: absolute;
-    inset: 12px 12px auto auto;
-    max-width: 46vw;
-    margin-top: 0;
+    margin-top: 8px;
+    width: max-content;
+    max-width: min(41vw, 340px);
+  }
+
+  .account-login {
+    gap: 4px;
+    padding: 10px 12px;
   }
 }
