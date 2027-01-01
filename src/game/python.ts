@@ -80,6 +80,7 @@ class _Field:
         return [_Row(i) for i in range(_get("count"))]
 class _Tractor:
     position = property(lambda self: _get("position"))
+    route_minutes = property(lambda self: _get("route_minutes"))
     route = property(lambda self: _get("route").split(","))
     row = property(lambda self: _Row(_get("tractor_row")))
     def move(self, target):

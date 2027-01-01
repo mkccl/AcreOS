@@ -158,6 +158,8 @@ for (const item of goods) {
   if (sell > 0) farm.sell(item, sell);
 }
 
+// Selling and hauling may have made room for a blocked harvest.
+tend(Attachment.Harvester, RowState.Ripe);
 tend(Attachment.Sprayer, RowState.Growing);
 tend(Attachment.Cultivator, RowState.Soil);
 
@@ -231,6 +233,8 @@ for item in goods:
     if sell > 0:
         farm.sell(item, sell)
 
+# Selling and hauling may have made room for a blocked harvest.
+tend(Attachment.Harvester, RowState.Ripe)
 tend(Attachment.Sprayer, RowState.Growing)
 tend(Attachment.Cultivator, RowState.Soil)
 

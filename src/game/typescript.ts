@@ -89,6 +89,7 @@ const library = String.raw`
   }
   const tractor = {
     get position() { return get("position") },
+    get routeMinutes() { return get("route_minutes") },
     get route() { return get("route").split(",") },
     get row() { return row(get("tractor_row")) },
     move(target) {
