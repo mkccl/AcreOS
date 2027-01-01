@@ -1,5 +1,5 @@
 // Automated winnability proof for every individual New Season rule and the
-// hardest 4-rule combination in both Python and TypeScript.
+// hardest 5-rule combination in both Python and TypeScript.
 // Run with: node benchmarks/seasons.mjs
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import { codeSize } from '../src/game/challenges/codeSize.ts'

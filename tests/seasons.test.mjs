@@ -9,7 +9,7 @@ import { codeSize } from '../src/game/challenges/codeSize.ts'
 import { coachReport } from '../src/game/coachReport.ts'
 import { calendar } from '../src/game/crops.ts'
 import { DEFAULT_EVENTS, MAX_EVENTS } from '../src/game/events.ts'
-import { forecast, initial, purchase, quote, tomorrow } from '../src/game/farm.ts'
+import { forecast, initial, purchase, quote, resetFarm, tomorrow } from '../src/game/farm.ts'
 import { rowReport, rowStatus } from '../src/game/fieldReport.ts'
 import {
   cropPlan,
@@ -36,7 +36,7 @@ import { compilePlan } from '../src/game/planner.ts'
 import { bundledCodeSize } from '../src/game/prepare.ts'
 import { build } from '../src/game/production.ts'
 import { pythonRunner } from '../src/game/python.ts'
-import { mission } from '../src/game/scripts.ts'
+import { mission, samplesFor } from '../src/game/scripts.ts'
 import {
   COMPACT_LIMIT,
   activeRules,
@@ -441,6 +441,67 @@ test('Starting a new season carries over scripts unscheduled, keeps finished far
   })
   assert.equal(s3Calm.events, DEFAULT_EVENTS)
   assert.equal(s3Calm.progress.farm.events?.perSeason, DEFAULT_EVENTS)
+
+  // Resetting a Season 2+ farm keeps its season, rules, event frequency and prior history,
+  // while dropping any current-season completion record so the reset save remains valid.
+  const s2Won = {
+    ...s2Events.progress.farm,
+    day: 95,
+    served: offers.map((o) => o.id),
+    deliveries: offers.length,
+    seasons: [
+      ...s2Events.progress.farm.seasons,
+      { season: 2, rules: ['events'], days: 95, deliveries: offers.length, missed: 0 },
+    ],
+  }
+  const s2Reset = resetFarm(s2Won)
+  assert.equal(s2Reset.day, 1)
+  assert.equal(s2Reset.balance, 1250)
+  assert.equal(s2Reset.served.length, 0)
+  assert.equal(s2Reset.season, 2)
+  assert.deepEqual(s2Reset.rules, ['events'])
+  assert.equal(s2Reset.events?.perSeason, MAX_EVENTS)
+  assert.deepEqual(s2Reset.seasons, s2Events.progress.farm.seasons)
+  assert.equal(validSeasonState(s2Reset, offers.length), true)
+  const resetSave = { ...s2Events, progress: { ...s2Events.progress, farm: s2Reset } }
+  assert.deepEqual(parseFarm(JSON.stringify(resetSave)).progress.farm.seasons, s2Reset.seasons)
+
+  // Resetting a completed Season 1 farm drops its Season 1 record cleanly.
+  const s1Won = {
+    ...finished,
+    seasons: [{ season: 1, rules: [], days: 88, deliveries: 19, missed: 0 }],
+  }
+  const s1Reset = resetFarm(s1Won)
+  assert.equal(s1Reset.seasons, undefined)
+  assert.equal(validSeasonState(s1Reset, offers.length), true)
+
+  // Built-in routines water low-moisture rows even on rainy nights under Dry climate.
+  let rainyDay = 1
+  while (!calendar(rainyDay).rain) rainyDay++
+  const dryRainFarm = {
+    ...initial(),
+    day: rainyDay,
+    season: 2,
+    rules: ['dry'],
+    fields: [
+      {
+        ...initial().fields[0],
+        rows: initial().fields[0].rows.map((r, i) =>
+          i === 0 ? { ...sown(r, 'carrot', rainyDay, false), moisture: 10 } : r,
+        ),
+      },
+    ],
+  }
+  for (const lang of ['python', 'typescript']) {
+    for (const sampleName of ['Daily routine', 'Prepare for events']) {
+      const steps = run(dryRainFarm, samplesFor(lang)[sampleName], { language: lang })
+      assert.equal(
+        steps.at(-1).state.fields[0].rows[0].moisture,
+        100,
+        `${sampleName} (${lang}) should water row below rain coverage under Dry climate`,
+      )
+    }
+  }
 
   // Validation rejects invalid season states.
   assert.equal(validSeasonState({ ...initial(), rules: ['dry'] }, offers.length), false)
