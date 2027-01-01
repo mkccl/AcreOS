@@ -1,3 +1,4 @@
+import { constantNames } from './debug.ts'
 import { compilePlan, type Bridge, type Runner, type RunOptions } from './planner.ts'
 import type { Farm } from './farm.ts'
 import { member, pythonValues } from './pythonValues.ts'
@@ -284,6 +285,48 @@ def _env():
     }
 `
 
+const inspector = `
+from _bridge import _snapshot
+_labels = ${JSON.stringify(constantNames)}
+_tracing = True
+def _show(x, depth=0):
+    t = type(x)
+    if t is _Row:
+        return "Row(" + str(x.index) + ")"
+    if t is str:
+        return _labels.get(x) or repr(x[:80]) + ("…" if len(x)>80 else "")
+    if x is None or t is bool or t is float:
+        return str(x)
+    if t is int:
+        return str(x) if -10**60 < x < 10**60 else "<large integer>"
+    if t is list or t is tuple or t is dict:
+        if depth >= 3:
+            return "…"
+        parts = []
+        for item in x:
+            if len(parts) == 5:
+                parts.append("…")
+                break
+            if t is dict:
+                parts.append(_show(item, depth+1) + ": " + _show(x[item], depth+1))
+            else:
+                parts.append(_show(item, depth+1))
+        a,b = ("{","}") if t is dict else ("[","]")
+        return (a + ", ".join(parts) + b)[:240]
+    return "<object>"
+def _trace(line, fn, reads):
+    global _tracing
+    if not _tracing:
+        return
+    pairs = []
+    for key in reads:
+        try:
+            pairs.append([key, _show(reads[key]())])
+        except:
+            pass
+    _tracing = _snapshot(line, fn, _json.dumps(pairs))
+`
+
 export interface Runtime {
   registerJsModule(name: string, values: object): void
   runPython(code: string): unknown
@@ -305,15 +348,21 @@ export function pythonRunner(mp: Runtime): Runner {
     if (installed !== bridge) {
       mp.registerJsModule('_bridge', {
         _source: () => source,
+        _snapshot: bridge.trace ?? (() => false),
         _read: bridge.read,
         _emit: bridge.emit,
         _can_work: bridge.canWork,
       })
       mp.runPython(library)
+      if (bridge.trace) mp.runPython(inspector)
       installed = bridge
     }
     try {
-      mp.runPython('_mark(0); exec(_source(), _env())')
+      mp.runPython(
+        bridge.trace
+          ? '_mark(0); exec(_source(), dict(_env(), _trace=_trace))'
+          : '_mark(0); exec(_source(), _env())',
+      )
     } catch (error) {
       throw Error(scriptError(String(error)))
     }

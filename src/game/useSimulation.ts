@@ -1,3 +1,4 @@
+import type { Snapshot } from './debug'
 import { languages, type Language } from './language'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Progress } from '@/lib/saves'
@@ -83,7 +84,13 @@ export function useSimulation(
       { text: field.name + ' · ' + names[field.tool] + ' connected' },
     ]
   })
-  const [line, setLine] = useState(0)
+  const [line, highlight] = useState(0)
+  const [breakpoints] = useState(() => new Map<string, number[]>())
+  const [snapshot, setSnapshot] = useState<Snapshot & { text?: string }>()
+  function setLine(n: number) {
+    highlight(n)
+    setSnapshot(undefined)
+  }
   const [overview, setOverview] = useState(progress?.follow === false)
   const [follow, setFollow] = useState(progress?.follow ?? true)
   const [acceleration, setAcceleration] = useState<Acceleration | 'unavailable'>()
@@ -252,9 +259,20 @@ export function useSimulation(
           : 'Running ' + languages[language].file + '…',
         'success',
       )
-    function fail(message: string) {
+    const helpers = programs.filter((p) => p.helper && (p.language ?? 'python') === language)
+    const lines = (code: string) => breakpoints.get(language + '\n' + code)
+    const debugHelpers = helpers.filter((p) => lines(p.code)).map((p) => p.name)
+    const debugging = !days && (lines(source) || debugHelpers.length)
+    const script = (s: Snapshot) =>
+      s.script ? helpers.find((p) => p.name === s.script)?.code : source
+    function inspectLine(s: Snapshot) {
+      highlight(s.script ? 0 : s.line)
+      setSnapshot({ ...s, text: script(s)?.split('\n')[s.line - 1] })
+    }
+    function fail(message: string, snapshot?: Snapshot) {
       stop(true)
       if (!days) setLine(Number(message.match(/^Line (\d+)/)?.[1]) || 0)
+      if (snapshot) inspectLine(snapshot)
       append(message, 'error')
       onFailure(message)
     }
@@ -272,6 +290,19 @@ export function useSimulation(
           speed: () => rate.current,
           fast,
           preview: inspect,
+          manual: !days,
+          debugHelpers: !days && !lines(source) ? debugHelpers : [],
+          breakpoint: debugging ? (s) => !!lines(script(s) ?? '')?.includes(s.line) : undefined,
+          inspectLine(s) {
+            if (selected.current !== target) choose(target)
+            inspectLine(s)
+            setPhase('paused')
+          },
+          incomplete: () =>
+            append(
+              'Trace limit reached or replay differed. Remaining actions will run without line stops.',
+              'sub',
+            ),
           previewMornings: inspect ? days : 0,
           ready(clips) {
             if (inspect) setPreview(clips)
@@ -406,6 +437,8 @@ export function useSimulation(
     automatic,
     stepping,
     line,
+    snapshot,
+    breakpoints,
     setLine,
     speed,
     report,
@@ -430,12 +463,14 @@ export function useSimulation(
       if (!job.current || mode === 'loading') return
       if (preview && practiceStart) commit(practiceStart)
       setPreview(null)
+      if (snapshot) setLine(0)
       setPhase(job.current.pause() ? 'paused' : 'running')
     },
     step() {
       if (!job.current || mode !== 'paused') return
       if (preview && practiceStart) commit(practiceStart)
       setPreview(null)
+      if (snapshot) setLine(0)
       job.current.step()
       setPhase('stepping')
     },
