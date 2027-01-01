@@ -186,14 +186,21 @@ export const samples = {
   Grow: wait,
   Harvest: harvest,
   'Full season': [cultivate, plant, wait, harvest].join('\n\n'),
-  'Check demand': `for crop in [Crop.Wheat, Crop.Carrot, Crop.Corn]:
+  'Check demand': `short = False
+for crop in [Crop.Wheat, Crop.Carrot, Crop.Corn]:
     missing = farm.shortage(crop)
     if missing > 0:
+        short = True
         deadline = farm.sow_by(crop)
         if deadline < farm.day:
             print(crop, missing, "short, too late to plant")
         else:
-            print(crop, missing, "short, plant by day", deadline)`,
+            print(crop, missing, "short, plant by day", deadline)
+
+if farm.buyer is None:
+    print("No active order. Choose a buyer in Contracts.")
+elif not short:
+    print("Enough crops are stored or on track. Check water before nightfall.")`,
   'Daily routine': daily,
   'Rotate wheat buyers': [
     '# Schedule daily. Ship first, then check today’s pickup windows.',

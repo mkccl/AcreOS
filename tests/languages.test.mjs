@@ -51,7 +51,11 @@ for (const language of ['python', 'typescript']) {
     const before = structuredClone(farm)
     assert.equal(execute(inspect('Wheat'), farm)[0].message, '5 2 4 1')
     assert.equal(execute(inspect('Corn'), farm)[0].message, '0 0 ' + absent + ' 1')
-    const steps = execute(samplesFor(language)['Check demand'], farm)
+    const example = samplesFor(language)['Check demand']
+    const covered = { ...farm, stock: { wheat: 6, carrot: 4, corn: 0 } }
+    assert.match(execute(example, covered)[0].message, /Enough crops/)
+    assert.match(execute(example, { ...farm, contract: null })[0].message, /No active order/)
+    const steps = execute(example, farm)
     assert.deepEqual(steps.map((s) => s.message), [
       'wheat 2 short, plant by day 4',
       'carrot 2 short, plant by day 3',
