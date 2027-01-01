@@ -30,10 +30,13 @@ test('the gallery separates bundled machines and keeps their moving parts attach
   }
   assert.ok(byName.get('Cultivator')?.getObjectByName('Cage_roller'))
   assert.ok(byName.get('Harvester')?.getObjectByName('Reel'))
+  assert.ok(byName.get('Direct drill')?.getObjectByName('Openers_front'))
+  assert.equal(byName.get('Seeder')?.getObjectByName('openers'), undefined)
   for (const name of [
     ...tools.map((tool) => names[tool]),
     ...crops.map((crop) => cropInfo[crop].name),
     ...fieldNames,
+    'Direct drill',
     'Farmyard',
     'Greenhouse',
     'Grain silo',

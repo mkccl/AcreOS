@@ -1,17 +1,20 @@
 import type { Language } from './language.ts'
-import { tsPlantScript, tsSamples, tsScriptFor } from './tsScripts.ts'
+import { drillHeading, tsPlantScript, tsSamples, tsScriptFor } from './tsScripts.ts'
 import {
+  canSow,
   hasWide,
   changeMinutes,
   tractors,
   forecast,
   needsWater,
+  nextTool,
   outstanding,
   routeMinutes,
   position,
   SHIFT_MINUTES,
   type Farm,
   type Field,
+  type Row,
   type Stage,
   type Tool,
 } from './farm.ts'
@@ -68,17 +71,25 @@ export function scriptFor(
   crop: Crop = 'wheat',
   wide = false,
   language: Language = 'python',
+  drill = false,
 ) {
-  if (language === 'typescript') return tsScriptFor(stage, crop, wide)
+  if (language === 'typescript') return tsScriptFor(stage, crop, wide, drill)
   if (stage === 'growing') return wait
   const { tool, title } = jobs[stage]
   const seed = stage === 'tilled' ? ', seed' : ''
+  const name = cropInfo[crop].name.toLowerCase()
+  const heading = drill ? drillHeading(stage, name) : seed ? 'Plant ' + name : title
+  const check = !drill
+    ? 'row.state == RowState.' + member(stage)
+    : seed
+      ? 'row.is_empty'
+      : 'row.state == RowState.Soil and row.completed and not row.seed'
   return [
-    '# ' + (stage === 'tilled' ? 'Plant ' + cropInfo[crop].name.toLowerCase() : title),
+    '# ' + heading,
     ...prepareTool(tool),
     '',
     'for row in field.rows:',
-    '    if row.state == RowState.' + member(stage) + ':',
+    '    if ' + check + ':',
     ...(seed ? ['        seed = row.seed or Crop.' + member(crop)] : []),
     '        tractor.move(row)',
     ...(wide
@@ -128,6 +139,11 @@ export const daily = [
   '        if tool == Attachment.Sprayer:',
   '            if not row.needs_water:',
   '                continue',
+  '        if field.drill and state == RowState.Soil:',
+  '            # Drill bare soil. Finish cultivated rows first.',
+  '            started = row.completed and not row.seed',
+  '            if bool(started) != (tool == Attachment.Cultivator):',
+  '                continue',
   '        seed = row.seed or crop',
   '        changing = tractor.tool != tool',
   '        travel = tractor.travel_minutes if changing or tractor.in_garage else 0',
@@ -158,6 +174,8 @@ export const daily = [
   '    farm.deliver()',
   'tend(Attachment.Sprayer, RowState.Growing)',
   'tend(Attachment.Cultivator, RowState.Soil)',
+  'if field.drill:',
+  '    tend(Attachment.Seeder, RowState.Soil)',
   'tend(Attachment.Seeder, RowState.Tilled)',
 ].join('\n')
 
@@ -206,6 +224,7 @@ export const samples = {
     '                tractor.water(row)',
   ].join('\n'),
   'Wide passes': scriptFor('soil', 'wheat', true),
+  'Direct drill': scriptFor('tilled', 'wheat', false, 'python', true),
   'Debug skipped rows': cultivate.replace('field.rows:', 'field.rows[::2]:'),
   'Automate three seasons': [
     '# Start with six bare rows and an empty store',
@@ -244,7 +263,7 @@ export function samplesFor(language: Language): typeof samples {
 // Allocate the longest-growing crops first. Already planted crops on all fields
 // count toward the plan, while only harvested crates count toward delivery.
 function planting(farm: Farm, field: Field) {
-  const prepared = field.rows.filter((row) => row.state === 'tilled')
+  const prepared = field.rows.filter((row) => canSow(field, row))
   const yieldPerRow = field.greenhouse ? 2 : 1
   const seeds: Crop[] = []
   for (const crop of [...crops].reverse()) {
@@ -260,18 +279,25 @@ function planting(farm: Farm, field: Field) {
   if (!prepared.some((row) => row.progress?.seed)) return seeds
   return prepared.map((row) => row.progress?.seed ?? seeds.shift() ?? null)
 }
-function plantScript(seeds: (Crop | null)[], wide: boolean, language: Language) {
-  if (seeds[0] && new Set(seeds).size === 1) return scriptFor('tilled', seeds[0], wide, language)
-  if (language === 'typescript') return tsPlantScript(seeds, wide)
+function plantScript(seeds: (Crop | null)[], wide: boolean, language: Language, drill: boolean) {
+  if (seeds[0] && new Set(seeds).size === 1)
+    return scriptFor('tilled', seeds[0], wide, language, drill)
+  if (language === 'typescript') return tsPlantScript(seeds, wide, drill)
   return [
-    '# Split the prepared rows between crops',
+    drill
+      ? '# Sow bare and cultivated rows in one pass'
+      : '# Split the prepared rows between crops',
     'crops = [' + seeds.map((c) => (c ? 'Crop.' + member(c) : 'None')).join(', ') + ']',
     ...prepareTool('seeder'),
-    'rows = [r for r in field.rows if r.state == RowState.Tilled]',
+    drill
+      ? 'rows = [r for r in field.rows if r.is_empty and (r.seed or not r.completed)]'
+      : 'rows = [r for r in field.rows if r.state == RowState.Tilled]',
     ...(wide
       ? [
           'for i, row in enumerate(rows[:len(crops)]):',
-          '    if row.state != RowState.Tilled or not crops[i]:',
+          '    if ' +
+            (drill ? 'not row.is_empty' : 'row.state != RowState.Tilled') +
+            ' or not crops[i]:',
           '        continue',
           '    tractor.move(row)',
           '    crop = row.seed or crops[i]',
@@ -307,6 +333,13 @@ export type Mission = {
   total: number
 }
 
+// A direct drill moves bare soil from the cultivating stage to the planting stage.
+function atStage(field: Field, row: Row, stage: Stage) {
+  if (stage === 'soil' || stage === 'tilled')
+    return (canSow(field, row) ? 'tilled' : row.state) === stage
+  return row.state === stage
+}
+
 function hasTime(field: Field, tool: Tool, paidOnly = false) {
   const changing = field.tool !== tool
   const leaving = changing || field.last === -1
@@ -317,7 +350,7 @@ function hasTime(field: Field, tool: Tool, paidOnly = false) {
   return field.rows.some(
     (row, last) =>
       (!paidOnly || row.progress?.seed) &&
-      jobs[row.state].tool === tool &&
+      nextTool(field, row) === tool &&
       start +
         routeMinutes({
           ...field,
@@ -337,7 +370,7 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
   const rows = field.rows
   const offer = activeOffer(farm)
   const seeds = planting(farm, field)
-  const has = (stage: Stage) => rows.some((r) => r.state === stage)
+  const has = (stage: Stage) => rows.some((r) => atStage(field, r, stage))
   const dry = rows.some(needsWater)
   const resuming = rows.some((row) => row.progress?.seed)
   const stage: Stage = has('ripe')
@@ -354,7 +387,7 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
   const job = jobs[stage]
   const base = {
     stage,
-    count: rows.filter((r) => r.state !== stage).length,
+    count: rows.filter((r) => !atStage(field, r, stage)).length,
     total: rows.length,
   }
   if (canDeliver(farm))
@@ -462,7 +495,7 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
         ...base,
         title: 'Plant wheat for cash',
         description: 'Sell wheat to fund the remaining seeds.',
-        code: plant,
+        code: field.drill ? scriptFor('tilled', 'wheat', false, language, true) : plant,
       }
     }
     const names = Array.from(new Set(seeds.filter((c) => c !== null)), (c) =>
@@ -471,10 +504,20 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
     return {
       ...base,
       title: 'Plant ' + names.join(' & '),
-      description: job.description,
-      code: plantScript(seeds, hasWide(field), language),
+      description:
+        field.drill && rows.some((r) => r.state === 'soil' && canSow(field, r))
+          ? 'The Direct drill prepares and sows bare rows in one pass.'
+          : job.description,
+      code: plantScript(seeds, hasWide(field), language, field.drill),
     }
   }
+  if (stage === 'soil' && field.drill)
+    return {
+      ...base,
+      title: 'Finish cultivating',
+      description: 'Complete the partly cultivated rows before the Direct drill sows them.',
+      code: scriptFor('soil', 'wheat', hasWide(field), language, true),
+    }
   return {
     ...base,
     title: job.title,
@@ -498,7 +541,8 @@ export function advise(
 ) {
   const goal = mission(farm, fieldId, language)
   const field = farm.fields[fieldId]
-  const missing = field.rows.flatMap((r, i) => (r.state === goal.stage ? [i + 1] : []))
+  const missing = field.rows.flatMap((r, i) => (atStage(field, r, goal.stage) ? [i + 1] : []))
+  const waiting = field.drill && goal.stage === 'tilled' ? 'unsown' : goal.stage
   const tip = error
     ? error + ' '
     : skipsRows(code, language)
@@ -510,7 +554,7 @@ export function advise(
   return {
     note:
       tip +
-      (partial ? 'Rows ' + missing.join(', ') + ' are still ' + goal.stage + '. ' : '') +
+      (partial ? 'Rows ' + missing.join(', ') + ' are still ' + waiting + '. ' : '') +
       goal.description,
     code: goal.code,
   }

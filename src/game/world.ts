@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { farmModels } from './farmModels'
+import { farmModels, openerRadius } from './farmModels'
 import { acceleration, graphicsQuality, type Acceleration } from './graphics'
 import { tractorRig } from './tractorRig'
 import {
@@ -113,11 +113,14 @@ export async function makeWorld(
   rim.position.set(-5, 5, -4)
   scene.add(rim)
   const rand = random(501)
-  const { box, boxGeo, tank, boom, createYard, createBackdrop, createGarage } = farmModels(rand)
+  const { box, boxGeo, tank, boom, createOpeners, createYard, createBackdrop, createGarage } =
+    farmModels(rand)
   const drill = equipment.scene.getObjectByName('Seeder')!
   const header = equipment.scene.getObjectByName('Harvester')!
   const reel = equipment.scene.getObjectByName('Reel')!
   header.add(reel)
+  // The Direct drill bolts onto the seeder, so its folding copies carry it too.
+  drill.add(createOpeners())
   rig.add(drill, header)
   // Keep the tree lines outside the new service lanes and moisture probes.
   farmyard.scene.scale.setScalar(1.07)
@@ -161,6 +164,8 @@ export async function makeWorld(
       folds: i > 0,
       tool: part('Cultivator'),
       drill: part('Seeder'),
+      openers: part('openers'),
+      discs: [part('Openers_front'), part('Openers_rear')],
       header: part('Harvester'),
       boom: part('boom'),
       roller: part('Cage_roller'),
@@ -691,6 +696,7 @@ export async function makeWorld(
     for (const s of sections) {
       s.tool.visible = f.tool === 'cultivator'
       s.drill.visible = f.tool === 'seeder'
+      s.openers.visible = f.drill
       s.header.visible = f.tool === 'harvester'
       s.boom.visible = f.tool === 'sprayer'
       s.tool.rotation.z = -lift * 0.17
@@ -699,6 +705,7 @@ export async function makeWorld(
       s.boom.position.y = 0.2 * lift
       s.roller.rotation.z = -travel / 0.244
       s.reel.rotation.z = -travel / 0.485
+      for (const gang of s.discs) gang.rotation.z = -travel / openerRadius
       s.mist.visible = active && (!s.folds || open === 1)
     }
     tank.visible = f.tool === 'sprayer'
@@ -749,6 +756,7 @@ export async function makeWorld(
         before.progress?.seed ?? step?.crop ?? 'wheat',
         0,
         f.irrigation,
+        f.tool,
       )
       let moisture = 0
       for (const [j, strip] of strips.entries()) {
@@ -776,7 +784,9 @@ export async function makeWorld(
     }
     dust.visible = active
     if (work && active) {
-      const look = particles[f.tool]
+      // Discs throw up soil while the coulters behind them drop seed.
+      const opening = f.tool === 'seeder' && target?.state === 'soil'
+      const look = particles[opening ? 'cultivator' : f.tool]
       dustLook.color.setHex(
         f.tool === 'harvester' && target?.crop ? produce[target.crop] : look.color,
       )
@@ -786,7 +796,7 @@ export async function makeWorld(
       for (let i = 0; i < dustPos.count; i++) {
         const a = (i * 0.618 + t * 5) % 1,
           across = ((Math.abs(Math.sin(i * 12.9898) * 4375.85) % 1) - 0.5) * width
-        if (f.tool === 'sprayer' || f.tool === 'seeder') {
+        if (f.tool === 'sprayer' || (f.tool === 'seeder' && !(opening && i % 2))) {
           // Drops and seed fall from the implement.
           const top = f.tool === 'sprayer' ? 0.85 : 0.75
           dustPos.setXYZ(i, -3.92 - a * (0.5 + Math.sin(i * 8) * 0.4), top * (1 - a * a), across)
