@@ -35,7 +35,7 @@ Promise.allSettled([
   document.querySelector<HTMLImageElement>('header .brand')!.decode(),
   document.querySelector<HTMLImageElement>('.landscape')!.decode(),
   document.fonts.load('1rem "Jersey 10"'),
-  document.fonts.load('500 1rem "Geist Variable"'),
+  document.fonts.load('500 1rem "Geist Variable"', 'A'),
 ]).then(() => document.documentElement.classList.remove('starting'))
 
 // A manual pause survives scrolling, tab changes and opening the full trailer.
