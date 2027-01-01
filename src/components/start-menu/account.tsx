@@ -14,6 +14,7 @@ export function useAccount() {
   const [failed, setFailed] = useState(false)
   const [changing, setChanging] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const currentAttempt = useRef(0)
   const pending = useRef<Promise<AccountState> | null>(null)
   const channel = useRef<BroadcastChannel | null>(null)
   const store = useMemo(() => new FarmStore(account), [account])
@@ -23,7 +24,7 @@ export function useAccount() {
     setAccount(undefined)
     setFailed(false)
     setChanging(false)
-    setAttempt((n) => n + 1)
+    setAttempt(++currentAttempt.current)
   }
 
   useEffect(() => {
@@ -61,6 +62,8 @@ export function useAccount() {
   }, [attempt])
 
   function changed(next?: AccountState) {
+    // Another tab can sign out while this tab is still downloading the login response.
+    if (attempt !== currentAttempt.current) return
     channel.current?.postMessage('changed')
     if (next) {
       setChanging(false)
@@ -68,7 +71,7 @@ export function useAccount() {
     } else refresh()
   }
 
-  return { account, store, failed, refresh, changed, changing, setChanging }
+  return { account, store, initial: attempt === 0, failed, refresh, changed, changing, setChanging }
 }
 
 export function AccountBadge({

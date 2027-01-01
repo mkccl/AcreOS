@@ -373,6 +373,8 @@ export default function Game(props: GameProps) {
         throw new Error('This tab could not save. Resolve the save conflict in Settings first.')
       }
       await props.store.write(targetSlot, targetSlot === slot ? autosave.latest : null, nextSave)
+      // Another tab may have signed out and closed this game during the save.
+      if (!app.current) return
       if (props.onSwitchSave) props.onSwitchSave({ slot: targetSlot, farm: nextSave })
       else onExit(nextSave)
     } finally {

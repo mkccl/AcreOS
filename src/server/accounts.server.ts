@@ -25,6 +25,7 @@ async function verifyGoogle(
     audience: clientId,
     requiredClaims: ['sub', 'iat', 'exp', 'nonce'],
     maxTokenAge: '5m',
+    clockTolerance: 30,
   })
   if (
     payload.nonce !== nonce ||
