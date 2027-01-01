@@ -1,6 +1,6 @@
 import { useId, useState, type CSSProperties } from 'react'
 import { Check, CircleAlert, Crosshair, Tractor } from 'lucide-react'
-import { SECTIONS, tractorName, type Farm, type Field } from './farm'
+import { currentRow, SECTIONS, tractorName, type Farm, type Field, type Step } from './farm'
 import { cropInfo } from './market'
 import { mapSections, mapSelection, rowLabel, rowReport, rowStatus, tractorPlace } from './fieldReport'
 import './field-map.css'
@@ -64,7 +64,7 @@ export function FieldMap({
         <span />
         <div className="mapTrack">
           {columns.map((n) => (
-            <span key={n}>{n}</span>
+            <span key={n}>C{n}</span>
           ))}
         </div>
         <span>8 m sections</span>
@@ -86,7 +86,7 @@ export function FieldMap({
                 // Pin the tractor's row too, although it is already checked.
                 onClick={() => setPicked(i)}
               />
-              <b aria-hidden="true">{i + 1}</b>
+              <b aria-hidden="true">R{i + 1}</b>
               <span className="mapTrack" aria-hidden="true">
                 {mapSections(row, farm.day, field.irrigation).map(({ state, worked, gap }, n) => (
                   <span key={n} data-ground={state} data-gap={gap}>
@@ -178,6 +178,68 @@ export function FieldMap({
           </p>
         )}
       </section>
+    </div>
+  )
+}
+
+// Without WebGL, show the same tiles as the field map, including gaps in partial passes.
+export function FieldTable({ field, farm, task }: { field: Field; farm: Farm; task?: Step }) {
+  const moving = task?.kind === 'move' && currentRow(task.state.fields[field.id])
+  return (
+    <div className="rows">
+      <table aria-label={field.name + ' tile grid'}>
+        <thead>
+          <tr>
+            <th scope="col">Row</th>
+            {columns.map((n) => (
+              <th scope="col" key={n} aria-label={'Column ' + n}>
+                C{n}
+              </th>
+            ))}
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {field.rows.map((row, i) => {
+            const crop = row.crop ?? row.progress?.seed
+            const status = rowStatus(field, row, farm)
+            const active = task?.worked?.includes(i) || moving === i
+            return (
+              <tr key={i} className={active ? 'moving' : undefined}>
+                <th scope="row" aria-label={'Row ' + (i + 1)}>
+                  R{i + 1}
+                </th>
+                {mapSections(row, farm.day, field.irrigation).map(({ state, worked }, col) => (
+                  <td
+                    key={col}
+                    data-stage={state}
+                    title={`Row ${i + 1} · Col ${col + 1} · ${state}`}
+                  >
+                    <span className="sr-only">
+                      {state}
+                      {worked && ', worked'}
+                    </span>
+                    {worked && <Check size={14} aria-hidden="true" />}
+                  </td>
+                ))}
+                <td>
+                  {crop && (
+                    <span>
+                      <img src={'/menu/' + crop + '.svg'} alt="" />
+                      {cropInfo[crop].name}
+                    </span>
+                  )}
+                  {row.progress
+                    ? row.progress.sections.length + '/' + SECTIONS + ' sections'
+                    : status.dry
+                      ? status.text
+                      : row.state}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
     </div>
   )
 }

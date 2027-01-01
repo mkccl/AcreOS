@@ -1,7 +1,7 @@
 .app .fieldMap {
   --height: 32px;
   --gap: 3px;
-  --number: 20px;
+  --number: 24px;
   --status: 188px;
   container-type: inline-size;
   margin-top: 10px;
@@ -254,7 +254,7 @@
     .mapRow,
     .mapLane {
       --status: 104px;
-      --number: 16px;
+      --number: 22px;
       column-gap: 4px;
       padding: 0 3px;
     }
