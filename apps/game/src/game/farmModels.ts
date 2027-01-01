@@ -1,3 +1,4 @@
+import { cropKit } from './cropVisuals.ts'
 import type { Header } from './crops.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -403,6 +404,57 @@ export function farmModels(rand: () => number) {
     return scenery()
   }
 
+  // The shop camera can circle the plot, so continue the pasture on all sides.
+  function createPasture() {
+    block(0, -0.1, 0, 120, 0.2, 120, 0x94ae48)
+    for (let i = 0; i < 36; i++) {
+      const angle = (i * Math.PI) / 18
+      const x = Math.sin(angle),
+        z = Math.cos(angle)
+      rock(x * 41, -2, z * 41, 10 + rand() * 7, [0x628968, 0x689455, 0x769f50][i % 3], 0.52)
+      if (i % 5 < 3) {
+        const distance = 15 + rand() * 10
+        tree(x * distance, z * distance, 1.6, [0x46682d, 0x98b337, 0x69902e, 0x7fa036], 0x654328)
+      }
+    }
+    // A farm lane between the paddock and the neighbouring grain fields.
+    const grain = cropKit(true).sample('wheat').center().scale(0.7, 0.62, 0.8)
+    for (const side of [-1, 1]) {
+      block(side * 5, 0, 0, 1.45, 0.012, 36, 0xcda569)
+      block(0, 0, side * 10, 26, 0.48, 6, 0xc98e2e)
+      for (let row = 0; row < 6; row++) {
+        for (let x = -12; x < 13; x += 1.6) {
+          parts.push(grain.clone().translate(x + rand() * 0.4, 0.33, side * (7.65 + row)))
+        }
+      }
+      for (let i = -10; i <= 10; i++) {
+        const z = side * 5.7
+        block(i * 1.5, 0.36, z, 0.1, 0.74, 0.1, 0x825632)
+        if (i < 10)
+          for (const y of [0.26, 0.56]) block(i * 1.5 + 0.75, y, z, 1.5, 0.085, 0.06, 0xb8844a)
+        rock(
+          i * 1.5 + rand(),
+          0.12,
+          z - side * 0.3,
+          0.2 + rand() * 0.48,
+          i % 2 ? 0x648931 : 0x87a238,
+        )
+      }
+    }
+    grain.dispose()
+    for (let i = 0; i < 420; i++) {
+      const x = rand() * 8 - 4,
+        z = rand() * 11 - 5.5
+      if (Math.hypot(x, z) < 2.85) continue
+      rock(x, 0, z, 0.05 + rand() * 0.15, i % 2 ? 0x85a13e : 0xa6b94a, 0.22)
+      if (i % 4 === 0) {
+        block(x, 0.055, z, 0.018, 0.11, 0.018, 0x608530)
+        rock(x, 0.12, z, 0.047, i % 8 ? 0xffc124 : 0xfff6cf)
+      }
+    }
+    return scenery()
+  }
+
   function createYard() {
     const house = new T.Group(),
       silo = new T.Group(),
@@ -509,6 +561,7 @@ export function farmModels(rand: () => number) {
     createOpeners,
     createYard,
     createBackdrop,
+    createPasture,
     createGarage,
     createHeader,
   }
