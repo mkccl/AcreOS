@@ -38,7 +38,7 @@
   }
 }
 @media (min-width: 851px) {
-  .app:not(.wide):has(.codeWorkspace) .workspace {
+  .app:not(.wide, .openField):has(.codeWorkspace) .workspace {
     position: relative;
     grid-template-rows: 44px minmax(0, 1fr) 64px clamp(146px, 23vh, 300px);
   }

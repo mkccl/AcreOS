@@ -3,6 +3,7 @@ import type {
   Mesh,
   MeshLambertMaterial,
   OrthographicCamera,
+  PerspectiveCamera,
   PlaneGeometry,
   Vector3,
 } from 'three'
@@ -29,14 +30,31 @@ export const gap = 7.3,
   length = ROW_LENGTH
 
 export function fitMeadow(
-  camera: OrthographicCamera,
+  camera: OrthographicCamera | PerspectiveCamera,
   target: Vector3,
   ground: Mesh<PlaneGeometry, MeshLambertMaterial>,
 ) {
+  const radius = meadowRadius(camera, target, ground.position.y)
+  const scale = Math.ceil((2 * radius) / ground.geometry.parameters.width)
+  ground.scale.set(scale, 1, scale)
+  ground.material.map?.repeat.setScalar(scale)
+}
+
+function meadowRadius(
+  camera: OrthographicCamera | PerspectiveCamera,
+  target: Vector3,
+  groundY: number,
+) {
+  if ('isPerspectiveCamera' in camera) {
+    // Every visible ground point lies inside the sphere through the far plane corners.
+    const halfHeight = camera.far * Math.tan((camera.getEffectiveFOV() * Math.PI) / 360)
+    const reach = Math.hypot(camera.far, halfHeight, halfHeight * camera.aspect)
+    return reach + Math.max(Math.abs(camera.position.x), Math.abs(camera.position.z))
+  }
   // At a shallow angle, a screen-space metre spans more than a metre of ground.
   const distance = camera.position.distanceTo(target)
   const cosTilt = (camera.position.y - target.y) / distance
-  const reach = (camera.top / camera.zoom + Math.abs(target.y - ground.position.y)) / cosTilt
+  const reach = (camera.top / camera.zoom + Math.abs(target.y - groundY)) / cosTilt
 
   // The bottom of an orthographic view can reach behind the camera.
   const near = Math.min(0, Math.floor(distance - reach))
@@ -47,12 +65,9 @@ export function fitMeadow(
     camera.updateProjectionMatrix()
   }
 
-  // Cover every heading with an origin-centred square. Keep the texture in world units.
-  const radius =
+  return (
     Math.hypot(camera.right / camera.zoom, reach) + Math.max(Math.abs(target.x), Math.abs(target.z))
-  const scale = Math.ceil((2 * radius) / ground.geometry.parameters.width)
-  ground.scale.set(scale, 1, scale)
-  ground.material.map?.repeat.setScalar(scale)
+  )
 }
 
 // With an orthographic camera the whole ground plane has one affine transform.

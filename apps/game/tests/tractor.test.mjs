@@ -14,6 +14,7 @@ import {
   Vector3,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { sunriseCamera } from '../src/game/sunrise.ts'
 import { tractorRig } from '../src/game/tractorRig.ts'
 import { initial, plan, SECTIONS, STEP_LENGTH } from '../src/game/farm.ts'
 import {
@@ -69,22 +70,25 @@ test('the meadow fills the camera at maximum zoom out, including the near and fa
     camera.lookAt(target)
     camera.zoom = 0.075
     camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
-    fitMeadow(camera, target, ground)
-    for (const x of [-1, 1]) {
-      for (const y of [-1, 1]) {
-        const segment = new Line3(
-          new Vector3(x, y, -1).unproject(camera),
-          new Vector3(x, y, 1).unproject(camera),
-        )
-        const point = plane.intersectLine(segment, new Vector3())
-        assert.ok(point, `camera clips the meadow at ${x},${y} in ${width}×${height}`)
-        const local = ground.worldToLocal(point)
-        assert.ok(Math.max(Math.abs(local.x), Math.abs(local.z)) <= 6, 'outside meadow')
+    const sunrise = sunriseCamera(new Texture())
+    for (const lens of [camera, sunrise.follow(target, angle, 0.37, camera.zoom, width / height)]) {
+      lens.updateMatrixWorld()
+      fitMeadow(lens, target, ground)
+      for (const x of [-1, 1]) {
+        for (const y of [-1, 1]) {
+          const segment = new Line3(
+            new Vector3(x, y, -1).unproject(lens),
+            new Vector3(x, y, 1).unproject(lens),
+          )
+          const point = plane.intersectLine(segment, new Vector3())
+          assert.ok(point, `camera clips the meadow at ${x},${y} in ${width}×${height}`)
+          const local = ground.worldToLocal(point)
+          assert.ok(Math.max(Math.abs(local.x), Math.abs(local.z)) <= 6, 'outside meadow')
+        }
       }
+      assert.equal(map.repeat.x, ground.scale.x)
+      assert.equal(map.repeat.y, ground.scale.z)
     }
-    assert.equal(map.repeat.x, ground.scale.x)
-    assert.equal(map.repeat.y, ground.scale.z)
   }
 })
 

@@ -139,6 +139,8 @@ The local bakery has already ordered six crates of wheat for $800, due by the en
 
 The folder button opens example scripts. Search the **API** tab by name or description, filter by function, property or enum, and copy a command without replacing your draft. The **Guide** explains the farm controls. Drag to orbit, scroll to zoom, or use the map to inspect the full field. Ctrl or ⌘ + Enter runs or pauses a script.
 
+When a farm script runs, the editor folds down to the current instruction. Choose **Show script** or press Escape to bring back the editor and console. Choose **Open field** to watch the tractor again. A breakpoint brings the debugger back automatically. Switch between **Overhead camera** and **Follow tractor** to change the viewing angle.
+
 ## Farm seeds
 
 Every new farm grows from a seed. It sets which nights it rains, the soil in each row, how each price rises and falls, how much most buyers order and pay, and when [events](#farm-events) strike. Keep the suggested seed, choose **New seed**, or enter your own with up to 16 letters, numbers or hyphens. Capitals don't matter.

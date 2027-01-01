@@ -228,7 +228,7 @@ export function useSimulation(
         const farm = current.current
         const initial = sceneField()
         const follow = autoFollow.current
-        const w = await mod.makeWorld(canvas.current!, initial, !follow)
+        const w = await mod.makeWorld(canvas.current!, initial, !follow, kind !== 'practice')
         if (!alive) {
           w.dispose()
           return

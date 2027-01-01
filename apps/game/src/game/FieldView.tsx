@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   Crosshair,
+  Scan,
   Link2,
   Map as MapIcon,
   Maximize2,
@@ -45,6 +46,7 @@ type Props = {
   sim: ReturnType<typeof useSimulation>
   wide: boolean
   setWide: (wide: boolean) => void
+  playback?: { openField: boolean; toggle: () => void }
   action: string
   run: () => void
   next: () => void
@@ -59,6 +61,7 @@ export function FieldView({
   sim,
   wide,
   setWide,
+  playback,
   action,
   run,
   next,
@@ -69,6 +72,14 @@ export function FieldView({
   open,
 }: Props) {
   const { field, farm, activities, running, mode, ready, fallback, changeView, sound } = sim
+  const expanded = playback?.openField ?? wide
+  const viewLabel = playback
+    ? expanded
+      ? 'Show workspace'
+      : 'Open field'
+    : wide
+      ? 'Exit full view'
+      : 'Full view'
   const muted = ready && sound.muted
   const soundLabel = muted ? 'Unmute game' : 'Mute game'
   const tiles = useTileGrid(sim)
@@ -147,7 +158,9 @@ export function FieldView({
                   </span>
                   <span>
                     {count}/{total} ·{' '}
-                    {farm.contract?.due === farm.day ? 'Due today' : 'Due day ' + farm.contract?.due}
+                    {farm.contract?.due === farm.day
+                      ? 'Due today'
+                      : 'Due day ' + farm.contract?.due}
                   </span>
                 </span>
               </>
@@ -199,12 +212,12 @@ export function FieldView({
           </>
         )}
         <button
-          title={wide ? 'Exit full view' : 'Full view'}
-          aria-label={wide ? 'Exit full view' : 'Full view'}
+          title={viewLabel}
+          aria-label={viewLabel}
           className="glass icon"
-          onClick={() => setWide(!wide)}
+          onClick={playback?.toggle ?? (() => setWide(!wide))}
         >
-          {wide ? <Minimize2 /> : <Maximize2 />}
+          {expanded ? <Minimize2 /> : <Maximize2 />}
         </button>
       </div>
       {!fallback && (
@@ -230,6 +243,15 @@ export function FieldView({
           >
             <MapIcon />
           </button>
+          {!mission && (
+            <button
+              aria-label="Overhead camera"
+              title="Overhead camera"
+              onClick={() => changeView('overhead')}
+            >
+              <Scan />
+            </button>
+          )}
           {tiles.button}
         </div>
       )}

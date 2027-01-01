@@ -1,0 +1,471 @@
+/* The farm shares the title screen's ink, stepped edges and gold selection.
+   Keep the code, times and readings in a monospace face. */
+.app.farmHud {
+  --leaf: var(--game-gold);
+  --faint: var(--game-muted);
+  --border: #414461;
+  --panel: var(--game-panel);
+  --screen: #13152d;
+  --rim: inset 0 0 0 2px var(--game-line), inset 0 4px #ffffff20, inset 0 -6px #101128;
+  --label: 400 23px/1 var(--font-heading);
+  background: var(--game-ink);
+  color: var(--game-light);
+
+  .top {
+    background:
+      linear-gradient(90deg, #0d1026eb, #1917348c, #0d1026cb),
+      url('/menu/sunset.png') center 30% / cover;
+    border-bottom: 4px solid var(--game-ink);
+    gap: clamp(5px, 0.75vw, 14px);
+  }
+  .brand img {
+    width: clamp(88px, 9vw, 136px);
+  }
+  .top :is(button, .place, .stat),
+  .field .tomorrow,
+  .machine b,
+  .mission .eyebrow {
+    font: var(--label);
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--game-light);
+    text-shadow: 0 2px var(--game-ink);
+  }
+  .top .place {
+    font-size: 24px;
+  }
+  .top .clock time,
+  .machine .muted,
+  .progress {
+    font: 600 12px/1.45 var(--mono);
+    color: #e2def3;
+  }
+  .top .cash,
+  .top button:hover,
+  .top :is(svg, small),
+  .mission .eyebrow,
+  .workspace .tabs button[aria-pressed='true'] {
+    color: var(--game-gold);
+  }
+  .farmNav {
+    gap: 5px;
+  }
+  .farmNav button,
+  .field .glass,
+  .workspace {
+    border: 3px solid var(--game-ink);
+    border-radius: 0;
+    background: var(--game-panel);
+    box-shadow: var(--rim);
+  }
+  /* Fixed editor tooltips need to extend over the field while coding. */
+  .farmNav button,
+  .field .glass,
+  &.openField .workspace {
+    clip-path: var(--pixel-corners);
+  }
+  .farmNav button {
+    min-height: 42px;
+    padding: 2px 8px 5px;
+    gap: 5px;
+    font-size: 21px;
+  }
+  .farmNav small {
+    background: var(--game-ink);
+  }
+  .farmNav button:hover,
+  button.glass:hover:not(:disabled) {
+    background: #373858;
+    box-shadow: inset 0 0 0 2px var(--game-gold);
+  }
+  .vignette {
+    background: linear-gradient(#15132c52, transparent 26%, transparent 65%, #0c0d29a6);
+  }
+  .field .glass {
+    background: #191b35f7;
+  }
+  .field .machine {
+    padding-block: 10px 14px;
+  }
+  .machineState i {
+    background: #b7ee76;
+    box-shadow: 0 0 8px #b7ee7660;
+  }
+  .field .mission {
+    max-height: calc(100% - 150px);
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .mission > * {
+    flex-shrink: 0;
+  }
+  .meter {
+    border-radius: 0;
+    height: 9px;
+    background: var(--game-ink);
+  }
+  .meter span {
+    box-shadow:
+      inset 0 2px #fff3a2,
+      inset 0 -2px #db8534;
+  }
+  .mission .jobLink {
+    background: #303354;
+    padding-bottom: 13px;
+  }
+  .field .fieldActions .glass {
+    border-radius: 0;
+    padding-bottom: 3px;
+  }
+  .field .viewbar {
+    max-height: calc(100% - 104px);
+    overflow: auto;
+    scrollbar-width: thin;
+    padding: 4px 4px 6px;
+  }
+  .viewbar button {
+    flex-shrink: 0;
+  }
+  .workspace {
+    background: var(--screen);
+    border-width: 4px;
+    padding: 3px;
+  }
+  .workspaceDivider {
+    left: -4px;
+    width: 10px;
+  }
+  .workspaceDivider::after {
+    background: var(--game-gold);
+    width: 3px;
+  }
+  .workspace .tabs,
+  .runbar {
+    background: #292c4b;
+    border-color: var(--game-ink);
+  }
+  .tabs .language,
+  .workspace .tabs button[aria-pressed='true'] {
+    background: var(--screen);
+    border-color: var(--game-line);
+    border-radius: 0;
+  }
+  .workspace .tabs button:not(.icon) {
+    font: 400 21px/1 var(--font-heading);
+    padding-inline: 9px;
+  }
+  .workspace .tabs button:not([aria-pressed='true']),
+  .workspace .icon,
+  .logs .sub {
+    color: var(--game-muted);
+  }
+  .cm-editor .cm-gutters {
+    color: #a4a6c5;
+    background: var(--screen);
+  }
+  .cm-editor .cm-scroller {
+    color: var(--game-light);
+    padding-block: 14px;
+  }
+  .cm-editor .cm-scroller .cm-selectionBackground {
+    background: #494471 !important;
+  }
+  .cm-focused .cm-activeLine,
+  .cm-editor .executing {
+    background: #ffd06420 !important;
+  }
+  .logs {
+    color: #e2def3;
+    background: #171931;
+    padding: 10px 14px;
+  }
+  .logs .success,
+  .logs .success svg {
+    color: #c0ee75;
+  }
+  .runbar {
+    gap: 6px;
+    padding-inline: 9px;
+  }
+  .runbar :is(button, .speed),
+  .wideRun {
+    border: 3px solid var(--game-ink);
+    border-radius: 0;
+    clip-path: var(--pixel-corners);
+    height: 46px;
+    padding-bottom: 3px;
+    font: var(--label);
+    background: #353856;
+    box-shadow: var(--rim);
+    color: var(--game-light);
+    gap: 6px;
+  }
+  .runbar .run,
+  .wideRun,
+  .runbar .run:hover:not(:disabled),
+  .wideRun:hover:not(:disabled) {
+    background: var(--game-gold);
+    color: var(--game-ink);
+    box-shadow:
+      inset 0 0 0 2px #fff2a1,
+      inset 0 -6px #de8731;
+  }
+  .runbar button:hover:not(:disabled),
+  .speed:hover {
+    filter: brightness(1.2);
+  }
+  .runbar .run .lucide-play,
+  .jobLink .lucide-arrow-right {
+    background: currentColor;
+    clip-path: polygon(
+      0 0,
+      25% 0,
+      25% 12%,
+      50% 12%,
+      50% 25%,
+      75% 25%,
+      75% 37%,
+      100% 37%,
+      100% 63%,
+      75% 63%,
+      75% 75%,
+      50% 75%,
+      50% 88%,
+      25% 88%,
+      25% 100%,
+      0 100%
+    );
+  }
+  .runbar .run .lucide-play {
+    width: 12px;
+  }
+  .runbar .run kbd {
+    display: none;
+  }
+  .runbar .speed {
+    padding-inline: 8px;
+  }
+
+  /* Keep the same editor and playback controls mounted across view changes. */
+  &.openField {
+    .workspace > :not(.nowPlaying, .runbar) {
+      display: none;
+    }
+    .workspace {
+      grid-template-rows: auto;
+      grid-template-columns: minmax(0, 1fr) auto;
+      background: var(--game-panel);
+      z-index: 1;
+    }
+    .runbar {
+      border: 0;
+      background: transparent;
+      padding: 6px;
+    }
+    .run {
+      min-width: 101px;
+    }
+    .nowPlaying {
+      min-width: 0;
+      display: grid;
+      justify-content: stretch;
+      text-align: left;
+      padding: 8px 14px;
+      gap: 3px;
+    }
+    .nowPlaying > span {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      font: var(--label);
+      color: var(--game-gold);
+    }
+    .nowPlaying small {
+      font: 12px var(--mono);
+      white-space: nowrap;
+      color: var(--game-muted);
+    }
+    .nowPlaying span span {
+      white-space: nowrap;
+      margin-left: auto;
+      font-size: 19px;
+      text-decoration: underline;
+    }
+    .nowPlaying strong,
+    .nowPlaying code {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .nowPlaying code {
+      font: 600 14px/1.4 var(--mono);
+    }
+  }
+
+  @media (min-width: 851px) {
+    .workspace {
+      margin: 8px 8px 8px 0;
+    }
+    &.openField {
+      .field {
+        grid-column: 1 / -1;
+        grid-row: 2;
+      }
+      .workspace {
+        grid-area: 2 / 1 / 3 / -1;
+        align-self: end;
+        justify-self: end;
+        width: min(720px, 100% - 535px) !important;
+        margin: 0 22px 22px 0;
+      }
+      .field .viewbar {
+        max-height: calc(100% - 192px);
+        bottom: 116px;
+      }
+      .machineControls {
+        max-width: 470px;
+      }
+      .field.simple {
+        padding-bottom: 112px;
+      }
+    }
+  }
+  @media (min-width: 851px) and (min-height: 640px) {
+    /* Float the HUD above the running field, leaving the full map and table unobstructed. */
+    &.openField:not(:has(.overview, .withTiles, .simple)) {
+      .top {
+        grid-row: 1;
+        z-index: 1;
+        border: 0;
+        background: linear-gradient(#0e1023cf, transparent);
+        text-shadow: 0 2px 4px var(--game-ink);
+      }
+      .field {
+        grid-row: 1 / -1;
+      }
+      .mission,
+      .fieldActions {
+        top: 79px;
+      }
+      .mission {
+        max-height: calc(100% - 248px);
+      }
+    }
+  }
+  @media (min-width: 851px) and (max-width: 1120px) {
+    &.openField .workspace {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      width: min(440px, 100% - 500px) !important;
+    }
+    &.openField .viewbar.glass {
+      max-height: calc(100% - 244px);
+      bottom: 168px;
+    }
+  }
+  @media (min-width: 851px) and (max-height: 580px) {
+    &.openField .field .viewbar {
+      flex-direction: row;
+      bottom: auto;
+      top: 74px;
+      max-height: none;
+    }
+  }
+  @media (min-width: 1291px) and (max-width: 1510px) {
+    .top .farmNav button {
+      padding-inline: 5px;
+      font-size: 19px;
+    }
+  }
+  @media (max-width: 1150px) {
+    .top .farmNav button {
+      font-size: 18px;
+      padding-inline: 7px;
+    }
+  }
+  @media (max-width: 950px) {
+    .top .farmNav button {
+      font-size: 16px;
+      padding-inline: 5px;
+    }
+    .top .stat {
+      font-size: 19px;
+    }
+  }
+  @media (max-width: 850px) {
+    &.openField {
+      grid-template-rows: 92px minmax(345px, 1fr) auto;
+      .workspace {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto;
+      }
+    }
+    &.openField:has(.simple) {
+      grid-template-rows: 92px minmax(480px, 1fr) auto;
+    }
+    .top .farmNav {
+      gap: 0;
+      border: 0;
+    }
+    .top .farmNav button {
+      min-height: 34px;
+      font-size: clamp(14px, 4vw, 19px);
+      padding-inline: 3px;
+      border-width: 1px;
+    }
+    .top .stat {
+      font-size: 18px;
+    }
+    .mission .eyebrow,
+    .machine b,
+    .field .tomorrow {
+      font-size: 17px;
+    }
+    .machine .muted,
+    .progress {
+      font-size: 10px;
+    }
+    .field .machine {
+      padding: 5px 8px 9px;
+    }
+    .mission .jobLink {
+      padding-bottom: 9px;
+    }
+  }
+  @media (max-width: 420px) {
+    .top .farmNav button {
+      border: 0;
+      box-shadow: none;
+      background: transparent;
+      padding: 0 1px;
+    }
+    .top .stat {
+      font-size: 16px;
+    }
+    .top .clock time {
+      font-size: 10px;
+    }
+    .top .brand img {
+      width: 70px;
+    }
+    .workspace .tabs button:not(.icon) {
+      font-size: 17px;
+      padding-inline: 5px;
+    }
+    .runbar {
+      gap: 4px;
+      padding: 0 5px;
+    }
+    .runbar :is(button, .speed) {
+      font-size: 18px;
+      gap: 4px;
+    }
+    .runbar .speed {
+      padding-inline: 4px;
+    }
+    &.openField .run {
+      min-width: 78px;
+    }
+  }
+}

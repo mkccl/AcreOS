@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { sunriseView } from './sunrise'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { shuttleCapacity } from './logistics'
@@ -41,7 +42,7 @@ const themes = [
   { soil: 0xb3a49b, meadow: 0x9fc7a4, grass: 0x9ed3a0, lane: 0xb9aa9c, light: 1.18 },
   { soil: 0xffa982, meadow: 0xf7d694, grass: 0xffd98a, lane: 0xf0b48e, light: 1.3 },
 ]
-export type View = 'follow' | 'overview' | 'in' | 'out' | 'reset'
+export type View = 'overhead' | 'follow' | 'overview' | 'in' | 'out' | 'reset'
 type SceneField = Field & {
   silo: boolean
   // Products whose processing plants stand at the home farm.
@@ -63,6 +64,7 @@ export async function makeWorld(
   canvas: HTMLCanvasElement,
   initial: SceneField,
   overview = false,
+  sunriseEnabled = false,
 ): Promise<World> {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -84,13 +86,14 @@ export async function makeWorld(
   orbit.maxPolarAngle = 1.22
   orbit.minPolarAngle = 0.09
   const loader = new T.TextureLoader()
-  const [gltf, bodies, equipment, farmyard, soil, tilled] = await Promise.all([
+  const [gltf, bodies, equipment, farmyard, soil, tilled, panorama] = await Promise.all([
     new GLTFLoader().loadAsync('/models/a84.glb'),
     new GLTFLoader().loadAsync('/models/tractors.glb'),
     new GLTFLoader().loadAsync('/models/implements.glb'),
     new GLTFLoader().loadAsync('/models/farmyard.glb'),
     loader.loadAsync('/farm/soil.jpg'),
     loader.loadAsync('/farm/tilled.jpg'),
+    sunriseEnabled ? sunriseView().catch(() => null) : null,
   ])
   for (const tex of [soil, tilled]) {
     tex.wrapS = tex.wrapT = T.MirroredRepeatWrapping
@@ -526,6 +529,7 @@ export async function makeWorld(
     new T.PointsMaterial({
       color: 0xe9bc89,
       size: 3,
+      sizeAttenuation: false,
       opacity: 0.43,
       transparent: true,
       depthWrite: false,
@@ -579,6 +583,7 @@ export async function makeWorld(
     sunOffset = new T.Vector3(8, 19, 23),
     overviewOffset = new T.Vector3(0, 95, 9),
     followOffset = new T.Vector3(-34, 55, 52)
+  const followPolar = new T.Spherical().setFromVector3(followOffset).phi
   let field = initial,
     anim: Step | undefined,
     progress = 0,
@@ -590,6 +595,7 @@ export async function makeWorld(
   function alignGrid() {
     projectGrid?.(tileTransform(projection, widthPx, heightPx))
   }
+  let overhead = false
   let pending = 0
   const render = () => {
     if (pending) cancelAnimationFrame(pending)
@@ -609,10 +615,23 @@ export async function makeWorld(
       renderer.shadowMap.needsUpdate = true
     }
     sun.position.copy(rig.position).addScaledVector(sunOffset, Math.max(1, extent / 20))
-    fitMeadow(camera, orbit.target, ground)
-    camera.updateMatrixWorld()
+    // Tile picking relies on the orthographic ground transform.
+    const sky = !overview && !overhead && !projectGrid && widthPx && heightPx ? panorama : null
+    scene.background = sky?.background ?? null
+    scene.fog = sky?.fog ?? null
+    const lens = sky
+      ? sky.follow(
+          center,
+          orbit.getAzimuthalAngle(),
+          orbit.getPolarAngle() - followPolar,
+          camera.zoom,
+          widthPx / heightPx,
+        )
+      : camera
+    fitMeadow(lens, orbit.target, ground)
+    lens.updateMatrixWorld()
     frustum.setFromProjectionMatrix(
-      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      projection.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse),
     )
     alignGrid()
     for (const pass of passes) {
@@ -621,7 +640,7 @@ export async function makeWorld(
       for (const strip of pass.strips)
         strip.plants.visible = strip.canopy.visible && camera.zoom > 0.34
     }
-    renderer.render(scene, camera)
+    renderer.render(scene, lens)
   }
   function requestRender() {
     if (!pending) pending = requestAnimationFrame(render)
@@ -692,6 +711,7 @@ export async function makeWorld(
     if (mode === 'in' || mode === 'out') {
       camera.zoom = T.MathUtils.clamp(camera.zoom * (mode === 'in' ? 1.25 : 0.8), 0.075, 2.3)
     } else {
+      overhead = mode === 'overhead'
       overview = mode === 'overview'
       aim()
       camera.position.copy(center).add(overview ? overviewOffset : followOffset)
@@ -953,7 +973,9 @@ export async function makeWorld(
     view,
     grid(project) {
       projectGrid = project
-      alignGrid()
+      // Align the newly mounted overlay before its first paint.
+      if (project) render()
+      else requestRender()
     },
     capture() {
       render()
@@ -987,6 +1009,7 @@ export async function makeWorld(
       })
       owned.forEach((resource) => resource.dispose())
       crops.dispose()
+      panorama?.background.dispose()
       sun.dispose()
       renderer.dispose()
     },
