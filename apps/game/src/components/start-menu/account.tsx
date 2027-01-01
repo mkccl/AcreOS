@@ -132,6 +132,9 @@ export function AccountBadge({
                 }
               >
                 <GoogleLogin
+                  type="standard"
+                  logo_alignment="left"
+                  width={204}
                   nonce={account.google.nonce}
                   onSuccess={({ credential }) => void login(credential)}
                   onError={() => setError('Google sign-in failed. Please try again.')}
