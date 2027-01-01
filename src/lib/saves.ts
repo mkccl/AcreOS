@@ -212,6 +212,12 @@ export function readFarm(slot: Slot): Farm | null {
   const farm = JSON.parse(raw)
   const field = farm?.progress?.farm
   if (field && Object.hasOwn(field, 'rows')) farm.progress.farm = migrate(field)
+  // Early multi-field saves predate per-field stubble. Only supply an absent property.
+  else if (Array.isArray(field?.fields)) {
+    for (const plot of field.fields) {
+      if (plot && typeof plot === 'object' && !Object.hasOwn(plot, 'stubble')) plot.stubble = []
+    }
+  }
   validate(farm)
   return farm
 }

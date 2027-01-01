@@ -122,7 +122,10 @@ def _morning():
         try:
             exec(source, _env())
         except Exception as e:
-            _finish(str(e) or "Script failed.", _line)
+            import io, sys
+            trace = io.StringIO()
+            sys.print_exception(e, trace)
+            _finish(trace.getvalue(), _line)
         else:
             _finish("", _line)
         _mark(original)
@@ -184,6 +187,16 @@ export function prepare(source: string, scheduled = false) {
     })
     .join('\n')
 }
+
+// The innermost user frame also identifies failures inside if/for conditions,
+// where no command has run yet. Skip the built-in farm helpers in <stdin>.
+function scriptError(trace: string, fallbackLine = 0) {
+  const frame = [...trace.matchAll(/File "<string>", line (\d+)/g)].at(-1)
+  const line = frame?.[1] ?? fallbackLine
+  const message = trace.trim().split('\n').at(-1)?.slice(0, 200) || 'Script failed.'
+  return (line ? 'Line ' + line + ' · ' : '') + message
+}
+
 // Plan all commands before committing any. Each morning script has a fresh Python scope and
 // a checkpoint, so a failed tractor cannot undo another tractor's passes or the day change.
 export function compile(mp: Runtime, source: string, state: Farm, options: RunOptions = {}) {
@@ -210,7 +223,7 @@ export function compile(mp: Runtime, source: string, state: Farm, options: RunOp
   function finish(error: string, line: number) {
     if (!morning) return
     const { before, start, refusal } = morning
-    const issue = error && (line ? 'Line ' + line + ' · ' : '') + error
+    const issue = error && scriptError(error, line)
     if (issue) {
       steps.length = start
       state = before
@@ -326,11 +339,8 @@ export function compile(mp: Runtime, source: string, state: Farm, options: RunOp
     // Only prepared code enters either execution scope. The bridge helpers stay private.
     mp.runPython('exec(_get("source"), _env())')
   } catch (e) {
-    const msg = String(e).trim()
-    const lines = [...msg.matchAll(/File "<string>", line (\d+)/g)]
-    const line = lines.at(-1)
     if (exceeded) throw Error(commandLimit)
-    throw Error((line ? 'Line ' + line[1] + ' · ' : '') + msg.split('\n').at(-1)?.slice(0, 200))
+    throw Error(scriptError(String(e)))
   }
   if (manual.refusal && !steps.some((s) => s.kind === 'work' && !s.program)) {
     add({ ...plan(state, 'notice', 'No passes · ' + manual.refusal, 0, primary), error: true })

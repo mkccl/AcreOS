@@ -159,6 +159,18 @@ test('each morning runs assigned code once in field order without changing the c
   )
 })
 
+test('a sensor error in a scheduled condition points to the condition, not the preceding command', () => {
+  const code = [
+    'print("Checking moisture")',
+    'for row in field.rows:',
+    '    if row.moisture < 30:',
+    '        tractor.water(row)',
+  ].join('\n')
+  const result = compile(mp, 'farm.wait()', initial(), { programs: [schedule(code)] })
+  assert.match(result.at(-1).message, /^Line 3 .*moisture sensor/)
+  assert.throws(() => play(initial(), code), /^Error: Line 3 .*moisture sensor/)
+})
+
 test('broken daily scripts roll back independently, avoid nested waits, and keep the other tractor running', () => {
   for (const bad of [
     'farm.wait()',
