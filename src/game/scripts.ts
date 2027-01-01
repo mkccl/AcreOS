@@ -169,6 +169,16 @@ export const samples = {
   Harvest: harvest,
   'Full season': [cultivate, plant, wait, harvest].join('\n\n'),
   'Daily routine': daily,
+  'Rotate wheat buyers': [
+    '# Schedule daily. Ship first, then check today’s pickup windows.',
+    'if farm.can_deliver:',
+    '    farm.deliver()',
+    'if farm.buyer is None:',
+    '    for buyer in (Buyer.Bakery, Buyer.Stand):',
+    '        if farm.can_accept(buyer):',
+    '            farm.accept(buyer)',
+    '            break',
+  ].join('\n'),
   'Plant carrots': scriptFor('tilled', 'carrot'),
   'Plant corn': scriptFor('tilled', 'corn'),
   'Mixed planting': [

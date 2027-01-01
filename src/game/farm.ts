@@ -1,5 +1,6 @@
 import type { Language } from './language.ts'
 import {
+  accept,
   activeOffer,
   buyerGoal,
   canDeliver,
@@ -126,6 +127,7 @@ export type Step = {
     | 'wait'
     | 'buy'
     | 'print'
+    | 'accept'
     | 'deliver'
     | 'sell'
     | 'notice'
@@ -702,6 +704,14 @@ export function plan(
       const state = purchase(farm, fieldId, item)
       const { name, price } = quote(farm, field, item)
       return { ...step, state, message: name + ' −' + money(price) }
+    }
+    case 'accept': {
+      const state = accept(farm, value)
+      return {
+        ...step,
+        state,
+        message: activeOffer(state)!.name + ' accepted · Due day ' + state.contract!.due,
+      }
     }
     case 'deliver': {
       const state = deliver(farm)
