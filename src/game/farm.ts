@@ -977,6 +977,7 @@ export function plan(
       }
     }
     case 'shuttle': {
+      if (siteIndex(fieldId) < 0) throw Error('Choose a tractor on an outlying farm to shuttle crops.')
       if (field.last !== -1) throw Error('Call tractor.park() before a shuttle trip.')
       checkTime(field, shuttleMinutes)
       const cargo = asCrop(crop)
@@ -985,7 +986,7 @@ export function plan(
       return {
         ...step,
         crop: cargo,
-        message: `${siteName(fieldId)} → Home → garage · ${count} ${cargo} · ${shuttleMinutes} min`,
+        message: `${siteName(fieldId)} → Home → garage · ${count} ${cropInfo[cargo].name.toLowerCase()} · ${shuttleMinutes} min`,
         state: updateField(next, { ...field, minutes: field.minutes + shuttleMinutes }),
       }
     }
