@@ -69,9 +69,8 @@ test('a seed always brings the same events', () => {
   assert.deepEqual(
     timeline(started('CLOVER'), 40).map(({ kind, day, rush }) => [kind, day, rush?.crop]),
     [
-      ['gale', 6, undefined],
-      ['rush', 9, 'sunflower'],
-      ['gale', 13, undefined],
+      ['gale', 9, undefined],
+      ['rush', 13, 'sunflower'],
       ['gale', 17, undefined],
       ['frost', 19, undefined],
       ['gale', 23, undefined],
@@ -90,6 +89,9 @@ test('events are spaced out and always get their full notice', () => {
     for (let perSeason = 1; perSeason <= MAX_EVENTS; perSeason++) {
       const events = timeline(started(seed, perSeason), 120)
       assert.ok(events.length >= 15 * perSeason)
+      // The contract card, scripts and the save each hold one rush order.
+      const rushes = events.filter((event) => event.rush)
+      rushes.forEach(({ announced }, i) => assert.ok(!i || announced > rushes[i - 1].day))
       events.forEach((event, i) => {
         const label = [seed, perSeason, event.kind, event.day].join(' ')
         const { season, rain } = calendar(event.day, seed)

@@ -381,7 +381,7 @@ export function useSimulation(
                 label + step.message,
                 step.error
                   ? 'error'
-                  : ['print', 'deliver', 'sell'].includes(step.kind)
+                  : ['print', 'deliver', 'rush', 'sell'].includes(step.kind)
                     ? 'success'
                     : undefined,
               )
@@ -399,7 +399,7 @@ export function useSimulation(
                 if (step.error) {
                   all.push(step)
                   append(step.message, 'error')
-                } else if (step.kind === 'print' || step.kind === 'deliver') {
+                } else if (['print', 'deliver', 'rush'].includes(step.kind)) {
                   append(step.message, 'success')
                 }
               }

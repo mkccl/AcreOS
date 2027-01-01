@@ -410,7 +410,7 @@ export default function Game(props: GameProps) {
       return
     }
     if (deliveries) {
-      const receipt = steps.filter((s) => s.kind === 'deliver').at(-1)
+      const receipt = steps.filter((s) => s.kind === 'deliver' || s.kind === 'rush').at(-1)
       append(
         (receipt?.message ?? 'Order delivered') + ' · Balance ' + money(after.balance),
         'success',
@@ -1050,9 +1050,8 @@ export default function Game(props: GameProps) {
               <div className="entry">
                 <b>Prepare for events</b>
                 <p>
-                  {demo || !farm.events
-                    ? 'New farms can have frost, gales and rush orders. Turn them on for this farm in Settings. '
-                    : ''}
+                  {(demo || !farm.events) && 'New farms can have frost, gales and rush orders. '}
+                  {!demo && !farm.events && 'Turn them on for this farm in Settings. '}
                   Events start after buyer three and are announced days ahead. Water growing rows
                   before a frost. Harvest ripe rows and park before a gale. Grow rush orders early.
                   Scripts read the same notices from <code>farm.events</code>. Load “Prepare for
