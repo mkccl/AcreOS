@@ -99,13 +99,13 @@ export function BuyerPath({ farm }: { farm: Farm }) {
 }
 
 // Lives in the field's order card so a win during playback never covers the controls.
-export function BuyerWin({ farm, open }: { farm: Farm; open: () => void }) {
+export function BuyerWin({ farm, demo, open }: { farm: Farm; demo: boolean; open: () => void }) {
   const count = farm.served.length
   const [seen, setSeen] = useState(count)
   const [won, setWon] = useState(false)
   if (count !== seen) {
     setSeen(count)
-    setWon(justCompleted(seen, count))
+    setWon(justCompleted(seen, count) || (demo && farm.served.at(-1) === 'supermarket'))
   }
   return (
     <div role="status">
@@ -118,7 +118,11 @@ export function BuyerWin({ farm, open }: { farm: Farm; open: () => void }) {
             }}
           >
             <Trophy size={16} aria-hidden="true" />
-            <span>All {count} buyers supplied</span>
+            <span>
+              {count === offers.length
+                ? 'All ' + count + ' buyers supplied'
+                : 'Demo complete · Supermarket supplied'}
+            </span>
             <ArrowRight size={15} aria-hidden="true" />
           </button>
           <button aria-label="Dismiss" title="Dismiss" onClick={() => setWon(false)}>
