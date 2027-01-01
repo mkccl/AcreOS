@@ -1,5 +1,6 @@
 import {
   asCrop,
+  changeMinutes,
   IneligibleRow,
   needsWater,
   outstanding,
@@ -118,6 +119,12 @@ export function compilePlan(
             return needsWater(row)
           case 'minutes_left':
             return SHIFT_MINUTES - field.minutes
+          case 'in_garage':
+            return field.last === -1
+          case 'travel_minutes':
+            return tractors[field.tractor].travel
+          case 'change_minutes':
+            return changeMinutes(field)
           case 'pass_minutes':
             return nextPassMinutes(field)
           case 'model':

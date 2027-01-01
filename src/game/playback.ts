@@ -8,8 +8,11 @@ function duration(step: Step, before: Farm) {
   switch (step.kind) {
     case 'work':
       return nextPassMinutes(field) * 100
+    case 'drive':
+    case 'park':
+      return 4000
     case 'attach':
-      return tractors[field.tractor].attach * 50
+      return field.tool === step.value ? 40 : tractors[field.tractor].attach * 250
     case 'print':
       return 40
     default:

@@ -2,7 +2,15 @@ import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 
 import { loadDraft, selectDraft } from '../src/game/drafts.ts'
-import { equipTractor, initial, purchase, SHIFT_MINUTES, tomorrow } from '../src/game/farm.ts'
+import {
+  equipTractor,
+  initial,
+  passDirection,
+  plan,
+  purchase,
+  SHIFT_MINUTES,
+  tomorrow,
+} from '../src/game/farm.ts'
 import { readFarm, readMenuSaves, slots, writeFarm } from '../src/lib/saves.ts'
 
 const storage = new Map<string, string>()
@@ -314,6 +322,31 @@ test('Continue picks the last farm played and skips unavailable or deleted saves
   assert.equal(readMenuSaves().latest?.slot, slots[2])
   storage.set('acreos:save:v1:wheat', 'invalid')
   const { entries, latest } = readMenuSaves()
-  assert.deepEqual(entries.map(({ farm }) => farm), [farm, null, 'unavailable'])
+  assert.deepEqual(
+    entries.map(({ farm }) => farm),
+    [farm, null, 'unavailable'],
+  )
   assert.deepEqual(latest, { slot: first, farm })
+})
+
+test('parking and a fresh departure survive save and restore even after an odd number of passes', () => {
+  const outside = plan(plan(initial(), 'drive', '', 1).state, 'work', '1', 1).state
+  const parked = plan(outside, 'park', '', 2).state
+  const settings = { code: '', speed: 5, follow: true }
+  writeFarm(first, null, { ...farm, progress: { ...settings, farm: parked } })
+  const slot = readFarm(first)!
+  const restored = slot.progress!.farm
+  assert.equal(restored.fields[0].last, -1)
+  assert.equal(restored.fields[0].tool, 'cultivator')
+  const arrived = plan(restored, 'drive', '', 3).state
+  writeFarm(first, slot, { ...farm, progress: { ...settings, farm: arrived } })
+  const atGate = readFarm(first)!
+  assert.equal(atGate.progress!.farm.fields[0].last, 'entrance')
+  const next = plan(atGate.progress!.farm, 'work', '2', 4).state
+  writeFarm(first, atGate, { ...farm, progress: { ...settings, farm: next } })
+  const field = readFarm(first)!.progress!.farm.fields[0]
+  assert.equal(field.distance, 80)
+  assert.equal(passDirection(field), -1)
+  // Older saves with two uninterrupted passes finished on the opposite side.
+  assert.equal(passDirection({ ...field, lastDirection: undefined }), 1)
 })
