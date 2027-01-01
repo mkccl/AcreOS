@@ -1,3 +1,5 @@
+import { isLanguage } from '../game/language.ts'
+import type { Draft, EditorDrafts } from '../game/drafts.ts'
 import {
   fieldNames,
   initial,
@@ -16,11 +18,8 @@ import {
 } from '../game/farm.ts'
 import { capacity, crops, offers, stored } from '../game/market.ts'
 
-export type Progress = {
+export type Progress = EditorDrafts & {
   farm: FieldFarm
-  code: string
-  backup?: string
-  loadedScript?: boolean
   speed: number
   follow: boolean
   fieldId?: number
@@ -121,6 +120,7 @@ function validPrograms(programs: Program[], fieldCount: number) {
       p.name !== p.name.trim() ||
       p.name.length > MAX_NAME ||
       names.has(p.name) ||
+      (p.language !== undefined && !isLanguage(p.language)) ||
       typeof p.code !== 'string' ||
       !p.code.trim() ||
       p.code.length > MAX_CODE ||
@@ -134,6 +134,14 @@ function validPrograms(programs: Program[], fieldCount: number) {
     }
   }
   return true
+}
+
+function validDraft(data: Draft) {
+  return (
+    typeof data?.code === 'string' &&
+    (data.backup === undefined || typeof data.backup === 'string') &&
+    (data.loadedScript === undefined || typeof data.loadedScript === 'boolean')
+  )
 }
 
 function validProgress(data: Progress) {
@@ -173,9 +181,16 @@ function validProgress(data: Progress) {
         offers.some((offer) => offer.id === f.contract?.id && offer.unlock <= f.served.length))) &&
     (data.fieldId === undefined || (isCount(data.fieldId) && data.fieldId < f.fields.length)) &&
     (data.programs === undefined || validPrograms(data.programs, f.fields.length)) &&
-    typeof data.code === 'string' &&
-    (data.backup === undefined || typeof data.backup === 'string') &&
-    (data.loadedScript === undefined || typeof data.loadedScript === 'boolean') &&
+    validDraft(data) &&
+    (data.language === undefined || isLanguage(data.language)) &&
+    (data.otherDrafts === undefined ||
+      (data.otherDrafts !== null &&
+        typeof data.otherDrafts === 'object' &&
+        !Array.isArray(data.otherDrafts) &&
+        Object.entries(data.otherDrafts).every(
+          ([language, draft]) =>
+            isLanguage(language) && language !== (data.language ?? 'python') && validDraft(draft),
+        ))) &&
     [1, 2, 5, 10].includes(data.speed) &&
     typeof data.follow === 'boolean'
   )

@@ -1,9 +1,11 @@
+import { isLanguage } from './language'
 import { createServerFn } from '@tanstack/react-start'
 import { getAdvice, type Context } from './gemini.server'
 
 export const coach = createServerFn({ method: 'POST' })
   .validator((v: Context) => {
     if (
+      (v.language !== undefined && !isLanguage(v.language)) ||
       ![v.code, v.question, v.image, v.report].every((x) => typeof x === 'string') ||
       v.code.length > 12000 ||
       v.question.length > 600 ||

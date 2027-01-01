@@ -10,7 +10,16 @@ export default defineConfig(({ mode }) => {
     if (env[name]) process.env[name] ??= env[name]
   }
   return {
-    optimizeDeps: { include: ['@lezer/python'] },
+    // Discover the worker's lazy runtimes up front so the first run doesn't reload the game.
+    optimizeDeps: {
+      include: [
+        '@lezer/python',
+        '@lezer/javascript',
+        '@jitl/quickjs-singlefile-browser-release-sync',
+        'quickjs-emscripten-core',
+        'sucrase',
+      ],
+    },
     worker: { format: 'es' },
     resolve: { tsconfigPaths: true },
     plugins: [tailwindcss(), tanstackStart(), viteReact()],
