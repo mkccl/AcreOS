@@ -37,6 +37,7 @@ const library = String.raw`
       index,
       get completed() { return get("completed", index) },
       get state() { return get("state", index) },
+      get seed() { return get("seed", index) || null },
       get crop() { return get("crop", index) || null },
       get readyDay() { return get("ready_day", index) },
       get isReady() { return this.state === "ripe" },

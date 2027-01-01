@@ -132,6 +132,8 @@ export function compilePlan(
           case 'state':
           case 'moisture':
             return row[what]
+          case 'seed':
+            return row.progress?.seed ?? ''
           case 'crop':
             return row.crop ?? ''
           case 'ready_day':
