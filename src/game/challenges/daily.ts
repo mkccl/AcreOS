@@ -37,8 +37,9 @@ const name = (crop: Crop) => cropInfo[crop].name.toLowerCase()
 const choice = (crop: Crop) => 'Crop.' + crop[0].toUpperCase() + crop.slice(1)
 
 // A full pass of the A84 takes 36 minutes and 2 L. The drive to the field takes
-// 8 minutes and a tool change in the garage 12.
-const shift = (passes: number, trips = 1) => passes * 36 + trips * 8 + (trips - 1) * 12
+// 8 minutes and a tool change in the garage 12. Parking at the end is optional
+// and takes another 8, so the limits leave room for it.
+const shift = (passes: number, trips = 1) => passes * 36 + trips * 8 + (trips - 1) * 12 + 8
 const litres = (gold: number, silver: number, bronze: number): Limits => ({
   gold: gold * 2,
   silver: silver * 2,
@@ -171,8 +172,8 @@ console.log(${choice(next)}, farm.minutesLeft);`,
     },
     fuel: litres(count, count * 2, count * 3),
     code: {
-      python: { gold: 105, silver: 130, bronze: 220 },
-      typescript: { gold: 135, silver: 160, bronze: 260 },
+      python: { gold: 110, silver: 130, bronze: 220 },
+      typescript: { gold: 140, silver: 160, bronze: 260 },
     },
     check(farm) {
       const planted = farm.fields[0].rows.filter(
@@ -247,12 +248,12 @@ for (const direction of tractor.route) {
     fuel: litres(passes * trips, singles * trips, 12 * trips),
     code: thirsty
       ? {
-          python: { gold: 135, silver: 170, bronze: 230 },
-          typescript: { gold: 165, silver: 200, bronze: 270 },
+          python: { gold: 140, silver: 170, bronze: 230 },
+          typescript: { gold: 170, silver: 200, bronze: 270 },
         }
       : {
-          python: { gold: 110, silver: 135, bronze: 190 },
-          typescript: { gold: 140, silver: 165, bronze: 230 },
+          python: { gold: 115, silver: 135, bronze: 190 },
+          typescript: { gold: 145, silver: 165, bronze: 230 },
         },
     check: (farm) => storage(farm, { [crop]: target }),
   }

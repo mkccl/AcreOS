@@ -32,6 +32,9 @@ for (const language of ['python', 'typescript'])
         const outcome = play(challenge, language, code)
         const limits = measures(challenge, language)
         assert.equal(outcome.medal, medal, where + JSON.stringify({ outcome, limits, code }))
+        // Parking at the end is tidy, not a mistake.
+        const parked = play(challenge, language, code + '\ntractor.park()')
+        assert.equal(parked.medal, medal, where + JSON.stringify({ parked, limits }))
       }
     }
   })
