@@ -152,6 +152,8 @@ Use the language selector above the editor to switch between **Python** (farm.py
 
 When the farm and editor sit side by side, drag the divider left for more coding space or right for a wider farm. You can also focus the divider with Tab and use the left and right arrow keys. Your browser remembers the width across farms, practice and challenges. Double-click the divider or press Enter while it has focus to restore the default.
 
+Select **Advanced workspace** at the left of the editor toolbar to open Monaco. Switch between **farm.py** and **farm.ts** in the tab strip. **Commands** (F1) opens the command palette for running, previewing and switching fields. Hover over farm API members for help or local variables while paused for their recorded values. Inline errors use the game’s parser and helper checks. They don’t type-check or run your script. Choose **Standard editor** to continue in CodeMirror with the same draft.
+
 To edit a long routine, use the magnifying glass or press Ctrl or ⌘ + F inside the editor. Enter and Shift + Enter move between matches. Replace one or all matches, then press Escape to return to the code. Ctrl or ⌘ + Z undoes the replacement. During manual playback you can still search the locked draft.
 
 The starter loops over `tractor.route` to cultivate row 1. Each step moves 8 m and works one section. You can also write the steps yourself. Pair each horizontal move with a work call to use the tool as the tractor moves. Leave out the work call to skip that section. You can run the starter again on a cultivated row. The pass costs time and fuel but leaves the row ready to plant.
@@ -213,6 +215,8 @@ Use **New** to start a Python or TypeScript file or copy the current editor. The
 - **Run script** and **Preview** use the open draft on the selected field.
 - **Save** applies the changes to the file. Scheduled tractors and other scripts keep using the last saved version until then. Use the curved arrow beside Save to discard edits.
 - In **Schedules**, assign different files to each tractor or mark a file as **Helper**. Type `use(` in another file to see helpers in the same language.
+
+In **Advanced workspace**, use **Script explorer** to see helpers and tractor assignments. Open several files in tabs and run the selected one on the current field. An orange dot marks unpublished edits. Closing a tab keeps its draft. **Save** (Ctrl or ⌘ + S) updates the version used by helpers and scheduled tractors.
 
 The workspace carries over to a new season with your scripts. Resetting the farm clears it. You can still save scripts, schedule tractors and use helpers before buying the upgrade.
 
@@ -506,7 +510,7 @@ Software rendering starts with fewer plants, lower resolution and contact shadow
 
 TanStack Start, React, TypeScript, Tailwind and shadcn/ui provide the game screen. Three.js renders the tractors, farmyard, implements and crops. Grains and corn leave stubble until the next cultivation. Scripts see harvested rows as soil. Settings controls game sound and optional music.
 
-CodeMirror edits both languages. A reusable worker loads the runtimes needed by the draft and assigned routines. MicroPython runs Python. Sucrase strips TypeScript annotations and QuickJS runs the resulting JavaScript in WebAssembly. Both runtimes read and update the same private simulation snapshot through a shared planner. Each scheduled routine gets a fresh scope. An uncaught routine error rolls back its own planned work and leaves the other tractors available. Shared resources are reserved in field order. The main thread animates independent passes together and synchronizes transactions before saving each completed step.
+CodeMirror is the default editor. The advanced workspace loads Monaco on demand for both languages. A reusable worker loads the runtimes needed by the draft and assigned routines. MicroPython runs Python. Sucrase strips TypeScript annotations and QuickJS runs the resulting JavaScript in WebAssembly. Both runtimes read and update the same private simulation snapshot through a shared planner. Each scheduled routine gets a fresh scope. An uncaught routine error rolls back its own planned work and leaves the other tractors available. Shared resources are reserved in field order. The main thread animates independent passes together and synchronizes transactions before saving each completed step.
 
 The editor accepts up to 12,000 characters per runnable script. The planner limits each run to 300 commands per tractor and 2.2 seconds overall, including any morning routines triggered by that run. Each horizontal move counts as one fifth of a command, including an immediately following work call. Standalone work calls also cost one fifth. Hitting a limit cancels the plan before playback. The multi-morning control plans one day at a time. Imports and system operations are restricted. Only run code you trust.
 
