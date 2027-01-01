@@ -56,38 +56,161 @@
     [role='alert'] {
       color: #ffc386;
     }
+    fieldset {
+      min-width: 0;
+      margin: 14px 0 0;
+      padding: 0;
+      border: 0;
+    }
+    legend {
+      padding: 0 0 8px;
+      font-size: 12.5px;
+      color: #aab8b2;
+    }
     .previewSteps {
-      margin: 18px 0;
-      max-height: min(37dvh, 360px);
+      position: relative;
+      max-height: min(30dvh, 300px);
       overflow: auto;
       overscroll-behavior: contain;
       scrollbar-width: thin;
       border-block: 1px solid var(--border);
       text-align: left;
     }
-    .previewSteps:focus-visible {
-      outline: 2px solid var(--leaf);
-      outline-offset: 2px;
+    /* Make room for the details, so the end forecast stays in view on common screens. */
+    fieldset:has(+ .previewInspect) .previewSteps {
+      max-height: clamp(110px, 22dvh, 300px);
     }
-    li {
+    .previewSteps label {
+      position: relative;
       display: grid;
       grid-template-columns: 2.85rem minmax(0, 1fr) auto;
       align-items: baseline;
       gap: 8px;
       padding: 8px 4px;
+      cursor: pointer;
+    }
+    .previewSteps input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
     }
     li + li {
       border-top: 1px solid #ffffff0d;
     }
-    li > span,
+    li:hover {
+      background: #ffffff0b;
+    }
+    li[data-together='true'] {
+      background: #b2f36d0d;
+    }
+    li:has(input:checked) {
+      background: #b2f36d1f;
+    }
+    li:has(input:focus-visible) {
+      outline: 2px solid var(--leaf);
+      outline-offset: -2px;
+    }
+    .previewLine,
     time {
       color: #a5b4ac;
       font: 12px/1.6 var(--mono);
     }
+    .previewInspect {
+      margin-top: 12px;
+      font-size: 12px;
+      line-height: 1.35;
+      text-align: left;
+      header {
+        position: static;
+        gap: 2px;
+        margin: 0;
+        padding: 0;
+      }
+      header div {
+        flex: 1;
+        min-width: 0;
+      }
+      h3 {
+        margin: 0;
+        font-size: 14px;
+      }
+      .icon {
+        flex: none;
+        width: 40px;
+        height: 40px;
+      }
+      .icon[aria-disabled='true'] {
+        opacity: 0.42;
+        cursor: default;
+      }
+      small {
+        font-size: 12px;
+        line-height: 1.35;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: 1.5fr repeat(3, 1fr);
+        gap: 8px;
+        margin: 6px 0;
+      }
+      dd {
+        font-size: 13px;
+      }
+      /* Every change has its own line, held open so the buttons stay put between actions. */
+      dd,
+      td,
+      tbody th {
+        height: 35px;
+      }
+      dd span {
+        display: block;
+        margin: 0;
+        font-size: 12px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      :is(th, td):not(:last-child) {
+        white-space: nowrap;
+      }
+      th {
+        padding: 0 8px 0 0;
+        font-weight: 400;
+        text-align: left;
+        color: #aab8b2;
+      }
+      td {
+        padding: 0 8px 0 0;
+      }
+      tbody :is(th, td) {
+        vertical-align: top;
+      }
+      :is(th, td):last-child {
+        padding-right: 0;
+      }
+      [data-active='true'] th {
+        color: white;
+        font-weight: 500;
+      }
+    }
+    article:has(.previewActions) {
+      padding-bottom: 0;
+    }
     .previewActions {
+      position: sticky;
+      bottom: 0;
+      z-index: 1;
       display: flex;
       gap: 10px;
       align-items: center;
+      margin-top: 6px;
+      padding: 12px 0 20px;
+      background: var(--panel);
     }
     .previewActions button {
       margin: 0;
@@ -126,8 +249,23 @@
         display: block;
         margin: 0;
       }
+      .previewInspect h3 {
+        font-size: 13px;
+      }
+      /* Keep the word for screen readers where the heading has no room for it. */
+      .previewWord {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .previewInspect :is(th, td):not(:last-child) {
+        padding-right: 6px;
+      }
       .previewActions {
         gap: 6px;
+        padding-bottom: 14px;
       }
       .previewActions svg {
         display: none;
