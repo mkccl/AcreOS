@@ -176,6 +176,8 @@ In **Saved scripts**, expand **Code** to read a routine without changing the edi
 
 The schedule runs when you advance game time. Closing the tab pauses the farm. Each morning resets shifts and grows crops before running assigned scripts. The multi-morning control stops for deliveries, deadlines, full storage and script errors. A manual `farm.wait(n)` advances the number of days you specify, including any scheduled work, so check the deadline first. Keep `farm.wait()` out of a daily routine.
 
+If a saved **Daily routine** predates section movement, open **Schedules** and expand **Review update**. Read the proposed code, then choose **Apply Daily routine** or switch that tractor to **Manual**. Assigned copies of the old built-in examples pause day advancement until you choose. This only recognizes the original examples and their crop choices. Custom routines keep their code and need explicit moves.
+
 To take orders automatically, open **Example scripts → Rotate wheat buyers**. Add the example to the end of a wheat routine to ship a ready order and choose between the bakery and roadside stand. The example alone only handles orders.
 
 `farm.buyer` identifies the current buyer. If the farm is free, check `farm.can_accept(Buyer.Bakery)` in Python or `farm.canAccept(Buyer.Bakery)` in TypeScript before calling `farm.accept(Buyer.Bakery)`. Both languages respect unlocks and pickup windows. The supermarket keeps its contract after delivery.
