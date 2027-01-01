@@ -477,12 +477,6 @@
   .assignment select {
     max-width: 48%;
   }
-  .scriptItem {
-    gap: 7px;
-  }
-  .scriptItem .icon {
-    flex-shrink: 0;
-  }
   @media (max-width: 1180px) {
     .guide span,
     .top .divide {
@@ -654,17 +648,9 @@
     .listing {
       gap: 9px;
     }
-    .scriptItem {
-      gap: 4px;
-    }
-    .scriptItem > svg,
     .farmNav button svg,
     .top .stat svg {
       display: none;
-    }
-    .scriptItem button {
-      font-size: 12px;
-      padding: 4px 7px;
     }
     .top {
       gap: 0 10px;

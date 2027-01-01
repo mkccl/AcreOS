@@ -154,6 +154,8 @@ test('suggestCopyName produces unique trimmed names within MAX_NAME across repea
   assert.equal(suggestCopyName(withTwo, 'Daily copy 2'), 'Daily copy 3')
 
   // Long names near MAX_NAME truncate cleanly without trailing spaces or collisions.
+  const stem = 'x'.repeat(MAX_NAME - 6)
+  assert.equal(suggestCopyName([], stem + '🚜'), stem + ' copy')
   const longName = 'Very long tractor automation routine 123'
   assert.equal(longName.length, MAX_NAME)
   const longList: Program[] = [{ name: longName, fields: [], code: 'print(1)' }]
