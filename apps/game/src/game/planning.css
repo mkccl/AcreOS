@@ -207,6 +207,9 @@
     opacity: 0.66;
     background: transparent;
   }
+  .dispatch small {
+    font-family: var(--font-sans);
+  }
   @media (min-width: 851px) and (max-width: 1290px) {
     .farmNav button svg,
     .farmNav small {
@@ -223,10 +226,8 @@
     .dispatch {
       gap: 4px;
     }
-    .dispatch button {
-      font-size: 12px;
-      padding: 7px 2px;
-      white-space: normal;
+    &.gameMenu .dispatch .smallButton {
+      padding-inline: 2px;
     }
     .dispatch small {
       font-size: 11px;

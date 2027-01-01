@@ -124,14 +124,14 @@
   }
   footer button {
     gap: 3px;
-    padding: 0 9px;
+    padding-inline: 9px;
     height: 42px;
   }
   footer .primary {
     flex: none;
     width: auto;
     gap: 8px;
-    padding: 0 14px;
+    padding-inline: 14px;
     margin: 0;
   }
   footer svg {
@@ -140,7 +140,7 @@
   @media (max-width: 395px) {
     footer button,
     footer .primary {
-      padding: 0 8px;
+      padding-inline: 8px;
     }
     footer svg {
       display: none;

@@ -233,9 +233,6 @@
   .primary {
     margin: 0;
     width: auto;
-    min-height: 36px;
-    height: auto;
-    font-size: 13px;
   }
 }
 
