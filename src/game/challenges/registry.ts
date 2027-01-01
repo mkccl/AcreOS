@@ -1,17 +1,19 @@
 import { initial, needsWater, type Farm, type Field } from '../farm.ts'
 import { bareRow, type Row } from '../growing.ts'
 import { cropInfo, type Crop } from '../crops.ts'
+import type { Seed } from '../seeds.ts'
 import type { Challenge, Result } from './score.ts'
 
 // Every farm is fixed and has more cash than its seed can cost. No goal,
 // limit or outcome depends on market prices, buyers or rewards.
-function farmWith(
+export function farmWith(
   equipment: Partial<Field>,
   count: number,
   row: (index: number) => Partial<Row> = () => ({}),
+  seed?: Seed,
 ): Farm {
-  const farm = initial()
-  const rows = Array.from({ length: count }, (_, i) => ({ ...bareRow(0, i), ...row(i) }))
+  const farm = initial(seed)
+  const rows = Array.from({ length: count }, (_, i) => ({ ...bareRow(0, i, seed), ...row(i) }))
   return {
     ...farm,
     balance: 20000,
@@ -23,7 +25,7 @@ function farmWith(
   }
 }
 
-const sameDay = (farm: Farm, result: Result): Result =>
+export const sameDay = (farm: Farm, result: Result): Result =>
   farm.day === 1
     ? result
     : {
@@ -33,7 +35,7 @@ const sameDay = (farm: Farm, result: Result): Result =>
       }
 
 // Counting stored crates keeps each crop's target visible in the feedback.
-function storage(farm: Farm, needs: Partial<Record<Crop, number>>): Result {
+export function storage(farm: Farm, needs: Partial<Record<Crop, number>>): Result {
   const list = Object.entries(needs) as [Crop, number][]
   const total = list.reduce((sum, [, count]) => sum + count, 0)
   const packed = list.reduce((sum, [crop, count]) => sum + Math.min(count, farm.stock[crop]), 0)

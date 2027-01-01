@@ -27,7 +27,7 @@
     display: grid;
     gap: 8px;
   }
-  li a {
+  :is(li, .dailyChallenge) a {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -35,9 +35,23 @@
     background: var(--game-ink);
     border: 2px solid var(--game-line);
   }
-  li a:is(:hover, :focus-visible) {
+  :is(li, .dailyChallenge) a:is(:hover, :focus-visible) {
     border-color: var(--game-gold);
     outline: none;
+  }
+  h2 {
+    font-size: 1.8rem;
+  }
+  .dailyChallenge {
+    display: grid;
+    gap: 8px;
+  }
+  .dailyChallenge p {
+    font-size: 0.875rem;
+  }
+  .dailyChallenge a {
+    min-height: 88px;
+    border-color: var(--game-gold);
   }
   .challengeNumber {
     min-width: 0.6em;
@@ -68,7 +82,7 @@
     gap: 7px;
   }
   @media (max-width: 560px) {
-    li a {
+    :is(li, .dailyChallenge) a {
       flex-wrap: wrap;
       gap: 6px 12px;
     }
