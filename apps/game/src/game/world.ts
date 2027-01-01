@@ -29,6 +29,7 @@ import {
   tractorPose,
   sectionSpans,
   tileTransform,
+  fitMeadow,
 } from './fieldWorld'
 import { cropKit, headroom, produceColor, type Planting } from './cropVisuals'
 
@@ -265,8 +266,6 @@ export async function makeWorld(
     scene.add(plane)
     return plane
   }
-  const ground = tile(500, 500, 18, 18, -0.055, soil, 0x75b256)
-  ground.renderOrder = 3
   // Paint a mottled meadow texture in world units.
   const grassCanvas = document.createElement('canvas')
   grassCanvas.width = grassCanvas.height = 256
@@ -282,8 +281,8 @@ export async function makeWorld(
   const meadow = new T.CanvasTexture(grassCanvas)
   meadow.wrapS = meadow.wrapT = T.RepeatWrapping
   meadow.colorSpace = T.SRGBColorSpace
-  ground.material.map = meadow
-  ground.material.color.setHex(0xffffff)
+  const ground = tile(12, 12, 0, 0, -0.055, meadow, 0xffffff)
+  ground.renderOrder = 3
   // Pale compacted gravel makes the service lanes distinct from unworked rows.
   const gravelCanvas = document.createElement('canvas')
   gravelCanvas.width = gravelCanvas.height = 256
@@ -610,6 +609,7 @@ export async function makeWorld(
       renderer.shadowMap.needsUpdate = true
     }
     sun.position.copy(rig.position).addScaledVector(sunOffset, Math.max(1, extent / 20))
+    fitMeadow(camera, orbit.target, ground)
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),

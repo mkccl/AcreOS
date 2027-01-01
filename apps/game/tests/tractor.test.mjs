@@ -1,12 +1,24 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
-import { Group, Matrix4, OrthographicCamera, Vector3 } from 'three'
+import {
+  Group,
+  Line3,
+  Matrix4,
+  Mesh,
+  MeshLambertMaterial,
+  OrthographicCamera,
+  Plane,
+  PlaneGeometry,
+  Texture,
+  Vector3,
+} from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { tractorRig } from '../src/game/tractorRig.ts'
 import { initial, plan, SECTIONS, STEP_LENGTH } from '../src/game/farm.ts'
 import {
   drivePath,
+  fitMeadow,
   garage,
   entrance,
   fromEntrance,
@@ -34,6 +46,46 @@ test('the idle harvester uses the current crop and keeps its header just after p
   assert.equal(harvestHeader(field), 'picker')
   field.last = -1
   assert.equal(harvestHeader(field), undefined)
+})
+
+test('the meadow fills the camera at maximum zoom out, including the near and far edges', () => {
+  const map = new Texture()
+  const ground = new Mesh(
+    new PlaneGeometry(12, 12).rotateX(-Math.PI / 2),
+    new MeshLambertMaterial({ map }),
+  )
+  ground.position.y = -0.055
+  const plane = new Plane(new Vector3(0, 1, 0), -ground.position.y)
+  const target = new Vector3(40, 1, 11 * gap)
+  for (const [width, height, angle] of [
+    [2000, 879, -0.56],
+    [390, 844, Math.PI],
+    [3440, 900, Math.PI / 2],
+  ]) {
+    const right = Math.max(18.9, (16.3 * width) / height) / 2
+    const top = (right * height) / width
+    const camera = new OrthographicCamera(-right, right, top, -top, 0.1, 350)
+    camera.position.setFromSphericalCoords(83, 1.22, angle).add(target)
+    camera.lookAt(target)
+    camera.zoom = 0.075
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    fitMeadow(camera, target, ground)
+    for (const x of [-1, 1]) {
+      for (const y of [-1, 1]) {
+        const segment = new Line3(
+          new Vector3(x, y, -1).unproject(camera),
+          new Vector3(x, y, 1).unproject(camera),
+        )
+        const point = plane.intersectLine(segment, new Vector3())
+        assert.ok(point, `camera clips the meadow at ${x},${y} in ${width}×${height}`)
+        const local = ground.worldToLocal(point)
+        assert.ok(Math.max(Math.abs(local.x), Math.abs(local.z)) <= 6, 'outside meadow')
+      }
+    }
+    assert.equal(map.repeat.x, ground.scale.x)
+    assert.equal(map.repeat.y, ground.scale.z)
+  }
 })
 
 test('tile corners follow the field through zoom, rotation and a change of aspect ratio', () => {
