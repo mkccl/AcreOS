@@ -9,7 +9,7 @@ import { useFarmAudio } from './useFarmAudio'
 import type { Acceleration } from './graphics'
 import type { World, View } from './world'
 
-type Mode = 'idle' | 'loading' | 'running' | 'paused'
+type PlaybackPhase = 'idle' | 'loading' | 'running' | 'paused' | 'stepping'
 export type Log = { text: string; tone?: 'success' | 'error' | 'sub' }
 export type RunResult = { before: Farm; after: Farm; fieldId: number; steps: Step[]; days: number }
 export const welcome: Log[] = [
@@ -44,7 +44,9 @@ export function useSimulation(
   const practiceStart = kind === 'practice' ? progress?.farm : undefined
   const [farm, setFarm] = useState(() => progress?.farm ?? initial())
   const [fieldId, setFieldId] = useState(progress?.fieldId ?? 0)
-  const [mode, setMode] = useState<Mode>('idle')
+  const [phase, setPhase] = useState<PlaybackPhase>('idle')
+  const stepping = phase === 'stepping'
+  const mode = stepping ? 'running' : phase
   const [preview, setPreview] = useState<Clip[] | null>(null)
   const [activities, setActivities] = useState<Activity[]>([])
   const [report, setReport] = useState<Report>()
@@ -148,7 +150,7 @@ export function useSimulation(
     job.current = null
     frame.current = []
     updateClock()
-    setMode('idle')
+    setPhase('idle')
     setPreview(null)
     setAutomatic(false)
     setActivities([])
@@ -234,7 +236,7 @@ export function useSimulation(
       onFailure(message)
     }
     function launch(remaining: number) {
-      setMode('loading')
+      setPhase('loading')
       let dirty = false
       try {
         job.current = player.play({
@@ -248,9 +250,9 @@ export function useSimulation(
           previewMornings: inspect ? days : 0,
           ready(clips) {
             if (inspect) setPreview(clips)
-            setMode(inspect ? 'paused' : 'running')
+            setPhase(inspect ? 'paused' : 'running')
           },
-          stepped: () => setMode('paused'),
+          stepped: () => setPhase('paused'),
           fail,
           frame(actions) {
             const previous = frame.current
@@ -340,6 +342,7 @@ export function useSimulation(
     mode,
     activities,
     automatic,
+    stepping,
     line,
     setLine,
     speed,
@@ -364,14 +367,14 @@ export function useSimulation(
       if (!job.current || mode === 'loading') return
       if (preview && practiceStart) commit(practiceStart)
       setPreview(null)
-      setMode(job.current.pause() ? 'paused' : 'running')
+      setPhase(job.current.pause() ? 'paused' : 'running')
     },
     step() {
       if (!job.current || mode !== 'paused') return
       if (preview && practiceStart) commit(practiceStart)
       setPreview(null)
       job.current.step()
-      setMode('running')
+      setPhase('stepping')
     },
     changeSpeed(value: number) {
       rate.current = value
