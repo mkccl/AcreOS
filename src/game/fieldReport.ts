@@ -203,7 +203,7 @@ export function rowReport(farm: Farm, field: Field, index: number) {
   }
   if (row.progress)
     facts.push(
-      sentence(sectionNames(done)) + ' ' + job.done + '. Left: ' + sectionNames(left, true) + '.',
+      sentence(sectionNames(done)) + ' ' + job.done + '. Finish ' + sectionNames(left, true) + '.',
     )
   if (seed)
     facts.push(
