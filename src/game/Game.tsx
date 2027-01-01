@@ -45,7 +45,7 @@ import { activeOffer, canDeliver, capacity, deliver, stored } from './market'
 import { advise, mission, samplesFor, skipsRows } from './scripts'
 import { isLanguage, languages, type Language } from './language'
 import { selectDraft, loadDraft, type EditorDrafts } from './drafts'
-import { apiFor } from './api'
+import { ApiReference } from './ApiReference'
 import { coach } from './coach'
 import { Shop } from './Shop'
 import { Contracts, Fields, Storage, type Trade } from './Business'
@@ -636,16 +636,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
               />
             </Suspense>
           </div>
-          {reference && (
-            <div className="api">
-              {apiFor(language).map(([key, desc]) => (
-                <div key={key}>
-                  <code>{key}</code>
-                  <p>{desc}</p>
-                </div>
-              ))}
-            </div>
-          )}
+          {reference && <ApiReference language={language} />}
         </div>
         <div className="runbar">
           <Button className="run" disabled={!ready || mode === 'loading'} onClick={() => run()}>
