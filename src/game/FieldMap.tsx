@@ -18,11 +18,13 @@ export function FieldMap({
   field,
   busy,
   paused,
+  trip,
 }: {
   farm: Farm
   field: Field
   busy: boolean
   paused?: boolean
+  trip?: string
 }) {
   const name = useId()
   // Show the tractor's row until the player picks one, including while a script runs.
@@ -39,7 +41,7 @@ export function FieldMap({
     <div className="fieldMap">
       <div className="mapTop">
         <small>
-          {tractorName(field)} · {spot.text}
+          {tractorName(field)} · {trip ?? spot.text}
         </small>
         <button
           className="quiet"
@@ -52,7 +54,7 @@ export function FieldMap({
       <div className="mapYard" aria-hidden="true">
         <span>
           {spot.place === 'garage' && marker}
-          Garage
+          {trip ? 'Shuttle route' : 'Garage'}
         </span>
         <i />
         <span>
