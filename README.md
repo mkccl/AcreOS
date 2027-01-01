@@ -254,7 +254,7 @@ To take orders automatically, open **Example scripts → Rotate wheat buyers**. 
 
 `farm.buyer` identifies the current buyer. If the farm is free, check `farm.can_accept(Buyer.Bakery)` in Python or `farm.canAccept(Buyer.Bakery)` in TypeScript before calling `farm.accept(Buyer.Bakery)`. Both languages respect unlocks and pickup windows. The supermarket keeps its contract after delivery.
 
-**Example scripts → Sell surplus** sells wheat left after reserving the full current order across all fields. With no order, all stored wheat is surplus. In both languages, `farm.price(Crop.Wheat)` gives today’s price. Pass a whole number from 0 to 6 as the second argument for the Storage outlook, such as `farm.price(Crop.Wheat, 1)` for tomorrow.
+**Example scripts → Sell surplus** sells wheat left at home after reserving the full current order. With no order, all wheat at home is surplus. Both languages support `farm.surplus` and `farm.price` for crops and finished goods. For example, `farm.surplus(Product.Flour)` counts unreserved flour at the mill. `farm.price(Crop.Wheat)` gives the price of the next crate after today’s sales. Pass a whole number from 0 to 6 for the Storage outlook. Tomorrow’s price, `farm.price(Crop.Wheat, 1)`, starts at the full rate because demand resets overnight.
 
 ```python
 surplus = farm.surplus(Crop.Wheat)

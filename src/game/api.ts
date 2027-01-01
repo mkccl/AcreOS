@@ -272,11 +272,11 @@ function makeApi(language: Language) {
     ['farm.deliver()', 'Ship the entire order for its reward. Recurring orders renew.'],
     [
       'farm.surplus(Crop.Wheat)',
-      'Home or finished crates left after reserving the full current order, including a renewed recurring order.',
+      'Crops at home or finished goods at a plant left after reserving the full current order, including a renewed recurring order.',
     ],
     [
       'farm.price(Crop.Wheat) · farm.price(Crop.Wheat, 1)',
-      `Price of the next crate today, including any demand discount, or the full price a whole number of days ahead (0 to ${OUTLOOK_DAYS - 1}). The second call shows tomorrow’s Storage outlook price.`,
+      `Price of the next crate today, including any demand discount. Pass a whole number from 0 to ${OUTLOOK_DAYS - 1} for the Storage outlook. Future days start at full price.`,
     ],
     [
       'farm.sell(Crop.Wheat, 2)',
@@ -328,7 +328,7 @@ function makeApi(language: Language) {
           recipe.crops.map((c) => 'Crop.' + member(c)).join(' or ') +
           ' → ' +
           recipe.name +
-          '. Use stock, need, target, price and sell for products too.',
+          '. Use stock, surplus, need, target, price and sell for products too.',
       ]
     }),
     [

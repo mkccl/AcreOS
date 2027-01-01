@@ -32,13 +32,15 @@ export function storageShipment(farm: Farm, crop: Crop, batches: number, confirm
 
 export const OUTLOOK_DAYS = 7
 
+// Only today's sales count against today's full-price demand.
+export function outlookPrice(crop: Item, day: number, market?: Market) {
+  return market?.day === day ? saleValue(market, crop, 1) : marketPrice(crop, day)
+}
+
 export function priceOutlook(crop: Item, today: number, market?: Market) {
   const days = Array.from({ length: OUTLOOK_DAYS }, (_, offset) => ({
     day: today + offset,
-    price:
-      market && market.day === today + offset
-        ? saleValue(market, crop, 1)
-        : marketPrice(crop, today + offset),
+    price: outlookPrice(crop, today + offset, market),
   }))
   const best = days.reduce((a, b) => (b.price > a.price ? b : a))
   return { days, best }

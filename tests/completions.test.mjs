@@ -51,6 +51,7 @@ test('item arguments include products and crops, while recipes and rows keep the
   for (const language of ['python', 'typescript']) {
     for (const call of [
       'stock',
+      'surplus',
       'sell',
       'demand',
       'need',
