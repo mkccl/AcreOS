@@ -773,8 +773,7 @@
     margin-left: auto;
     color: #99aa9f;
   }
-  .rows,
-  .rowList {
+  .rows {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 5px;
