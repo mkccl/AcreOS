@@ -33,6 +33,62 @@ const unlocked = () => ({
   balance: 20000,
 })
 
+for (const wide of [false, true]) {
+  test((wide ? 'wide' : 'single') + ' partial harvest shares the last space with a faster field', () => {
+    let farm = purchase(unlocked(), 0, 'field')
+    if (wide) farm = purchase(purchase(farm, 0, 'wide'), 0, 'greenhouse')
+    farm.stock.wheat = wide ? 20 : 23
+    for (const field of farm.fields) {
+      field.tool = 'harvester'
+      field.last = 'entrance'
+      field.rows = field.rows.map((row, i) => ({
+        ...row,
+        state: 'growing',
+        crop: i % 2 ? 'carrot' : 'wheat',
+        moisture: 60,
+        readyDay: 2,
+      }))
+    }
+    const programs = [
+      {
+        name: 'Four sections',
+        fields: [0],
+        language: 'python',
+        code: [
+          'for i in [1, 2, 0]:',
+          '    tractor.move(field.rows[i])',
+          'for i in range(4):',
+          '    tractor.move(Direction.Right)',
+          wide ? '    tractor.work_pair(field.rows[0])' : '    tractor.work()',
+        ].join('\n'),
+      },
+      {
+        name: 'Last crate',
+        fields: [1],
+        language: 'typescript',
+        code: 'for (const d of tractor.route) { tractor.move(d); tractor.work(); }',
+      },
+    ]
+    const steps = run('farm.wait(1)', farm, { programs })
+    assert.ok(steps.every((step) => !step.error))
+    const clips = timeline(farm, steps)
+    const finish = clips.findIndex(({ step }) => step.state.harvests === 1)
+    assert.ok(finish > 0 && finish < clips.length - 1)
+    assert.equal(clips[finish].step.field, 1)
+    const end = clips.at(-1).step.state
+    assert.deepEqual(end, steps.at(-1).state)
+    assert.equal(end.stock.wheat, farm.stock.wheat + 1)
+    assert.equal(end.harvests, 1)
+    assert.equal(end.fields[0].position, 4)
+    assert.deepEqual(end.fields[0].rows[0].progress.sections, [0, 1, 2, 3])
+    if (wide) assert.deepEqual(end.fields[0].rows[1].progress.sections, [0, 1, 2, 3])
+    assert.equal(farm.fields[0].rows[0].progress, undefined)
+    // Completing North's row really would overflow, so a new script must still be refused.
+    const finishPass = wide ? 'tractor.workPair(field.rows[0])' : 'tractor.work()'
+    assert.throws(() => run('tractor.move(Direction.Right); ' + finishPass, end), /Storage full/)
+  })
+}
+
 for (const model of ['compact', 'heavy']) {
   test(model + ' tractors can run one mixed-language morning on three 12-row fields', () => {
     let farm = {
