@@ -30,6 +30,7 @@ const ripe: Row = { ...soil, state: 'ripe', crop: 'carrot', readyDay: 1, moistur
 
 function setup(row: Row, change: Partial<Field> = {}, index = 0) {
   const farm = initial()
+  farm.ownedHarvesters.push('carrot', 'corn')
   const rows = [...farm.fields[0].rows]
   rows[index] = row
   const field: Field = {

@@ -1,9 +1,11 @@
+import { harvesterIds } from '../src/game/harvesters.ts'
 import { campaign } from './campaign.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import {
   forecast,
+  buyHarvester,
   initial,
   orderProgress,
   purchase,
@@ -55,6 +57,7 @@ const runners = {
 const run = (farm, script, options) => compilePlan(runners, script, farm, options)
 const fields = (n = 9) => ({
   ...initial(),
+  ownedHarvesters: [...harvesterIds],
   balance: 180000,
   contract: null,
   served: offers.slice(0, n).map((o) => o.id),
@@ -300,8 +303,6 @@ test('all seven expanded tractors can work a busy morning without sharing one co
   for (const product of ['flour', 'oil', 'fabric', 'sugar']) farm = build(farm, product)
   for (const field of farm.fields) {
     for (const item of [
-      'lifter',
-      'picker',
       'wide',
       'irrigation',
       'turbo',
@@ -352,9 +353,10 @@ test('the tutor sees the current order, depot and incomplete rows even with a fu
 })
 
 test('the two Farm manager scripts agree on the first three buyers for 28 mornings', () => {
-  let farm = initial()
+  let farm = buyHarvester(initial(), 'carrot')
   const harvests = new Set()
   for (let n = 0; n < 28; n++) {
+    if (n === 12) farm = buyHarvester(farm, 'corn')
     const next = starter(farm)
     if (next.day === 14) assert.equal(next.served.length, 3)
     assert.deepEqual(starter(farm, 'typescript'), next)
@@ -375,8 +377,11 @@ test('the two Farm manager scripts agree on the first three buyers for 28 mornin
 })
 
 test('Farm manager keeps earning after three buyers and grows an accepted order first', () => {
-  let farm = initial()
-  while (farm.day < 29) farm = starter(farm)
+  let farm = buyHarvester(initial(), 'carrot')
+  while (farm.day < 29) {
+    if (farm.day === 13) farm = buyHarvester(farm, 'corn')
+    farm = starter(farm)
+  }
   const cash = farm.balance
   while (farm.day < 57) {
     farm = starter(farm)
@@ -418,7 +423,7 @@ test('stalled income needs six weak days and a depressed price, and ignores gear
 })
 
 test('a custom schedule funds three farms and serves all 19 buyers from scratch', () => {
-  let farm = initial()
+  let farm = buyHarvester(initial(), 'carrot')
   function days(count) {
     for (let i = 0; i < count; i++) farm = morning(farm)
   }
@@ -439,7 +444,10 @@ test('a custom schedule funds three farms and serves all 19 buyers from scratch'
     for (const f of farm.fields)
       for (const item of items) if (!f[item]) farm = purchase(farm, f.id, item)
   }
-  days(28)
+  days(12)
+  farm = buyHarvester(farm, 'corn')
+  days(16)
+  earn(4200)
   farm = buy(farm, 'silo', 'field')
   order('grain')
   order('bistro')
@@ -453,14 +461,24 @@ test('a custom schedule funds three farms and serves all 19 buyers from scratch'
   farm = buy(farm, 'farm', 'warehouse')
   order('port')
   earn(30000)
-  equip('wide', 'irrigation', 'greenhouse', 'lifter')
+  equip('wide', 'irrigation', 'greenhouse')
+  for (const id of ['sieve', 'pea']) farm = buyHarvester(farm, id)
   order('kitchen')
   earn(25000)
   farm = buy(farm, 'farm')
-  earn(65000)
-  equip('wide', 'irrigation', 'greenhouse', 'picker', 'lifter')
+  earn(49000)
+  equip('wide', 'irrigation', 'greenhouse')
   for (const p of ['fabric', 'oil', 'sugar']) farm = build(farm, p)
+  for (const id of ['beet', 'cotton', 'sunflower']) {
+    earn(8000)
+    farm = buyHarvester(farm, id)
+  }
   order('network')
+  for (const id of harvesterIds) {
+    if (farm.ownedHarvesters.includes(id)) continue
+    earn(8000)
+    farm = buyHarvester(farm, id)
+  }
   for (const id of [
     'cooperative',
     'maltster',
@@ -481,7 +499,7 @@ test('a custom schedule funds three farms and serves all 19 buyers from scratch'
     if (!farm.served.includes(id)) order(id)
   }
   assert.equal(farm.served.length, 19)
-  assert.ok(farm.day <= 225)
+  assert.ok(farm.day <= 225, 'Day ' + farm.day)
   assert.equal(farm.fields.length, 7)
   assert.equal(farm.net.length, 28)
   assert.equal(farm.missed, 0)
@@ -574,10 +592,10 @@ for (const language of ['python', 'typescript']) {
     assert.ok(wheat.fields[0].rows.some((row) => row.crop === 'wheat'))
   })
   test(
-    language + ' kitchen hints use each field’s equipment instead of switching in a loop',
+    language + ' kitchen hints can plant potatoes on either field with one farm-wide harvester',
     () => {
       const home = buy(fields(3), 'field', 'greenhouse')
-      const farm = accept({ ...purchase(home, 1, 'lifter'), day: 30 }, 'kitchen')
+      const farm = accept({ ...home, day: 30 }, 'kitchen')
       for (const field of farm.fields) for (const row of field.rows) row.state = 'tilled'
       for (const [fieldId, crop] of [
         [0, 'pea'],
@@ -590,7 +608,7 @@ for (const language of ['python', 'typescript']) {
         assert.ok(planted.fields[fieldId].rows.some((row) => row.crop === crop))
       }
       const noPeas = { ...farm, stock: { ...farm.stock, pea: 8 } }
-      assert.equal(mission(noPeas, 0, language).target, 1)
+      assert.equal(mission(noPeas, 0, language).target, undefined)
     },
   )
   test(language + ' campaign sells expiring surplus after full-price demand runs out', () => {

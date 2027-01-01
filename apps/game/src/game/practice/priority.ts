@@ -16,6 +16,7 @@ const LAYOUT: readonly { crop: Crop; fertility: number; weeds: boolean }[] = [
 
 function start(): Farm {
   const farm = initial()
+  farm.ownedHarvesters.push('sieve')
   farm.day = 4
   farm.balance = 2000
   farm.contract = null
@@ -23,7 +24,6 @@ function start(): Farm {
   farm.served = ['bakery', 'grocer', 'bistro']
   const field = farm.fields[0]
   field.tool = 'harvester'
-  field.lifter = true
   field.minutes = 592
   field.rows = LAYOUT.map(
     ({ crop, fertility, weeds }, index): Row => ({

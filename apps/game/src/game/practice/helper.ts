@@ -4,6 +4,7 @@ const TOTAL_ROWS = 6
 
 function start(): Farm {
   const farm = initial()
+  farm.ownedHarvesters.push('carrot')
   farm.balance = 2000
   farm.contract = null
   farm.deliveries = 1

@@ -1,5 +1,5 @@
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
-import { gear, initial, purchase, quote } from '../src/game/farm.ts'
+import { buyHarvester, harvesterQuote, gear, initial, purchase, quote } from '../src/game/farm.ts'
 import { compile } from '../src/game/python.ts'
 import { samples } from '../src/game/scripts.ts'
 
@@ -10,6 +10,10 @@ const mp = await loadMicroPython()
 for (const shop of [true, false]) {
   let farm = initial()
   while (farm.day < 225) {
+    if (shop) {
+      for (const kind of ['carrot', 'corn'])
+        if (!harvesterQuote(farm, kind).reason) farm = buyHarvester(farm, kind)
+    }
     let buying = shop
     while (buying) {
       buying = false

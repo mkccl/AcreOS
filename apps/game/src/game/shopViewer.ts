@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { createHarvester } from './harvesterModels'
+import { isHarvester } from './harvesters'
 import { farmModels } from './farmModels'
 import { random } from './fieldWorld'
 import { outdoors, type ShopItem } from './shopScenes'
@@ -135,10 +137,14 @@ export function createShopViewer(canvas: HTMLCanvasElement) {
   async function show(item: ShopItem, signal: AbortSignal) {
     const outside = outdoors(item)
     const [model, bay] = await Promise.all([
-      load(item, signal),
+      isHarvester(item) ? createHarvester(item).body : load(item, signal),
       outside ? undefined : (garage ?? load('garage', signal)),
     ])
-    if (signal.aborted) return
+    if (signal.aborted) {
+      release(model)
+      if (bay && bay !== garage) release(bay)
+      return
+    }
     if (product) release(product)
     garage?.removeFromParent()
     pasture?.removeFromParent()
@@ -155,6 +161,13 @@ export function createShopViewer(canvas: HTMLCanvasElement) {
     key.intensity = outside ? 2.3 : 2.1
     rim.intensity = outside ? 0.15 : 0.94
 
+    // Match the three-quarter view on the cards. Fit even the widest
+    // cutter and the tallest straddle machine inside the inspection bay.
+    if (isHarvester(item)) {
+      model.rotation.y = -0.75
+      const size = new T.Box3().setFromObject(model, true).getSize(new T.Vector3())
+      model.scale.setScalar(Math.min(7.1 / size.x, 4.1 / size.y, 6.6 / size.z))
+    }
     const bounds = new T.Box3().setFromObject(model, true)
     const center = bounds.getCenter(new T.Vector3())
     model.position.set(-center.x, outside ? 0 : 0.006 - bounds.min.y, -center.z)
@@ -166,8 +179,8 @@ export function createShopViewer(canvas: HTMLCanvasElement) {
     const low = bounds.max.y < 2
     const elevation =
       low || item === 'field' || item === 'expand' || item === 'farm' ? 0.5 : outside ? 0.21 : 0.27
-    height = low ? 5.7 : outside ? 5 : 6
-    width = low ? 9.5 : outside ? 7.3 : 8
+    height = isHarvester(item) ? 6.9 : low ? 5.7 : outside ? 5 : 6
+    width = isHarvester(item) ? 10.2 : low ? 9.5 : outside ? 7.3 : 8
     controls.target.set(0, center.y * 0.84, 0)
     camera.position
       .setFromSphericalCoords(distance, Math.PI / 2 - elevation, 0)

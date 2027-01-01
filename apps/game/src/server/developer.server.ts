@@ -1,3 +1,4 @@
+import { harvesterIds } from '../game/harvesters.ts'
 import { postCash } from '../game/cashFlow.ts'
 import { crops, seasonDays, seasons, yearDays } from '../game/crops.ts'
 import { beginEvents } from '../game/events.ts'
@@ -60,6 +61,7 @@ function unlock(farm: Farm, equipment: boolean) {
   if (!equipment) return
   farm.workspace = true
   farm.ownedTractors = [...tractorModels]
+  farm.ownedHarvesters = [...harvesterIds]
   expand(farm)
   for (const field of farm.fields) {
     Object.assign(field, {
@@ -69,9 +71,6 @@ function unlock(farm: Farm, equipment: boolean) {
       drill: true,
       greenhouse: true,
       irrigation: true,
-      lifter: true,
-      picker: true,
-      cutter: true,
     })
     field.rows = field.rows.map(irrigatedRow)
   }

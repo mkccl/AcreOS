@@ -9,6 +9,10 @@ import { farmModels, openerRadius } from './farmModels'
 import { industryModels, plantIds, type Plant } from './industryModels'
 import { acceleration, graphicsQuality, type Acceleration } from './graphics'
 import { tractorRig } from './tractorRig'
+import { aisleX, bayOffset, firstBayZ, bayPitch, occupiedRows, yardEnd } from './parking'
+import { createParking } from './parkingModels'
+import { harvesterFleet } from './harvesterModels'
+import { intake, type Harvester } from './harvesters'
 import {
   position,
   sectionResult,
@@ -24,7 +28,8 @@ import {
   garage,
   gap,
   length,
-  harvestHeader,
+  harvestMachine,
+  fieldMachine,
   random,
   drivePath,
   tractorPose,
@@ -45,6 +50,8 @@ const themes = [
 export type View = 'overhead' | 'follow' | 'overview' | 'in' | 'out' | 'reset'
 type SceneField = Field & {
   silo: boolean
+  ownedHarvesters: Harvester[]
+  awayHarvesters: Harvester[]
   // Products whose processing plants stand at the home farm.
   plants?: readonly string[]
   shipping?: boolean
@@ -103,8 +110,9 @@ export async function makeWorld(
       renderer.capabilities.getMaxAnisotropy(),
     )
   }
+  const vehicle = new T.Group()
   const rig = gltf.scene
-  scene.add(rig)
+  scene.add(vehicle, rig)
   const tool = rig.getObjectByName('Cultivator')!
   const hitchY = tool.position.y
   const sun = new T.DirectionalLight(0xffedce, 3.04)
@@ -131,24 +139,12 @@ export async function makeWorld(
   rim.position.set(-5, 5, -4)
   scene.add(rim)
   const rand = random(501)
-  const {
-    box,
-    boxGeo,
-    tank,
-    boom,
-    createOpeners,
-    createYard,
-    createBackdrop,
-    createGarage,
-    createHeader,
-  } = farmModels(rand)
+  const { box, boxGeo, tank, boom, createOpeners, createYard, createBackdrop, createGarage } =
+    farmModels(rand)
   const drill = equipment.scene.getObjectByName('Seeder')!
-  const header = equipment.scene.getObjectByName('Harvester')!
-  const reel = equipment.scene.getObjectByName('Reel')!
-  header.add(reel, createHeader('lifter'), createHeader('picker'), createHeader('cutter'))
   // The Direct drill bolts onto the seeder, so its folding copies carry it too.
   drill.add(createOpeners())
-  rig.add(drill, header)
+  rig.add(drill)
   // Keep the tree lines outside the new service lanes and moisture probes.
   farmyard.scene.scale.setScalar(1.07)
   farmyard.scene.position.set(((1 - farmyard.scene.scale.x) * length) / 2, 0, -15)
@@ -190,7 +186,7 @@ export async function makeWorld(
     hinge.position.set(0, 0.85, side * 3.64)
     wing.position.set(0, -0.85, side * 1.83)
     wing.scale.z = 0.5
-    wing.add(outer.clone(), drill.clone(), header.clone(), boom.clone())
+    wing.add(outer.clone(), drill.clone(), boom.clone())
     hinge.add(wing)
     rig.add(hinge)
     return { hinge, wing, side }
@@ -203,13 +199,8 @@ export async function makeWorld(
       drill: part('Seeder'),
       openers: part('openers'),
       discs: [part('Openers_front'), part('Openers_rear')],
-      header: part('Harvester'),
       boom: part('boom'),
       roller: part('Cage_roller'),
-      reel: part('Reel'),
-      lifter: part('lifter'),
-      picker: part('picker'),
-      cutter: part('cutter'),
       mist: part('mist'),
     }
   })
@@ -301,7 +292,16 @@ export async function makeWorld(
   const gravel = new T.CanvasTexture(gravelCanvas)
   gravel.wrapS = gravel.wrapT = T.RepeatWrapping
   gravel.colorSpace = T.SRGBColorSpace
+  const parking = createParking(random(112))
+  scene.add(parking.yard)
+  const parkingStart = firstBayZ - bayPitch / 2
+  const apron = tile(2 * (bayOffset + 7.5), 1, aisleX, 0, -0.024, gravel, 0xe6d6c6)
+  const driveway = tile(28, 12, aisleX + 6, 0, -0.028, gravel, 0xe6d6c6)
+  const throat = tile(16, parkingStart, aisleX, parkingStart / 2, -0.026, gravel, 0xe6d6c6)
   const lanes = [
+    apron,
+    driveway,
+    throat,
     tile(90, 9, 5, garage.z, -0.03, gravel, 0xe6d6c6),
     tile(30, 12, -25, 0, -0.035, gravel, 0xe6d6c6),
     tile(12, 12, -34, garage.z / 2, -0.033, gravel, 0xe6d6c6),
@@ -537,7 +537,7 @@ export async function makeWorld(
   )
   dust.frustumCulled = false
   const dustLook = dust.material
-  rig.add(dust)
+  vehicle.add(dust)
   // Soft contact shading keeps the tires grounded even at overview zoom.
   const shade = document.createElement('canvas')
   shade.width = shade.height = 128
@@ -564,9 +564,10 @@ export async function makeWorld(
     m.position.set(x, 0.04, z)
     m.rotation.x = -Math.PI / 2
     parent.add(m)
+    return m
   }
   contact(0, 0, 7, 3.6, 0.79)
-  contact(-4.3, 0, 3.4, 9, 0.53)
+  const implementShade = contact(-4.3, 0, 3.4, 9, 0.53)
   for (const { body, wheels } of Object.values(tractor.fleet)) {
     for (const { mount } of wheels)
       contact(
@@ -578,6 +579,13 @@ export async function makeWorld(
         body,
       )
   }
+  const harvesters = harvesterFleet(vehicle, (body, kind) => {
+    contact(0, 0, 7, kind === 'apple' ? 2.5 : 4.7, 0.72, body)
+  })
+  scene.add(harvesters.parked)
+  const noPress = new T.Vector2(-1, -1)
+  let pairedOffset = 0
+  let harvesting = false
   const center = new T.Vector3(),
     delta = new T.Vector3(),
     sunOffset = new T.Vector3(8, 19, 23),
@@ -614,7 +622,7 @@ export async function makeWorld(
       shadow.updateProjectionMatrix()
       renderer.shadowMap.needsUpdate = true
     }
-    sun.position.copy(rig.position).addScaledVector(sunOffset, Math.max(1, extent / 20))
+    sun.position.copy(vehicle.position).addScaledVector(sunOffset, Math.max(1, extent / 20))
     // Tile picking relies on the orthographic ground transform.
     const sky = !overview && !overhead && !projectGrid && widthPx && heightPx ? panorama : null
     scene.background = sky?.background ?? null
@@ -671,26 +679,43 @@ export async function makeWorld(
     requestRender()
   }
   const hasIndustry = (f: SceneField) => f.id === 0 && !!f.plants?.length
+  let ranks = occupiedRows(initial.ownedHarvesters)
+  function showParking() {
+    apron.visible = driveway.visible = throat.visible = parking.yard.visible = ranks > 0
+    parking.rows.forEach((row, i) => (row.visible = i < ranks))
+    if (!ranks) return
+    const depth = yardEnd(ranks) - parkingStart
+    apron.scale.z = depth
+    apron.position.z = parkingStart + depth / 2
+    const uv = apron.geometry.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setY(i, i < 2 ? depth / 12 : 0)
+    uv.needsUpdate = true
+  }
+  showParking()
+  const west = () => (ranks ? aisleX - bayOffset - 10 : -43)
+  const east = () => (hasIndustry(field) ? 84 : 61)
+  const south = () =>
+    Math.max(
+      (field.rows.length - 1) * gap + 12,
+      hasIndustry(field) ? 67 : 0,
+      ranks ? yardEnd(ranks) : 0,
+    )
   function fit() {
     // Leave room for the objective, tractor and the equipment yard.
     const height = Math.max(0.6, 1 - 245 / Math.max(1, canvas.clientHeight))
     return Math.min(
-      (camera.right * 2) / (hasIndustry(field) ? 128 : 104),
-      (camera.top * 2 * height) /
-        (Math.max(field.rows.length * gap, hasIndustry(field) ? 67 : 0) + 27),
+      (camera.right * 2) / (east() - west()),
+      (camera.top * 2 * height) / (south() + 23),
     )
   }
   function aim() {
+    const followDistance = harvesting ? 0 : field.tractor === 'heavy' ? 0.4 : 1.42
     center.set(
       overview
-        ? hasIndustry(field)
-          ? 20
-          : 9
-        : rig.position.x - (field.tractor === 'heavy' ? 0.4 : 1.42) * Math.cos(rig.rotation.y),
+        ? (west() + east()) / 2
+        : vehicle.position.x - followDistance * Math.cos(vehicle.rotation.y),
       overview ? 0 : 1,
-      overview
-        ? (Math.max((field.rows.length - 1) * gap, hasIndustry(field) ? 60 : 0) - 15) * 0.5
-        : rig.position.z - 0.42,
+      overview ? (south() - 23) / 2 : vehicle.position.z + pairedOffset - 0.42,
     )
     delta.subVectors(center, orbit.target)
     orbit.target.copy(center)
@@ -704,7 +729,7 @@ export async function makeWorld(
       sun.color.lerp(weatherLight[field.event], 0.75)
       sun.intensity *= field.event === 'gale' ? 0.62 : 0.85
     }
-    sun.target.position.copy(rig.position)
+    sun.target.position.copy(vehicle.position)
     sunOffset.set(8 - shift * 28, 19 + noon * 9, 23 - 9 * noon)
   }
   function view(mode: View) {
@@ -773,6 +798,10 @@ export async function makeWorld(
     sprayer: { color: 0xc5ebff, size: 2.8, opacity: 0.75 },
   }
   function draw(f: SceneField, step?: Step, t = 0) {
+    // Dedicated jobs keep the field's tractor state intact. Use their own
+    // endpoints for motion, cutting direction and the harvest animation.
+    const from = step?.vehicle?.from ?? f
+    const to = step?.vehicle?.to ?? step?.state.fields[f.id] ?? f
     const moving =
       step?.kind === 'work' ||
       step?.kind === 'move' ||
@@ -782,15 +811,26 @@ export async function makeWorld(
     const samePass = moving && anim === step && field.rows === f.rows
     if (anim !== step) {
       if (path && anim?.field === f.id) {
-        const end = anim.state.fields[f.id]
-        if (end.last === f.last && end.distance === f.distance) odometer += path.rotationDistance
+        const end = anim.vehicle?.to ?? anim.state.fields[f.id]
+        if (
+          end.last === from.last &&
+          end.distance === from.distance &&
+          end.activeHarvester === from.activeHarvester
+        )
+          odometer += path.rotationDistance
       }
-      path = moving ? drivePath(f, step.state.fields[f.id], step.kind === 'shuttle') : undefined
+      path = moving ? drivePath(from, to, step.kind === 'shuttle') : undefined
     }
+    const nextRanks = occupiedRows(f.ownedHarvesters)
     const resized =
+      ranks !== nextRanks ||
       field.rows.length !== f.rows.length ||
       field.id !== f.id ||
       hasIndustry(field) !== hasIndustry(f)
+    if (ranks !== nextRanks) {
+      ranks = nextRanks
+      showParking()
+    }
     field = f
     anim = step
     progress = t
@@ -805,8 +845,19 @@ export async function makeWorld(
       updateBufferSize()
     }
     const motion = path?.at(t)
-    const pose = motion?.pose ?? tractorPose(f)
-    const stationary = step?.state.fields[f.id].distance === f.distance
+    carrier.visible = step?.kind === 'shuttle'
+    const primary = carrier.visible
+      ? undefined
+      : fieldMachine(from, work?.[0], f.ownedHarvesters, moving ? undefined : f.awayHarvesters)
+    harvesting = !!primary
+    const pose =
+      motion?.pose ?? (from.last === -1 && !primary ? garage : tractorPose(from, primary))
+    const tractorPosition = !harvesting ? pose : fieldMachine(f) ? garage : tractorPose(f)
+    implementShade.visible = f.tool !== 'harvester' || carrier.visible
+    rig.position.set(tractorPosition.x, 0, tractorPosition.z)
+    rig.rotation.y = -tractorPosition.angle
+    const runningTool = harvesting ? 'harvester' : from.tool
+    const stationary = to.distance === from.distance
     const u = work ? (stationary ? t : (motion?.pass ?? 0)) : 0
     const driven = motion?.driven ?? 0
     const curvature = motion?.curvature ?? 0
@@ -818,43 +869,57 @@ export async function makeWorld(
       Number(!!step?.state.fields[f.id].lastPair && hasWide(f)),
       smooth(alignment),
     )
-    rig.position.set(pose.x, 0, pose.z)
-    rig.rotation.y = -pose.angle
+    vehicle.position.set(pose.x, 0, pose.z)
+    vehicle.rotation.y = -pose.angle
     press.value.set(pose.x, pose.z, Math.cos(pose.angle), Math.sin(pose.angle))
-    footprint.value = tractor.fleet[f.tractor].footprint
     wind.value = f.event === 'gale' ? 1 : 0
     const travel = odometer + driven
-    tractor.drive(f.tractor, f.turbo, travel, curvature)
     const active = !!work && u > 0
     const target = work && f.rows[work[0]]
-    const attachment = harvestHeader(f, work?.[0])
-    carrier.visible = step?.kind === 'shuttle'
+    // Front cutters meet the uncut edge directly. Orchard and vineyard
+    // machines pass between or over the plants without pressing them down.
+    footprint.value = harvesting ? noPress : tractor.fleet[f.tractor].footprint
+    const index = work?.[0] ?? from.last
+    const paired = work
+      ? work.length === 2
+      : f.lastPair && (!moving || (step?.kind === 'move' && step.state.fields[f.id].lastPair))
+    const aligned = !motion || alignment === 1 || (stationary && !!work)
+    const secondary =
+      primary && !from.activeHarvester && paired && aligned && typeof index === 'number'
+        ? harvestMachine(f, index + 1, f.ownedHarvesters)
+        : undefined
+    pairedOffset = secondary ? gap / 2 : 0
+    const machines = harvesters.show(
+      primary,
+      secondary,
+      Math.cos(pose.angle) > 0,
+      f.ownedHarvesters,
+      f.awayHarvesters,
+    )
+    const tractorTravel = harvesting ? 0 : travel
+    tractor.drive(f.tractor, f.turbo, tractorTravel, harvesting ? 0 : curvature)
+    for (const model of machines) model.drive(travel, curvature, lift, active)
     if (carrier.visible)
       crates.forEach((crate, i) => {
         crate.visible = t < 0.5 && i < Number(step?.value)
       })
+    const hitchLift = harvesting ? 0 : lift
     for (const s of sections) {
-      s.reel.visible = !attachment
-      s.lifter.visible = attachment === 'lifter'
-      s.picker.visible = attachment === 'picker'
-      s.cutter.visible = attachment === 'cutter'
       s.tool.visible = !carrier.visible && f.tool === 'cultivator'
       s.drill.visible = !carrier.visible && f.tool === 'seeder'
       s.openers.visible = f.drill
-      s.header.visible = !carrier.visible && f.tool === 'harvester'
       s.boom.visible = !carrier.visible && f.tool === 'sprayer'
-      s.tool.rotation.z = -lift * 0.17
-      s.tool.position.y = hitchY + lift * 0.05
-      s.drill.position.y = s.header.position.y = 0.36 * lift
-      s.boom.position.y = 0.2 * lift
-      s.roller.rotation.z = -travel / 0.244
-      s.reel.rotation.z = -travel / 0.485
-      for (const gang of s.discs) gang.rotation.z = -travel / openerRadius
-      s.mist.visible = active && (!s.folds || open === 1)
+      s.tool.rotation.z = -hitchLift * 0.17
+      s.tool.position.y = hitchY + hitchLift * 0.05
+      s.drill.position.y = 0.36 * hitchLift
+      s.boom.position.y = 0.2 * hitchLift
+      s.roller.rotation.z = -tractorTravel / 0.244
+      for (const gang of s.discs) gang.rotation.z = -tractorTravel / openerRadius
+      s.mist.visible = !harvesting && active && (!s.folds || open === 1)
     }
     tank.visible = !carrier.visible && f.tool === 'sprayer'
     for (const { hinge, side } of wings) {
-      hinge.visible = hasWide(f)
+      hinge.visible = f.tool !== 'harvester' && hasWide(f)
       hinge.rotation.x = -side * 1.72 * (1 - open)
     }
     // Purchased gear
@@ -894,14 +959,14 @@ export async function makeWorld(
         before,
         section,
         u,
-        section !== undefined && position(step!.state.fields[f.id]) === section,
+        section !== undefined && position(to) === section,
       )
       const after = sectionResult(
         before,
         before.progress?.seed ?? step?.crop ?? 'wheat',
         0,
         f.irrigation,
-        f.tool,
+        runningTool,
         before.progress?.care ?? (current ? step?.care : undefined),
       )
       let moisture = 0
@@ -930,27 +995,32 @@ export async function makeWorld(
       }
       probes[i].light.color.lerpColors(dry, wet, smooth(sat(moisture / 100)))
     }
-    dust.visible = active
-    if (work && active) {
+    dust.visible = active && (!primary || !!intake(primary))
+    if (work && dust.visible) {
       // Discs throw up soil while the coulters behind them drop seed.
-      const opening = f.tool === 'seeder' && target?.state === 'soil'
-      const look = particles[opening ? 'cultivator' : f.tool]
+      const opening = runningTool === 'seeder' && target?.state === 'soil'
+      const look = particles[opening ? 'cultivator' : runningTool]
       dustLook.color.setHex(
-        f.tool === 'harvester' && target?.crop ? produceColor(target.crop) : look.color,
+        runningTool === 'harvester' && target?.crop ? produceColor(target.crop) : look.color,
       )
       dustLook.size = look.size * sat(0.45 + camera.zoom * 0.55)
       dustLook.opacity = look.opacity
-      const width = 7 * (1 + open)
+      const width = harvesting ? 5.2 : 7 * (1 + open)
       for (let i = 0; i < dustPos.count; i++) {
         const a = (i * 0.618 + t * 5) % 1,
           across = ((Math.abs(Math.sin(i * 12.9898) * 4375.85) % 1) - 0.5) * width
-        if (f.tool === 'sprayer' || (f.tool === 'seeder' && !(opening && i % 2))) {
+        if (runningTool === 'sprayer' || (runningTool === 'seeder' && !(opening && i % 2))) {
           // Drops and seed fall from the implement.
-          const top = f.tool === 'sprayer' ? 0.85 : 0.75
+          const top = runningTool === 'sprayer' ? 0.85 : 0.75
           dustPos.setXYZ(i, -3.92 - a * (0.5 + Math.sin(i * 8) * 0.4), top * (1 - a * a), across)
         } else {
-          const high = f.tool === 'harvester' ? 1.15 : 0.1
-          dustPos.setXYZ(i, -4.3 - a * 2.7, high * (1 - a) + 0.1 + Math.sin(i * 8) ** 2 * a, across)
+          const high = runningTool === 'harvester' ? 1.15 : 0.1
+          dustPos.setXYZ(
+            i,
+            (harvesting ? 3.1 : -4.3) - a * 2.7,
+            high * (1 - a) + 0.1 + Math.sin(i * 8) ** 2 * a,
+            across,
+          )
         }
       }
       dustPos.needsUpdate = true

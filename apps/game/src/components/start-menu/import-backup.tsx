@@ -102,6 +102,7 @@ export function RestoreDialog({
   const completedSeasons = game ? recordedSeasons(game, offers.length).length : 0
   const scripts = backupScripts(backup)
   const scheduled = scripts.filter((s) => s.fields.length)
+  const routes = Object.values(game?.fleet ?? {}).filter(log=>log.morning!==undefined).length
 
   return (
     <SavePage heading="restore-title" back={onCancel} busy={busy} className="saveReview">
@@ -159,12 +160,11 @@ export function RestoreDialog({
           </div>
         </dl>
 
-        {scheduled.length > 0 && (
+        {(scheduled.length > 0 || routes > 0) && (
           <fieldset>
             <legend>Morning schedule</legend>
             <p id="schedule-warning" className="schedule-warning">
-              {scheduled.length === 1 ? '1 script is' : `${scheduled.length} scripts are`} set to
-              run automatically every new day.
+              {scheduled.length} scripts and {routes} harvester routes are scheduled to run every morning.
             </p>
             <label>
               <input
@@ -174,7 +174,7 @@ export function RestoreDialog({
                 checked={!keepSchedules}
                 onChange={() => setKeepSchedules(false)}
               />
-              Turn schedules off. I’ll assign scripts later in Schedules.
+              Turn schedules off. I’ll assign them later.
             </label>
             <label>
               <input
@@ -184,7 +184,7 @@ export function RestoreDialog({
                 checked={keepSchedules}
                 onChange={() => setKeepSchedules(true)}
               />
-              Keep schedules on. I trust these scripts.
+              Keep schedules on. I trust these routines.
             </label>
           </fieldset>
         )}

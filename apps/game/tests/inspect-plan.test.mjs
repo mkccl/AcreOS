@@ -266,3 +266,17 @@ test('a schedule preview explains why it ends early and identifies the failing f
   assert.match(failed, /role="alert".*East Field · East sale · Line 1/)
   assert.deepEqual(farm, demoProgress().farm)
 })
+
+test('a harvester preview follows the machine clock without changing the tractor', () => {
+  const farm = initial()
+  farm.fields[0].minutes = 710
+  Object.assign(farm.fields[0].rows[0], { state: 'ripe', crop: 'wheat', readyDay: 1 })
+  const clips = timeline(farm, compilePlan(runners, 'farm.harvest(Crop.Wheat)', farm))
+  const html = renderToStaticMarkup(
+    createElement(RunPreview, { farm, fieldId: 0, clips, error: '' }),
+  )
+  assert.match(html, /<time>06:08<\/time>/)
+  assert.match(html, /<time>06:21<\/time>/)
+  assert.match(html, /Grain combine · 69 L remaining/)
+  assert.equal(farm.fields[0].minutes, 710)
+})

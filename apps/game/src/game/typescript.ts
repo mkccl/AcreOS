@@ -222,6 +222,7 @@ const library = String.raw`
     get due() { return get("due") || null },
     inSeason(crop) { return get("in_season", crop) },
     affordableRows(crop) { return get("affordable_rows", crop) },
+    harvest(crop) { send("dispatch", crop) },
     canPlant(crop) { return get("can_plant", crop) },
     expiringTonight(item) { return get("expiring_tonight", item) },
     expires(crop) { return get("expires", crop) || null },

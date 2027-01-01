@@ -1,3 +1,4 @@
+import { harvesterNames } from './harvesters'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   ArrowRight,
@@ -54,6 +55,7 @@ type Props = {
   load: (code: string, language: Language) => void
   advance: (days: number) => void
   preview: (days: number) => void
+  garage?: () => void
   clearMemory: () => void
   busy: boolean
 }
@@ -77,6 +79,7 @@ export function Programs({
   load,
   advance,
   preview,
+  garage,
   clearMemory,
   busy,
 }: Props) {
@@ -97,7 +100,8 @@ export function Programs({
   const returnFocus = useRef<HTMLButtonElement | null>(null)
   const assigned = (id: number) => programs.find((p) => p.fields.includes(id))
   const keyCount = Object.keys(farm.memory ?? {}).length
-  const scheduled = programs.some((p) => p.fields.length > 0)
+  const routes = farm.ownedHarvesters.filter(k=>farm.fleet?.[k]?.morning!==undefined)
+  const scheduled = !!routes.length || programs.some((p) => p.fields.length > 0)
 
   useEffect(() => () => window.clearTimeout(copyCardTimer.current), [])
 
@@ -328,7 +332,10 @@ export function Programs({
           </button>
         )}
       </details>
-      <h3>Morning schedule</h3>
+      <div className="lineTitle"><h3>Morning schedule</h3>
+        {garage && <button className="smallButton" onClick={garage}>Harvester garage <ArrowRight/></button>}
+      </div>
+      {routes.map(k=><p key={k}>{harvesterNames[k]} · {farm.fields[farm.fleet![k]!.morning!].name} · before tractors</p>)}
       {openFile && (
         <p>
           Tractors and helpers use the saved code. Open a file and choose Save to apply its draft.
@@ -475,8 +482,7 @@ export function Programs({
         </button>
       </div>
       <small>
-        Start on your home field. Farm manager supplies three buyers, then rotates corn, carrots and
-        wheat. Try adding soybeans or peas to restore fertility, timing sales or taking more orders.
+        Start on your home field. Buy the carrot top-lifter for the grocer and the corn combine for the full Farm manager rotation. Try adding soybeans or peas to restore fertility, timing sales or taking more orders.
       </small>
       <h3>
         {activeFile ? 'Save a copy of ' : 'Save '}

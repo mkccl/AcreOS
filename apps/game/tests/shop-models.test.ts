@@ -39,9 +39,6 @@ test('farm plots and permanent buildings use open land, machinery uses the servi
     'irrigation',
     'wide',
     'drill',
-    'lifter',
-    'picker',
-    'cutter',
   ] as const) {
     assert.equal(outdoors(item), false, item)
   }

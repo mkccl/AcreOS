@@ -117,13 +117,13 @@ for (const buyer of [Buyer.Bakery, Buyer.Stand, Buyer.Grocer]) {
 // Grow for orders first. After buyer three, plant what earns most per night.
 // Every sale lowers tomorrow's price, so the best crop keeps changing.
 const rotation = [Crop.Corn, Crop.Carrot, Crop.Wheat];
-const grocer = farm.unlocked(Crop.Corn) && !farm.supplied(Buyer.Grocer);
-const needed = rotation.find(item => farm.sowingNeed(item) > 0);
+const grocer = farm.canPlant(Crop.Carrot) && farm.unlocked(Crop.Corn) && !farm.supplied(Buyer.Grocer);
+const needed = rotation.find(item => farm.canPlant(item) && farm.sowingNeed(item) > 0);
 if (needed) crop = needed;
 else if (grocer) crop = Crop.Carrot;
 else if (farm.unlocked(Crop.Soybean)) {
   for (const item of rotation) {
-    if (farm.margin(item) > farm.margin(crop)) crop = item;
+    if (farm.canPlant(item) && farm.margin(item) > farm.margin(crop)) crop = item;
   }
 }
 
@@ -155,15 +155,15 @@ for buyer in [Buyer.Bakery, Buyer.Stand, Buyer.Grocer]:
 # Grow for orders first. After buyer three, plant what earns most per night.
 # Every sale lowers tomorrow's price, so the best crop keeps changing.
 rotation = [Crop.Corn, Crop.Carrot, Crop.Wheat]
-grocer = farm.unlocked(Crop.Corn) and not farm.supplied(Buyer.Grocer)
-needed = [item for item in rotation if farm.sowing_need(item)]
+grocer = farm.can_plant(Crop.Carrot) and farm.unlocked(Crop.Corn) and not farm.supplied(Buyer.Grocer)
+needed = [item for item in rotation if farm.can_plant(item) and farm.sowing_need(item)]
 if needed:
     crop = needed[0]
 elif grocer:
     crop = Crop.Carrot
 elif farm.unlocked(Crop.Soybean):
     for item in rotation:
-        if farm.margin(item) > farm.margin(crop):
+        if farm.can_plant(item) and farm.margin(item) > farm.margin(crop):
             crop = item
 
 # Save ten carrots for the grocer. Sell the rest immediately.

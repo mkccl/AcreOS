@@ -1,0 +1,42 @@
+# Harvesting machinery
+
+Open **Model Gallery → Harvesters** to rotate and zoom in on the machines. In **Crops**, each crop lists the machine it uses and any equipment you need to buy.
+
+Your farm starts with a grain combine. Buy other machines in **Shop → Harvesters** before planting. A single purchase covers every field, including land you buy later. Open **Crops → View harvester** to inspect the machine, check its price and buy it. The shop protects your wheat seed budget. A new season starts with the grain combine again.
+
+## Use your fleet
+
+Open **Fleet** and select a numbered bay. Choose a field and **Harvest** to collect its ripe rows, or **Load script** to put the commands in your editor. The field overview shows the yard west of the farm.
+
+In Python or TypeScript, `farm.harvest(Crop.Wheat)` sends the grain combine to harvest only wheat on the current field. The machine leaves its own bay, works in 8 m sections and returns. Each trip reserves eight minutes each way. Stopping keeps completed work and the time reserved for both journeys. Run again to finish any gaps. The tractor keeps its attachment, position, fuel and shift.
+
+For daily automation, select a field under **Every morning at 06:00**. Each assigned machine collects all its compatible ripe crops there, in purchase order, before tractor scripts run. A machine with no matching work stays parked. **Schedules** lets you preview or run the morning. Full storage or an exhausted shift leaves unfinished crops in place.
+
+Each machine shares one tank, 12-hour shift and service history across fields. Tanks refill at dawn. A mid-shift refill takes 12 minutes. After each 1,000 m, automatic service before the next section takes 30 minutes and costs $25. After three different buyers, fuel also costs $1 per litre for each complete 40 m of work. Costs settle with nightly operations, with wheat seed money protected.
+
+Existing tractor scripts can still use `Attachment.Harvester` and wide passes. These use tractor travel and work time as well as the matching machines’ working time, fuel and service. Use the independent command to leave the tractor available.
+
+## Older farms
+
+The separate root lifter, cotton picker and cane cutter field upgrades have retired. The root lifter grants the potato and onion harvester and the sugar beet harvester. The picker and cutter grant the cotton and sugarcane machines. Each grant applies across the farm. Saves predating the shop also receive the machines needed for standing crops and partially sown rows. Remove calls to purchase retired gear from custom scripts. Practice and challenges supply the equipment they require.
+
+## Field guide
+
+These original models adapt real machinery to AcreOS row spacing. The reference links show the designs behind the working parts. For instance, the game’s grape harvester has two tunnels to match the two trellises in a field row. The apple platform represents a crew-assisted picking system. The game shows the moving fruit and belts and omits the crew.
+
+| Machine | Crops | What to look for | Reference |
+| --- | --- | --- | --- |
+| <img src="../apps/game/public/farm/harvesters/grain.webp" width="160" alt="Grain combine"> | Wheat, barley, oats, rice, canola, soybeans | Open reel, grain tank and folded unloading auger | [John Deere combines](https://edge.machinefinderpro.deere.com/ww/en-US/faq/how-combine-harvesters-work) |
+| <img src="../apps/game/public/farm/harvesters/corn.webp" width="160" alt="Corn combine"> | Corn | Tapered row dividers and snapping rolls | [John Deere corn combines](https://edge.machinefinderpro.deere.com/ww/en-US/faq/corn-combine-harvester) |
+| <img src="../apps/game/public/farm/harvesters/sunflower.webp" width="160" alt="Sunflower combine"> | Sunflowers | Raised reel and narrow collection pans | [CLAAS SUNSPEED](https://www.claas.com/caas/claas/media/66226/data/d9428f021a68f180b0cdc640e734a89a#page=28) |
+| <img src="../apps/game/public/farm/harvesters/pea.webp" width="160" alt="Pea viner"> | Peas | Rotating vining drum and elevator | [PGRO Vining Guide](https://www.pgro.org/downloads/PGRO-VINING-GUIDE-2015.pdf#page=17) |
+| <img src="../apps/game/public/farm/harvesters/carrot.webp" width="160" alt="Carrot top-lifter"> | Carrots | Four pairs of lifting belts and a discharge elevator | [Dewulf ZK4](https://www.dewulfgroup.com/en/product/harvesting/top-lifting-harvesters/self-propelled/zk4/) |
+| <img src="../apps/game/public/farm/harvesters/sieve.webp" width="160" alt="Sieving harvester"> | Potatoes, onions | Lifting shares and a slatted conveyor | [GRIMME harvesters](https://products.grimme.com/en/o/kartoffeltechnik/selbstfahrende-erntetechnik-kartoffel) |
+| <img src="../apps/game/public/farm/harvesters/beet.webp" width="160" alt="Sugar beet harvester"> | Sugar beets | Three axles, cleaning turbine and high bunker | [ROPA Tiger 6](https://www.ropa-maschinenbau.de/en/products/beet-harvesters/tiger-6/) |
+| <img src="../apps/game/public/farm/harvesters/lettuce.webp" width="160" alt="Lettuce harvester"> | Lettuce | Oscillating knife and covered packing deck | [Ortomec 9000](https://www.ortomec.com/en/harvesters/lattuga/harvester-9000/) |
+| <img src="../apps/game/public/farm/harvesters/tomato.webp" width="160" alt="Tomato harvester"> | Tomatoes | Shaker, sorting belt and side conveyor | [POMAC tomato harvesters](https://www.pomac.it/index.php/en/products/tomato-harvesters) |
+| <img src="../apps/game/public/farm/harvesters/cotton.webp" width="160" alt="Cotton module picker"> | Cotton | Spindles, air ducts and a round module chamber | [John Deere CP770](https://www.deere.com/assets/pdfs/common/qrg/rpg-nx549012r3-cp770-cotton-picker-sn-248999.pdf#page=3) |
+| <img src="../apps/game/public/farm/harvesters/cane.webp" width="160" alt="Sugarcane harvester"> | Sugarcane | Tall topper, base cutters and rear elevator | [Case IH Austoft](https://www.caseih.com/en-us/unitedstates/products/harvesting/austoft-cane-harvesters) |
+| <img src="../apps/game/public/farm/harvesters/strawberry.webp" width="160" alt="Strawberry picking robot"> | Strawberries | Twelve picking arms under a low gantry | [Agrobot E-Series](https://www.agrobot.com/e-series) |
+| <img src="../apps/game/public/farm/harvesters/grape.webp" width="160" alt="Grape straddle harvester"> | Grapes | Shaker rods, collection baskets and overhead bins | [New Holland Braud](https://agriculture.newholland.com/en-us/nar/products/grape-and-olive-harvesters/braud-compact-series-grape-harvester) |
+| <img src="../apps/game/public/farm/harvesters/apple.webp" width="160" alt="Apple picking platform"> | Apples | Belts at two heights and a rotating bin filler | [Munckhof Pluk-O-Trak](https://npseymour.co.uk/pluk-o-trak-junior-trialled-in-herefordshire-and-kent/) |

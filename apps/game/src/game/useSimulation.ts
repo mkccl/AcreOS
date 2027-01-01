@@ -1,3 +1,4 @@
+import { awayMachines } from './fieldWorld'
 import type { Snapshot } from './debug'
 import { languages, scriptKey, type Language } from './language'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -99,8 +100,7 @@ export function useSimulation(
     }
     return [
       {
-        text:
-          (season > 1 ? `Season ${season} restored` : 'Farm restored') + ' · Day ' + farm.day,
+        text: (season > 1 ? `Season ${season} restored` : 'Farm restored') + ' · Day ' + farm.day,
         tone: 'success',
       },
       { text: field.name + ' · ' + names[field.tool] + ' connected' },
@@ -141,7 +141,7 @@ export function useSimulation(
           (active?.kind === 'work' && driving)
         ? 'drive'
         : active?.kind === 'work'
-          ? farm.fields[fieldId].tool
+          ? (active.vehicle?.from.tool ?? farm.fields[fieldId].tool)
           : 'idle',
   )
 
@@ -155,6 +155,8 @@ export function useSimulation(
           ? ('gale' as const)
           : undefined,
       silo: f.silo,
+      ownedHarvesters: f.ownedHarvesters,
+      awayHarvesters: awayMachines(f, selected.current, frame.current),
       plants: Object.keys(f.plants),
       shipping: Object.values(f.plants).some((plant) => plant.incoming > 0),
     }
@@ -277,7 +279,11 @@ export function useSimulation(
     const before = practiceStart ?? current.current
     const target = practiceStart ? 0 : selected.current
     const all: Step[] = []
-    recording.current = programs.some((p) => p.fields.length) ? newReport() : null
+    recording.current =
+      programs.some((p) => p.fields.length) ||
+      farm.ownedHarvesters.some((k) => farm.fleet?.[k]?.morning !== undefined)
+        ? newReport()
+        : null
     const fast = days > 7
     setAutomatic(days > 0)
     setLine(0)
@@ -347,9 +353,22 @@ export function useSimulation(
             const previous = frame.current
             frame.current = actions
             updateClock()
+            // Other fields share this yard. Invalidate it on departure and
+            // return, without rendering every animation frame of a remote trip.
+            const changed =
+              previous.length !== actions.length ||
+              actions.some((a, i) => previous[i].step !== a.step)
+            const yardChanged =
+              changed &&
+              [...previous, ...actions].some(
+                ({ step }) =>
+                  step.field !== selected.current &&
+                  (step.vehicle || current.current.fields[step.field]?.tool === 'harvester'),
+              )
             // Several steps can commit in one tick. Only paint its final visible state.
             if (
               dirty ||
+              yardChanged ||
               actions.some(
                 (a) =>
                   a.step.field === selected.current &&
@@ -376,6 +395,8 @@ export function useSimulation(
             setFarm(f)
             if (
               fast ||
+              step.vehicle ||
+              prior.fields[step.field]?.tool === 'harvester' ||
               (step.field === selected.current &&
                 ['work', 'move', 'drive', 'park', 'shuttle', 'attach', 'buy'].includes(
                   step.kind,

@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { clockTime, money, position, STEP_LENGTH, type Farm } from './farm'
+import { clockTime, money, position, STEP_LENGTH, tractorName, type Farm } from './farm'
 import { describe, factLabels, inspectPlan, jump } from './inspectPlan'
 import { capacity, stored } from './market'
 import { depotCapacity, estates } from './logistics'
@@ -47,7 +47,18 @@ export function RunPreview({ farm, fieldId, clips, error, mornings = 0, play, cl
         </Button>
       </>
     )
-  const selected = end.fields[fieldId]
+  // The field's tractor can be idle throughout a harvester-only plan.
+  let selected = end.fields[fieldId]
+  for (let i = clips.length - 1; i >= 0; i--) {
+    const { step } = clips[i]
+    if (step.kind === 'wait') break
+    if (step.field !== fieldId) continue
+    if (step.vehicle) {
+      selected = step.vehicle.to
+      break
+    }
+    if (['work', 'move', 'drive', 'park', 'attach', 'shuttle'].includes(step.kind)) break
+  }
   const difference = end.balance - farm.balance
   const warnings = clips.filter(({ step }) => step.error)
   const warning = warnings[0]?.step
@@ -90,7 +101,8 @@ export function RunPreview({ farm, fieldId, clips, error, mornings = 0, play, cl
         </div>
       </dl>
       <small>
-        {selected.name} · {selected.fuel} L remaining
+        {selected.name} · {selected.activeHarvester && tractorName(selected) + ' · '}
+        {selected.fuel} L remaining
         {end.deliveries > farm.deliveries &&
           ' · Orders delivered ' + (end.deliveries - farm.deliveries)}
       </small>
@@ -305,7 +317,7 @@ const PlannedAction = memo(function PlannedAction({
   pick,
 }: ActionProps) {
   const { step, move } = clip
-  const field = step.state.fields[step.field]
+  const field = step.vehicle?.to ?? step.state.fields[step.field]
   const spent = balance - step.state.balance
   return (
     <li className={step.error ? 'problem' : undefined} data-together={together}>

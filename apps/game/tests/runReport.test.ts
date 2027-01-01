@@ -6,7 +6,16 @@ import { timeline } from '../src/game/playback.ts'
 import { newReport, recordCommit, reportTotals } from '../src/game/runReport.ts'
 
 function twoFields() {
-  return purchase({ ...initial(), served: ['bakery', 'stand'], balance: 5000 }, 0, 'field')
+  return purchase(
+    {
+      ...initial(),
+      ownedHarvesters: ['grain', 'carrot'],
+      served: ['bakery', 'stand'],
+      balance: 5000,
+    },
+    0,
+    'field',
+  )
 }
 
 function replay(farm: Farm, steps: Step[], limit = Infinity) {
@@ -76,6 +85,7 @@ test('planner rollback retains the failure line and other field only', () => {
 
 test('wide harvest credits each crop separately and records delivery proceeds', () => {
   const farm = initial()
+  farm.ownedHarvesters.push('carrot')
   farm.stock.wheat = 5
   const field = farm.fields[0]
   field.wide = true

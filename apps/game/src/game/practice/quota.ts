@@ -7,6 +7,7 @@ const TILLED_ROWS = [1, 2, 4, 5] as const
 
 function start(): Farm {
   const farm = initial()
+  farm.ownedHarvesters.push('carrot')
   farm.balance = 2000
   farm.contract = null
   farm.deliveries = 1

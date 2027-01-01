@@ -29,10 +29,11 @@ export type Rush = { crop: Crop; crates: number; reward: number }
 export type FarmEvent = { kind: EventKind; day: number; rush?: Rush }
 type Source = { day: number; seed?: string; events?: FarmEvents }
 
+// Preserve the seeded rush rotation from before specialty upgrades were retired.
 // A full notice period always leaves time to grow the crop from seed.
 const rushCrops = crops.filter((crop) => {
-  const { unlock, header, days } = cropInfo[crop]
-  return unlock <= EVENT_BUYERS && !header && days < notice.rush
+  const { unlock, days } = cropInfo[crop]
+  return unlock <= EVENT_BUYERS && crop !== 'potato' && days < notice.rush
 })
 
 const seasonEvents = remember((key) => {

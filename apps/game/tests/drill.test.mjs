@@ -33,6 +33,7 @@ const runners = {
 }
 const ready = () => ({
   ...initial(),
+  ownedHarvesters: ['grain', 'carrot', 'corn'],
   deliveries: 2,
   served: ['bakery', 'grocer'],
   contract: null,

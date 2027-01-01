@@ -18,6 +18,7 @@ const LAYOUT: readonly { crop: Crop; soil: Soil }[] = [
 
 function start(): Farm {
   const farm = initial()
+  farm.ownedHarvesters.push('sieve', 'lettuce')
   farm.day = START_DAY
   farm.balance = 2000
   farm.contract = null

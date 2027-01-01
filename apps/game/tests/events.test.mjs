@@ -100,7 +100,7 @@ test('events are spaced out and always get their full notice', () => {
         if (event.kind === 'frost') assert.ok(season !== 'summer' && !rain, label)
         if (!event.rush) return
         const info = cropInfo[event.rush.crop]
-        assert.ok(info.unlock <= 3 && !info.header, label)
+        assert.ok(info.unlock <= 3 && event.rush.crop !== 'potato', label)
         assert.ok(inSeason(event.rush.crop, event.announced), label)
         assert.ok(event.announced + info.days < event.day, label)
         assert.ok(event.rush.crates <= 6 * info.crates, label)

@@ -1,3 +1,4 @@
+import type { ShopItem } from './shopScenes'
 import type { Language } from './language'
 import { useState } from 'react'
 import { ArrowRight, Check, CircleAlert, RefreshCw, Sprout, Truck, Warehouse } from 'lucide-react'
@@ -50,14 +51,14 @@ import { calendar } from './crops'
 import { plantingBlock, rainCovers, rainMoisture, rowNeedsWater } from './growing'
 
 export type Department =
-  'farms' | 'production' | 'crops' | 'contracts' | 'stock' | 'shop' | 'fields'
+  'fleet' | 'farms' | 'production' | 'crops' | 'contracts' | 'stock' | 'shop' | 'fields'
 export type Trade = (change: (farm: Farm) => Farm, message: string) => void
 export type BusinessProps = {
   farm: Farm
   field: Field
   busy: boolean
   trade: Trade
-  open: (tab: Department | 'programs' | 'silo') => void
+  open: (tab: Department | 'programs' | 'silo', item?: ShopItem) => void
 }
 
 export function CropIcon({ crop }: { crop: Item }) {

@@ -1,3 +1,4 @@
+import { harvesterFor, harvesterNames, type Harvester } from './harvesters.ts'
 import type { Language } from './language.ts'
 import { drillHeading, tsCareScript, tsPlantScript, tsSamples, tsScriptFor } from './tsScripts.ts'
 import { items, products, productInfo } from './industry.ts'
@@ -15,6 +16,7 @@ import {
 } from './growing.ts'
 import {
   canSow,
+  canDispatch,
   garaged,
   hasWide,
   forecast,
@@ -409,7 +411,7 @@ function planting(farm: Farm, field: Field) {
     )
     let count = shortage - late - paid
     // Finish the part of a mixed order this field can grow before directing
-    // the player to another field for a different season or header.
+    // the player to another field for a different season.
     if (count > 0 && plantingBlock(farm, field, crop)) {
       blocked ??= crop
       continue
@@ -472,7 +474,8 @@ export type Mission = {
   description: string
   code: string
   stage: Stage
-  action?: 'contracts' | 'stock' | 'deliver' | 'crops' | 'production' | 'farms'
+  machine?: Harvester
+  action?: 'shop' | 'contracts' | 'stock' | 'deliver' | 'crops' | 'production' | 'farms'
   target?: number
   count: number
   total: number
@@ -623,16 +626,16 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
   const readyElsewhere = farm.fields.find(
     (f) =>
       f.id !== fieldId &&
-      hasTime(f, 'harvester') &&
       f.rows.some(
         (r) =>
-          r.state === 'ripe' &&
+          canDispatch(farm,r) &&
           r.crop &&
           outstanding(farm, r.crop) > 0 &&
           rowYield(r, f) <= room(farm, f.id),
       ),
   )
-  if (readyElsewhere && (stage !== 'ripe' || !hasTime(field, 'harvester'))) {
+  const harvestable = rows.filter(r=>canDispatch(farm,r) && rowYield(r,field)<=room(farm,fieldId))
+  if (readyElsewhere && (stage !== 'ripe' || !harvestable.length)) {
     return {
       ...base,
       title: 'Switch to ' + readyElsewhere.name,
@@ -685,7 +688,16 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
       code: log('balance'),
     }
   }
-  const shift = !hasTime(field, job.tool, stage === 'tilled' && resuming)
+  if (stage === 'ripe' && harvestable.length) {
+    const targets = new Set(harvestable.map(row=>row.crop!))
+    return {
+      ...base,
+      title: job.title,
+      description: 'Send the matching machines from their bays. The tractor keeps its shift.',
+      code: Array.from(targets,crop=>'farm.harvest(Crop.'+member(crop)+')'+(ts?';':'')).join('\n'),
+    }
+  }
+  const shift = stage === 'ripe' || !hasTime(field, job.tool, stage === 'tilled' && resuming)
   if ((stage === 'growing' && !dry) || shift) {
     const thirsty = farm.fields.find(
       (f) =>
@@ -714,6 +726,16 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
     if (!seeds.length) seeds.push('wheat')
     const blocked = !resuming && seeds.find((c) => c && plantingBlock(farm, field, c))
     if (blocked) {
+      const machine = harvesterFor[blocked]
+      if (farm.served.length >= cropInfo[blocked].unlock && !farm.ownedHarvesters.includes(machine))
+        return {
+          ...base,
+          title: 'Shop · ' + harvesterNames[machine],
+          description: plantingBlock(farm, field, blocked),
+          action: 'shop',
+          machine,
+          code: log('balance'),
+        }
       const other = farm.fields.find(
         (f) =>
           !plantingBlock(farm, f, blocked) &&

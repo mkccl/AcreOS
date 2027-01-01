@@ -7,7 +7,8 @@ import type {
   PlaneGeometry,
   Vector3,
 } from 'three'
-import { cropInfo } from './crops.ts'
+import { aisleX, parkingBay } from './parking.ts'
+import { harvesterFor, intake, type Harvester } from './harvesters.ts'
 import {
   facesRight,
   position,
@@ -16,14 +17,18 @@ import {
   STEP_LENGTH,
   SECTIONS,
   type Field,
+  type Farm,
+  type Step,
   type Row,
 } from './farm.ts'
 
-export function harvestHeader(field: Field, working?: number) {
+export function harvestMachine(field: Field, working?: number, owned?: readonly Harvester[]) {
+  if (field.activeHarvester) return field.activeHarvester
   const index = working ?? field.last
   const row = typeof index === 'number' ? field.rows[index] : undefined
-  const crop = row?.crop ?? row?.previous
-  return crop ? cropInfo[crop].header : undefined
+  const crop = row?.crop ?? row?.previous ?? field.rows.find((r) => r.state === 'ripe')?.crop
+  const kind = harvesterFor[crop ?? 'wheat']
+  return !owned || owned.includes(kind) ? kind : 'grain'
 }
 
 export const gap = 7.3,
@@ -211,51 +216,140 @@ export function fromEntrance(rowZ: number) {
   return through(entrance, { x: -1, z: rowZ, angle: 0 }, { x: 4, z: rowZ, angle: 0 })
 }
 
-// The implement trails the tractor by four metres. A row change ends with
-// the implement at the edge, ready to start a straight pass on the next command.
-export function tractorPose(field: Field): Pose {
-  if (field.last === -1) return garage
+// Pull clear of the neighbours before steering into the shared aisle.
+function leaveBay(bay: Pose) {
+  return through(
+    bay,
+    { x: aisleX, z: bay.z - 5, angle: -Math.PI / 2 },
+    { x: aisleX + 5, z: 0, angle: 0 },
+    entrance,
+  )
+}
+
+function returnToBay(start: Pose, bay: Pose) {
+  const east = Math.cos(start.angle) > 0
+  const westbound = { ...entrance, angle: Math.PI }
+  const points = [start]
+  if (east && start.x < 0) {
+    // At the west edge, turn around on the headland, clear of the workshop.
+    if (start.z === 0) {
+      points.push({ ...start, x: -9 }, { ...westbound, x: -9, z: gap })
+      westbound.x = -18
+    }
+  } else if (east || start.x > length) {
+    if (east) points.push({ ...start, x: length + 4 })
+    points.push({ ...garage, x: length - 1 }, { ...garage, x: 0 })
+  } else {
+    points.push({ ...start, x: -4 })
+  }
+  // Pass the stall, then reverse in. Following an outbound curve backwards
+  // keeps the header facing the aisle and leaves a straight final approach.
+  const stop = { x: aisleX, z: bay.z + 5, angle: Math.PI / 2 }
+  const approach = through(
+    ...points,
+    westbound,
+    { ...westbound, x: aisleX + 5 },
+    { ...stop, z: 5 },
+    stop,
+  )
+  const reverse = route(bay, stop)
+  return {
+    length: approach.length + reverse.length,
+    reverse: reverse.length,
+    at(s: number) {
+      return s <= approach.length
+        ? approach.at(s)
+        : reverse.at(approach.length + reverse.length - s)
+    },
+  }
+}
+
+export function fieldMachine(
+  field: Field,
+  working?: number,
+  owned?: readonly Harvester[],
+  away?: readonly Harvester[],
+) {
+  if (!field.activeHarvester && field.tool !== 'harvester') return undefined
+  const kind = harvestMachine(field, working, owned)
+  // A parked field can still have the legacy harvester tool selected after a run.
+  if (field.last === -1 && away?.includes(kind)) return undefined
+  return kind
+}
+
+export function awayMachines(farm: Farm, selected: number, actions: readonly { step: Step }[]) {
+  return actions.flatMap(({ step }) => {
+    if (step.field === selected || !['work', 'move', 'drive', 'park'].includes(step.kind)) return []
+    const field = step.vehicle?.from ?? farm.fields[step.field]
+    const first = fieldMachine(field, step.worked?.[0], farm.ownedHarvesters)
+    if (!first) return []
+    if (step.worked?.length === 2)
+      return [first, harvestMachine(field, step.worked[1], farm.ownedHarvesters)]
+    return [first]
+  })
+}
+
+// A tractor tows its implement four metres behind it. Harvesters cut in
+// front or pick alongside, with one vehicle per row on a paired pass.
+export function tractorPose(field: Field, machine = fieldMachine(field)): Pose {
+  if (field.last === -1) return machine ? parkingBay(machine) : garage
   if (field.last === 'entrance') return entrance
   const forward = facesRight(field)
+  const offset = machine ? -intake(machine) : 4
   return {
-    x: position(field) * STEP_LENGTH + (forward ? 4 : -4),
-    z: (currentRow(field) + (field.lastPair ? 0.5 : 0)) * gap,
+    x: position(field) * STEP_LENGTH + (forward ? offset : -offset),
+    z: (currentRow(field) + (field.lastPair && !machine ? 0.5 : 0)) * gap,
     angle: forward ? 0 : Math.PI,
   }
 }
 
 export function drivePath(before: Field, after: Field, shuttle = false) {
-  const start = tractorPose(before)
+  const machine = fieldMachine(before)
+  const start = shuttle ? garage : tractorPose(before)
   const end = tractorPose(after)
   const across = before.distance !== after.distance
-  const dx = (position(after) - position(before)) * STEP_LENGTH
+  const dx = across ? (position(after) - position(before)) * STEP_LENGTH : 0
   const entry = across ? { ...end, x: end.x - dx } : end
-  // Back out before changing lanes when already facing into the field.
-  // This leaves enough room to steer into the target without circling other rows.
-  const trip = shuttle
-    ? through(
-        garage,
-        { ...garage, x: -34 },
-        { x: -34, z: 0, angle: 0 },
-        entrance,
-        { ...garage, x: -12 },
-        garage,
-      )
-    : after.last === -1
-      ? toGarage(start)
-      : before.last === -1
-        ? fromGarage()
-        : before.last === 'entrance'
-          ? fromEntrance(entry.z)
-          : undefined
-  const back = !trip && start.angle === entry.angle && start.z !== entry.z ? 8 : 0
   const reverse = (s: number) => ({ ...start, x: start.x - Math.cos(start.angle) * s })
-  const turn = trip ?? route(reverse(back), entry)
+  let back = 0
+  let backingIn = 0
+  let turn: Route
+  if (shuttle) {
+    turn = through(
+      garage,
+      { ...garage, x: -34 },
+      { x: -34, z: 0, angle: 0 },
+      entrance,
+      { ...garage, x: -12 },
+      garage,
+    )
+  } else if (after.last === -1 && before.last === -1) {
+    turn = route(start, start)
+  } else if (after.last === -1 && machine) {
+    // When facing into a row, back onto the headland before turning home.
+    if (start.x <= 0 && Math.cos(start.angle) > 0) back = start.x - entrance.x
+    if (start.x >= length && Math.cos(start.angle) < 0) back = length + 9 - start.x
+    const home = returnToBay(reverse(back), parkingBay(machine))
+    turn = home
+    backingIn = home.reverse
+  } else if (after.last === -1) {
+    turn = toGarage(start)
+  } else if (before.last === -1) {
+    turn = machine ? leaveBay(start) : fromGarage()
+  } else if (before.last === 'entrance') {
+    turn = machine ? route(entrance, entry) : fromEntrance(entry.z)
+  } else {
+    // Back out before changing lanes when already facing into the field.
+    if (start.angle === entry.angle && start.z !== entry.z) back = 8
+    turn = route(reverse(back), entry)
+  }
+  const brake = turn.length - backingIn
   const approach = back + turn.length
   const split = across ? Math.min(0.6, approach / (approach + STEP_LENGTH)) : 1
   const travel = facesRight(after) ? dx : -dx
+  const driven = (s: number) => s - back - 2 * Math.max(0, s - brake)
   return {
-    rotationDistance: turn.length - back + travel,
+    rotationDistance: driven(turn.length) + travel,
     at(t: number) {
       if (t < split || !across) {
         const alignment = t / split
@@ -265,12 +359,20 @@ export function drivePath(before: Field, after: Field, shuttle = false) {
         // Average the curve around the axle so the front wheels turn gradually.
         const a = Math.max(0, s - 1.1)
         const b = Math.min(turn.length, s + 1.1)
-        const curvature = b > a ? (turn.at(b).angle - turn.at(a).angle) / (b - a) : 0
-        return { pose: turn.at(s), driven: s - back, curvature, pass: 0, alignment }
+        const yaw = turn.at(b).angle - turn.at(a).angle
+        const curvature = b > a ? Math.atan2(Math.sin(yaw), Math.cos(yaw)) / (b - a) : 0
+        const reversing = s > brake
+        return {
+          pose: turn.at(s),
+          driven: driven(s),
+          curvature: reversing ? -curvature : curvature,
+          pass: 0,
+          alignment,
+        }
       }
       const pass = (t - split) / (1 - split)
       const pose = { ...entry, x: entry.x + pass * dx }
-      return { pose, driven: turn.length - back + pass * travel, curvature: 0, pass, alignment: 1 }
+      return { pose, driven: driven(turn.length) + pass * travel, curvature: 0, pass, alignment: 1 }
     },
   }
 }

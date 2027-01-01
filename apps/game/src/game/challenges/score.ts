@@ -1,3 +1,4 @@
+import { machineSpecs } from '../harvesters.ts'
 import { SECTIONS, STEP_LENGTH, tractors, type Farm, type Step } from '../farm.ts'
 import type { Language } from '../language.ts'
 import { codeSize } from './codeSize.ts'
@@ -49,9 +50,12 @@ export function measure(start: Farm, steps: readonly Step[], code: string, langu
   let before = start
   let minutes = 0
   let fuel = 0
-  for (const { kind, field: id, state } of steps) {
+  for (const { kind, field: id, state, vehicle } of steps) {
     // Waiting resets the shift clock and fills the tank for the next morning.
-    if (kind !== 'wait') {
+    if (vehicle) {
+      minutes += vehicle.to.minutes - vehicle.from.minutes
+      if (kind === 'work') fuel += machineSpecs[vehicle.from.activeHarvester!].fuel / SECTIONS
+    } else if (kind !== 'wait') {
       const from = before.fields[id]
       const to = state.fields[id]
       minutes += to.minutes - from.minutes

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
-import { initial, orderProgress, purchase, tomorrow } from '../src/game/farm.ts'
+import { buyHarvester, initial, orderProgress, purchase, tomorrow } from '../src/game/farm.ts'
 import { productInfo, products, space, truckLeft } from '../src/game/industry.ts'
 import {
   accept,
@@ -165,6 +165,7 @@ test('a failed scheduled shipment rolls back that tractor and releases truck spa
 test('a new farm earns its mill and supplies flour using only in-game plans and examples', () => {
   let farm = initial()
   for (const id of ['bakery', 'grocer', 'bistro']) {
+    if (id === 'grocer') farm = buyHarvester(farm, 'carrot')
     if (!farm.contract) farm = accept(farm, id)
     for (let turn = 0; turn < 18 && !canDeliver(farm); turn++) {
       farm = run(farm, mission(farm).code, 'python').at(-1).state

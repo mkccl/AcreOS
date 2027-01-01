@@ -2,11 +2,12 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 import { cropInfo, crops } from '../../game/market.ts'
+import { createHarvester } from '../../game/harvesterModels.ts'
+import { harvesterIds } from '../../game/harvesters.ts'
 import { tractorRig } from '../../game/tractorRig.ts'
 import { fieldNames, tractorModels, tractors } from '../../game/farm.ts'
 import { farmModels } from '../../game/farmModels.ts'
 import { industryModels, plantIds, plantNames } from '../../game/industryModels.ts'
-import { headerNames } from '../../game/growing.ts'
 import { cropKit } from '../../game/cropVisuals.ts'
 import { random } from '../../game/fieldWorld.ts'
 
@@ -96,7 +97,7 @@ export async function loadModels(files: string[], load = loadScene) {
     }
   })
 
-  const { tank, boom, createOpeners, createYard, createBackdrop, createHeader } = farmModels(
+  const { tank, boom, createOpeners, createYard, createBackdrop } = farmModels(
     random(501),
   )
   const seeder = models.find((model) => model.name === 'Seeder')
@@ -109,8 +110,9 @@ export async function loadModels(files: string[], load = loadScene) {
     )
   }
   add('Sprayer', 'Machinery', new T.Group().add(tank, boom), -1.05)
-  for (const id of ['lifter', 'picker', 'cutter'] as const) {
-    add(headerNames[id], 'Machinery', createHeader(id), 1.1, 0.46)
+  for (const kind of harvesterIds) {
+    const { body } = createHarvester(kind)
+    add(body.name, 'Harvesters', body, 0.76, kind === 'strawberry' ? 0.21 : 0.39)
   }
   const { createPlant, createTruck } = industryModels(random(77))
   add('Delivery truck', 'Machinery', createTruck(), 0.81, 0.29)
@@ -128,7 +130,7 @@ export async function loadModels(files: string[], load = loadScene) {
   }
   fieldNames.forEach((name, i) => add(name, 'Scenery', createBackdrop(i), 0.78, 0.52))
 
-  const order = ['Machinery', 'Structures', 'Crops', 'Scenery', 'Other']
+  const order = ['Machinery', 'Harvesters', 'Structures', 'Crops', 'Scenery', 'Other']
   models.sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category))
   return { models, failed }
 }

@@ -8,6 +8,7 @@ import {
   type Soil,
 } from './crops.ts'
 import { FROST_DELAY, FROST_MOISTURE } from './events.ts'
+import { harvesterBlock } from './harvesters.ts'
 import type { Farm, Field } from './farm.ts'
 import { buyerGoal, saleValue } from './market.ts'
 import { hasRule, type SeasonState } from './seasons.ts'
@@ -26,7 +27,6 @@ export type Row = {
   weeds: boolean
   progress?: { sections: number[]; seed?: Crop; care?: Care }
 }
-export const headerNames = { lifter: 'Root lifter', picker: 'Cotton picker', cutter: 'Cane cutter' }
 export const fertilizerCost = 20
 export const careTools = { fertilize: 'sprayer', weed: 'sprayer', clear: 'cultivator' } as const
 export type Care = keyof typeof careTools
@@ -56,13 +56,11 @@ export const seedReserve = (farm: Farm, added = 0) =>
   farm.fields.reduce((sum, f) => sum + f.rows.length, added) * cropInfo.wheat.seed
 
 export function plantingBlock(farm: Farm, field: Field, crop: Crop) {
-  const { name, unlock, header } = cropInfo[crop]
+  const { name, unlock } = cropInfo[crop]
   if (farm.served.length < unlock)
     return buyerGoal(unlock) + ' to unlock ' + name.toLowerCase() + '.'
-  if (header && !field[header])
-    return (
-      'Buy the ' + headerNames[header].toLowerCase() + ' for ' + field.name + ' before planting.'
-    )
+  const machine = harvesterBlock(farm.ownedHarvesters, crop)
+  if (machine) return machine
   if (!field.greenhouse && !inSeason(crop, farm.day))
     return 'Plant on day ' + nextSeasonDay(crop, farm.day) + ' or use a greenhouse.'
   return ''
@@ -181,7 +179,8 @@ export function rowUpkeep(farm: Farm, field: Field) {
 }
 
 export function upkeep(farm: Farm) {
-  const due = farm.fields.reduce((sum, f) => sum + f.rows.length * rowUpkeep(farm, f), 0)
+  const costs = Object.values(farm.fleet ?? {}).reduce((sum, machine) => sum + machine.cost, 0)
+  const due = costs + farm.fields.reduce((sum, f) => sum + f.rows.length * rowUpkeep(farm, f), 0)
   return Math.min(due, Math.max(0, farm.balance - seedReserve(farm)))
 }
 
