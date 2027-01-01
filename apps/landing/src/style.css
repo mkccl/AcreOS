@@ -51,6 +51,7 @@ img, video { display: block; max-width: 100% }
 .gamepad { --icon: url('pixelarticons/svg/gamepad.svg') }
 .play { --icon: url('pixelarticons/svg/play.svg') }
 .monitor { --icon: url('pixelarticons/svg/monitor.svg') }
+.github { --icon: url('pixelarticons/svg/github-solid.svg') }
 .chevrons, summary::after { --icon: url('pixelarticons/svg/chevron-down.svg') }
 .trophy { --icon: url('pixelarticons/svg/trophy.svg') }
 .up { --icon: url('pixelarticons/svg/arrow-up.svg') }
@@ -233,8 +234,11 @@ h1 em { text-shadow: 0 .04em #d67532, 0 .075em #180e24 }
 .secondary { --edge: #baaaca; --base: #27233e; --shadow: #18162d; color: var(--cream); gap: 5px; padding-left: 19px }
 .button:is(:hover, :focus-visible) { filter: brightness(1.13); transform: translateY(-2px); background: white }
 .button:active { transform: translateY(2px) }
-.browser { margin-top: 15px; gap: 9px; font-size: .94rem; font-weight: 500; color: #e0d9eb; text-shadow: 0 1px 5px var(--night) }
-.monitor { width: 20px; height: 20px }
+.browser { margin-top: 15px; flex-wrap: wrap; gap: 8px 22px; font-size: .94rem; font-weight: 500; color: #e0d9eb; text-shadow: 0 1px 5px var(--night) }
+.browser span, .browser a { display: flex; align-items: center; gap: 9px }
+.browser .icon { width: 20px; height: 20px }
+.browser a { color: var(--gold); font-weight: 600 }
+.browser a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px }
 .down { position: absolute; bottom: 21px; left: 50%; transform: translateX(-50%); display: grid; padding: 10px }
 .down i { width: 36px; height: 36px }
 .down:hover { color: var(--gold) }
@@ -410,7 +414,7 @@ body:has(dialog[open]) { overflow: hidden }
   h2 { font-size: min(12vw,3.8rem) }
   .hero p { margin: 22px auto 23px; max-width: 22em; width: 100% }
   .actions,.browser { justify-content: center }
-  .browser { font-size: .82rem; margin-top: 10px; text-shadow: 0 2px 3px var(--night) }
+  .browser { flex-direction: column; font-size: .82rem; margin-top: 10px; text-shadow: 0 2px 3px var(--night) }
   .down { bottom: 0 }
   .divider img,.divider i { width: 34px; height: 34px }
   .section { padding-block: 60px }

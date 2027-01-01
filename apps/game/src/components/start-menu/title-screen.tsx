@@ -1,4 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router'
+import { ExternalLink } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { ButtonSound, PixelButton } from '@/components/ui/pixel-button'
@@ -263,6 +264,24 @@ function Menu({
                 Settings
               </PixelButton>
               {!sharedOpen && <AccountBadge auth={auth} onOpen={() => openSection('account')} />}
+              <nav className="project-links" aria-label="About AcreOS">
+                <a
+                  href="https://github.com/mkccl/AcreOS/tree/main"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  View source on GitHub
+                  <ExternalLink size={16} aria-hidden="true" />
+                </a>
+                <a
+                  href="https://cerebralvalley.ai/e/gemini-new-year-hackathon"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Built for the Gemini New Year Virtual Hackathon
+                  <ExternalLink size={16} aria-hidden="true" />
+                </a>
+              </nav>
             </MenuList>
             {unavailable && (
               <p role="alert">

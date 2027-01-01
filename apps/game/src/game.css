@@ -482,6 +482,46 @@
   border-radius: 4px;
 }
 
+.project-links {
+  display: grid;
+  justify-items: start;
+  margin-top: 16px;
+  font: 550 0.875rem/1.35 var(--font-sans);
+}
+
+@media (width > 740px) and (aspect-ratio > 4/5), (max-height: 580px) and (min-aspect-ratio: 4/3) {
+  .project-links {
+    position: absolute;
+    right: clamp(16px, 4vw, 72px);
+    bottom: 3.5svh;
+    max-width: 44vw;
+    justify-items: end;
+    padding: 4px 14px;
+    background: #101329db;
+    clip-path: var(--pixel-corners);
+    text-align: right;
+  }
+}
+
+.project-links a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 7px;
+  text-wrap: balance;
+}
+
+.project-links svg {
+  flex: none;
+  color: var(--game-gold);
+}
+
+.project-links a:is(:hover, :focus) {
+  color: var(--game-gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .menu-panel {
   width: min(100%, clamp(420px, 38vw, 530px));
   gap: clamp(8px, 1.6svh, 18px);
