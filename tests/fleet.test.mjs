@@ -383,12 +383,14 @@ test('Farm manager keeps earning after three buyers and grows an accepted order 
     assert.equal(incomeStall(farm), undefined, 'Day ' + farm.day)
   }
   assert.ok(farm.balance > cash + 2800, '$' + farm.balance)
-  // Players take later orders themselves. The rotation must not starve them.
+  // Players take other orders themselves, even before the grocer's carrots.
   for (const language of ['python', 'typescript']) {
-    let order = accept(farm, 'bistro')
-    while (order.contract) order = starter(order, language)
-    assert.ok(order.served.includes('bistro'))
-    assert.equal(order.missed, 0)
+    for (const start of [farm, { ...fields(2), balance: 2000 }]) {
+      let order = accept(start, 'bistro')
+      while (order.contract) order = starter(order, language)
+      assert.ok(order.served.includes('bistro'))
+      assert.equal(order.missed, 0)
+    }
   }
 })
 

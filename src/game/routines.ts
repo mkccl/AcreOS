@@ -119,8 +119,8 @@ for (const buyer of [Buyer.Bakery, Buyer.Stand, Buyer.Grocer]) {
 const rotation = [Crop.Corn, Crop.Carrot, Crop.Wheat];
 const grocer = farm.unlocked(Crop.Corn) && !farm.supplied(Buyer.Grocer);
 const needed = rotation.find(item => farm.sowingNeed(item) > 0);
-if (grocer) crop = Crop.Carrot;
-else if (needed) crop = needed;
+if (needed) crop = needed;
+else if (grocer) crop = Crop.Carrot;
 else if (farm.unlocked(Crop.Soybean)) {
   for (const item of rotation) {
     if (farm.margin(item) > farm.margin(crop)) crop = item;
@@ -157,10 +157,10 @@ for buyer in [Buyer.Bakery, Buyer.Stand, Buyer.Grocer]:
 rotation = [Crop.Corn, Crop.Carrot, Crop.Wheat]
 grocer = farm.unlocked(Crop.Corn) and not farm.supplied(Buyer.Grocer)
 needed = [item for item in rotation if farm.sowing_need(item)]
-if grocer:
-    crop = Crop.Carrot
-elif needed:
+if needed:
     crop = needed[0]
+elif grocer:
+    crop = Crop.Carrot
 elif farm.unlocked(Crop.Soybean):
     for item in rotation:
         if farm.margin(item) > farm.margin(crop):
