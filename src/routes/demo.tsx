@@ -1,18 +1,39 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import Game from '@/game/Game'
 import { demoProgress } from '@/game/demo'
+import { loadDraft, selectDraft } from '@/game/drafts'
+import {
+  clearReviewedDemoScript,
+  peekReviewedDemoScript,
+  type SharedScript,
+} from '@/game/scriptShare'
+import { pageHead, publicPageMeta } from '@/lib/seo'
+import type { Progress } from '@/lib/saves'
 
 export const Route = createFileRoute('/demo')({
-  head: () => ({ meta: [{ title: 'Automation demo · AcreOS' }] }),
+  head: () => pageHead(publicPageMeta.demo),
   component: Demo,
 })
 
+function initialDemoProgress(reviewed?: SharedScript): Progress {
+  const base = demoProgress()
+  if (!reviewed) return base
+  const draft = loadDraft(selectDraft(base, reviewed.language, reviewed.code), reviewed.code)
+  return { ...base, ...draft }
+}
+
 function Demo() {
   const navigate = useNavigate()
-  const [progress, setProgress] = useState(demoProgress)
+  const [staged] = useState(() => peekReviewedDemoScript())
+  const [progress, setProgress] = useState(() => initialDemoProgress(staged?.script))
   const [round, setRound] = useState(0)
+
+  useEffect(() => {
+    if (staged) clearReviewedDemoScript(staged.id)
+  }, [staged])
+
   return (
     <Game
       key={round}

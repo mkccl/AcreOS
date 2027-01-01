@@ -3,11 +3,15 @@ import { lazy, Suspense, useState } from 'react'
 
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { TitleScreen } from '@/components/start-menu/title-screen'
+import { pageHead, publicPageMeta } from '@/lib/seo'
 import type { SavedFarm } from '@/lib/saves'
 
 const Game = lazy(() => import('@/game/Game'))
 
-export const Route = createFileRoute('/')({ component: Home })
+export const Route = createFileRoute('/')({
+  head: () => pageHead(publicPageMeta.home),
+  component: Home,
+})
 
 function Home() {
   const [playing, setPlaying] = useState<SavedFarm | null>(null)
