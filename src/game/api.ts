@@ -378,6 +378,14 @@ function makeApi(language: Language) {
       'farm.expand() · farm.upgrade()',
       'Buy two rows ($600) or the faster engine ($900) for this field.',
     ],
+    [
+      'memory.get(key, fallback) · memory.set(key, value)',
+      'Share values across runs and tractors in field order. Use string keys and plain numbers, strings, booleans, lists or dictionaries. Reads return copies. The farm holds 8 KiB. Inspect or clear it in Schedules.',
+    ],
+    [
+      'use("Helper name")',
+      'Mark a saved script as Helper in Schedules. Put this on its own line to load its functions in the same language. Helpers run once before your script. Update the name after renaming.',
+    ],
     [ts ? 'console.log("Hello, farm!")' : 'print("Hello, farm!")', 'Send text to the console.'],
   ]
 }

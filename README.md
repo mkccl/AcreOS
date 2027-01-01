@@ -99,6 +99,28 @@ for row in field.rows:
 
 Check the planted crop with `row.crop == Crop.Wheat`, the current tool with `tractor.tool == Attachment.Seeder` and the model with `tractor.model == TractorModel.C65`. Use `Gear` for shop purchases such as `farm.buy(Gear.Sensor)`.
 
+### Remember values and share functions
+
+Open **Examples → Remember visits** in either language. Run it twice, then switch languages and run the other version. The count reaches three. **Schedules → Farm memory** shows the stored values and lets you clear them.
+
+Each farm has one store so tractors can coordinate. Morning routines plan in field order, so a later tractor can read an earlier tractor’s writes. Use a separate key per field for private counters. This works in both languages:
+
+```
+memory.set("nextDay", farm.day + 2)
+print(memory.get("nextDay", 0))
+```
+
+Keys are strings. Values can be finite numbers, strings, booleans, lists and string-keyed dictionaries up to 16 levels deep. The whole store fits in 8 KiB of compact UTF-8 JSON. A missing key returns the optional fallback, otherwise Python returns `None` and TypeScript returns `null`. Reads give you a copy. Call `set` again to save edits. Each write counts as a command. Preview leaves the farm alone, Stop keeps completed writes, and a failed routine loses its own writes. Farm backups include memory.
+
+To reuse code, remove the last `visit()` call in **Remember visits**, save it as **Visits**, then check **Helper** on its saved script card. In a separate script in the same language, run:
+
+```
+use("Visits")
+visit()
+```
+
+Put each `use` on its own line with the exact double-quoted name. Update callers after renaming a helper. Helpers can use other helpers without cycles. Each loads once before the caller in the same fresh scope, so choose distinct function names. Top-level commands run too. Only enable code you trust. Imported files start unassigned with Helper off. Python classes can define `__init__` and ordinary methods. Imports and system access remain disabled.
+
 ## Preview a script
 
 Choose **Preview** beside **Run script**. The game checks the draft against your current farm, including any morning routines triggered by `farm.wait()`. You can see the planned actions, shift time, fuel, balance, storage and missed orders before spending anything.

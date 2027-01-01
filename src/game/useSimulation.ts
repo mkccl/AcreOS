@@ -250,7 +250,7 @@ export function useSimulation(
       )
     function fail(message: string) {
       stop(true)
-      if (!days) setLine(Number(message.match(/Line (\d+)/)?.[1]) || 0)
+      if (!days) setLine(Number(message.match(/^Line (\d+)/)?.[1]) || 0)
       append(message, 'error')
       onFailure(message)
     }
@@ -264,7 +264,7 @@ export function useSimulation(
           code: days ? 'farm.wait(1)' : source,
           farm: start,
           fieldId: target,
-          programs: programs.filter((p) => p.fields.length),
+          programs: programs.filter((p) => p.fields.length || p.helper),
           speed: () => rate.current,
           fast,
           preview: inspect,

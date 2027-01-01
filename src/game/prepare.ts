@@ -1,11 +1,20 @@
 import { parser } from '@lezer/python'
 import { parser as javascript } from '@lezer/javascript'
-import { MAX_CODE } from './farm.ts'
+import { MAX_CODE, type Program } from './farm.ts'
 import type { Language } from './language.ts'
 
 const typescript = javascript.configure({ dialect: 'ts' })
 export const waitError = 'Daily scripts cannot call farm.wait(). Each runs once per morning.'
 export function prepare(source: string, scheduled = false, language: Language = 'python') {
+  return parse(source, scheduled, language)(0)
+}
+
+function parse(
+  source: string,
+  scheduled: boolean,
+  language: Language,
+  include?: (name: string, line: number) => void,
+) {
   if (!source.trim()) throw Error('Write a script or open an example first.')
   if (source.length > MAX_CODE) throw Error('Keep your script under 12,000 characters.')
   const starts = new Map<number, number>()
@@ -14,7 +23,7 @@ export function prepare(source: string, scheduled = false, language: Language = 
   const ts = language === 'typescript'
   const syntax = ts ? typescript : parser
   syntax.parse(source).iterate({
-    enter({ type, from, to }) {
+    enter({ type, from, to, node }) {
       const name = type.name,
         word = source.slice(from, to)
       while (nextLine !== -1 && from > nextLine) {
@@ -29,6 +38,30 @@ export function prepare(source: string, scheduled = false, language: Language = 
         )
       if (scheduled && name === 'MemberExpression' && /^farm\s*\.\s*wait$/.test(word))
         throw Error('Line ' + line + ' · ' + waitError)
+      if (
+        name === 'ExpressionStatement' &&
+        node.parent?.name === 'Script' &&
+        /^use\s*\(/.test(word)
+      ) {
+        const match = /^use\s*\(\s*("(?:[^"\\]|\\.)*")\s*\);?$/.exec(word)
+        const end = source.indexOf('\n', to)
+        if (
+          !match ||
+          word.includes('\n') ||
+          source.slice(source.lastIndexOf('\n', from - 1) + 1, from).trim() ||
+          source.slice(to, end < 0 ? undefined : end).trim()
+        )
+          throw Error('Line ' + line + ' · Write use("Helper name") on its own line.')
+        let title: string
+        try {
+          title = JSON.parse(match[1])
+        } catch {
+          throw Error('Line ' + line + ' · Invalid helper name.')
+        }
+        include?.(title, line)
+        starts.set(line, -1)
+        return false
+      }
       if (ts) {
         if (['import', 'export', 'async', 'await'].includes(name))
           throw Error('Line ' + line + ' · Use synchronous scripts without imports or exports.')
@@ -36,8 +69,8 @@ export function prepare(source: string, scheduled = false, language: Language = 
       }
       if (
         name === 'ImportStatement' ||
-        name === 'ClassDefinition' ||
         (['VariableName', 'PropertyName'].includes(name) &&
+          !(word === '__init__' && node.parent?.name === 'FunctionDefinition') &&
           /^_.|^(exec|eval|globals|locals|getattr|setattr|delattr|open|vars|help|dir|compile|breakpoint)$/.test(
             word,
           ))
@@ -55,14 +88,74 @@ export function prepare(source: string, scheduled = false, language: Language = 
       }
     },
   })
-  if (ts) return source
+
   // Keep physical line numbers intact in Python tracebacks.
-  return source
-    .split('\n')
-    .map((text, i) => {
-      const start = starts.get(i + 1)
-      if (start === undefined) return text
-      return text.slice(0, start) + '_mark(' + (i + 1) + '); ' + text.slice(start)
-    })
-    .join('\n')
+  return (offset: number) =>
+    source
+      .split('\n')
+      .map((text, i) => {
+        const start = starts.get(i + 1)
+        if (start === -1) return ''
+        if (start === undefined) return text
+        return text.slice(0, start) + '_mark(' + (offset + i + 1) + '); ' + text.slice(start)
+      })
+      .join('\n')
+}
+
+// Resolve only explicitly enabled scripts. Each dependency runs once in the
+// caller's fresh scope. Keep a physical line map for both interpreter stacks.
+export function bundle(
+  source: string,
+  scheduled: boolean,
+  language: Language = 'python',
+  programs: Program[] = [],
+) {
+  const parts: { name?: string; start: number; code: string }[] = []
+  const path: string[] = []
+  let start = 1
+  function visit(text: string, name?: string) {
+    const dependencies: { title: string; line: number }[] = []
+    let render: (offset: number) => string
+    try {
+      render = parse(text, scheduled, language, (title, line) => dependencies.push({ title, line }))
+    } catch (e) {
+      throw Error((name ? name + ' · ' : '') + (e as Error).message)
+    }
+    for (const { title, line } of dependencies) {
+      const prefix = (name ? name + ' · ' : '') + 'Line ' + line + ' · '
+      const helper = programs.find((p) => p.name === title)
+      if (!helper?.helper)
+        throw Error(
+          prefix +
+            'Helper “' +
+            title +
+            '” missing or disabled. Check its name in Schedules and update use() after a rename.',
+        )
+      if ((helper.language ?? 'python') !== language)
+        throw Error(prefix + 'Helper “' + title + '” must use the same language.')
+      if (path.includes(title))
+        throw Error(prefix + 'Circular helper reference: ' + [...path, title].join(' → '))
+      if (parts.some((p) => p.name === title)) continue
+      path.push(title)
+      visit(helper.code, title)
+      path.pop()
+    }
+    const code = render(start - 1)
+    parts.push({ name, start, code })
+    start += code.split('\n').length + 1
+  }
+  visit(source)
+  const code = parts.map((p) => p.code).join(language === 'python' ? '\n\n' : '\n;\n')
+  parts.reverse()
+  return {
+    code,
+    location(line: number) {
+      const part = parts.find((p) => line >= p.start)
+      const local = line - (part?.start ?? 1) + 1
+      return {
+        label: (part?.name ? part.name + ' · ' : '') + 'Line ' + local,
+        editorLine: part?.name ? 0 : local,
+      }
+    },
+  }
 }
