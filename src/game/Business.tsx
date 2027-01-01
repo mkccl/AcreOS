@@ -35,6 +35,7 @@ import {
 import { allocation, priceOutlook, storageSale } from './storage'
 import './storage.css'
 import { FieldMap } from './FieldMap'
+import { CashFlow } from './CashFlowPanel'
 import { mission } from './scripts'
 
 export type Department = 'contracts' | 'stock' | 'shop' | 'fields'
@@ -398,6 +399,7 @@ export function Storage(props: BusinessProps) {
         </span>
         <span>{money(farm.balance)}</span>
       </div>
+      <CashFlow farm={farm} />
       <p>Contracts pay a premium. Sell spare crates here at prices that change each morning.</p>
       {crops.map((c) => (
         <StockLine key={c} crop={c} {...props} />
