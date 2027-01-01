@@ -86,7 +86,7 @@ export function farmCompletions(language: Language): CompletionSource {
   const members = new Map<string, Completion[]>()
   for (const [heading, info] of apiFor(language)) {
     for (const entry of heading.split(' · ')) {
-      const match = /^([a-z]\w*)\.(\w+)(\(.*\))?$/.exec(entry)
+      const match = /^([a-z]\w*(?:\.\w+)*)\.(\w+)(\(.*\))?$/.exec(entry)
       if (!match) continue
       const [, object, label, detail] = match
       const options = members.get(object) ?? []
@@ -101,7 +101,7 @@ export function farmCompletions(language: Language): CompletionSource {
     }
   }
   const globals: Completion[] = [...members.keys()]
-    .filter((name) => name !== 'row' && name !== 'event')
+    .filter((name) => !name.includes('.') && name !== 'row' && name !== 'event')
     .map((label) => ({
       label,
       type: 'variable',
@@ -121,7 +121,7 @@ export function farmCompletions(language: Language): CompletionSource {
     ['String', 'FormatString', 'TemplateString', 'LineComment', 'BlockComment', 'Comment'],
     (context) => {
       const word = context.matchBefore(/\w*$/)!
-      const receiver = context.matchBefore(/\b(?:field\.rows\[[^\]\n]+\]|tractor\.row|\w+)\.\w*$/)
+      const receiver = context.matchBefore(/\b(?:field\.rows\[[^\]\n]+\]|\w+(?:\.\w+)*)\.\w*$/)
       const row = rowArgument(context)
       let options: Completion[] | undefined
       if (receiver) {

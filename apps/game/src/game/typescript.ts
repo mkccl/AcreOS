@@ -61,6 +61,12 @@ const library = String.raw`
       }
     }
   }
+  // Keep the numeric column for arithmetic and existing memory values.
+  class Position extends Number {
+    toString() {
+      return this.row === null ? "Garage" : "R" + (this.row + 1) + " C" + this.column
+    }
+  }
   function checkKey(key) {
     if (typeof key !== "string") throw Error("Use a string memory key.")
   }
@@ -68,6 +74,7 @@ const library = String.raw`
     if (depth > 16) throw Error("Memory accepts at most 16 levels.")
     if (typeof value === "string" || typeof value === "boolean" || Number.isFinite(value)) return
     if (value && typeof value === "object" && typeof value.toJSON !== "function") {
+      if (value instanceof Position && Number.isFinite(value.valueOf())) return
       if (Array.isArray(value)) {
         for (const item of value) plain(item, depth + 1)
         return
@@ -100,6 +107,7 @@ const library = String.raw`
     get rainMoisture() { return get("rain_moisture") }
   }
   const field = {
+    get size() { return Object.freeze(JSON.parse(get("field_size"))) },
     get sections() { return get("sections") },
     get site() { return get("site") },
     get remote() { return get("remote") },
@@ -123,7 +131,10 @@ const library = String.raw`
     send("work", indexOf(row), crop, false, care)
   }
   const tractor = {
-    get position() { return get("position") },
+    get position() {
+      const data = JSON.parse(get("position"))
+      return Object.freeze(Object.assign(new Position(data.column ?? 0), data))
+    },
     get routeMinutes() { return get("route_minutes") },
     get route() { return get("route").split(",") },
     get row() { return row(get("tractor_row")) },

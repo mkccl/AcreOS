@@ -145,7 +145,31 @@ function makeApi(language: Language) {
     ],
     [
       'tractor.row · tractor.position',
-      'The current row and the tool’s position along it, from 0 at the left edge to 5 at the right edge.',
+      'Read tractor.row for crop and progress. In the console, tractor.position shows the current row and grid line (R1 C0 at the entrance, Garage when parked). Read it again after moving.',
+    ],
+    [
+      'tractor.position.row · tractor.position.column',
+      `Row index starting at 0 and the grid line along that row, from 0 on the left to field.size.columns on the right. Both are ${ts ? 'null' : 'None'} in the garage.`,
+    ],
+    [
+      'tractor.position.isRowStart · tractor.position.isRowEnd',
+      'Check the left edge (start) and right edge (end) of the row. These stay fixed when driving left. Both are false in the garage.',
+    ],
+    [
+      'tractor.position.isFirstRow · tractor.position.isLastRow',
+      'Check the first and last rows before moving up or down. The field entrance counts as the first row. Both are false in the garage.',
+    ],
+    [
+      'tractor.position.tile',
+      `Grid label of the last tile crossed on this row, such as "R2 C5". It stays available after work and reads ${ts ? 'null' : 'None'} before the first crossing, after changing rows or in the garage.`,
+    ],
+    [
+      'field.size',
+      'Dimensions of the selected field. Read again after expanding the field.',
+    ],
+    [
+      'field.size.rows · field.size.columns · field.size.tiles',
+      'Number of rows, columns per row and total tiles. A starting field has 6 rows and 5 columns, for 30 tiles.',
     ],
     [
       'row.care',
@@ -169,7 +193,7 @@ function makeApi(language: Language) {
     ],
     [
       'tractor.route',
-      'Directions for reaching and crossing the unfinished sections of the current row. A route can include ground you already covered. Moving and using the tool are separate decisions.',
+      'Directions to cover the unfinished sections of this row, possibly crossing worked ground. Read it again after moving down. From the right edge of a fresh row, the route goes left.',
     ],
     [
       'tractor.work(row, Crop.Wheat)',

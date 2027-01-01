@@ -190,5 +190,5 @@ for (const language of ['python', 'typescript']) {
 test('practice, challenges and schedules keep the tractor where the farm puts it', () => {
   const steps = compilePlan(runners, 'print(tractor.position)', midRow())
   assert.deepEqual(kinds(steps), ['print'])
-  assert.equal(steps[0].message, '2')
+  assert.equal(steps[0].message, 'R1 C2')
 })

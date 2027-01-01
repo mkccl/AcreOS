@@ -91,6 +91,26 @@ export const currentRow = (field: Field) =>
 export const position = (field: Field) =>
   field.position ?? (passDirection(field) === -1 ? SECTIONS : 0)
 export const atRight = (field: Field) => position(field) === SECTIONS
+export const tileLabel = (row: number, column: number) => `R${row + 1} C${column + 1}`
+export function tractorPosition(field: Field) {
+  const row = field.last === -1 ? null : currentRow(field)
+  const column = row === null ? null : position(field)
+  // The tool stops on a grid line. A left move crosses the tile to its right.
+  let tile = null
+  if (row !== null && column !== null && field.lastDirection) {
+    const crossed = column - (field.lastDirection === 1 ? 1 : 0)
+    if (crossed >= 0 && crossed < SECTIONS) tile = tileLabel(row, crossed)
+  }
+  return {
+    row,
+    column,
+    tile,
+    isRowStart: column === 0,
+    isRowEnd: column === SECTIONS,
+    isFirstRow: row === 0,
+    isLastRow: row === field.rows.length - 1,
+  }
+}
 export const facesRight = (field: Field) =>
   field.facesRight ??
   (field.last === 'entrance' || field.last === -1 || atRight(field) !== !!field.aligned)
@@ -885,6 +905,7 @@ function move(farm: Farm, field: Field, value: string) {
       ...field,
       last: target,
       position: position(field),
+      lastDirection: undefined,
       lastPair: false,
       pendingSection: undefined,
       facesRight: position(field) === 0 || (!atRight(field) && facesRight(field)),

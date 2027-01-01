@@ -192,15 +192,59 @@ tractor.move(Direction.Right)
 tractor.work()
 ```
 
-This covers 16 m. A 40 m row has five sections. The stage changes when you finish all five. Read `tractor.position` for the position from 0 to 5, and `tractor.row.completed` for the number of sections worked in the current stage. The seeder charges once when planting begins. Growth and harvest rewards start only when the row is complete.
+This covers 16 m. A 40 m row has five sections. The stage changes when you finish all five. Read `tractor.position.column` for the grid line from 0 to 5, and `tractor.row.completed` for the number of sections worked in the current stage. The seeder charges once when planting begins. Growth and harvest rewards start only when the row is complete.
 
 Select **Grid** below the camera controls to see each 8 m section as a tile. Rows start at **R1** on the garage side. Columns start at **C1** by the entrance. For example, **R2 C3** is the 16–24 m section of `field.rows[1]`. The tractor stops on the lines between tiles.
+
+Read `tractor.position` and `field.size` in either language. Each is a snapshot, so read it again after moving or expanding the field.
+
+```python
+# After the two moves above on the starting field
+pos = tractor.position
+print(pos)                               # R1 C2
+print(pos.row, pos.column, pos.tile)     # 0 2 R1 C2
+size = field.size
+print(size.rows, size.columns, size.tiles)    # 6 5 30
+```
+
+`pos.row` is the index in `field.rows`, starting at 0. `pos.column` is the grid line where the tool stopped. `pos.tile` gives the label of the tile you just crossed, even after `tractor.work()`. Moving left from the right edge of row 2 crosses `"R2 C5"` and stops at column 4. Before the first crossing and after changing rows, the tile is `None` in Python or `null` in TypeScript. In the garage all three values are empty.
+
+Printing `tractor.position` shows the current row and grid line, starting at `R1 C0` at the entrance. After the left move above it prints `R2 C4` while `tractor.position.tile` still reads `R2 C5`. When parked it prints `Garage`.
+
+Use `tractor.position.column` for numeric output or comparisons. In Python, write `2 < tractor.position.column` because MicroPython cannot order a number against a position object on its right. In TypeScript the position object itself is always truthy and strict equality with a number returns false.
 
 Point at a tile to see its coordinates, or click or tap to keep it highlighted. With **Grid** or the field focused, use the arrow keys to move the highlight, Home and End to jump across the row, and Escape to clear it. Select **Grid** again to hide the overlay.
 
 ![The field grid highlights row 2, column 3 and shows its 16–24 m range](docs/screenshots/tile-grid.webp)
 
 Both languages accept `Direction.Right`, `Direction.Left`, `Direction.Up`, `Direction.Down` and lowercase strings such as `"right"`. Up and down change rows at the same position. Use `tractor.move(row)` to select a specific row. To resume an incomplete row, loop over `tractor.route`, a list of directions that covers the remaining sections.
+
+Open **Example scripts → Back and forth** to cultivate successive rows. After moving down once, read `tractor.route` again. On fresh soil the tractor crosses row 1 to the right, row 2 to the left, and repeats until the last row.
+
+| Python and TypeScript | True when |
+| --- | --- |
+| `tractor.position.isRowStart` | At the left edge, column 0 |
+| `tractor.position.isRowEnd` | At the right edge, column `field.size.columns` |
+| `tractor.position.isFirstRow` | On the first row, including the field entrance |
+| `tractor.position.isLastRow` | On the bottom row, where moving down would leave the field |
+
+All four checks are false in the garage. The left and right edges stay fixed whichever way you drive.
+
+```python
+# After driving out with the cultivator attached
+tractor.move(field.rows[0])
+while True:
+    if tractor.can_work():
+        for direction in tractor.route:
+            tractor.move(direction)
+            tractor.work()
+        print(tractor.position.tile)
+    if tractor.position.isLastRow:
+        break
+    tractor.move(Direction.Down)
+```
+
+In TypeScript, a single pass looks like this.
 
 ```ts
 tractor.driveToField();
