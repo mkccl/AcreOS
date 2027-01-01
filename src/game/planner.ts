@@ -126,6 +126,7 @@ export function compilePlan(
           case 'tool':
           case 'fuel':
           case 'sensor':
+          case 'drill':
           case 'irrigation':
           case 'greenhouse':
             return field[what]

@@ -28,7 +28,7 @@ export function unlocks(before: Farm, after: Farm) {
     case 1:
       return 'Carrots and two new orders unlocked.'
     case 2:
-      return 'Corn, East Field and recurring orders unlocked.'
+      return 'Corn, Direct drill, East Field and recurring orders unlocked.'
     case 4:
       return 'South Field and the regional distributor unlocked.'
     default:
