@@ -397,8 +397,8 @@ export function Programs({
         </button>
       </div>
       <small>
-        Save this example and assign it to each field. It collects harvests, runs owned plants,
-        fills orders and sells surplus. It switches annual crops with the seasons.
+        Start on your home field. Farm manager targets three buyers, then repeats wheat. Try
+        rotating crops, timing sales or adding deliveries.
       </small>
       <h3>Save {file}</h3>
       <form

@@ -164,6 +164,8 @@ const library = String.raw`
     water(row) { use("sprayer", row) }
   }
   const farm = {
+    get upkeep() { return get("upkeep") },
+    discount(item) { return get("discount", item) },
     get netToday() { return get("net_today") },
     get farmCount() { return get("farm_count") },
     get localLeft() { return get("local_left") },

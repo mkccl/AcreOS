@@ -15,7 +15,7 @@ type TractorReport = {
   events: string[]
   errors: string[]
 }
-type Morning = { day: number; tractors: TractorReport[]; warning?: string }
+type Morning = { day: number; overnight?: number; tractors: TractorReport[]; warning?: string }
 export type Report = { days: Morning[]; omitted: number; stopped: boolean }
 
 export function newReport(): Report {
@@ -29,6 +29,7 @@ export function reportTotals(days: Morning[]) {
     deliveries = 0,
     net = 0
   for (const day of days) {
+    net += day.overnight ?? 0
     for (const tractor of day.tractors) {
       for (const work of tractor.work) crates += work.crates
       deliveries += tractor.deliveries
@@ -49,6 +50,7 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
     }
     report.days.push({
       day: after.day,
+      overnight: after.balance - before.balance,
       tractors: [],
       warning: step.error ? step.message : undefined,
     })

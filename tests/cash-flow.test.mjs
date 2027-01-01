@@ -50,15 +50,15 @@ for (const language of ['python', 'typescript']) {
       assert.deepEqual(
         days.map((d) => [d.operations, d.purchases, d.sales, d.closing]),
         [
-          [200, 1800, 0, loaded.balance],
-          [180, 0, 0, milling.balance],
+          [296, 1800, 0, loaded.balance - 96],
+          [276, 0, 0, milling.balance - 96],
           [0, 0, receipt, paid.balance],
         ],
       )
       const code = language === 'python' ? 'print(farm.net_today)' : 'console.log(farm.netToday);'
       assert.equal(compilePlan(runtimes, code, paid, { language })[0].message, String(receipt))
       const next = restore(tomorrow(paid))
-      assert.deepEqual(next.net, [-2000, -180, receipt])
+      assert.deepEqual(next.net, [-2096, -276, receipt - 96])
       assert.equal(todayNet(next), 0)
       assert.equal(start.cashFlow, undefined)
     },
@@ -210,4 +210,57 @@ test('three-crop saves preserve actual payments and idle days without inventing 
   const invalid = structuredClone(upgraded)
   delete invalid.cashFlow[0].operations
   assert.throws(() => restore(invalid), /Invalid save/)
+})
+
+test('upkeep protects a full wheat planting and a broke farm can grow again', () => {
+  const start = {
+    ...initial(),
+    served: ['bakery', 'stand', 'grocer'],
+    deliveries: 3,
+    contract: null,
+  }
+  const low = tomorrow({ ...start, balance: 160 })
+  assert.equal(low.balance, 150)
+  assert.equal(cashStatement(low).totals.operations, 10)
+  assert.equal(tomorrow(low).balance, 150)
+  const recovered = restore(tomorrow({ ...start, balance: 0 }))
+  assert.equal(recovered.balance, 25)
+  assert.equal(cashStatement(recovered).totals.aid, 25)
+  assert.deepEqual(recovered.net, [25])
+  const programs = [{ name: 'Restart', fields: [0], code: samplesFor('python')['Farm manager'] }]
+  const steps = compilePlan(runtimes, 'farm.wait(2)', recovered, { programs })
+  assert.ok(steps.every((s) => !s.error))
+  assert.ok(steps.at(-1).state.harvests > 0)
+})
+
+test('old saves keep cash and stock, and sale discounts survive reload in both runtimes', () => {
+  const legacy = storeCrop(initial(), 'wheat', 12)
+  assert.deepEqual(restore(legacy), legacy)
+  const farm = restore(tomorrow(sell(legacy, 'wheat', 6)))
+  assert.equal(farm.stock.wheat, 6)
+  assert.equal(farm.pressure.wheat, 30)
+  assert.throws(() => restore({ ...farm, pressure: { wheat: 61 } }), /Invalid save/)
+  const grown = {
+    ...farm,
+    served: ['bakery', 'stand', 'grocer'],
+    deliveries: 3,
+    contract: null,
+  }
+  for (const language of ['python', 'typescript']) {
+    const steps = compilePlan(
+      runtimes,
+      'print(farm.discount(Crop.Wheat), farm.upkeep, farm.price(Crop.Wheat, 1), farm.margin(Crop.Wheat))',
+      grown,
+      { language },
+    )
+    assert.equal(
+      steps[0].message,
+      [
+        30,
+        96,
+        Math.round(marketPrice('wheat', 3) * 0.82),
+        6 * (Math.round(marketPrice('wheat', 2) * 0.7) - 25 - 16),
+      ].join(' '),
+    )
+  }
 })

@@ -167,7 +167,7 @@ function ProductionLine({
           selling the raw crop after fees.
         </p>
         <small>
-          {demand(farm, product)} {name} at full price today. Extra crates sell at 65%.
+          {demand(farm, product)} {name} at today’s rate. Extra crates sell at 65%.
         </small>
         {!plant && (
           <>

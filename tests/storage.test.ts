@@ -52,7 +52,7 @@ test('manual shipments and plant sales protect an order while scripts can spend 
   const sold = storageSale(farm, 'flour', 7, true)
   const outlook = priceOutlook('flour', farm.day, sold)
   assert.equal(outlook.days[0].price, Math.round(marketPrice('flour', farm.day) * 0.65))
-  assert.equal(outlook.days[1].price, marketPrice('flour', farm.day + 1))
+  assert.equal(outlook.days[1].price, Math.round(marketPrice('flour', farm.day + 1) * 0.4))
 })
 
 test('outlook rolls forward with real prices and picks the earliest peak', () => {
@@ -75,6 +75,22 @@ test('outlook rolls forward with real prices and picks the earliest peak', () =>
     }
     assert.equal(storageSale(m, 'wheat', 1).balance, m.balance + marketPrice('wheat', m.day))
     assert.equal(allocation(m, 'wheat').surplus, m.day <= 3 ? 1 : 7)
+    m = nextMarketDay(m)
+  }
+})
+
+test('repeated sales depress only that item and the outlook matches recovery at dawn', () => {
+  let m = initialMarket()
+  m.stock.wheat = 20
+  m = nextMarketDay(sell(m, 'wheat', 5))
+  assert.deepEqual(m.pressure, { wheat: 25 })
+  m = nextMarketDay(sell(m, 'wheat', 10))
+  assert.deepEqual(m.pressure, { wheat: 60 })
+  const outlook = priceOutlook('wheat', m.day, m)
+  for (const cut of [60, 48, 36, 24, 12, 0, 0]) {
+    const price = Math.round((marketPrice('wheat', m.day) * (100 - cut)) / 100)
+    assert.equal(outlook.days[m.day - 3].price, price)
+    assert.equal(sell(m, 'wheat', 1).balance - m.balance, price)
     m = nextMarketDay(m)
   }
 })

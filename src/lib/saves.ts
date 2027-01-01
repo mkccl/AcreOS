@@ -291,6 +291,13 @@ function validProgress(data: Progress) {
     Array.isArray(f.net) &&
     f.net.length <= Math.min(yearDays, f.day - 1) &&
     f.net.every(Number.isSafeInteger) &&
+    (f.pressure === undefined ||
+      (!!f.pressure &&
+        typeof f.pressure === 'object' &&
+        !Array.isArray(f.pressure) &&
+        Object.entries(f.pressure).every(
+          ([id, n]) => items.includes(id as Item) && isCount(n) && n <= 60,
+        ))) &&
     !!f.sold &&
     typeof f.sold === 'object' &&
     !Array.isArray(f.sold) &&
