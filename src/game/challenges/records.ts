@@ -13,7 +13,9 @@ function validBest(value: unknown): value is Best {
   return (
     typeof code === 'string' &&
     !!score &&
-    (Object.keys(metrics) as Metric[]).every((key) => Number.isFinite(score[key]) && score[key] >= 0)
+    (Object.keys(metrics) as Metric[]).every(
+      (key) => Number.isFinite(score[key]) && score[key] >= 0,
+    )
   )
 }
 
@@ -36,13 +38,11 @@ export function parseRecords(raw: string | null): Records {
 }
 
 export const readRecords = () => parseRecords(localStorage.getItem(KEY))
-export const writeRecords = (records: Records) =>
-  localStorage.setItem(KEY, JSON.stringify(records))
+export const writeRecords = (records: Records) => localStorage.setItem(KEY, JSON.stringify(records))
 
 export function recordRun(records: Records, challenge: Challenge, language: Language, run: Best) {
   const previous = records[challenge.id]?.[language]
-  const improved =
-    !previous || compareScores(challenge, language, run.score, previous.score) < 0
+  const improved = !previous || compareScores(challenge, language, run.score, previous.score) < 0
   return {
     previous,
     improved,
@@ -54,10 +54,17 @@ export function recordRun(records: Records, challenge: Challenge, language: Lang
 
 // Another tab may have saved a better run, and a blocked write may have left
 // this session's best in memory only. Keep the better of the two everywhere.
-export function mergeRecords(stored: Records, session: Records, challenges: readonly Challenge[]) {
-  return challenges.reduce((records, challenge) => {
-    for (const [language, best] of Object.entries(session[challenge.id] ?? {}))
+export function mergeRecords(
+  stored: Records,
+  session: Records,
+  find: (id: string) => Challenge | undefined,
+) {
+  let records = stored
+  for (const [id, entries] of Object.entries(session)) {
+    const challenge = find(id)
+    if (!challenge) continue
+    for (const [language, best] of Object.entries(entries))
       records = recordRun(records, challenge, language as Language, best).records
-    return records
-  }, stored)
+  }
+  return records
 }

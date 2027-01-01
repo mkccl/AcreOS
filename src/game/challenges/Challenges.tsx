@@ -1,15 +1,34 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { CalendarDays } from 'lucide-react'
 import { type Language, languages } from '../language'
 import type { SharedScript } from '../scriptShare'
 import { ChallengeListSharedScriptDialog, useSharedScriptHash } from '../SharedScriptDialog'
 import { ChallengeField } from './ChallengeField'
-import { mergeRecords, readRecords, recordRun, writeRecords, type Best, type Records } from './records'
+import { dailyDate, dailyId, dateLabel, findDaily, today } from './daily'
+import {
+  mergeRecords,
+  readRecords,
+  recordRun,
+  writeRecords,
+  type Best,
+  type Records,
+} from './records'
 import { challenges, findChallenge } from './registry'
 import { medalFor, medalName, type Challenge } from './score'
 import './challenges.css'
 
 type Drafts = Record<string, Record<Language, string>>
+
+const find = (id: string) => findChallenge(id) ?? findDaily(id)
+
+// The server cannot know when a cached page is read, so the date starts empty.
+// An open page moves on to the next challenge within a minute of midnight UTC.
+function watchDate(changed: () => void) {
+  const timer = setInterval(changed, 60_000)
+  return () => clearInterval(timer)
+}
+const useToday = () => useSyncExternalStore(watchDate, today, () => '')
 
 export function Challenges({ id }: { id?: string }) {
   const navigate = useNavigate()
@@ -19,12 +38,13 @@ export function Challenges({ id }: { id?: string }) {
   const [drafts, setDrafts] = useState<Drafts>({})
   const [language, setLanguage] = useState<Language>('python')
   const [speed, setSpeed] = useState(10)
+  const now = useToday()
 
   useEffect(() => {
     function refresh() {
       try {
         const stored = readRecords()
-        setRecords((session) => mergeRecords(stored, session, challenges))
+        setRecords((session) => mergeRecords(stored, session, find))
       } catch {
         // Browser storage is blocked. Keep this session's results in memory.
       }
@@ -38,7 +58,7 @@ export function Challenges({ id }: { id?: string }) {
     let saved = true
     let current = records
     try {
-      current = mergeRecords(readRecords(), records, challenges)
+      current = mergeRecords(readRecords(), records, find)
     } catch {
       saved = false
     }
@@ -53,7 +73,7 @@ export function Challenges({ id }: { id?: string }) {
   }
 
   function loadDraft(challengeId: string, code: string, targetLanguage: Language) {
-    const target = findChallenge(challengeId)
+    const target = find(challengeId)
     if (!target) return
     setLanguage(targetLanguage)
     setDrafts((all) => ({
@@ -62,12 +82,15 @@ export function Challenges({ id }: { id?: string }) {
     }))
   }
 
-  const index = challenges.findIndex((challenge) => challenge.id === id)
-  const challenge = challenges[index]
+  const date = dailyDate(id ?? '')
+  // Past days stay open for shared links and runs that pass midnight.
+  const early = !!date && !!now && date > now
+  const challenge = id && !early ? find(id) : undefined
   if (!challenge) {
     return (
       <ChallengeList
         records={records}
+        date={now}
         unknownId={id}
         onOpenShared={(challengeId, script) => {
           loadDraft(challengeId, script.code, script.language)
@@ -76,13 +99,15 @@ export function Challenges({ id }: { id?: string }) {
       />
     )
   }
+  const index = challenges.indexOf(challenge)
 
   const draft = drafts[challenge.id] ?? challenge.starter
   return (
     <ChallengeField
       key={challenge.id}
       challenge={challenge}
-      index={index}
+      label={date ? `Daily · ${dateLabel(date)}` : `Challenge ${index + 1} of ${challenges.length}`}
+      next={date ? undefined : challenges[index + 1]}
       language={language}
       setLanguage={setLanguage}
       speed={speed}
@@ -101,49 +126,75 @@ export function Challenges({ id }: { id?: string }) {
   )
 }
 
+function ChallengeLink({
+  challenge,
+  mark,
+  records,
+}: {
+  challenge: Challenge
+  mark: ReactNode
+  records: Records
+}) {
+  return (
+    <Link to="/challenges" search={{ id: challenge.id }}>
+      <span className="challengeNumber">{mark}</span>
+      <span className="challengeInfo">
+        <b>{challenge.title}</b>
+        <span>{challenge.goal}</span>
+      </span>
+      <span className="challengeMedals">
+        {(Object.keys(languages) as Language[]).map((language) => {
+          const best = records[challenge.id]?.[language]
+          const medal = best && medalFor(challenge, language, best.score)
+          return (
+            <span key={language}>
+              {languages[language].name}
+              <i className="medal" data-medal={medal} aria-hidden="true" />
+              <span className="sr-only">
+                {best && !medal ? 'Finished without a medal' : medalName(medal)}
+              </span>
+            </span>
+          )
+        })}
+      </span>
+    </Link>
+  )
+}
+
 function ChallengeList({
   records,
+  date,
   unknownId,
   onOpenShared,
 }: {
   records: Records
+  date: string
   unknownId?: string
   onOpenShared: (challengeId: string, script: SharedScript) => void
 }) {
   const shared = useSharedScriptHash()
+  const daily = findDaily(dailyId(date))
   return (
     <main className="title-screen challengeList">
       <section className="game-panel" aria-labelledby="challenges-title">
         <h1 id="challenges-title">Challenges</h1>
         <p>
-          Finish the job, then write a better script. Save time, fuel and code to earn bronze, silver
-          and gold. Challenges never touch your farms.
+          Finish the job, then write a better script. Save time, fuel and code to earn bronze,
+          silver and gold. Challenges never touch your farms.
         </p>
+        <section className="dailyChallenge" aria-labelledby="daily-title">
+          <h2 id="daily-title">Daily challenge</h2>
+          {daily && <ChallengeLink challenge={daily} mark={<CalendarDays />} records={records} />}
+          <p>
+            {daily && dateLabel(date) + '. '}Everyone gets the same farm. The next one starts at
+            midnight UTC.
+          </p>
+        </section>
+        <h2>More challenges</h2>
         <ol>
           {challenges.map((challenge, i) => (
             <li key={challenge.id}>
-              <Link to="/challenges" search={{ id: challenge.id }}>
-                <span className="challengeNumber">{i + 1}</span>
-                <span className="challengeInfo">
-                  <b>{challenge.title}</b>
-                  <span>{challenge.goal}</span>
-                </span>
-                <span className="challengeMedals">
-                  {(Object.keys(languages) as Language[]).map((language) => {
-                    const best = records[challenge.id]?.[language]
-                    const medal = best && medalFor(challenge, language, best.score)
-                    return (
-                      <span key={language}>
-                        {languages[language].name}
-                        <i className="medal" data-medal={medal} aria-hidden="true" />
-                        <span className="sr-only">
-                          {best && !medal ? 'Finished without a medal' : medalName(medal)}
-                        </span>
-                      </span>
-                    )
-                  })}
-                </span>
-              </Link>
+              <ChallengeLink challenge={challenge} mark={i + 1} records={records} />
             </li>
           ))}
         </ol>
