@@ -14,10 +14,11 @@ import { useEffect, useRef, useState } from 'react'
 import { loadModels } from '@/components/models/catalog'
 import { createViewer, type Viewer } from '@/components/models/viewer'
 import { PixelButton } from '@/components/ui/pixel-button'
+import { pageHead, publicPageMeta } from '@/lib/seo'
 import '@/components/models/gallery.css'
 
 export const Route = createFileRoute('/models')({
-  head: () => ({ meta: [{ title: 'Model gallery · AcreOS' }] }),
+  head: () => pageHead(publicPageMeta.models),
   component: Gallery,
 })
 
