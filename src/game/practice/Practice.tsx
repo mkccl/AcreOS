@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Download,
   Lightbulb,
@@ -28,12 +30,22 @@ import { RunPreview } from '../RunPreview'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from '../ScriptPane'
 import { PracticeSharedScriptDialog, useSharedScriptHash } from '../SharedScriptDialog'
 import { useSimulation, type RunResult } from '../useSimulation'
-import { lessons, newSession, nextLesson, type Result, type Session } from './lessons'
+import {
+  applySolved,
+  lessonIds,
+  lessons,
+  newSession,
+  nextLesson,
+  type Result,
+  type Session,
+} from './lessons'
+import { loadSolved, rememberSolved } from './progress'
 import '../simulation.css'
 import '../operations.css'
 import './practice.css'
 
 const titles = {
+  exercises: 'Coding exercises',
   preview: 'Script preview',
   map: 'Field map',
   restore: 'Restore starter script?',
@@ -42,9 +54,17 @@ const titles = {
 
 export function Practice() {
   const [session, setSession] = useState(newSession)
+  const [storageWarning, setStorageWarning] = useState(false)
   const [index, select] = useState(0)
+  const [focusPicker, setFocusPicker] = useState(false)
   const [language, setLanguage] = useState<Language>('python')
   const [speed, setSpeed] = useState(5)
+
+  useEffect(() => {
+    const saved = loadSolved(lessonIds)
+    if (saved.size) setSession((all) => applySolved(all, saved))
+  }, [])
+
   const change = useCallback(
     (code: string) => {
       setSession((all) =>
@@ -68,31 +88,42 @@ export function Practice() {
     },
     [index],
   )
+
+  const solve = useCallback(() => {
+    const solvedIds = [
+      ...session.flatMap((entry, i) => (entry.solved ? [lessons[i].id] : [])),
+      lessons[index].id,
+    ]
+    const { solved, persisted } = rememberSolved(solvedIds, lessonIds)
+    setStorageWarning(!persisted)
+    setSession((all) => applySolved(all, solved))
+  }, [index, session])
   return (
     <PracticeField
       key={index}
       session={session}
+      storageWarning={storageWarning}
+      focusPicker={focusPicker}
       index={index}
       speed={speed}
       select={(next, rate) => {
         setSpeed(rate)
+        setFocusPicker(true)
         select(next)
       }}
       language={language}
       setLanguage={setLanguage}
       change={change}
       loadDraft={loadDraft}
-      solve={() =>
-        setSession((all) =>
-          all.map((entry, i) => (i === index ? { ...entry, solved: true } : entry)),
-        )
-      }
+      solve={solve}
     />
   )
 }
 
 type Props = {
   session: Session
+  storageWarning: boolean
+  focusPicker: boolean
   index: number
   speed: number
   select: (next: number, speed: number) => void
@@ -105,6 +136,8 @@ type Props = {
 
 function PracticeField({
   session,
+  storageWarning,
+  focusPicker,
   index,
   speed,
   select,
@@ -134,6 +167,8 @@ function PracticeField({
   const [panel, show] = useState<keyof typeof titles | null>(null)
   const shared = useSharedScriptHash()
   const dialog = useRef<HTMLDialogElement>(null)
+  const pickerButton = useRef<HTMLButtonElement>(null)
+  const exerciseButtons = useRef<Array<HTMLButtonElement | null>>([])
   const consoleArea = useRef<HTMLDivElement>(null)
   const hintTab = useRef<HTMLButtonElement>(null)
   const log = useRef<HTMLDivElement>(null)
@@ -149,12 +184,22 @@ function PracticeField({
     if (editorReady && sim.sceneReady) setReady(true)
   }, [editorReady, sim.sceneReady])
   useEffect(() => {
+    if (ready && focusPicker) pickerButton.current?.focus()
+  }, [ready, focusPicker])
+  useEffect(() => {
     const current = dialog.current!
     if (panel) {
-      current.showModal()
+      if (!current.open) current.showModal()
       current.scrollTop = 0
-    } else current.close()
-  }, [panel])
+      if (panel === 'exercises') {
+        requestAnimationFrame(() => {
+          const active = exerciseButtons.current[index]
+          active?.focus()
+          active?.scrollIntoView({ block: 'nearest' })
+        })
+      }
+    } else if (current.open) current.close()
+  }, [panel, index])
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
   }, [sim.logs, result, hints])
@@ -162,6 +207,20 @@ function PracticeField({
   function close() {
     if (panel === 'preview' && running) sim.stop(true)
     show(null)
+  }
+
+  function onExerciseListKeyDown(event: KeyboardEvent<HTMLOListElement>) {
+    const focused = exerciseButtons.current.findIndex((button) => button === document.activeElement)
+    if (focused < 0) return
+    let target = -1
+    if (event.key === 'ArrowDown') target = (focused + 1) % lessons.length
+    else if (event.key === 'ArrowUp') target = (focused - 1 + lessons.length) % lessons.length
+    else if (event.key === 'Home') target = 0
+    else if (event.key === 'End') target = lessons.length - 1
+    if (target < 0) return
+    event.preventDefault()
+    exerciseButtons.current[target]?.focus()
+    exerciseButtons.current[target]?.scrollIntoView({ block: 'nearest' })
   }
 
   function run(inspect = false) {
@@ -180,7 +239,7 @@ function PracticeField({
       setResult(outcome)
       if (outcome.done) solve()
     }
-    sim.run(code, language, [], 0, finish, setError, inspect)
+    sim.run(code, language, lesson.programs?.[language] ?? [], 0, finish, setError, inspect)
   }
 
   function play(single: boolean) {
@@ -245,23 +304,49 @@ function PracticeField({
             <ArrowLeft size={16} /> Exit practice
           </Link>
           <div className="divide" />
-          <nav aria-label="Coding exercises" className="practiceSteps">
-            {lessons.map((item, i) => (
-              <button
-                key={item.id}
-                aria-label={
-                  item.topic + ' · ' + item.title + (session[i].solved ? ' · Completed' : '')
-                }
-                aria-current={index === i ? 'step' : undefined}
-                disabled={running && i !== index}
-                onClick={() => select(i, sim.speed)}
-              >
-                <span data-solved={session[i].solved}>
-                  {session[i].solved ? <Check size={14} /> : i + 1}
-                </span>
-                {item.topic}
-              </button>
-            ))}
+          <nav aria-label="Coding exercises" className="practiceNav">
+            <button
+              type="button"
+              className="practiceNavStep"
+              aria-label="Previous exercise"
+              title="Previous exercise"
+              disabled={running || index === 0}
+              onClick={() => select(index - 1, sim.speed)}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              type="button"
+              ref={pickerButton}
+              className="practicePicker"
+              aria-haspopup="dialog"
+              aria-expanded={panel === 'exercises'}
+              aria-label={`Exercise ${index + 1} of ${lessons.length}: ${lesson.topic} · ${lesson.title}${session[index].solved ? ' · Completed' : ''}. ${solved} of ${lessons.length} solved. Open exercise list`}
+              disabled={running}
+              onClick={() => show('exercises')}
+            >
+              <span className="practiceBadge" data-solved={session[index].solved}>
+                {session[index].solved ? <Check size={13} /> : index + 1}
+              </span>
+              <span className="practicePickerText">
+                <b>{lesson.topic}</b>
+                <span className="practicePickerTitle"> · {lesson.title}</span>
+              </span>
+              <span className="practiceCount">
+                {index + 1}/{lessons.length}
+              </span>
+              <ChevronDown size={15} />
+            </button>
+            <button
+              type="button"
+              className="practiceNavStep"
+              aria-label="Next exercise"
+              title="Next exercise"
+              disabled={running || index === lessons.length - 1}
+              onClick={() => select(index + 1, sim.speed)}
+            >
+              <ChevronRight size={16} />
+            </button>
           </nav>
           <div className="spacer" />
           <button
@@ -356,15 +441,15 @@ function PracticeField({
                 Hints
               </button>
               <div className="spacer" />
-              {solved === lessons.length ? (
-                <button className="solvedCount" onClick={() => show('complete')} disabled={running}>
-                  <Trophy size={14} /> {solved}/{lessons.length} solved
-                </button>
-              ) : (
-                <span className="solvedCount">
-                  <Trophy size={14} /> {solved}/{lessons.length} solved
-                </span>
-              )}
+              <button
+                type="button"
+                className="solvedCount"
+                aria-label={`${solved} of ${lessons.length} solved. ${solved === lessons.length ? 'View results' : 'Open exercise list'}`}
+                onClick={() => show(solved === lessons.length ? 'complete' : 'exercises')}
+                disabled={running}
+              >
+                <Trophy size={14} /> {solved}/{lessons.length} solved
+              </button>
             </nav>
             {hints ? (
               <div className="lessonHints" key={language}>
@@ -382,6 +467,12 @@ function PracticeField({
                       <ChevronRight />
                       <span>{lesson.goal}</span>
                     </div>
+                    {lesson.note && (
+                      <div>
+                        <ChevronRight />
+                        <span>{lesson.note}</span>
+                      </div>
+                    )}
                     <div>
                       <ChevronRight />
                       <span>
@@ -390,7 +481,11 @@ function PracticeField({
                     </div>
                     <div className="sub">
                       <ChevronRight />
-                      <span>Drafts last until you leave practice.</span>
+                      <span>
+                        {storageWarning
+                          ? 'Browser storage is unavailable. Progress stays for this visit only.'
+                          : 'Solved exercises are remembered in this browser. Drafts last until you leave practice.'}
+                      </span>
                     </div>
                   </>
                 )}
@@ -418,9 +513,16 @@ function PracticeField({
         </aside>
         <dialog
           ref={dialog}
-          className={cn(panel === 'preview' && 'previewDialog', panel === 'map' && 'operations')}
+          className={cn(
+            panel === 'preview' && 'previewDialog',
+            panel === 'map' && 'operations',
+            panel === 'exercises' && 'exercisesDialog',
+          )}
           aria-labelledby="practice-title"
-          onCancel={close}
+          onCancel={(event) => {
+            event.preventDefault()
+            close()
+          }}
           onClick={(event) => {
             if (event.target === event.currentTarget) close()
           }}
@@ -432,6 +534,52 @@ function PracticeField({
                 <X />
               </button>
             </header>
+            {panel === 'exercises' && (
+              <>
+                <div className="practiceSummary">
+                  <span>
+                    <Trophy size={15} /> {solved} of {lessons.length} solved
+                  </span>
+                  <div className="practiceMeter" aria-hidden="true">
+                    <span style={{ width: `${(100 * solved) / lessons.length}%` }} />
+                  </div>
+                </div>
+                {storageWarning && (
+                  <p className="practiceStorageNote">
+                    Browser storage is blocked or full. Solved progress is kept for this visit only.
+                  </p>
+                )}
+                <ol className="practiceList" onKeyDown={onExerciseListKeyDown}>
+                  {lessons.map((item, i) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        ref={(node) => {
+                          exerciseButtons.current[i] = node
+                        }}
+                        aria-current={index === i ? 'step' : undefined}
+                        onClick={() => {
+                          show(null)
+                          if (i !== index) select(i, sim.speed)
+                        }}
+                      >
+                        <span className="practiceBadge" data-solved={session[i].solved}>
+                          {session[i].solved ? <Check size={13} /> : i + 1}
+                        </span>
+                        <span className="practiceListText">
+                          <span className="practiceListHead">
+                            <b>{item.topic}</b>
+                            <span> · {item.title}</span>
+                          </span>
+                          <small>{item.goal}</small>
+                        </span>
+                        {session[i].solved && <span className="practiceDoneTag">Solved</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
             {panel === 'preview' && (
               <>
                 <small>Each attempt starts from the original field.</small>
@@ -448,6 +596,21 @@ function PracticeField({
             {panel === 'map' && (
               <>
                 <p>{lesson.goal}</p>
+                {lesson.note && <small>{lesson.note}</small>}
+                {farm.fields.length > 1 && (
+                  <div className="practiceMapFields" role="group" aria-label="Inspect field">
+                    {farm.fields.map((plot) => (
+                      <button
+                        type="button"
+                        key={plot.id}
+                        aria-pressed={plot.id === field.id}
+                        onClick={() => sim.choose(plot.id)}
+                      >
+                        {plot.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <FieldMap farm={farm} field={field} busy={running} paused={mode === 'paused'} />
               </>
             )}
@@ -481,11 +644,14 @@ function PracticeField({
             {panel === 'complete' && (
               <>
                 <p>
-                  You finished the row, watered the dry corn and delivered to the bistro. Try the
-                  three-tractor demo or start a farm from the main menu.
+                  You solved all {lessons.length} coding exercises, from single-row loops to
+                  two-field coordination. Try the three-tractor demo or start a farm from the main
+                  menu.
                 </p>
                 <p>
-                  Practice drafts clear when you leave. You can download them from the editor first.
+                  {storageWarning
+                    ? 'Browser storage is blocked or full, so solved progress stays for this visit only. Drafts clear when you leave, so download any script you want to keep.'
+                    : 'Solved exercises stay saved in this browser without using a farm save slot. Drafts clear when you leave, so download any script you want to keep.'}
                 </p>
                 <Link className="practiceLink" to="/demo">
                   Try automation demo <ArrowRight size={16} />
@@ -493,6 +659,9 @@ function PracticeField({
                 <Link className="practiceLink" to="/">
                   Main menu <ArrowRight size={16} />
                 </Link>
+                <button className="example" onClick={() => show('exercises')}>
+                  Browse exercises
+                </button>
                 <button className="example" onClick={close}>
                   Keep practicing
                 </button>
