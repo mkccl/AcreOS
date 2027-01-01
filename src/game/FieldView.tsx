@@ -223,44 +223,57 @@ export function FieldView({
           </button>
         </div>
       )}
-      {farm.fields.length > 1 && (
-        <div className="plots glass" role="group" aria-label="Switch fields">
-          {farm.fields.map((f) => (
-            <button key={f.id} onClick={() => choose(f.id)} aria-pressed={f.id === field.id}>
-              {activities.some((a) => a.step.field === f.id) && <i />}
-              {f.name.split(' ')[0]}
-            </button>
-          ))}
-        </div>
-      )}
-      <button className="machine glass" onClick={() => open('fields')}>
-        <img alt="" src={model.preview} />
-        <span>
-          <b>
-            {field.name}
-            {field.last !== -1 &&
-              field.last !== 'entrance' &&
-              ' · Row ' + (currentRow(field) + 1) + ' · ' + position(field) * STEP_LENGTH + ' m'}
-            <ChevronDown size={14} />
-          </b>
-          <span className="muted">
-            {tractorName(field)} · {names[field.tool]}
+      <div className="machineControls">
+        {farm.fields.length > 1 && (
+          <div className="plots glass" role="group" aria-label="Switch fields">
+            {farm.fields.map((f) => (
+              <button key={f.id} onClick={() => choose(f.id)} aria-pressed={f.id === field.id}>
+                {activities.some((a) => a.step.field === f.id) && <i />}
+                {f.name.split(' ')[0]}
+              </button>
+            ))}
+          </div>
+        )}
+        <button className="machine glass" onClick={() => open('fields')}>
+          <img alt="" src={model.preview} />
+          <span>
+            <b>
+              {field.name}
+              {field.last !== -1 &&
+                field.last !== 'entrance' &&
+                ' · Row ' + (currentRow(field) + 1) + ' · ' + position(field) * STEP_LENGTH + ' m'}
+              {(field.last === -1 || field.last === 'entrance') && (
+                <span className="compactLocation">
+                  · {field.last === -1 ? 'Garage' : 'Entrance'}
+                </span>
+              )}
+              <ChevronDown size={14} />
+            </b>
+            <span className="muted">
+              {tractorName(field)} · {names[field.tool]}
+            </span>
+            <span className="muted">
+              Fuel {field.fuel} L ·{' '}
+              {needsFuel(field) ? 'Refill +' + REFILL_MINUTES + ' min' : model.fuel + ' L/pass'}
+            </span>
           </span>
-          <span className="muted">
-            Fuel {field.fuel} L ·{' '}
-            {needsFuel(field) ? 'Refill +' + REFILL_MINUTES + ' min' : model.fuel + ' L/pass'}
+          <span className="divide" />
+          <span className="machineState">
+            <i className={cn(working && 'live')} />
+            {label}
           </span>
-        </span>
-        <span className="divide" />
-        <span className="machineState">
-          <i className={cn(working && 'live')} />
-          {label}
-        </span>
-      </button>
+        </button>
+      </div>
       {wide && (
-        <button className="wideRun" onClick={run} disabled={!ready || mode === 'loading'}>
+        <button
+          className="wideRun"
+          aria-label={action}
+          title={action}
+          onClick={run}
+          disabled={!ready || mode === 'loading'}
+        >
           {mode === 'running' ? <Pause /> : <Play />}
-          {action}
+          <span>{action}</span>
         </button>
       )}
     </section>

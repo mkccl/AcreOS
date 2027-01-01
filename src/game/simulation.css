@@ -269,9 +269,23 @@
     border-bottom: 1px solid #ffffff1f;
     border-radius: 5px 5px 0 0;
   }
-  .machine {
+  .machineControls {
+    position: absolute;
     left: 22px;
     bottom: 22px;
+    max-width: calc(100% - 102px);
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .machineControls .glass {
+    position: relative;
+    max-width: 100%;
+    pointer-events: auto;
+  }
+  .machine {
     display: flex;
     gap: 14px;
     padding: 13px 20px 13px 11px;
@@ -894,9 +908,12 @@
     .viewbar svg {
       width: 15px;
     }
-    .machine {
+    .machineControls {
       bottom: 12px;
       left: 12px;
+      max-width: calc(100% - 70px);
+    }
+    .machine {
       padding: 6px 12px 6px 6px;
       gap: 7px;
     }
