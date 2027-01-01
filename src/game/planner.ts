@@ -45,7 +45,7 @@ import {
 import { allocation, OUTLOOK_DAYS, outlookPrice } from './storage.ts'
 import type { Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
-import { prepare, waitError } from './prepare.ts'
+import { bundle, waitError } from './prepare.ts'
 
 export type RunOptions = { language?: Language; fieldId?: number; programs?: Program[] }
 export type Bridge = {
@@ -83,7 +83,8 @@ export function compilePlan(
   const remaining = new Map<number, number>()
   const manual = { refusal: '' }
   let morning: { program: Program; refusal: string } | undefined
-  const prepared = new Map<Program, string>()
+  const prepared = new Map<Program, ReturnType<typeof bundle>>()
+  let active: ReturnType<typeof bundle>
   function add(step: Step) {
     if (morning) step.program = morning.program.name
     // Five sections cost one command whether driving alone or working as we go.
@@ -98,10 +99,20 @@ export function compilePlan(
     steps.push(step)
     state = step.state
   }
-  function execute(code: string, language: Language = 'python') {
+  function execute(script: ReturnType<typeof bundle>, language: Language = 'python') {
     const run = runners[language]
     if (!run) throw Error('Script runtime unavailable.')
-    run(code, bridge)
+    const previous = active
+    active = script
+    try {
+      run(script.code, bridge)
+    } catch (error) {
+      throw Error(
+        (error as Error).message.replace(/^Line (\d+)/, (_, n) => script.location(Number(n)).label),
+      )
+    } finally {
+      active = previous
+    }
   }
 
   function runMorning() {
@@ -117,7 +128,7 @@ export function compilePlan(
       let issue = ''
       try {
         if (!prepared.has(program))
-          prepared.set(program, prepare(program.code, true, program.language))
+          prepared.set(program, bundle(program.code, true, program.language, options.programs))
         execute(prepared.get(program)!, program.language)
       } catch (error) {
         issue = (error as Error).message
@@ -143,6 +154,10 @@ export function compilePlan(
       const depot = state.depots[site]
       try {
         switch (what) {
+          case 'memory':
+            return state.memory && Object.hasOwn(state.memory, key)
+              ? JSON.stringify(state.memory[key])
+              : ''
           case 'error':
             return readError
           case 'position':
@@ -356,7 +371,18 @@ export function compilePlan(
           if (outdated)
             throw Error(`Open Schedules to update “${outdated.name}” or switch to Manual.`)
         }
-        add(plan(state, kind, value, line, fieldId, crop, pair, care || undefined))
+        add(
+          plan(
+            state,
+            kind,
+            value,
+            active.location(line).editorLine,
+            fieldId,
+            crop,
+            pair,
+            care || undefined,
+          ),
+        )
         if (kind === 'wait' && !exceeded) runMorning()
       } catch (e) {
         return (e as Error).message
@@ -365,7 +391,7 @@ export function compilePlan(
     },
   }
   try {
-    execute(prepare(source, false, options.language), options.language)
+    execute(bundle(source, false, options.language, options.programs), options.language)
   } catch (error) {
     if (exceeded) throw Error(commandLimit)
     throw error

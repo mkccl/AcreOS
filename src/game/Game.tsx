@@ -903,6 +903,10 @@ export default function Game(props: GameProps) {
           {(modal === 'programs' || schedulePreview) && (
             <div hidden={schedulePreview}>
               <Programs
+                clearMemory={() => {
+                  sim.commit({ ...farm, memory: {} })
+                  report('Farm memory cleared')
+                }}
                 farm={farm}
                 field={field}
                 code={code}

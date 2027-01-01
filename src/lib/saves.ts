@@ -1,3 +1,4 @@
+import { checkMemory } from '../game/memory.ts'
 import { isLanguage } from '../game/language.ts'
 import { validCashFlow, cashStatement } from '../game/cashFlow.ts'
 import type { Draft, EditorDrafts } from '../game/drafts.ts'
@@ -170,6 +171,7 @@ function validPrograms(programs: Program[], fieldCount: number) {
   for (const p of programs) {
     if (
       typeof p?.name !== 'string' ||
+      (p.helper !== undefined && typeof p.helper !== 'boolean') ||
       !p.name ||
       p.name !== p.name.trim() ||
       p.name.length > MAX_NAME ||
@@ -242,6 +244,7 @@ function validPlants(f: FieldFarm) {
 
 function validProgress(data: Progress) {
   const f = data?.farm
+  if (f?.memory !== undefined) checkMemory(f.memory)
   return (
     Array.isArray(f?.fields) &&
     !Object.hasOwn(f, 'rows') &&

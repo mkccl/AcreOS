@@ -1,3 +1,4 @@
+import { updateMemory, type Memory } from './memory.ts'
 import {
   asItem,
   asProduct,
@@ -154,11 +155,18 @@ export type Field = {
   minutes: number
 }
 export interface Farm extends Market {
+  memory?: Memory
   ownedTractors: TractorModel[]
   fields: Field[]
   harvests: number
 }
-export type Program = { language?: Language; name: string; code: string; fields: number[] }
+export type Program = {
+  helper?: boolean
+  language?: Language
+  name: string
+  code: string
+  fields: number[]
+}
 export type Step = {
   kind:
     | 'work'
@@ -171,6 +179,7 @@ export type Step = {
     | 'print'
     | 'deliver'
     | 'sell'
+    | 'memory'
     | 'notice'
     | 'build'
     | 'ship'
@@ -1022,6 +1031,13 @@ export function plan(
           money(state.balance - farm.balance),
       }
     }
+    case 'memory':
+      return {
+        ...step,
+        value: '',
+        state: { ...farm, memory: updateMemory(farm.memory, value) },
+        message: 'Farm memory updated',
+      }
     case 'print':
     case 'notice':
       return { ...step, state: farm, message: value.slice(0, 300) }
