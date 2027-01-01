@@ -109,19 +109,6 @@
     font-size: 10px;
     overflow-wrap: anywhere;
   }
-  @media (min-width: 851px) and (max-width: 1150px) {
-    .farmNav button {
-      gap: 5px;
-      padding: 0 5px;
-    }
-    .farmNav small,
-    .farmNav button svg {
-      display: none;
-    }
-    .place {
-      display: none;
-    }
-  }
   @media (max-width: 560px) {
     .varieties {
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -142,9 +129,6 @@
     }
     .metrics {
       grid-template-columns: 1fr 1fr;
-    }
-    .farmNav button svg {
-      display: none;
     }
     .outlook {
       gap: 3px;
@@ -210,12 +194,6 @@
   .dispatch small {
     font-family: var(--font-sans);
   }
-  @media (min-width: 851px) and (max-width: 1290px) {
-    .farmNav button svg,
-    .farmNav small {
-      display: none;
-    }
-  }
   @media (max-width: 560px) {
     .factories {
       grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -244,20 +222,6 @@
     }
     .pipeline dt {
       font-size: 10px;
-    }
-  }
-  @media (max-width: 420px) {
-    .farmNav {
-      gap: 0;
-    }
-    .farmNav button {
-      font-size: clamp(10px, 2.95vw, 12px);
-      padding: 0 1px;
-      gap: 2px;
-    }
-    .farmNav i {
-      width: 4px;
-      height: 4px;
     }
   }
 }

@@ -163,7 +163,7 @@
     }
   }
   @container tileView (max-height: 510px) or (max-width: 700px) {
-    &.overview .machine {
+    &.overview .machine.glass {
       padding: 8px 12px;
       img,
       .muted {
@@ -172,7 +172,7 @@
     }
   }
   @container tileView (max-height: 510px) {
-    &.overview .mission {
+    &.overview:not(:has(.farmStatus)) .mission {
       top: 12px;
     }
   }

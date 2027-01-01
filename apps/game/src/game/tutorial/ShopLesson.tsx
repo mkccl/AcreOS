@@ -10,7 +10,7 @@ export function ShopLesson({ level }: { level: TutorialLevel }) {
   return (
     <>
       <p>
-        Open <b>Shop</b> from the top bar or select your balance. Choose the active field, then{' '}
+        Open <b>Shop</b> at the bottom of the field or select your balance. Choose the active field, then{' '}
         <b>Field upgrades</b> and <b>{item.name}</b>.
         {level === 'beginner' && ' Try buying it here and watch the time it takes to work a row.'}
       </p>
