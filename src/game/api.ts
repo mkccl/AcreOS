@@ -1,4 +1,4 @@
-import { gear } from './farm.ts'
+import { member, pythonValues } from './pythonValues.ts'
 import { buyerGoal, cropInfo, crops } from './market.ts'
 
 export const api = [
@@ -8,11 +8,15 @@ export const api = [
   ],
   [
     'row.index · row.state',
-    'Zero-based index. States cycle from "soil" to "tilled", "growing", "ripe" and back to "soil".',
+    'Rows start at index 0. Check row.state == RowState.Soil before cultivating. Type RowState. to see all four stages.',
+  ],
+  [
+    'RowState.Soil → RowState.Tilled → RowState.Growing → RowState.Ripe',
+    'Cultivate soil, plant a tilled row and let it grow. Harvesting a ripe row returns it to soil.',
   ],
   [
     'row.crop · row.ready_day',
-    'The crop name or None, and its expected harvest day (0 if empty). A dry day delays the crop.',
+    'The planted crop (e.g. Crop.Wheat) or None, and its expected harvest day (0 if empty). A dry day delays the crop.',
   ],
   ['row.is_ready · row.is_empty', 'Ready to harvest, or empty (soil or tilled).'],
   [
@@ -20,18 +24,18 @@ export const api = [
     'Dry below 25%. A sensor unlocks the exact 0–100 reading. Each night costs 25 points. Use a sprayer on growing crops or install irrigation.',
   ],
   [
-    'tractor.attach("cultivator")',
-    'Choose "cultivator", "seeder", "sprayer" or "harvester". The model determines the time to switch.',
+    'tractor.attach(Attachment.Cultivator)',
+    'Use Attachment.Cultivator to prepare soil, Attachment.Seeder to plant, Attachment.Sprayer to water and Attachment.Harvester to collect ripe crops.',
   ],
   [
-    'tractor.work(row, "wheat")',
+    'tractor.work(row, Crop.Wheat)',
     'One pass with the attached tool. A seeder uses the crop argument, defaulting to wheat. Harvest puts crates in storage.',
   ],
   ...crops.map((c) => {
     const { seed, days, unlock } = cropInfo[c]
     const tier = unlock ? ' ' + buyerGoal(unlock) + ' to unlock.' : ''
     return [
-      '"' + c + '"',
+      'Crop.' + member(c),
       '$' +
         seed +
         ' per row · ' +
@@ -42,15 +46,18 @@ export const api = [
     ]
   }),
   [
-    'tractor.can_work(row, "wheat")',
+    'tractor.can_work(row, Crop.Wheat)',
     'Check the attached tool, row, shift, storage, unlocks and cash before a pass. Add pair=True for two rows.',
   ],
   [
-    'tractor.work_pair(row, "wheat")',
+    'tractor.work_pair(row, Crop.Wheat)',
     'With wide implements, work this row and its next neighbor together in one pass.',
   ],
   ['tractor.cultivate(row)', 'Attach the cultivator if needed and prepare the row.'],
-  ['tractor.plant(row, "carrot")', 'Cultivate bare soil if needed, attach the seeder and plant.'],
+  [
+    'tractor.plant(row, Crop.Carrot)',
+    'Cultivate bare soil if needed, attach the seeder and plant.',
+  ],
   [
     'tractor.harvest(row) · tractor.water(row)',
     'Attach the right tool, then harvest a ripe row or water a growing one.',
@@ -68,7 +75,10 @@ export const api = [
     'farm.day · farm.minutes_left',
     'Day number and minutes left on this tractor’s 06:00–18:00 shift. Editing and playback speed never cost time.',
   ],
-  ['tractor.model · tractor.tool', 'Model code (A84, C65 or H180) and attached tool.'],
+  [
+    'tractor.model · tractor.tool',
+    'Compare tractor.model with TractorModel.A84, TractorModel.C65 or TractorModel.H180. Check tractor.tool == Attachment.Seeder before planting.',
+  ],
   [
     'tractor.pass_minutes · tractor.attach_minutes',
     'Time for the next pass including any refill, and time to switch tools.',
@@ -83,7 +93,7 @@ export const api = [
   ],
   ['farm.balance · farm.storage_left', 'Shared cash and remaining crate slots.'],
   [
-    'farm.stock("wheat") · farm.need("wheat")',
+    'farm.stock(Crop.Wheat) · farm.need(Crop.Wheat)',
     'Crates stored and additional crates needed for the active order.',
   ],
   [
@@ -92,14 +102,14 @@ export const api = [
   ],
   ['farm.deliver()', 'Ship the entire order for its reward. Recurring orders renew.'],
   [
-    'farm.price("wheat") · farm.sell("wheat", 2)',
+    'farm.price(Crop.Wheat) · farm.sell(Crop.Wheat, 2)',
     'Read today’s market price or sell a specific number of crates. Selling uses stock even if needed for a contract.',
   ],
-  ['farm.unlocked("corn")', 'Check if the crop is available.'],
+  ['farm.unlocked(Crop.Corn)', 'Check if the crop is available.'],
   [
-    'farm.buy("sensor")',
-    'Shop IDs include ' +
-      Object.keys(gear).join(', ') +
+    'farm.buy(Gear.Sensor)',
+    'Choose ' +
+      pythonValues.Gear.map((id) => 'Gear.' + member(id)).join(', ') +
       '. Purchases keep enough cash for a full wheat planting.',
   ],
   [

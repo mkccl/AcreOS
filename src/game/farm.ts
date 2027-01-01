@@ -259,7 +259,8 @@ function updateField(farm: Farm, field: Field): Farm {
 }
 export function purchase(farm: Farm, fieldId: number, item: Purchase): Farm {
   const field = farm.fields[fieldId]
-  if (!field || !Object.hasOwn(gear, item)) throw Error('Choose an item from the shop.')
+  if (!field || !Object.hasOwn(gear, item))
+    throw Error('Choose an item from the shop, such as Gear.Sensor.')
   const { price, reason } = quote(farm, field, item)
   if (reason) throw Error(reason)
   const next = { ...farm, balance: farm.balance - price }
@@ -275,7 +276,7 @@ export function purchase(farm: Farm, fieldId: number, item: Purchase): Farm {
 
 export function asCrop(name: string): Crop {
   const crop = name as Crop
-  if (!crops.includes(crop)) throw Error('Choose "wheat", "carrot" or "corn".')
+  if (!crops.includes(crop)) throw Error('Choose Crop.Wheat, Crop.Carrot or Crop.Corn.')
   return crop
 }
 export const needsWater = (r: Row) => r.state === 'growing' && r.moisture < 25
@@ -422,7 +423,10 @@ export function plan(
   switch (kind) {
     case 'attach': {
       const tool = value as Tool
-      if (!tools.includes(tool)) throw Error('Choose cultivator, seeder, harvester or sprayer.')
+      if (!tools.includes(tool))
+        throw Error(
+          'Choose Attachment.Cultivator, Attachment.Seeder, Attachment.Harvester or Attachment.Sprayer.',
+        )
       const cost = tool === field.tool ? 0 : tractors[field.tractor].attach
       checkTime(field, cost)
       return {
