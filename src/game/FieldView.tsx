@@ -17,7 +17,16 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Cargo, CropIcon } from './Business'
-import { money, names, needsWater, orderProgress, tractorName } from './farm'
+import {
+  money,
+  names,
+  needsWater,
+  orderProgress,
+  tractorName,
+  tractors,
+  needsFuel,
+  REFILL_MINUTES,
+} from './farm'
 import { cropInfo } from './market'
 import type { useSimulation } from './useSimulation'
 
@@ -47,6 +56,7 @@ export function FieldView({
   open,
 }: Props) {
   const { field, farm, activities, running, mode, ready, fallback, changeView } = sim
+  const model = tractors[field.tractor]
   const working = activities.find((a) => a.step.field === field.id)
   const { offer, count, total, ready: packed } = orderProgress(farm)
   const label =
@@ -72,7 +82,7 @@ export function FieldView({
       {(!ready || fallback) && (
         <div className="substitute">
           <div className="soilpic" />
-          <img src="/farm/rig.png" alt="Tractor" />
+          <img src={field.tractor === 'a84' ? '/farm/rig.png' : model.preview} alt={model.code} />
         </div>
       )}
       <div className="vignette" />
@@ -201,7 +211,7 @@ export function FieldView({
         </div>
       )}
       <button className="machine glass" onClick={() => open('fields')}>
-        <img alt="" src="/farm/tractor.png" />
+        <img alt="" src={model.preview} />
         <span>
           <b>
             {field.name}
@@ -209,6 +219,10 @@ export function FieldView({
           </b>
           <span className="muted">
             {tractorName(field)} · {names[field.tool]}
+          </span>
+          <span className="muted">
+            Fuel {field.fuel} L ·{' '}
+            {needsFuel(field) ? 'Refill +' + REFILL_MINUTES + ' min' : model.fuel + ' L/pass'}
           </span>
         </span>
         <span className="divide" />

@@ -4,6 +4,8 @@ import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 
 import {
   clockTime,
+  equipTractor,
+  tractorName,
   forecast,
   initial,
   needsWater,
@@ -413,4 +415,109 @@ test('scanning with can_work skips ineligible rows without stopping the morning 
   assert.ok(!steps.some((s) => s.error))
   assert.equal(steps.at(-1).state.stock.carrot, 1)
   assert.throws(() => play(sown, 'tractor.harvest(field.rows[0])'), /Row 1 is soil/)
+})
+
+test('model unlocks respect the whole seed reserve and are shared across independent fields', () => {
+  const farm = { ...twoFields(), balance: 2799 }
+  assert.throws(() => equipTractor(farm, 1, 'compact'), /Keep \$300.*\$1 more/)
+  assert.throws(() => equipTractor(farm, 2, 'a84'), /owned field/)
+  assert.throws(() => equipTractor(farm, 0, 'unknown'), /tractor/)
+  const bought = equipTractor({ ...farm, balance: 2800 }, 1, 'compact')
+  assert.equal(bought.balance, 300)
+  assert.equal(tractorName(bought.fields[0]), 'A84–01')
+  assert.equal(tractorName(bought.fields[1]), 'C65–02')
+  const shared = equipTractor({ ...bought, balance: 0 }, 0, 'compact')
+  assert.equal(shared.balance, 0)
+  assert.deepEqual(shared.ownedTractors, ['a84', 'compact'])
+  assert.equal(tractorName(shared.fields[0]), 'C65–01')
+  assert.equal(equipTractor(shared, 1, 'a84').balance, 0)
+  const heavy = equipTractor(ready(), 0, 'heavy')
+  assert.equal(heavy.balance, 18000)
+  assert.equal(purchase(heavy, 0, 'field').fields[1].tractor, 'a84')
+})
+
+test('Python reads actual model, pass, fuel and tool-change costs before and after upgrades', () => {
+  for (const [model, code, minutes, attach, litres, turbo] of [
+    ['a84', 'A84', 36, 12, 2, 24],
+    ['compact', 'C65', 30, 6, 1, 20],
+    ['heavy', 'H180', 24, 15, 4, 16],
+  ]) {
+    const farm = equipTractor(ready(), 0, model)
+    const result = play(
+      farm,
+      [
+        'assert tractor.model == "' + code + '"',
+        'assert tractor.attach_minutes == ' + attach,
+        'assert tractor.pass_minutes == ' + minutes,
+        'assert tractor.fuel_per_pass == ' + litres,
+        'tractor.work(field.rows[0])',
+        'tractor.attach("seeder")',
+        'tractor.attach("seeder")',
+        'assert tractor.fuel == ' + (60 - litres),
+        'farm.upgrade()',
+        'assert tractor.pass_minutes == ' + turbo,
+        'tractor.work(field.rows[0])',
+      ].join('\n'),
+    )
+    assert.equal(result.fields[0].minutes, minutes + attach + turbo)
+    assert.equal(result.fields[0].fuel, 60 - litres * 2)
+  }
+})
+
+test('compact stores wide gear and leaves the shift, tool, engine and previously worked pair intact', () => {
+  const compact = equipTractor(ready(), 0, 'compact')
+  assert.throws(() => purchase(compact, 0, 'wide'), /Equip/)
+  const farm = purchase(purchase({ ...initial(), balance: 10000 }, 0, 'turbo'), 0, 'wide')
+  const pair = 'tractor.work_pair(field.rows[0])'
+  const prepared = play(farm, pair + '\ntractor.attach("seeder")')
+  const switched = equipTractor(prepared, 0, 'compact')
+  assert.deepEqual(switched.fields[0], { ...prepared.fields[0], tractor: 'compact' })
+  assert.throws(() => play(switched, pair), /cannot use wide/)
+  play(switched, 'assert not field.wide\nassert not tractor.can_work(field.rows[0], pair=True)')
+  assert.doesNotMatch(mission(switched).code, /work_pair/)
+  const restored = equipTractor(switched, 0, 'a84')
+  assert.deepEqual(restored.fields, prepared.fields)
+  const after = play(restored, 'assert field.wide\n' + pair)
+  assert.equal(after.fields[0].minutes, 60)
+  assert.equal(after.fields[0].fuel, 56)
+})
+
+test('a fuel stop counts toward shift limits, previews and playback, even after switching models', () => {
+  const farm = { ...initial(), balance: 15000 }
+  farm.fields[0].fuel = 3
+  farm.fields[0].minutes = SHIFT_MINUTES - 35
+  const heavy = equipTractor(farm, 0, 'heavy')
+  const work = 'tractor.work(field.rows[0])'
+  play(heavy, 'assert tractor.pass_minutes == 36\nassert not tractor.can_work(field.rows[0])')
+  assert.throws(() => play(heavy, work), /18:00/)
+  assert.equal(mission(heavy).title, 'Start the next shift')
+  heavy.fields[0].minutes--
+  const steps = compile(mp, work, heavy)
+  const result = steps.at(-1).state
+  assert.match(steps.at(-1).message, /Refueled/)
+  assert.equal(timeline(heavy, steps)[0].end, 3600)
+  assert.equal(result.fields[0].minutes, SHIFT_MINUTES)
+  assert.equal(result.fields[0].fuel, 56)
+  assert.equal(result.balance, heavy.balance)
+  assert.equal(play(result, 'farm.wait()').fields[0].fuel, 60)
+})
+
+test('scheduled compact and heavy tractors use their own fuel and wide capability in parallel', () => {
+  let farm = purchase(purchase(twoFields(), 0, 'wide'), 1, 'wide')
+  farm = equipTractor(equipTractor(farm, 0, 'compact'), 1, 'heavy')
+  const steps = compile(mp, 'farm.wait()', farm, {
+    programs: [schedule(daily), schedule(daily, 1)],
+  })
+  const clips = timeline(farm, steps)
+  assert.ok(steps.every((step) => !step.error))
+  const result = steps.at(-1).state
+  assert.deepEqual(clips.at(-1).step.state, result)
+  const [small, large] = result.fields
+  assert.equal(small.minutes, 12 * 30 + 6)
+  assert.equal(small.fuel, 48)
+  assert.equal(large.minutes, 6 * 24 + 15)
+  assert.equal(large.fuel, 36)
+  assert.equal(large.lastPair, true)
+  assert.equal(small.lastPair, false)
+  assert.ok(result.fields.every((f) => f.rows.every((row) => row.state === 'growing')))
 })
