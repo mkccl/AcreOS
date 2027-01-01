@@ -36,7 +36,7 @@ export function unlocks(before: Farm, after: Farm) {
   }
 }
 
-export function useSimulation(progress: Progress | undefined, ready: boolean) {
+export function useSimulation(progress: Progress | undefined, ready: boolean, demo = false) {
   const [farm, setFarm] = useState(() => progress?.farm ?? initial())
   const [fieldId, setFieldId] = useState(progress?.fieldId ?? 0)
   const [mode, setMode] = useState<Mode>('idle')
@@ -47,15 +47,23 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
   const [automatic, setAutomatic] = useState(false)
   const [speed, setSpeed] = useState(progress?.speed ?? 5)
   const [logs, setLogs] = useState<Log[]>(
-    progress
+    demo
       ? [
-          { text: 'Farm restored · Day ' + farm.day, tone: 'success' },
+          { text: 'Automation demo · One buyer left', tone: 'success' },
           {
-            text:
-              farm.fields[fieldId].name + ' · ' + names[farm.fields[fieldId].tool] + ' connected',
+            text: 'Preview the delivery, then choose Run all. Watch South Field harvest the corn.',
           },
+          { text: 'Demo changes are temporary. Your saves stay untouched.', tone: 'sub' },
         ]
-      : welcome,
+      : progress
+        ? [
+            { text: 'Farm restored · Day ' + farm.day, tone: 'success' },
+            {
+              text:
+                farm.fields[fieldId].name + ' · ' + names[farm.fields[fieldId].tool] + ' connected',
+            },
+          ]
+        : welcome,
   )
   const [line, setLine] = useState(0)
   const [overview, setOverview] = useState(progress?.follow === false)

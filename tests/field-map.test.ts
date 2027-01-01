@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createElement, type ComponentType } from 'react'
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer, type ViteDevServer } from 'vite'
 import { fileURLToPath } from 'node:url'
@@ -39,7 +39,7 @@ const facts = (row: Row, change?: Partial<Field>) => {
 }
 
 let server: ViteDevServer
-let FieldMap: ComponentType<{ farm: Farm; field: Field; busy: boolean }>
+let FieldMap: typeof import('../src/game/FieldMap.tsx').FieldMap
 before(async () => {
   const root = fileURLToPath(new URL('..', import.meta.url))
   server = await createServer({
@@ -180,5 +180,10 @@ test('every row of 6 to 12 row fields is one labelled choice, also during playba
     assert.match(inputs[3], /checked/)
     assert.match(html, /--row:3;--at:0.4/)
     assert.match(html, /A script is running/)
+    const paused = renderToStaticMarkup(
+      createElement(FieldMap, { farm, field, busy: true, paused: true }),
+    )
+    assert.match(paused, /Playback is paused/)
+    assert.doesNotMatch(paused, /A script is running/)
   }
 })

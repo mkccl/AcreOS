@@ -412,12 +412,23 @@ export function Storage(props: BusinessProps) {
   )
 }
 type FleetProps = BusinessProps & {
+  paused: boolean
   language: Language
   programs: Program[]
   choose: (id: number) => void
   load: (script: string) => void
 }
-export function Fields({ farm, field, language, programs, choose, open, busy, load }: FleetProps) {
+export function Fields({
+  farm,
+  field,
+  language,
+  programs,
+  choose,
+  open,
+  busy,
+  paused,
+  load,
+}: FleetProps) {
   const goal = mission(farm, field.id, language)
   return (
     <>
@@ -462,7 +473,7 @@ export function Fields({ farm, field, language, programs, choose, open, busy, lo
         {field.fuel}/{TANK_LITRES} L · {tractors[field.tractor].fuel} L/pass ·{' '}
         {tractors[field.tractor].travel} min/trip · {tractors[field.tractor].attach} min/hitch
       </small>
-      <FieldMap key={field.id} farm={farm} field={field} busy={busy} />
+      <FieldMap key={field.id} farm={farm} field={field} busy={busy} paused={paused} />
       <p>{goal.description}</p>
       <div className="actions">
         {goal.target !== undefined ? (
