@@ -76,7 +76,11 @@ function makeApi(language: Language) {
     ],
     [
       ts ? 'farm.affordableRows(Crop.Tomato)' : 'farm.affordable_rows(Crop.Tomato)',
-      'New rows you can pay for now. Leaves $25 for wheat when buying perishable seed. Check planting rules and field space separately.',
+      'New rows you can pay for now. Leaves $25 for wheat when planting perishables or perennial fruit. Check planting rules and field space separately.',
+    ],
+    [
+      ts ? 'farm.expiringTonight(Crop.Lettuce)' : 'farm.expiring_tonight(Crop.Lettuce)',
+      'Number of crates at home that will spoil at the next dawn. Finished products do not spoil.',
     ],
     [
       'farm.expires(Crop.Lettuce)',
@@ -165,7 +169,7 @@ function makeApi(language: Language) {
     }),
     [
       ts ? 'tractor.canWork(row, Crop.Wheat)' : 'tractor.can_work(row, Crop.Wheat)',
-      `Returns false in the garage. Checks the attached tool, row, shift, storage, unlocks and cash before a pass. Add ${ts ? 'true as the third argument' : 'pair=True'} for two rows.`,
+      `Returns false in the garage. Checks the attached tool, row, shift, storage, unlocks and cash before a pass. If time runs out for the full route, you can still work the last section you crossed. Add ${ts ? 'true as the third argument' : 'pair=True'} for two rows.`,
     ],
     [
       ts ? 'tractor.workPair(row, Crop.Wheat)' : 'tractor.work_pair(row, Crop.Wheat)',

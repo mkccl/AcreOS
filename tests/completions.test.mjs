@@ -6,6 +6,7 @@ import { python } from '@codemirror/lang-python'
 import { EditorState } from '@codemirror/state'
 import { farmCompletions } from '../src/game/completions.ts'
 import { gameCompletions } from '../src/game/gameCompletions.ts'
+import { samplesFor } from '../src/game/scripts.ts'
 
 test('typing part of a game value keeps its qualified completion and replaces just the prefix', () => {
   for (const [before, typed, ...expected] of [
@@ -48,7 +49,16 @@ function context(doc, language = 'python', pos = doc.length) {
 
 test('item arguments include products and crops, while recipes and rows keep their own namespaces', () => {
   for (const language of ['python', 'typescript']) {
-    for (const call of ['stock', 'sell', 'demand', 'need', 'price', 'target', 'unlocked']) {
+    for (const call of [
+      'stock',
+      'sell',
+      'demand',
+      'need',
+      'price',
+      'target',
+      'unlocked',
+      language === 'python' ? 'expiring_tonight' : 'expiringTonight',
+    ]) {
       const prefix = 'farm.' + call + '('
       const result = gameCompletions(context(prefix + 'Fl', language))
       assert.equal(result.from, prefix.length)
@@ -119,6 +129,19 @@ test('row suggestions follow the enclosing loop and indexed rows', () => {
       assert.ok(suggestion(doc).options.some((o) => o.label === property))
     }
     assert.equal(suggestion('strip.'), null)
+  }
+})
+
+test('row completions reach loops beyond the initial viewport of Farm manager', () => {
+  for (const [language, loop] of [
+    ['python', 'for strip in field.rows:\n    '],
+    ['typescript', 'for (const strip of field.rows) {\n  '],
+  ]) {
+    const prefix = samplesFor(language)['Farm manager'] + '\n' + loop
+    const complete = farmCompletions(language)
+    const suggest = (text) => complete(context(prefix + text, language)).options
+    assert.equal(suggest('tractor.weed(')[0].label, 'strip')
+    assert.ok(suggest('strip.').some((option) => option.label === 'fertility'))
   }
 })
 

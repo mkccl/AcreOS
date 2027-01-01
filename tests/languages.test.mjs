@@ -1073,6 +1073,30 @@ for (const language of ['python', 'typescript']) {
     farm.balance = 45
     assert.equal(mission(farm, 0, language).title, 'Finish fertilizing')
   })
+  test(language + ' care waits to change tools until a pass fits in this shift', () => {
+    const farm = initial()
+    const field = farm.fields[0]
+    Object.assign(field, { tool: 'seeder', last: 0, position: 0, minutes: SHIFT_MINUTES - 25 })
+    for (const care of ['fertilize', 'weed', 'clear']) {
+      if (care !== 'fertilize')
+        Object.assign(field.rows[0], { state: 'growing', crop: 'grape', weeds: true, readyDay: 6 })
+      assert.deepEqual(run(careScript(care, language), farm, { language }), [])
+    }
+  })
+  test(language + ' a pending section can be worked even if a new route no longer fits', () => {
+    const drive = language === 'python' ? 'tractor.drive_to_field()' : 'tractor.driveToField()'
+    const farm = run(drive + '\ntractor.move(Direction.Right)', initial(), { language }).at(
+      -1,
+    ).state
+    farm.fields[0].minutes = SHIFT_MINUTES - 20
+    const check = language === 'python' ? 'tractor.can_work()' : 'tractor.canWork()'
+    const steps = run('print(' + check + ')\ntractor.work()', farm, { language })
+    assert.match(steps[0].message, /^false$/i)
+    assert.deepEqual(steps.at(-1).state.fields[0].rows[0].progress.sections, [0])
+    const plan = run(samplesFor(language).Cultivate, farm, { language })
+    assert.ok(plan.every((s) => s.kind !== 'work'))
+    assert.match(plan.at(-1).message, /18:00/)
+  })
   test(language + ' care checks the route from the tractor position before crossing a row', () => {
     const farm = initial()
     const field = farm.fields[0]

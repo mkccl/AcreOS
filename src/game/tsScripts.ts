@@ -100,7 +100,8 @@ for (const row of field.rows) {
     const changing = tractor.tool !== Attachment.${member(careTools[care])};
     const travel = changing || tractor.inGarage ? tractor.travelMinutes : 0;
     const cost = travel + (changing ? tractor.changeMinutes : 0);
-    if (farm.minutesLeft <= cost) break;
+    const minutes = row.completed ? row.workMinutes : cost + tractor.passMinutes;
+    if (farm.minutesLeft < minutes) continue;
 ${prepareTool(careTools[care]).replace(/^/gm, '    ')}
     tractor.move(row);
     if (farm.minutesLeft < tractor.routeMinutes) continue;

@@ -191,6 +191,14 @@ export function compilePlan(
             return affordableRows(state, asCrop(String(key)))
           case 'can_plant':
             return !plantingBlock(state, field, asCrop(String(key)))
+          case 'expiring_tonight': {
+            const item = asItem(String(key))
+            return state.lots.reduce(
+              (sum, lot) =>
+                sum + (lot.crop === item && lot.expires === state.day + 1 ? lot.count : 0),
+              0,
+            )
+          }
           case 'expires': {
             const crop = asCrop(String(key))
             return state.lots.find((l) => l.crop === crop)?.expires ?? 0
@@ -325,7 +333,12 @@ export function compilePlan(
     },
     canWork(i, crop, pair) {
       try {
-        workRows(state, state.fields[fieldId], i, asCrop(crop), pair)
+        // can_work checks the route ahead. An already crossed section can
+        // still be worked immediately without spending another shift minute.
+        const field = state.fields[fieldId]
+        const start =
+          field.pendingSection === undefined ? field : { ...field, pendingSection: undefined }
+        workRows(state, start, i, asCrop(crop), pair)
         return true
       } catch (e) {
         if (e instanceof IneligibleRow) return false

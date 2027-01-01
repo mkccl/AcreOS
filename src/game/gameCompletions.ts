@@ -16,7 +16,10 @@ const contexts = [
     /\bfarm\.(?:ship|ship_limit|shipLimit|haul|haul_limit|haulLimit|local_stock|localStock|margin|shortage|sow_by|sowBy|sowing_need|sowingNeed|can_plant|canPlant|affordable_rows|affordableRows|in_season|inSeason|expires)\(\s*\w*$/,
   ],
   ['Crop', /\btractor\.(?:work|work_pair|workPair|can_work|canWork|plant)\(\s*[^,()]+,\s*\w*$/],
-  ['Item', /\bfarm\.(?:stock|surplus|price|need|unlocked|sell|target|demand)\(\s*\w*$/],
+  [
+    'Item',
+    /\bfarm\.(?:stock|surplus|price|need|unlocked|sell|target|demand|expiring_tonight|expiringTonight)\(\s*\w*$/,
+  ],
   ['TractorModel', /\btractor\.model\s*[!=]==?\s*\w*$/],
   [
     'Product',

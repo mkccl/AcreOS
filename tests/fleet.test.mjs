@@ -41,7 +41,7 @@ import { build, ship } from '../src/game/production.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { timeline } from '../src/game/playback.ts'
 import { pythonRunner } from '../src/game/python.ts'
-import { mission, samplesFor } from '../src/game/scripts.ts'
+import { careScript, mission, plantingScript, samplesFor } from '../src/game/scripts.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
 
 const runners = {
@@ -483,6 +483,60 @@ for (const language of ['python', 'typescript']) {
       steps.filter((s) => s.kind === 'print').map((s) => s.message.toLowerCase()),
       ['false', 'true'],
     )
+  })
+  test(language + ' clearing a vineyard leaves enough cash to plant wheat', () => {
+    const start = { ...fields(5), balance: 1060 }
+    const sow = plantingScript('grape', false, language)
+    const planted = run(start, sow, { language }).at(-1).state
+    assert.ok(planted.fields[0].rows.some((row) => row.crop === 'grape'))
+    const cleared = run(planted, 'farm.wait(1)\n' + careScript('clear', language), { language }).at(
+      -1,
+    ).state
+    assert.ok(cleared.fields[0].rows.every((row) => !row.crop))
+    assert.ok(cleared.balance >= 25)
+    const wheat = run(cleared, 'farm.wait(1)\n' + plantingScript('wheat', false, language), {
+      language,
+    }).at(-1).state
+    assert.ok(wheat.fields[0].rows.some((row) => row.crop === 'wheat'))
+  })
+  test(
+    language + ' kitchen hints use each field’s equipment instead of switching in a loop',
+    () => {
+      const home = buy(fields(3), 'field', 'greenhouse')
+      const farm = accept({ ...purchase(home, 1, 'lifter'), day: 30 }, 'kitchen')
+      for (const field of farm.fields) for (const row of field.rows) row.state = 'tilled'
+      for (const [fieldId, crop] of [
+        [0, 'pea'],
+        [1, 'potato'],
+      ]) {
+        const job = mission(farm, fieldId, language)
+        assert.equal(job.target, undefined)
+        assert.equal(job.action, undefined)
+        const planted = run(farm, job.code, { fieldId, language }).at(-1).state
+        assert.ok(planted.fields[fieldId].rows.some((row) => row.crop === crop))
+      }
+      const noPeas = { ...farm, stock: { ...farm.stock, pea: 8 } }
+      assert.equal(mission(noPeas, 0, language).target, 1)
+    },
+  )
+  test(language + ' manager sells expiring surplus after full-price demand runs out', () => {
+    const home = storeCrop(buy(fields(4), 'silo'), 'lettuce', 30)
+    Object.assign(home.fields[0].rows[0], {
+      state: 'growing',
+      crop: 'lettuce',
+      readyDay: 2,
+      moisture: 60,
+    })
+    const next = morning(home, language)
+    assert.equal(demand(next, 'lettuce'), 0)
+    assert.equal(next.sold.lettuce, 30)
+    assert.ok(next.stock.lettuce > 0)
+    assert.deepEqual(next.lots, [{ crop: 'lettuce', count: next.stock.lettuce, expires: 4 }])
+    assert.equal(morning(next, language).spoiled, 0)
+
+    const reserved = morning(accept(home, 'salad'), language)
+    assert.equal(reserved.stock.lettuce, 6)
+    assert.equal(reserved.sold.lettuce, 24 + next.stock.lettuce)
   })
   test(language + ' manager postpones an excess harvest until the next depot pickup', () => {
     const contract = accept(build(fleet(), 'flour'), 'port')
