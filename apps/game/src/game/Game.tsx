@@ -268,6 +268,7 @@ export default function Game(props: GameProps) {
   const [missed, setMissed] = useState(false)
   const [pendingAdvance, setPendingAdvance] = useState<number | 'step' | 'all'>(1)
   const [previewDays, setPreviewDays] = useState(0)
+  const wasSchedulePreview = useRef(false)
   const schedulePreview = menu === 'preview' && previewDays > 0
   const shared = useSharedScriptHash()
   const logArea = useRef<HTMLDivElement>(null)
@@ -352,9 +353,10 @@ export default function Game(props: GameProps) {
     if (logArea.current) logArea.current.scrollTop = logArea.current.scrollHeight
   }, [logs, assistant, finished, backup])
   useEffect(() => {
-    if (menu === 'programs' && previewDays)
+    if (menu === 'programs' && wasSchedulePreview.current)
       menuContent.current?.querySelector<HTMLElement>('[aria-label="Preview schedule"]')?.focus()
-  }, [menu])
+    wasSchedulePreview.current = schedulePreview
+  }, [menu, schedulePreview])
 
   function show(next: typeof panel) {
     if (checking && next !== 'gemini') clearReply()
@@ -1696,7 +1698,7 @@ export default function Game(props: GameProps) {
   return (
     <>
       {game}
-      {saveError && !menu && (
+      {saveError && (
         <div role="alert" className="save-error">
           Progress isn’t saving. Open Settings to download a recovery copy.
         </div>

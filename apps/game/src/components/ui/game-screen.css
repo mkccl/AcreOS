@@ -3,7 +3,7 @@ body:has(> .gamePage) {
 }
 
 /* Only the current page participates in keyboard and pointer navigation. */
-body:has(> .gamePage) main:not(.gamePage),
+body:has(> .gamePage) :is(main:not(.gamePage), .save-error),
 body > .gamePage:has(~ .gamePage) {
   visibility: hidden;
   interactivity: inert;

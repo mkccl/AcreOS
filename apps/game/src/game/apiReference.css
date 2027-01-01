@@ -5,6 +5,7 @@ main.app.apiRef {
   --guide-width: 1080px;
   --guide-pad: clamp(16px, 4vw, 56px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   background: #191a2d;
   color: var(--guide-text);

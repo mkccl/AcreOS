@@ -269,7 +269,7 @@
   flex: 1 auto;
 }
 
-.title-screen [role="alert"] {
+:is(.title-screen, .savePage) [role="alert"] {
   padding: 10px;
   background: var(--game-ink);
   color: var(--game-danger);

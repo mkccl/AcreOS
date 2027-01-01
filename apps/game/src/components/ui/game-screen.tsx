@@ -24,7 +24,7 @@ export function GameScreen({
   }, [back])
 
   const screen = (
-    <FocusScope autoFocus restoreFocus>
+    <FocusScope autoFocus contain restoreFocus>
       <main {...props} className={cn('gamePage', className)} ref={page} />
     </FocusScope>
   )

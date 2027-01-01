@@ -27,7 +27,7 @@
   margin-top: 14px;
 }
 
-.app .sharedScriptDialog .primary {
+.app.sharedScriptDialog .primary {
   flex: none;
   min-height: 41px;
 }
