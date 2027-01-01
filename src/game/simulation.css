@@ -427,6 +427,77 @@
   .cm-editor .cm-scroller .cm-selectionBackground {
     background: #3a5148 !important;
   }
+  & .cm-editor .cm-tooltip-autocomplete,
+  & .cm-editor .cm-completionInfo {
+    background: #19201f;
+    color: #e7eeea;
+    border: 1px solid #3c4942;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px #0005;
+  }
+  & .cm-editor .cm-tooltip-autocomplete > ul {
+    padding: 4px;
+    font: clamp(13px, 0.9vw, 15px)/1.5 var(--mono);
+    max-height: min(17.5em, 36vh);
+    min-width: min(270px, 94vw);
+    scrollbar-width: thin;
+    scrollbar-color: #526259 transparent;
+    > li {
+      display: flex;
+      align-items: center;
+      padding: 5px 9px;
+      border-radius: 4px;
+      line-height: 1.45;
+    }
+    > li:hover {
+      background: #242f2b;
+    }
+    > li[aria-selected] {
+      background: #31452f;
+      color: #f5fff0;
+    }
+    .cm-completionMatchedText {
+      color: var(--leaf);
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .cm-completionDetail {
+      margin-left: auto;
+      padding-left: 1.25em;
+      font-style: normal;
+      font-size: 0.9em;
+      color: #afbeb6;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cm-completionIcon {
+      opacity: 1;
+      color: #8ed4f3;
+      width: 1.25em;
+      padding-right: 0.75em;
+    }
+    .cm-completionIcon-variable:after {
+      content: '{}';
+    }
+    .cm-completionIcon-enum:after {
+      content: 'E';
+      color: #d7a6fa;
+    }
+    .cm-completionIcon-constant:after {
+      content: '=';
+      color: #f9ba78;
+    }
+  }
+  & .cm-editor .cm-completionInfo {
+    padding: 10px 13px;
+    font: 14px/1.5 'Geist Variable', sans-serif;
+    color: #cdd9d1;
+    width: min(320px, 90vw);
+    &.cm-completionInfo-left-narrow,
+    &.cm-completionInfo-right-narrow {
+      visibility: hidden;
+    }
+  }
   .runbar,
   .bottom {
     border-top: 1px solid var(--border);
