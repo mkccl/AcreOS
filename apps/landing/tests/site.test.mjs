@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import { access, readFile } from 'node:fs/promises'
+import { afterEach, test } from 'node:test'
+import { build, createServer } from 'vite'
+
+const previousURL = process.env.VITE_GAME_URL
+afterEach(() => {
+  if (previousURL === undefined) delete process.env.VITE_GAME_URL
+  else process.env.VITE_GAME_URL = previousURL
+})
+
+const gamePaths = ['/', '/practice', '/challenges', '/demo', '/models']
+
+function checkGameLinks(html, origin) {
+  const links = [...html.matchAll(/href="(https?:[^"]+)"/g)].map((match) => match[1])
+  assert.deepEqual(new Set(links), new Set(gamePaths.map((path) => origin + path)))
+  assert.ok(html.includes('content="' + origin + '/og-preview.jpg"'))
+}
+
+test('the development page points to the local game', async (t) => {
+  process.env.VITE_GAME_URL = ''
+  const server = await createServer({
+    logLevel: 'silent',
+    server: { middlewareMode: true, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => server.close())
+  const html = await server.transformIndexHtml('/', await readFile('index.html', 'utf8'))
+  checkGameLinks(html, 'http://localhost:3100')
+})
+
+test('the static build ships media, in-page destinations, and configurable game links', async () => {
+  for (const url of ['', 'https://play.example.org/']) {
+    process.env.VITE_GAME_URL = url
+    const result = await build({ logLevel: 'silent', build: { write: false } })
+    const html = result.output.find((file) => file.fileName === 'index.html').source
+    checkGameLinks(html, url ? new URL(url).origin : 'https://acreos.hivedale.com')
+    assert.doesNotMatch(html, /%VITE_/)
+    // Let the motion preference check run before the browser fetches video.
+    const hero = html.match(/<video\b[^>]*id="hero-video"[^>]*>/)?.[0]
+    assert.ok(hero)
+    assert.match(hero, /data-src="\/hero\.mp4"/)
+    assert.doesNotMatch(hero, /\s(?:src=|autoplay\b)/)
+    for (const attr of ['loop', 'muted', 'playsinline']) assert.ok(hero.includes(attr))
+    assert.match(html, /aria-controls="hero-video"/)
+    assert.match(html, /href="\/trailer\.mp4"/)
+    for (const [, id] of html.matchAll(/href="#([^"]+)"/g))
+      assert.ok(html.includes('id="' + id + '"'))
+    for (const [, path] of html.matchAll(
+      /(?:src|poster|href)="(\/[^"]+\.(?:mp4|webp|svg|jpg))"/g,
+    )) {
+      await access('public' + path)
+    }
+  }
+})

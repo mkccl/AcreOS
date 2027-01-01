@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111128" />
+    <title>AcreOS — A farming game you play with code</title>
+    <meta
+      name="description"
+      content="Drive a 3D tractor with Python or TypeScript. Grow 20 crops, supply 19 buyers, and automate three farms in AcreOS, a free browser game."
+    />
+    <meta property="og:title" content="AcreOS — This tractor runs on code." />
+    <meta
+      property="og:description"
+      content="Write your first loop, harvest wheat, and build a fleet of seven tractors. Play in your browser."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="%VITE_GAME_URL%/og-preview.jpg" />
+    <meta
+      property="og:image:alt"
+      content="A blue tractor harvesting wheat alongside a Python script in AcreOS."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/sprout.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <header id="top">
+      <div class="wrap bar">
+        <a href="#top" aria-label="AcreOS home"
+          ><img class="brand" src="/acreos.svg" alt="AcreOS" width="180" height="56"
+        /></a>
+        <nav id="navigation" aria-label="Page">
+          <a href="#gameplay">Gameplay</a>
+          <a href="#features">Features</a>
+          <a href="#challenges">Challenges</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <a class="button small" href="%VITE_GAME_URL%/">Play now <i class="icon arrow"></i></a>
+        <button class="toggle" aria-expanded="false" aria-label="Menu" aria-controls="navigation">
+          <i class="icon menu"></i>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="headline">
+        <img
+          class="landscape"
+          src="/sunset.webp"
+          alt=""
+          width="1672"
+          height="941"
+          fetchpriority="high"
+        />
+        <video
+          id="hero-video"
+          data-src="/hero.mp4"
+          preload="none"
+          muted
+          loop
+          playsinline
+          aria-hidden="true"
+        ></video>
+        <div class="fireflies" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="wrap">
+          <h1 id="headline">This tractor<br /><em>runs on code.</em></h1>
+          <p>
+            Write Python or TypeScript to drive your tractor, grow crops, and automate your farm.
+          </p>
+          <div class="actions">
+            <a class="button" href="%VITE_GAME_URL%/"><i class="icon gamepad"></i>Play for free</a>
+            <a class="button secondary" href="/trailer.mp4" id="watch" aria-haspopup="dialog"
+              ><i class="icon play"></i>Watch trailer</a
+            >
+          </div>
+          <div class="browser">
+            <i class="icon monitor"></i> Play in your browser. No sign-up needed.
+          </div>
+        </div>
+        <a class="down" href="#gameplay" aria-label="Explore gameplay"
+          ><i class="icon chevrons"></i
+        ></a>
+        <button id="motion" aria-controls="hero-video" aria-label="Play background video" hidden>
+          <i class="icon play"></i>
+        </button>
+      </section>
+
+      <section class="wrap section gameplay" id="gameplay">
+        <div class="divider"><img src="/sprout.svg" alt="" width="42" height="42" /></div>
+        <h2>From code to <em>crops</em></h2>
+        <p>One loop takes your tractor down a row. Pick a language and watch it work.</p>
+        <div class="example">
+          <div class="editor">
+            <div class="languages" role="group" aria-label="Example language">
+              <button aria-pressed="true" aria-controls="python">Python</button>
+              <button aria-pressed="false" aria-controls="typescript">TypeScript</button>
+            </div>
+            <pre id="python"><code>tractor.<b>drive_to_field</b>()
+
+<strong>for</strong> step <strong>in</strong> tractor.route:
+    tractor.<b>move</b>(step)
+    tractor.<b>work</b>()</code></pre>
+            <pre id="typescript" hidden><code>tractor.<b>driveToField</b>();
+
+<strong>for</strong> (<strong>const</strong> step <strong>of</strong> tractor.route) {
+  tractor.<b>move</b>(step);
+  tractor.<b>work</b>();
+}</code></pre>
+            <button type="button" id="run">
+              <i class="icon play"></i><span>Play example</span>
+            </button>
+          </div>
+          <video
+            id="field"
+            playsinline
+            muted
+            preload="none"
+            poster="/cultivate.webp"
+            src="/cultivate.mp4"
+            aria-label="A tractor pulling an orange cultivator across a row of soil"
+          ></video>
+        </div>
+        <a class="text-link" href="%VITE_GAME_URL%/practice"
+          >Try coding practice <i class="icon arrow"></i
+        ></a>
+      </section>
+
+      <section class="features" id="features">
+        <div class="wrap section">
+          <div>
+            <h2>Build your <em>farm</em></h2>
+            <p>Start with six rows of soil and a wheat order from the local bakery.</p>
+            <div class="topics">
+              <details name="feature" open>
+                <summary><img src="/sunflower.svg" alt="" />Grow 20 crops</summary>
+                <p>
+                  Plan around four seasons, soil, and rain. Rotate crops to restore fertility, or
+                  build a greenhouse to grow strawberries through winter.
+                </p>
+                <img
+                  class="scene"
+                  src="/crops.webp"
+                  loading="lazy"
+                  alt="A seeder working between rows of sunflowers and carrots"
+                />
+              </details>
+              <details name="feature">
+                <summary><img src="/corn.svg" alt="" />Upgrade your equipment</summary>
+                <p>
+                  Trade speed for pulling power across three tractor models. Fit a direct drill to
+                  sow in one pass or use wide implements to work two rows at once.
+                </p>
+                <a class="text-link" href="%VITE_GAME_URL%/models"
+                  >Explore the 3D gallery <i class="icon arrow"></i
+                ></a>
+                <img
+                  class="scene"
+                  src="/workshop.webp"
+                  loading="lazy"
+                  alt="An H180 heavy tractor and its upgrades in the equipment shop"
+                />
+              </details>
+              <details name="feature">
+                <summary><img src="/wheat.svg" alt="" />Supply 19 buyers</summary>
+                <p>
+                  Mill wheat into flour, press oil, and turn cotton into fabric. Run five processing
+                  plants and work up to a 320-crate order for national retailers.
+                </p>
+                <img
+                  class="scene"
+                  src="/production.webp"
+                  loading="lazy"
+                  alt="Flour, cooking oil, sugar, wine, and fabric in the production menu"
+                />
+              </details>
+              <details name="feature">
+                <summary><img src="/carrot.svg" alt="" />Debug your scripts</summary>
+                <p>
+                  Look up commands in the editor and preview a run before spending fuel. Pause at a
+                  breakpoint, inspect a row, and step through the loop to find the bug.
+                </p>
+                <img
+                  class="scene"
+                  src="/editor.webp"
+                  loading="lazy"
+                  alt="A Python harvest script beside the tractor, order, and console"
+                />
+              </details>
+              <details name="feature">
+                <summary><img src="/apple.svg" alt="" />Automate three farms</summary>
+                <p>
+                  Schedule seven tractors to work at dawn. Mix Python and TypeScript routines, move
+                  crates between depots, and see what each tractor did in the run report.
+                </p>
+                <a class="text-link" href="%VITE_GAME_URL%/demo"
+                  >Run the automation demo <i class="icon arrow"></i
+                ></a>
+                <img
+                  class="scene"
+                  src="/estate.webp"
+                  loading="lazy"
+                  alt="A fully developed farm with processing plants alongside the fields"
+                />
+              </details>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap section challenges" id="challenges">
+        <div class="divider"><i class="icon trophy"></i></div>
+        <h2>Test your <em>skills</em></h2>
+        <div class="modes">
+          <a href="%VITE_GAME_URL%/practice">
+            <img src="/watering.webp" alt="A red tractor watering dry rows" loading="lazy" />
+            <h3>Coding practice</h3>
+            <p>
+              Start with a loop. Work through 12 hands-on exercises, from watering dry rows to
+              coordinating two fields. Each attempt starts fresh.
+            </p>
+            <span class="text-link">Start practicing <i class="icon arrow"></i></span>
+          </a>
+          <a href="%VITE_GAME_URL%/challenges">
+            <img
+              src="/tractor.webp"
+              alt="A blue A84 driving past a field of wheat"
+              loading="lazy"
+            />
+            <h3>Daily challenges</h3>
+            <p>
+              Race a friend on the same farm each day or tackle six fixed challenges. Earn gold by
+              using less time, fuel, and code.
+            </p>
+            <span class="text-link">See the challenges <i class="icon arrow"></i></span>
+          </a>
+        </div>
+      </section>
+
+      <section class="wrap section faq" id="faq">
+        <h2>Farm <em>FAQ</em></h2>
+        <details>
+          <summary>Do I need to know how to code?</summary>
+          <p>
+            Start with the beginner tutorial to drive a tractor without typing. When you’re ready,
+            change a starter script, preview the result, and step through the code one command at a
+            time.
+          </p>
+        </details>
+        <details>
+          <summary>Can I switch between Python and TypeScript?</summary>
+          <p>
+            Yes. Both languages run in your browser. The editor keeps a separate draft for each
+            language. Set breakpoints, inspect variables, and save scripts to run again tomorrow.
+          </p>
+        </details>
+        <details>
+          <summary>Where is my progress saved?</summary>
+          <p>
+            Three save slots live in this browser on this device. Download a farm backup from the
+            game menu to move it to another browser or computer. Practice and challenges leave your
+            farm saves alone.
+          </p>
+        </details>
+        <details>
+          <summary>What happens after my last delivery?</summary>
+          <p>
+            Once you’ve supplied all 19 buyers, start a new season with tougher rules. Add farm
+            events like frost and gales, or share a seed with friends to play with the same soil,
+            prices, and orders.
+          </p>
+        </details>
+        <div class="finish">
+          <a class="button" href="%VITE_GAME_URL%/"><i class="icon gamepad"></i>Play for free</a>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a href="#top"
+          ><img class="brand" src="/acreos.svg" alt="AcreOS" width="144" height="45"
+        /></a>
+        <a href="%VITE_GAME_URL%/demo">Automation demo</a>
+        <a href="%VITE_GAME_URL%/models">Model gallery</a>
+        <a href="#top">Back to top <i class="icon up"></i></a>
+      </div>
+    </footer>
+    <dialog aria-label="AcreOS release trailer">
+      <form method="dialog">
+        <button aria-label="Close trailer"><i class="icon close"></i></button>
+      </form>
+      <video
+        id="film"
+        controls
+        playsinline
+        preload="none"
+        poster="/trailer.jpg"
+        aria-label="AcreOS release trailer"
+      ></video>
+    </dialog>
+  </body>
+</html>
