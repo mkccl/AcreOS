@@ -11,6 +11,9 @@
   color: #f1f5ef;
   font-family: 'Geist Variable', sans-serif;
   font-size: 14px;
+  &[inert] {
+    visibility: hidden;
+  }
   .save-error {
     position: fixed;
     top: 65px;
@@ -376,7 +379,6 @@
     min-width: 0;
     overflow: hidden;
   }
-  .editArea pre,
   & .cm-editor .cm-scroller {
     font: clamp(13px, 1vw, 16px)/1.94 var(--mono);
     letter-spacing: -0.2px;
