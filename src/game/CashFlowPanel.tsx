@@ -1,0 +1,120 @@
+import { useState } from 'react'
+import { ChartNoAxesColumn, ChevronDown } from 'lucide-react'
+import { cashStatement } from './cashFlow'
+import { money, seedReserve, type Farm } from './farm'
+import './cash-flow.css'
+
+const signed = (amount: number) =>
+  (amount > 0 ? '+' : amount < 0 ? '−' : '') + money(Math.abs(amount))
+
+export function CashFlow({ farm }: { farm: Farm }) {
+  const [picked, setPicked] = useState<number>()
+  const { days, totals, net } = cashStatement(farm)
+  const current = days.at(-1)!
+  const selected = days.find((d) => d.day === picked)
+  const amounts = selected ?? totals
+  const change = selected?.net ?? net
+  const highest = Math.max(1, ...days.flatMap((d) => [d.income, d.costs]))
+  const reserve = seedReserve(farm)
+  return (
+    <details className="cashFlow">
+      <summary>
+        <ChartNoAxesColumn size={17} /> Cash flow
+        <span>
+          Today <strong data-loss={current.net < 0}>{signed(current.net)}</strong>
+        </span>
+        <ChevronDown size={16} />
+      </summary>
+      {farm.cashFlow?.length ? (
+        <>
+          <div className="flowHeading">
+            <b>{days.length === 1 ? 'Day ' + farm.day : 'Days ' + days[0].day + '–' + farm.day}</b>
+            <span>Income</span>
+            <span>Spending</span>
+          </div>
+          <div className="flowChart" role="group" aria-label="Daily income and spending">
+            {days.map((day) => (
+              <button
+                key={day.day}
+                aria-pressed={selected === day}
+                title={'Day ' + day.day + ' · ' + signed(day.net)}
+                aria-label={
+                  'Day ' +
+                  day.day +
+                  ', income ' +
+                  money(day.income) +
+                  ', spending ' +
+                  money(day.costs)
+                }
+                onClick={() => setPicked(selected === day ? undefined : day.day)}
+              >
+                <span aria-hidden="true">
+                  <i
+                    style={{
+                      height: (day.income * 100) / highest + '%',
+                      minHeight: day.income ? 2 : 0,
+                    }}
+                  />
+                  <i
+                    style={{
+                      height: (day.costs * 100) / highest + '%',
+                      minHeight: day.costs ? 2 : 0,
+                    }}
+                  />
+                </span>
+                {day.day === farm.day ? 'Today' : 'D' + day.day}
+              </button>
+            ))}
+          </div>
+          <div className="flowHeading">
+            <b>{selected ? 'Day ' + selected.day : 'Period total'}</b>
+            {selected ? (
+              <button className="link" onClick={() => setPicked(undefined)}>
+                Show total
+              </button>
+            ) : (
+              <small>Select a day for details</small>
+            )}
+          </div>
+          <dl aria-live="polite">
+            <div>
+              <dt>Contracts</dt>
+              <dd>{signed(amounts.orders)}</dd>
+            </div>
+            <div>
+              <dt>Market sales</dt>
+              <dd>{signed(amounts.sales)}</dd>
+            </div>
+            <div>
+              <dt>Seeds</dt>
+              <dd>{signed(-amounts.seed)}</dd>
+            </div>
+            <div>
+              <dt>Land & equipment</dt>
+              <dd>{signed(-amounts.purchases)}</dd>
+            </div>
+            <div>
+              <dt>Net change</dt>
+              <dd>
+                <strong data-loss={change < 0}>{signed(change)}</strong>
+              </dd>
+            </div>
+            <div>
+              <dt>{selected && selected.day !== farm.day ? 'Closing balance' : 'Balance'}</dt>
+              <dd>{money(selected?.closing ?? farm.balance)}</dd>
+            </div>
+          </dl>
+        </>
+      ) : (
+        <p>
+          No recorded payments in the last seven days. Sell crops, deliver an order or make a
+          purchase to start tracking cash.
+        </p>
+      )}
+      <small>
+        {money(Math.max(0, farm.balance - reserve))} available for upgrades today after setting
+        aside {money(reserve)} for wheat seed.
+      </small>
+    </details>
+  )
+}

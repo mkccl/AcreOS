@@ -1,0 +1,125 @@
+.app .cashFlow {
+  --outflow: #ffba79;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--border);
+  summary,
+  .flowHeading,
+  dl > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  summary {
+    cursor: pointer;
+    padding-block: 13px;
+    font-weight: 580;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:focus-visible {
+    outline: 2px solid var(--leaf);
+    outline-offset: 3px;
+  }
+  summary span {
+    margin-left: auto;
+    text-align: right;
+    font-size: 13px;
+    font-weight: 450;
+    color: #becac3;
+  }
+  &[open] summary svg:last-child {
+    transform: rotate(180deg);
+  }
+  strong,
+  summary svg:first-child {
+    color: var(--leaf);
+  }
+  strong[data-loss='true'] {
+    color: var(--outflow);
+  }
+  .flowHeading {
+    min-height: 32px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .flowHeading b,
+  dt {
+    margin-right: auto;
+  }
+  .flowHeading span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: #ced7d2;
+    font-size: 12px;
+  }
+  .flowHeading span::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: var(--leaf);
+  }
+  .flowHeading span:last-child::before,
+  .flowChart i + i {
+    background: var(--outflow);
+  }
+  .flowChart {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    background: #101515;
+    padding: 4px;
+    border-radius: 10px;
+    margin: 4px 0 12px;
+  }
+  .flowChart button {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    color: #b7c5bd;
+    padding: 8px 0 5px;
+    border-radius: 6px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+  .flowChart button[aria-pressed='true'] {
+    color: var(--leaf);
+    background: #b2f36d1a;
+  }
+  .flowChart span {
+    height: 68px;
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    gap: 3px;
+    border-bottom: 1px solid #49534e;
+  }
+  .flowChart i {
+    width: min(29%, 30px);
+    background: var(--leaf);
+    border-radius: 3px 3px 0 0;
+  }
+  dl {
+    margin: 3px 0 10px;
+    color: #ced7d2;
+    font-size: 13px;
+  }
+  dl > div {
+    padding-block: 3px;
+  }
+  dl > div:nth-last-child(2) {
+    border-top: 1px solid var(--border);
+    margin-top: 6px;
+    padding-top: 8px;
+  }
+  dd {
+    color: #f1f5ef;
+    font-weight: 550;
+  }
+  > small {
+    margin-bottom: 14px;
+  }
+}

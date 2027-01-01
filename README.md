@@ -122,6 +122,7 @@ Each row yields one crate, or two with a greenhouse. A dry row pauses growth unt
 
 - **Contracts** shows how many crates are stored, growing and ready to harvest. Each buyer takes one shipment per pickup window. A late order closes and the crops stay yours. A supermarket order includes a planting day and renews every three days after the first pickup window.
 - **Storage** holds 24 crates, or 150 with a silo. Expand a crop’s seven-day price outlook to plan a sale. **Sell surplus** keeps the crates reserved for the current order. Selling those by hand requires confirmation. Scripted sales still use the quantity you specify.
+- **Storage → Cash flow** shows the last seven game days of deliveries, market sales, seed costs and purchases. Select a day to see its closing balance. Older farms start recording with the next transaction. The upgrade budget leaves enough cash to plant wheat across all owned rows.
 - **Shop** sells tractors, two-row expansions, equipment and new fields. Purchases leave enough cash for a full planting of wheat.
 - **Fields & tractors** opens from the tractor panel. East Field unlocks after supplying two different buyers, South Field after four. Each includes its own tractor. Switch fields during playback to follow another tractor.
 
