@@ -21,7 +21,7 @@ function makeApi(language: Language) {
     ],
     [
       'row.seed',
-      `Seed already paid for on a partly sown row, or ${ts ? 'null' : 'None'}. Finish with this crop. Once planted, read row.crop instead.`,
+      `Seed already paid for on a partly sown row, or ${ts ? 'null' : 'None'}. Finish with this crop and the seeder. Once planted, read row.crop instead.`,
     ],
     [
       ts ? 'row.crop · row.readyDay' : 'row.crop · row.ready_day',
@@ -108,7 +108,7 @@ function makeApi(language: Language) {
     ['tractor.cultivate(row)', 'Cultivate the last section crossed with the cultivator attached.'],
     [
       'tractor.plant(row, Crop.Carrot)',
-      'Plant the last section crossed on a tilled row with the seeder attached.',
+      'Plant the last section crossed on a tilled row with the seeder attached. With a Direct drill, bare soil works too.',
     ],
     [
       'tractor.harvest(row) · tractor.water(row)',
@@ -121,6 +121,10 @@ function makeApi(language: Language) {
     [
       'field.wide · field.sensor',
       'Check for usable wide implements and a moisture sensor. The compact only works single rows.',
+    ],
+    [
+      'field.drill',
+      'Check for a Direct drill. The seeder then turns RowState.Soil straight into RowState.Growing, one move and one work call per section. Finish partly cultivated rows (row.completed without row.seed) with the cultivator first.',
     ],
     ['field.irrigation · field.greenhouse', 'Check for automatic watering and double yield.'],
     [

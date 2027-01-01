@@ -1,9 +1,11 @@
 import {
+  canSow,
   currentRow,
   facesRight,
   hasWide,
   names,
   needsWater,
+  nextTool,
   plan,
   position,
   rowRoute,
@@ -22,11 +24,11 @@ import { cropInfo } from './market.ts'
 export type MapSection = { state: Stage; worked: boolean; gap: boolean }
 export type Command = { kind: Step['kind']; value: string }
 
-const jobs: Record<Stage, { tool: Tool; verb: string; done: string }> = {
-  soil: { tool: 'cultivator', verb: 'Cultivate', done: 'cultivated' },
-  tilled: { tool: 'seeder', verb: 'Plant', done: 'planted' },
-  growing: { tool: 'sprayer', verb: 'Water', done: 'watered' },
-  ripe: { tool: 'harvester', verb: 'Harvest', done: 'harvested' },
+const jobs: Record<Tool, { verb: string; done: string }> = {
+  cultivator: { verb: 'Cultivate', done: 'cultivated' },
+  seeder: { verb: 'Plant', done: 'planted' },
+  sprayer: { verb: 'Water', done: 'watered' },
+  harvester: { verb: 'Harvest', done: 'harvested' },
 }
 const all = Array.from({ length: SECTIONS }, (_, i) => i)
 const sentence = (text: string) => text[0].toUpperCase() + text.slice(1)
@@ -92,14 +94,15 @@ export function tractorPlace(field: Field) {
 }
 
 export function rowStatus(field: Field, row: Row) {
+  const job = jobs[nextTool(field, row)]
   const done = row.progress && row.progress.sections.length + '/' + SECTIONS
   const dry = !field.irrigation && needsWater(row)
   let text: string
   if (dry) text = 'Water now' + (done ? ' · ' + done : '')
-  else if (done) text = done + ' ' + jobs[row.state].done
+  else if (done) text = done + ' ' + job.done
   else if (row.state === 'growing') text = 'Ripe day ' + row.readyDay
   else if (row.state === 'ripe') text = 'Ready'
-  else text = jobs[row.state].verb
+  else text = job.verb
   // The exact reading stays hidden until the field has a sensor.
   const moisture = field.sensor && row.crop ? row.moisture + '%' : ''
   return { text, dry, moisture }
@@ -107,7 +110,7 @@ export function rowStatus(field: Field, row: Row) {
 
 function route(field: Field, index: number, left: number[]) {
   const row = field.rows[index]
-  const { tool } = jobs[row.state]
+  const tool = nextTool(field, row)
   const steps: string[] = []
   const commands: Command[] = []
   const swap = field.tool !== tool
@@ -168,7 +171,8 @@ function route(field: Field, index: number, left: number[]) {
 // Read-only directions for one row. The player still issues every move in a script.
 export function rowReport(farm: Farm, field: Field, index: number) {
   const row = field.rows[index]
-  const job = jobs[row.state]
+  const tool = nextTool(field, row)
+  const job = jobs[tool]
   const done = row.progress?.sections ?? []
   const left = all.filter((n) => !done.includes(n))
   const status = rowStatus(field, row)
@@ -211,8 +215,14 @@ export function rowReport(farm: Farm, field: Field, index: number) {
         cropInfo[seed].name.toLowerCase() +
         ' and paid for. Finish with the same seed.',
     )
-  else if (row.state === 'tilled')
+  else if (canSow(field, row))
     facts.push('Choose any unlocked seed. The first section locks it and pays for the whole row.')
+  if (field.drill && row.state === 'soil' && !seed)
+    facts.push(
+      tool === 'seeder'
+        ? 'The Direct drill prepares and sows each section in one pass. No cultivating needed.'
+        : 'Finish cultivating first. The Direct drill only starts on untouched soil.',
+    )
   if (row.crop)
     facts.push(
       field.sensor
@@ -225,7 +235,8 @@ export function rowReport(farm: Farm, field: Field, index: number) {
     const match = [index - 1, index + 1].some((i) => {
       const other = field.rows[i]
       return (
-        other?.state === row.state &&
+        other &&
+        nextTool(field, other) === tool &&
         other.progress?.seed === seed &&
         other.progress?.sections.length === done.length &&
         done.every((n) => other.progress!.sections.includes(n))

@@ -58,7 +58,7 @@ const categories = [
   {
     title: 'Field upgrades',
     icon: Wrench,
-    items: ['expand', 'turbo', 'wide', 'sensor', 'irrigation', 'greenhouse'],
+    items: ['expand', 'turbo', 'wide', 'drill', 'sensor', 'irrigation', 'greenhouse'],
   },
 ] as const
 const filters = [all, ...categories]

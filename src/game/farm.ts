@@ -47,6 +47,7 @@ export type Row = {
   crop: Crop | null
   readyDay: number
   moisture: number
+  // Seed on a soil row means a direct drill has started sowing it.
   progress?: { sections: number[]; seed?: Crop }
 }
 export const tractorModels = ['a84', 'compact', 'heavy'] as const
@@ -100,6 +101,7 @@ export type Field = {
   turbo: boolean
   sensor: boolean
   wide: boolean
+  drill: boolean
   irrigation: boolean
   greenhouse: boolean
   last: number | 'entrance' // -1 in the garage, otherwise the last row or the field entrance
@@ -192,6 +194,7 @@ function newField(id: number): Field {
     turbo: false,
     sensor: false,
     wide: false,
+    drill: false,
     irrigation: false,
     greenhouse: false,
     last: -1,
@@ -211,6 +214,11 @@ export const gear = {
     name: 'Wide implements',
     price: 1100,
     detail: 'Work two adjacent rows in one pass.',
+  },
+  drill: {
+    name: 'Direct drill',
+    price: 2100,
+    detail: 'Fit disc openers to the seeder. Prepare bare soil and sow it in the same pass.',
   },
   sensor: {
     name: 'Moisture sensor',
@@ -235,6 +243,8 @@ export const gear = {
   },
 }
 export type Purchase = keyof typeof gear
+
+const DRILL_BUYERS = 2
 
 export const seedReserve = (farm: Farm, added = 0) =>
   farm.fields.reduce((sum, f) => sum + f.rows.length, added) * cropInfo.wheat.seed
@@ -281,6 +291,8 @@ export function quote(farm: Farm, field: Field, item: Purchase) {
   const owned = Boolean(reason)
   if (!owned && item === 'field' && farm.served.length < count * 2)
     reason = buyerGoal(count * 2) + ' to unlock'
+  if (!owned && item === 'drill' && farm.served.length < DRILL_BUYERS)
+    reason = buyerGoal(DRILL_BUYERS) + ' to unlock'
   if (item === 'wide' && !owned && !tractors[field.tractor].wide)
     reason = 'Equip the A84 or H180 to install wide implements.'
   if (!reason) reason = budgetWarning(farm, price, added)
@@ -289,11 +301,13 @@ export function quote(farm: Farm, field: Field, item: Purchase) {
     detail = 'Stored while the C65 is equipped. Switch back to the A84 or H180 to use them.'
   if (item === 'expand' && !owned && !hasWide(field)) {
     const model = tractors[field.tractor]
-    const passes = (field.rows.length + added) * 3
+    // Cultivate, plant and harvest. A direct drill saves the first job.
+    const jobs = field.drill ? 2 : 3
+    const passes = (field.rows.length + added) * jobs
     const refills = Math.ceil(passes / Math.floor(TANK_LITRES / model.fuel)) - 1
     const cycle = (turbo: boolean) =>
       passes * passMinutes({ ...field, turbo }) +
-      3 * (model.attach + 2 * model.travel) +
+      jobs * (model.attach + 2 * model.travel) +
       refills * REFILL_MINUTES
     if (cycle(field.turbo) > SHIFT_MINUTES)
       detail +=
@@ -396,6 +410,23 @@ const required: Record<Tool, Stage> = {
   harvester: 'ripe',
   sprayer: 'growing',
 }
+// A direct drill sows untouched soil. Partly cultivated rows still need the
+// cultivator, and rows with paid seed can only be finished with the seeder.
+export const canSow = (field: Field, row: Row) =>
+  row.state === 'tilled' ||
+  (row.state === 'soil' && field.drill && (!row.progress || !!row.progress.seed))
+export const nextTool = (field: Field, row: Row): Tool =>
+  canSow(field, row) ? 'seeder' : tools.find((tool) => required[tool] === row.state)!
+function fits(field: Field, row: Row) {
+  if (field.tool === 'seeder') return canSow(field, row)
+  return row.state === required[field.tool] && !(row.state === 'soil' && row.progress?.seed)
+}
+function rowHint(field: Field, row: Row) {
+  if (row.state === 'soil' && row.progress?.seed) return 'partly sown. Finish it with the seeder.'
+  if (row.state === 'soil' && row.progress && field.drill)
+    return 'partly cultivated. Finish it with the cultivator before sowing.'
+  return row.state + '. ' + hints[row.state]
+}
 const hints: Record<Stage, string> = {
   soil: 'Cultivate it before planting.',
   tilled: 'Use the seeder to plant it.',
@@ -435,8 +466,7 @@ export function workRows(farm: Farm, field: Field, index: number, crop: Crop, pa
   }
   for (const i of worked) {
     const row = field.rows[i]
-    if (row.state !== required[field.tool])
-      throw new IneligibleRow('Row ' + (i + 1) + ' is ' + row.state + '. ' + hints[row.state])
+    if (!fits(field, row)) throw new IneligibleRow('Row ' + (i + 1) + ' is ' + rowHint(field, row))
   }
   if (index !== currentRow(field))
     throw new IneligibleRow(
@@ -555,12 +585,20 @@ function move(farm: Farm, field: Field, value: string) {
 
 // While a row is incomplete its stage describes the untouched sections.
 // Use the same result for drawing a worked section and committing the final one.
-export function sectionResult(row: Row, seed: Crop, day: number, irrigation: boolean): Row {
+// Once a soil row has progress, its paid seed tells a direct drill from a cultivator.
+export function sectionResult(
+  row: Row,
+  seed: Crop,
+  day: number,
+  irrigation: boolean,
+  tool?: Tool,
+): Row {
   const { progress, ...base } = row
+  const sowing = progress ? !!progress.seed : tool === 'seeder'
   switch (row.state) {
     case 'soil':
-      return { ...base, state: 'tilled' }
     case 'tilled':
+      if (row.state === 'soil' && !sowing) return { ...base, state: 'tilled' }
       return {
         state: 'growing',
         crop: seed,
@@ -588,12 +626,12 @@ function work(farm: Farm, field: Field, worked: number[], crop: Crop) {
     if (done.includes(section)) continue
     const sections = [...done, section]
     message = label + ' · ' + sections.length + '/' + SECTIONS + ' sections'
-    if (row.state === 'tilled' && !done.length)
-      result = postCash(result, 'seed', cropInfo[crop].seed)
+    const sowing = field.tool === 'seeder'
+    if (sowing && !done.length) result = postCash(result, 'seed', cropInfo[crop].seed)
     if (sections.length < SECTIONS) {
       rows[index] = {
         ...row,
-        progress: row.state === 'tilled' ? { sections, seed: crop } : { sections },
+        progress: sowing ? { sections, seed: crop } : { sections },
       }
       continue
     }
@@ -604,6 +642,7 @@ function work(farm: Farm, field: Field, worked: number[], crop: Crop) {
         message = label + ' cultivated'
         break
       case 'seeder':
+        stubble = stubble.filter((i) => i !== index)
         message = label + ' planted · ' + cropInfo[crop].name
         break
       case 'harvester': {
