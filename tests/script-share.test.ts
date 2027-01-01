@@ -458,3 +458,10 @@ test('review dialogs render untrusted script text safely as escaped plain text w
     await vite.close()
   }
 })
+
+test('a shared script added to an unplayed farm keeps its seed', () => {
+  const save: Farm = { name: 'Seeded', createdAt: 100, lastPlayedAt: 100, seed: 'CLOVER' }
+  const shared = { language: 'python', code: 'print(farm.day)' } as const
+  const added = addSharedScriptToSave(save, shared, 'Friend routine').save
+  assert.deepEqual(added.progress!.farm, initial('CLOVER'))
+})

@@ -206,9 +206,9 @@ export function compilePlan(
           case 'season':
           case 'rain':
           case 'year':
-            return calendar(state.day)[what]
+            return calendar(state.day, state.seed)[what]
           case 'season_day':
-            return calendar(state.day).seasonDay
+            return calendar(state.day, state.seed).seasonDay
           case 'in_season':
             return inSeason(asCrop(String(key)), state.day)
           case 'affordable_rows':
@@ -295,13 +295,13 @@ export function compilePlan(
           case 'sowing_need':
             return sowingNeed(state, asCrop(String(key)))
           case 'ready_for':
-            return filled(state, buyer(String(key)))
+            return filled(state, buyer(String(key), state))
           case 'storage_left':
             return capacity(state) - stored(state)
           case 'buyer':
             return state.contract?.id ?? ''
           case 'supplied':
-            return state.served.includes(buyer(String(key)).id)
+            return state.served.includes(buyer(String(key), state).id)
           case 'can_accept':
             return canAccept(state, String(key))
           case 'can_deliver':

@@ -25,6 +25,7 @@ import {
 } from './logistics.ts'
 export { fieldNames } from './logistics.ts'
 import { build, processBatches, ship } from './production.ts'
+import type { Seed } from './seeds.ts'
 import type { Language } from './language.ts'
 import { postCash } from './cashFlow.ts'
 import {
@@ -251,13 +252,13 @@ export const cashChange = (amount: number) =>
   (amount < 0 ? '−' : amount > 0 ? '+' : '') + money(Math.abs(amount))
 export const tractorName = (field: Field) => tractors[field.tractor].code + '–0' + (field.id + 1)
 
-function newField(id: number): Field {
+function newField(id: number, seed: Seed): Field {
   return {
     id,
     name: fieldNames[id],
     tractor: 'a84',
     fuel: TANK_LITRES,
-    rows: Array.from({ length: 6 }, (_, index) => bareRow(id, index)),
+    rows: Array.from({ length: 6 }, (_, index) => bareRow(id, index, seed)),
     stubble: [],
     tool: 'cultivator',
     turbo: false,
@@ -275,8 +276,14 @@ function newField(id: number): Field {
     minutes: 0,
   }
 }
-export function initial(): Farm {
-  return { ...initialMarket(), ownedTractors: ['a84'], fields: [newField(0)], harvests: 0 }
+export function initial(seed?: Seed): Farm {
+  return {
+    ...initialMarket(),
+    ...(seed && { seed }),
+    ownedTractors: ['a84'],
+    fields: [newField(0, seed)],
+    harvests: 0,
+  }
 }
 
 export const gear = {
@@ -447,19 +454,20 @@ export function purchase(farm: Farm, fieldId: number, item: Purchase): Farm {
     const start = farm.fields.length
     return {
       ...next,
-      fields: [...farm.fields, newField(start), newField(start + 1)],
+      fields: [...farm.fields, newField(start, farm.seed), newField(start + 1, farm.seed)],
       depots: [...farm.depots, newDepot()],
     }
   }
   if (item === 'warehouse') return { ...next, warehouse: true }
   if (item === 'silo') return { ...next, silo: true }
-  if (item === 'field') return { ...next, fields: [...farm.fields, newField(farm.fields.length)] }
+  if (item === 'field')
+    return { ...next, fields: [...farm.fields, newField(farm.fields.length, farm.seed)] }
   const upgraded = { ...field }
   if (item === 'expand')
     upgraded.rows = [
       ...field.rows,
-      bareRow(fieldId, field.rows.length),
-      bareRow(fieldId, field.rows.length + 1),
+      bareRow(fieldId, field.rows.length, farm.seed),
+      bareRow(fieldId, field.rows.length + 1, farm.seed),
     ]
   else upgraded[item] = true
   if (item === 'irrigation')
@@ -530,7 +538,7 @@ export function tomorrow(farm: Farm): Farm {
         spoiled += rowYield(r, f)
         return picked(r, next.day, f.irrigation)
       }
-      return grow(r, f, farm.day)
+      return grow(r, f, farm.day, farm.seed)
     }),
   }))
   return { ...next, fields, spoiled }

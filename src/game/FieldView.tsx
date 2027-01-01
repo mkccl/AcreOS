@@ -182,7 +182,7 @@ export function FieldView({
                 {r.progress
                   ? r.progress.sections.length + '/' + SECTIONS + ' sections'
                   : needsWater(r)
-                    ? calendar(farm.day).rain
+                    ? calendar(farm.day, farm.seed).rain
                       ? 'Rain tonight'
                       : 'Water now'
                     : r.state}

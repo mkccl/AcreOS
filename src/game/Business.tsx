@@ -30,7 +30,7 @@ import {
   buyerGoal,
   dueDay,
   inventory,
-  offers,
+  offersFor,
   stored,
   unavailable,
   type Crop,
@@ -102,7 +102,7 @@ function HarvestPlan({ farm, crop }: { farm: Farm; crop: Crop }) {
         </span>
       </div>
       {remaining > 0 && status && <small>{status}</small>}
-      {remaining > ripe && dry > 0 && !calendar(farm.day).rain && (
+      {remaining > ripe && dry > 0 && !calendar(farm.day, farm.seed).rain && (
         <small className="warning">
           Water {dry} {dry === 1 ? 'row' : 'rows'} today
         </small>
@@ -235,7 +235,7 @@ export function Contracts({ farm, field, busy, trade, open }: BusinessProps) {
         </p>
       )}
       <h3>{active ? 'Other orders' : 'Available orders'}</h3>
-      {offers
+      {offersFor(farm)
         .filter((o) => o !== active)
         .map((o) => {
           const needed = crops.reduce((n, c) => n + (o.needs[c] ?? 0), 0)
@@ -598,7 +598,9 @@ export function Fields({
         <button className="smallButton" onClick={() => open('crops')}>
           <Sprout /> Crop planner
         </button>
-        <small>{calendar(farm.day).rain ? 'Rain tonight · +50 moisture' : 'Dry tonight'}</small>
+        <small>
+          {calendar(farm.day, farm.seed).rain ? 'Rain tonight · +50 moisture' : 'Dry tonight'}
+        </small>
       </div>
       <FieldMap key={field.id} farm={farm} field={field} busy={busy} paused={paused} />
       <p>{goal.description}</p>

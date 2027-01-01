@@ -13,6 +13,7 @@ import {
   type Slot,
   type Farm,
 } from '@/lib/saves'
+import { useCopy } from '@/lib/useCopy'
 import { useSoundSettings } from '@/lib/useSoundSettings'
 import { FarmDialog, type FarmAction } from './farm-dialog'
 import { downloadBackup, RestoreDialog } from './import-backup'
@@ -126,11 +127,11 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
     setSaves(readMenuSaves())
   }
 
-  function confirm(name: string) {
+  function confirm(name: string, seed: string) {
     if (!action) return
     const { slot, farm, kind } = action
     const now = Date.now()
-    if (kind === 'create') save(slot, null, { name, createdAt: now, lastPlayedAt: now })
+    if (kind === 'create') save(slot, null, { name, createdAt: now, lastPlayedAt: now, seed })
     else save(slot, farm, kind === 'delete' ? null : { ...farm, name })
   }
 
@@ -139,6 +140,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
     saves?.entries.flatMap(({ slot, farm }) =>
       farm && farm !== 'unavailable' ? [{ slot, farm }] : [],
     ) ?? []
+  const seed = (selected?.farm.progress?.farm ?? selected?.farm)?.seed
   const canCreate = saves?.entries.some(({ farm }) => farm === null)
   const unavailable = saves?.entries.some(({ farm }) => farm === 'unavailable')
   const home = !section && !selected
@@ -222,6 +224,11 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                 </span>
                 <h1>{selected.farm.name}</h1>
                 <p>Created {new Date(selected.farm.createdAt).toLocaleDateString()}</p>
+                {seed && (
+                  <p>
+                    Seed <strong>{seed}</strong>
+                  </p>
+                )}
                 {notice && <p>{notice}</p>}
                 <PixelButton tone="primary" onClick={() => resume(selected)}>
                   Resume game
@@ -229,6 +236,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                 <PixelButton onClick={() => changeDialog({ kind: 'rename', ...selected })}>
                   Rename
                 </PixelButton>
+                {seed && <CopySeed seed={seed} />}
                 <PixelButton onClick={() => exportFarm(selected)}>Download backup</PixelButton>
                 <PixelButton onClick={() => changeDialog({ kind: 'delete', ...selected })}>
                   Delete save
@@ -351,6 +359,15 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
         {!action && !backup && !sharedOpen && error && <p role="alert">{error}</p>}
       </ButtonSound.Provider>
     </main>
+  )
+}
+
+function CopySeed({ seed }: { seed: string }) {
+  const [label, copy] = useCopy(seed, 'Copy seed')
+  return (
+    <PixelButton onClick={copy}>
+      <span aria-live="polite">{label}</span>
+    </PixelButton>
   )
 }
 
