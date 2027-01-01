@@ -1,16 +1,23 @@
-import { completeFromList, ifNotIn } from '@codemirror/autocomplete'
+import { completeFromList, ifNotIn, type CompletionContext } from '@codemirror/autocomplete'
+import { rowArgument } from './completions.ts'
 import { member, pythonValues } from './pythonValues.ts'
 
 const namespaces = completeFromList(
-  Object.keys(pythonValues).map((label) => ({ label, type: 'enum' })),
+  Object.keys(pythonValues).map((label) => ({ label, type: 'enum', detail: 'enum', boost: 10 })),
 )
 const contexts = [
   ['RowState', /\.state\s*[!=]==?\s*\w*$/],
   ['Attachment', /(?:\btractor\.attach\(\s*|\btractor\.tool\s*[!=]==?\s*)\w*$/],
   ['Crop', /\.crop\s*[!=]==?\s*\w*$/],
+  ['Crop', /\bfarm\.(?:stock|price|need|unlocked|sell)\(\s*\w*$/],
+  ['Crop', /\btractor\.(?:work|work_pair|workPair|can_work|canWork|plant)\(\s*[^,()]+,\s*\w*$/],
   ['TractorModel', /\btractor\.model\s*[!=]==?\s*\w*$/],
   ['Gear', /\bfarm\.buy\(\s*\w*$/],
 ] as const
+
+export function valueContext(context: CompletionContext) {
+  return contexts.find(([, pattern]) => context.matchBefore(pattern))?.[0]
+}
 
 export const gameCompletions = ifNotIn(
   ['String', 'FormatString', 'Comment', 'TemplateString', 'LineComment', 'BlockComment'],
@@ -22,12 +29,13 @@ export const gameCompletions = ifNotIn(
       const ids = pythonValues[name as keyof typeof pythonValues]
       return {
         from: prefix.from + name.length + 1,
-        options: ids.map((id) => ({ label: member(id), type: 'enum' })),
+        options: ids.map((id) => ({ label: member(id), type: 'constant' })),
         validFor: /^\w*$/,
       }
     }
-    const name = contexts.find(([, pattern]) => context.matchBefore(pattern))?.[0]
-    if (!name) return namespaces(context)
+    if (context.matchBefore(/\.\w*$/)) return null
+    const name = valueContext(context)
+    if (!name) return rowArgument(context) ? null : namespaces(context)
 
     // Match either half of Attachment.Seeder. CodeMirror's default filter
     // would drop the qualified name on the first "S".
@@ -36,9 +44,14 @@ export const gameCompletions = ifNotIn(
     return {
       from: word?.from ?? context.pos,
       filter: false,
+      getMatch: ({ label }) => {
+        if (!typed) return []
+        const start = label.toLowerCase().startsWith(typed) ? 0 : name.length + 1
+        return [start, start + typed.length]
+      },
       options: pythonValues[name]
         .filter((id) => id.toLowerCase().startsWith(typed) || name.toLowerCase().startsWith(typed))
-        .map((id) => ({ label: name + '.' + member(id), type: 'enum' })),
+        .map((id) => ({ label: name + '.' + member(id), type: 'constant' })),
     }
   },
 )

@@ -1,6 +1,80 @@
-import { ifNotIn, type Completion, type CompletionSource } from '@codemirror/autocomplete'
+import {
+  ifNotIn,
+  insertBracket,
+  insertCompletionText,
+  pickedCompletion,
+  type Completion,
+  type CompletionContext,
+  type CompletionSource,
+} from '@codemirror/autocomplete'
+import { syntaxTree } from '@codemirror/language'
+import type { EditorView } from '@codemirror/view'
 import { apiFor } from './api.ts'
 import type { Language } from './language.ts'
+
+// Use the editor's bracket pairing so typing ")" skips the closing bracket.
+function insertMethod(view: EditorView, option: Completion, from: number, to: number) {
+  const { state } = view
+  const existing = /^\s*\(/.test(state.sliceDoc(to, state.doc.lineAt(to).to))
+  if (existing || option.detail === '()') {
+    view.dispatch(insertCompletionText(state, option.label + (existing ? '' : '()'), from, to))
+    return
+  }
+  const name = state.update(insertCompletionText(state, option.label, from, to))
+  const pair = insertBracket(name.state, '(')
+  // Before a comma or existing argument CodeMirror won't auto-close the call.
+  const call = pair
+    ? {
+        changes: name.changes.compose(pair.changes),
+        selection: pair.selection,
+        effects: pair.effects,
+      }
+    : insertCompletionText(state, option.label + '(', from, to)
+  view.dispatch({
+    ...call,
+    annotations: pickedCompletion.of(option),
+    scrollIntoView: true,
+    userEvent: 'input.complete',
+  })
+}
+
+// Only infer custom row names inside the loop that binds them.
+function loopRow({ state, pos }: CompletionContext) {
+  for (let node = syntaxTree(state).resolveInner(pos, -1).parent; node; node = node.parent) {
+    if (node.name !== 'ForStatement') continue
+    const header = state.sliceDoc(node.from, Math.min(pos, state.doc.lineAt(node.from).to))
+    const match =
+      /^for\s+(\w+)\s+in\s+field\.rows(?:\[[^\]]*:[^\]]*\])?\s*:/.exec(header) ??
+      /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+field\.rows\s*\)/.exec(header)
+    if (match) return match[1]
+  }
+}
+
+const rowMethods = new Set(
+  [...apiFor('python'), ...apiFor('typescript')]
+    .flatMap(([heading]) => heading.split(' · '))
+    .filter((entry) => entry.includes('(row'))
+    .map((entry) => entry.split('(')[0]),
+)
+
+export function rowArgument(context: CompletionContext) {
+  const call = context.matchBefore(/\b\w+\.\w+\(\s*\w*$/)
+  if (!call || !rowMethods.has(call.text.split('(')[0])) return null
+  return loopRow(context) ?? 'field.rows[0]'
+}
+
+// CodeMirror already handles missing letters, but skips adjacent swaps like "tractro".
+function swapped(typed: string, label: string) {
+  if (typed.length < 4 || typed.length !== label.length) return false
+  let i = 0
+  while (i < typed.length && typed[i] === label[i]) i++
+  return (
+    i < typed.length - 1 &&
+    typed[i] === label[i + 1] &&
+    typed[i + 1] === label[i] &&
+    typed.slice(i + 2) === label.slice(i + 2)
+  )
+}
 
 // Use the same names, call examples and descriptions as the API tab.
 export function farmCompletions(language: Language): CompletionSource {
@@ -11,18 +85,51 @@ export function farmCompletions(language: Language): CompletionSource {
       if (!match) continue
       const [, object, label, detail] = match
       const options = members.get(object) ?? []
-      options.push({ label, detail, info, type: detail ? 'method' : 'property' })
+      options.push(
+        detail
+          ? { label, detail, info, type: 'method', apply: insertMethod }
+          : { label, info, type: 'property' },
+      )
       members.set(object, options)
     }
   }
+  const globals = [...members.keys()]
+    .filter((name) => name !== 'row')
+    .map((label) => ({
+      label,
+      type: 'variable',
+      detail: 'object',
+      // Preserve TypeScript's "const" completion for "cons".
+      boost: label === 'console' ? -1 : 20,
+    }))
+
   return ifNotIn(
     ['String', 'FormatString', 'TemplateString', 'LineComment', 'BlockComment', 'Comment'],
     (context) => {
-      const member = context.matchBefore(/\b\w+\.\w*$/)
-      if (!member) return null
-      const [object, prefix] = member.text.split('.')
-      const options = members.get(object)
-      return options ? { from: context.pos - prefix.length, options, validFor: /^\w*$/ } : null
+      const word = context.matchBefore(/\w*$/)!
+      const receiver = context.matchBefore(/\b(?:field\.rows\[[^\]\n]+\]|\w+)\.\w*$/)
+      const row = rowArgument(context)
+      let options: Completion[] | undefined
+      if (receiver) {
+        const name = receiver.text.slice(0, receiver.text.lastIndexOf('.'))
+        options = members.get(name)
+        if (!options && (name.startsWith('field.rows[') || name === loopRow(context)))
+          options = members.get('row')
+      } else if (row) {
+        const type = row === 'field.rows[0]' ? 'property' : 'variable'
+        return { from: word.from, options: [{ label: row, type, boost: 30 }], validFor: /^\w*$/ }
+      } else if ((word.text || context.explicit) && !context.matchBefore(/\.\w*$/)) {
+        options = globals
+      }
+      if (!options) return null
+      const correction = options.find(({ label }) => swapped(word.text, label))
+      if (correction) return { from: word.from, options: [correction], filter: false }
+      return {
+        from: word.from,
+        options,
+        validFor: (text) =>
+          /^\w*$/.test(text) && !options.some(({ label }) => swapped(text, label)),
+      }
     },
   )
 }

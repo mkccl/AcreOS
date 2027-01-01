@@ -1,6 +1,6 @@
-import { javascript } from '@codemirror/lang-javascript'
+import { javascript, localCompletionSource as tsLocals } from '@codemirror/lang-javascript'
 import { memo, useEffect, useRef } from 'react'
-import { EditorState, Compartment, StateEffect, StateField } from '@codemirror/state'
+import { EditorState, Compartment, Prec, StateEffect, StateField } from '@codemirror/state'
 import {
   EditorView,
   lineNumbers,
@@ -16,18 +16,19 @@ import {
   indentUnit,
   bracketMatching,
 } from '@codemirror/language'
-import { python } from '@codemirror/lang-python'
+import { python, localCompletionSource as pythonLocals } from '@codemirror/lang-python'
 import { tags } from '@lezer/highlight'
 import { history, defaultKeymap, historyKeymap, indentWithTab } from '@codemirror/commands'
 import {
+  type CompletionSource,
+  acceptCompletion,
   autocompletion,
   closeBrackets,
   closeBracketsKeymap,
-  completionKeymap,
 } from '@codemirror/autocomplete'
 import { languages, type Language } from './language'
-import { gameCompletions } from './gameCompletions.ts'
-import { farmCompletions } from './completions'
+import { gameCompletions, valueContext } from './gameCompletions.ts'
+import { farmCompletions, rowArgument } from './completions'
 
 const lineFx = StateEffect.define<number>()
 const current = StateField.define({
@@ -67,6 +68,20 @@ export default memo(function Editor({
   const editor = useRef<EditorView | null>(null)
   useEffect(() => {
     const syntax = language === 'python' ? python() : javascript({ typescript: true })
+    // Keep local names in argument lists, but drop unrelated keywords and built-ins.
+    const localSource = language === 'python' ? pythonLocals : tsLocals
+    const native = EditorState.create({ extensions: [syntax] })
+      .languageDataAt<CompletionSource>('autocomplete', 0)
+      .map<CompletionSource>((source) => (context) => {
+        if (context.matchBefore(/\.\w*$/)) return null
+        const row = rowArgument(context)
+        if (source === localSource) {
+          const locals = localSource(context)
+          if (!row || !locals) return locals
+          return { ...locals, options: locals.options.filter((option) => option.label !== row) }
+        }
+        return row || valueContext(context) ? null : source(context)
+      })
     const v = new EditorView({
       parent: ref.current!,
       doc: code,
@@ -79,19 +94,22 @@ export default memo(function Editor({
         indentUnit.of(language === 'python' ? '    ' : '  '),
         bracketMatching(),
         syntax,
-        syntax.language.data.of({ autocomplete: gameCompletions }),
-        syntax.language.data.of({ autocomplete: farmCompletions(language) }),
         syntaxHighlighting(theme),
         EditorView.theme({}, { dark: true }),
         EditorView.contentAttributes.of({
           'aria-label': languages[language].name + ' script',
           spellcheck: 'false',
         }),
-        autocompletion(),
+        autocompletion({
+          override: [gameCompletions, farmCompletions(language), ...native],
+          activateOnTypingDelay: 60,
+          activateOnCompletion: (option) => option.type === 'method' && option.detail !== '()',
+          interactionDelay: 0,
+        }),
         closeBrackets(),
+        Prec.highest(keymap.of([{ key: 'Tab', run: acceptCompletion }])),
         keymap.of([
           ...closeBracketsKeymap,
-          ...completionKeymap,
           // The game owns Mod-Enter for run/pause. CodeMirror would insert a blank line first.
           ...defaultKeymap.filter((binding) => binding.key !== 'Mod-Enter'),
           ...historyKeymap,
