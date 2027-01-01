@@ -45,6 +45,16 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
     return () => window.removeEventListener('storage', refresh)
   }, [])
 
+  function openSection(next: keyof typeof sections) {
+    setError(null)
+    setSection(next)
+  }
+
+  function changeDialog(next: FarmAction | null) {
+    setError(null)
+    setAction(next)
+  }
+
   function back() {
     setError(null)
     if (selected) setSelected(null)
@@ -58,8 +68,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
       setError('Couldn’t update this save. Check browser storage and reload to try again.')
       return
     }
-    setError(null)
-    setAction(null)
+    changeDialog(null)
     if (next && action?.kind !== 'rename') {
       onPlay({ slot, farm: next })
     } else {
@@ -115,7 +124,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
               <PixelButton
                 className="menu-choice"
                 disabled={!canCreate}
-                onClick={() => setSection('new')}
+                onClick={() => openSection('new')}
               >
                 New Game
                 {saves && !canCreate && !unavailable && (
@@ -123,11 +132,11 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                 )}
               </PixelButton>
               {latest && (
-                <PixelButton className="menu-choice" onClick={() => setSection('load')}>
+                <PixelButton className="menu-choice" onClick={() => openSection('load')}>
                   Load Game
                 </PixelButton>
               )}
-              <PixelButton className="menu-choice" onClick={() => setSection('guide')}>
+              <PixelButton className="menu-choice" onClick={() => openSection('guide')}>
                 How to Play
               </PixelButton>
               <Link
@@ -137,7 +146,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
               >
                 Model Gallery
               </Link>
-              <PixelButton className="menu-choice" onClick={() => setSection('settings')}>
+              <PixelButton className="menu-choice" onClick={() => openSection('settings')}>
                 Settings
               </PixelButton>
             </MenuList>
@@ -150,6 +159,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
             key={selected ? 'farm' : section}
             className="game-panel menu-panel"
             onBack={back}
+            dialogOpen={action !== null}
           >
             {selected ? (
               <>
@@ -161,10 +171,10 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                 <PixelButton tone="primary" onClick={() => resume(selected)}>
                   Resume game
                 </PixelButton>
-                <PixelButton onClick={() => setAction({ kind: 'rename', ...selected })}>
+                <PixelButton onClick={() => changeDialog({ kind: 'rename', ...selected })}>
                   Rename
                 </PixelButton>
-                <PixelButton onClick={() => setAction({ kind: 'delete', ...selected })}>
+                <PixelButton onClick={() => changeDialog({ kind: 'delete', ...selected })}>
                   Delete save
                 </PixelButton>
               </>
@@ -178,7 +188,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                       entries={saves.entries}
                       onSelect={(slot, farm) => {
                         if (farm) setSelected({ slot, farm })
-                        else setAction({ kind: 'create', slot, farm })
+                        else changeDialog({ kind: 'create', slot, farm })
                       }}
                     />
                   )}
@@ -211,10 +221,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
         {action && (
           <FarmDialog
             action={action}
-            onCancel={() => {
-              setError(null)
-              setAction(null)
-            }}
+            onCancel={() => changeDialog(null)}
             onConfirm={confirm}
             error={error}
           />
