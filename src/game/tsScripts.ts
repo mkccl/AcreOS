@@ -16,9 +16,9 @@ if (tractor.inGarage) tractor.driveToField();`
 export function tsScriptFor(stage: Stage, crop: Crop, wide: boolean) {
   if (stage === 'growing') return wait
   const tool = { soil: 'cultivator', tilled: 'seeder', ripe: 'harvester' }[stage]
-  const seed = stage === 'tilled' && crop !== 'wheat' ? ', Crop.' + member(crop) : ''
+  const seed = stage === 'tilled' ? ', seed' : ''
   const pair = wide
-    ? `if (tractor.canWork(row, Crop.${member(crop)}, true)) {
+    ? `if (tractor.canWork(row, ${seed ? 'seed' : 'Crop.Wheat'}, true)) {
     for (const direction of tractor.route) {
       tractor.move(direction);
       tractor.workPair(row${seed});
@@ -28,7 +28,7 @@ export function tsScriptFor(stage: Stage, crop: Crop, wide: boolean) {
   return `${prepareTool(tool)}
 
 for (const row of field.rows) {
-  if (row.state !== RowState.${member(stage)}) continue;
+  if (row.state !== RowState.${member(stage)}) continue;${seed ? '\n  const seed = row.seed ?? Crop.' + member(crop) + ';' : ''}
   tractor.move(row);
   ${pair}if (tractor.canWork(row${seed})) {
     for (const direction of tractor.route) {
@@ -39,7 +39,7 @@ for (const row of field.rows) {
 }`
 }
 
-export function tsPlantScript(seeds: Crop[], wide: boolean) {
+export function tsPlantScript(seeds: (Crop | null)[], wide: boolean) {
   const pair = wide
     ? `if (crops[i + 1] === crop && tractor.canWork(row, crop, true)) {
     for (const direction of tractor.route) {
@@ -49,13 +49,13 @@ export function tsPlantScript(seeds: Crop[], wide: boolean) {
   } else `
     : ''
   return `// Split the prepared rows between crops
-const crops = [${seeds.map((c) => 'Crop.' + member(c)).join(', ')}];
+const crops = [${seeds.map((c) => (c ? 'Crop.' + member(c) : 'null')).join(', ')}];
 ${prepareTool('seeder')}
 const rows = field.rows.filter(row => row.state === RowState.Tilled);
 for (let i = 0; i < crops.length && i < rows.length; i++) {
   const row = rows[i];
-  if (row.state !== RowState.Tilled) continue;
-  const crop = crops[i];
+  if (row.state !== RowState.Tilled || !crops[i]) continue;
+  const crop = row.seed ?? crops[i];
   tractor.move(row);
   ${pair}if (tractor.canWork(row, crop)) {
     for (const direction of tractor.route) {
@@ -89,25 +89,27 @@ function tend(tool: string, state: string) {
   for (const row of field.rows) {
     if (row.state !== state) continue;
     if (tool === Attachment.Sprayer && !row.needsWater) continue;
+    const seed = row.seed ?? crop;
     const changing = tractor.tool !== tool;
     const travel = changing || tractor.inGarage ? tractor.travelMinutes : 0;
-    const cost = travel + (changing ? tractor.changeMinutes : 0);
-    if (farm.minutesLeft < cost + tractor.passMinutes) return;
+    let cost = travel + (changing ? tractor.changeMinutes : 0);
+    if (!row.completed) cost += tractor.passMinutes;
+    if (farm.minutesLeft < cost) continue;
     if (changing) {
       tractor.park();
       tractor.attach(tool);
     }
     if (tractor.inGarage) tractor.driveToField();
     tractor.move(row);
-    if (field.wide && tractor.canWork(row, crop, true)) {
+    if (field.wide && tractor.canWork(row, seed, true)) {
       for (const direction of tractor.route) {
         tractor.move(direction);
-        tractor.workPair(row, crop);
+        tractor.workPair(row, seed);
       }
-    } else if (tractor.canWork(row, crop)) {
+    } else if (tractor.canWork(row, seed)) {
       for (const direction of tractor.route) {
         tractor.move(direction);
-        tractor.work(row, crop);
+        tractor.work(row, seed);
       }
     }
   }
@@ -124,7 +126,7 @@ tend(Attachment.Seeder, RowState.Tilled);`,
 ${prepareTool('seeder')}
 for (const row of field.rows) {
   tractor.move(row);
-  const crop = row.index % 2 === 0 ? Crop.Wheat : Crop.Carrot;
+  const crop = row.seed ?? (row.index % 2 === 0 ? Crop.Wheat : Crop.Carrot);
   if (tractor.canWork(row, crop)) {
     for (const direction of tractor.route) {
       tractor.move(direction);
@@ -158,18 +160,7 @@ for (const row of field.rows) {
     }
   }
 }`,
-  'Wide passes': `// Requires wide implements
-${prepareTool('cultivator')}
-for (const row of field.rows) {
-  if (row.index % 2 === 1) continue;
-  tractor.move(row);
-  if (tractor.canWork(row, Crop.Wheat, true)) {
-    for (const direction of tractor.route) {
-      tractor.move(direction);
-      tractor.workPair(row);
-    }
-  }
-}`,
+  'Wide passes': tsScriptFor('soil', 'wheat', true),
   'Debug skipped rows': cultivate.replace(
     '  if (row.state',
     '  if (row.index % 2 === 1) continue;\n  if (row.state',
@@ -184,10 +175,11 @@ function work(tool: string, state: string) {
   for (const row of field.rows) {
     if (row.state !== state) continue;
     tractor.move(row);
-    if (tractor.canWork(row)) {
+    const seed = row.seed ?? Crop.Wheat;
+    if (tractor.canWork(row, seed)) {
       for (const direction of tractor.route) {
         tractor.move(direction);
-        tractor.work(row);
+        tractor.work(row, seed);
       }
     }
   }
