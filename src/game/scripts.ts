@@ -22,6 +22,7 @@ import {
   unavailable,
   type Crop,
 } from './market.ts'
+import { member } from './pythonValues.ts'
 
 const jobs = {
   soil: {
@@ -46,13 +47,13 @@ const wait = '# Advance to 06:00 and run the daily scripts\nfarm.wait(1)'
 export function scriptFor(stage: Stage, crop: Crop = 'wheat', wide = false) {
   if (stage === 'growing') return wait
   const { tool, title } = jobs[stage]
-  const seed = stage === 'tilled' && crop !== 'wheat' ? ', "' + crop + '"' : ''
+  const seed = stage === 'tilled' && crop !== 'wheat' ? ', Crop.' + member(crop) : ''
   return [
     '# ' + (stage === 'tilled' ? 'Plant ' + cropInfo[crop].name.toLowerCase() : title),
-    'tractor.attach("' + tool + '")',
+    'tractor.attach(Attachment.' + member(tool) + ')',
     '',
     'for row in field.rows:',
-    '    if row.state == "' + stage + '":',
+    '    if row.state == RowState.' + member(stage) + ':',
     ...(wide
       ? [
           '        if tractor.can_work(row' + seed + ', pair=True):',
@@ -68,7 +69,7 @@ const plant = scriptFor('tilled')
 const harvest = scriptFor('ripe')
 const water = [
   '# Corn needs a top-up before its third night',
-  'tractor.attach("sprayer")',
+  'tractor.attach(Attachment.Sprayer)',
   'for row in field.rows:',
   '    if row.needs_water and tractor.can_work(row):',
   '        tractor.work(row)',
@@ -76,13 +77,13 @@ const water = [
 
 export const daily = [
   '# Save and assign this to a tractor',
-  'crop = "wheat"',
+  'crop = Crop.Wheat',
   '',
   'def tend(tool, state):',
   '    for row in field.rows:',
   '        if row.state != state:',
   '            continue',
-  '        if tool == "sprayer":',
+  '        if tool == Attachment.Sprayer:',
   '            if not row.needs_water:',
   '                continue',
   '        if tractor.tool != tool:',
@@ -96,12 +97,12 @@ export const daily = [
   '        elif tractor.can_work(row, crop):',
   '            tractor.work(row, crop)',
   '',
-  'tend("harvester", "ripe")',
+  'tend(Attachment.Harvester, RowState.Ripe)',
   'if farm.can_deliver:',
   '    farm.deliver()',
-  'tend("sprayer", "growing")',
-  'tend("cultivator", "soil")',
-  'tend("seeder", "tilled")',
+  'tend(Attachment.Sprayer, RowState.Growing)',
+  'tend(Attachment.Cultivator, RowState.Soil)',
+  'tend(Attachment.Seeder, RowState.Tilled)',
 ].join('\n')
 
 export const samples = {
@@ -115,9 +116,9 @@ export const samples = {
   'Plant corn': scriptFor('tilled', 'corn'),
   'Mixed planting': [
     '# After one delivery, alternate wheat and carrots',
-    'tractor.attach("seeder")',
+    'tractor.attach(Attachment.Seeder)',
     'for row in field.rows:',
-    '    crop = "wheat" if row.index % 2 == 0 else "carrot"',
+    '    crop = Crop.Wheat if row.index % 2 == 0 else Crop.Carrot',
     '    if tractor.can_work(row, crop):',
     '        tractor.work(row, crop)',
   ].join('\n'),
@@ -125,14 +126,14 @@ export const samples = {
   'Sensor check': [
     '# Requires the moisture sensor',
     'for row in field.rows:',
-    '    if row.state == "growing":',
+    '    if row.state == RowState.Growing:',
     '        print(row.index + 1, row.moisture)',
     '        if row.moisture < 30:',
     '            tractor.water(row)',
   ].join('\n'),
   'Wide passes': [
     '# Requires wide implements',
-    'tractor.attach("cultivator")',
+    'tractor.attach(Attachment.Cultivator)',
     'for row in field.rows[::2]:',
     '    if tractor.can_work(row, pair=True):',
     '        tractor.work_pair(row)',
@@ -147,13 +148,13 @@ export const samples = {
     '            tractor.work(row)',
     '',
     'for season in range(3):',
-    '    work("cultivator", "soil")',
-    '    work("seeder", "tilled")',
+    '    work(Attachment.Cultivator, RowState.Soil)',
+    '    work(Attachment.Seeder, RowState.Tilled)',
     '    farm.wait(1)',
-    '    work("harvester", "ripe")',
+    '    work(Attachment.Harvester, RowState.Ripe)',
     '    if farm.can_deliver:',
     '        farm.deliver()',
-    '    print("Stored", farm.stock("wheat"))',
+    '    print("Stored", farm.stock(Crop.Wheat))',
   ].join('\n'),
   'Expand field': '# Two extra rows for $600\nfarm.expand()',
   'Engine upgrade': '# A faster engine for $900\nfarm.upgrade()',
@@ -176,17 +177,17 @@ function plantScript(seeds: Crop[], wide: boolean) {
   if (new Set(seeds).size === 1) return scriptFor('tilled', seeds[0], wide)
   const counts = Array.from(
     new Set(seeds),
-    (c) => '["' + c + '"] * ' + seeds.filter((s) => s === c).length,
+    (c) => '[Crop.' + member(c) + '] * ' + seeds.filter((s) => s === c).length,
   )
   return [
     '# Split the prepared rows between crops',
     'crops = ' + counts.join(' + '),
-    'tractor.attach("seeder")',
-    'rows = [r for r in field.rows if r.state == "tilled"]',
+    'tractor.attach(Attachment.Seeder)',
+    'rows = [r for r in field.rows if r.state == RowState.Tilled]',
     ...(wide
       ? [
           'for i, row in enumerate(rows[:len(crops)]):',
-          '    if row.state != "tilled":',
+          '    if row.state != RowState.Tilled:',
           '        continue',
           '    crop = crops[i]',
           '    same = crops[i:i+2] == [crop, crop]',
