@@ -32,6 +32,55 @@ const unlocked = () => ({
   balance: 20000,
 })
 
+for (const model of ['compact', 'heavy']) {
+  test(model + ' tractors can run one mixed-language morning on three 12-row fields', () => {
+    let farm = {
+      ...unlocked(),
+      balance: 60000,
+      served: ['bakery', 'stand', 'grocer', 'bistro'],
+      deliveries: 4,
+    }
+    for (const gear of ['silo', 'field', 'field']) farm = purchase(farm, 0, gear)
+    const programs = ['python', 'typescript', 'python'].map((language, id) => {
+      for (const item of ['expand', 'expand', 'expand', 'turbo']) farm = purchase(farm, id, item)
+      farm = equipTractor(farm, id, model)
+      return {
+        name: 'Routine ' + id,
+        language,
+        fields: [id],
+        code: samplesFor(language)['Daily routine'],
+      }
+    })
+    const planted = run('farm.wait(1)', farm, { programs }).at(-1).state
+    const morning = run('farm.wait(1)', planted, { programs, language: 'python' })
+    const clips = timeline(planted, morning)
+    const after = clips.at(-1).step.state
+    assert.deepEqual(after, morning.at(-1).state)
+    assert.equal(after.day, 3)
+    assert.equal(after.stock.wheat, 36)
+    assert.ok(morning.every((s) => !s.error))
+    assert.deepEqual(
+      after.fields.map((f) => f.minutes),
+      Array(3).fill(model === 'heavy' ? 675 : 710),
+    )
+    const sown = model === 'heavy' ? 36 : 30
+    assert.equal(after.balance, planted.balance - sown * 25)
+    assert.equal(after.cashFlow.at(-1).seed, sown * 25)
+    assert.equal(planted.stock.wheat, 0)
+  })
+}
+
+test('one move and its adjacent work share a step, while a separated work call still counts', () => {
+  const loop = 'for (const d of tractor.route) { tractor.move(d); tractor.work(); }'
+  const code = 'tractor.driveToField(); ' + loop + ' for (let i=0; i<298; i++) print(i);'
+  assert.equal(run(code).at(-1).message, '297')
+  assert.throws(() => run(code + ' print(298);'), /300 commands/)
+  const separated = loop.replace('tractor.work()', 'print(d); tractor.work()')
+  const over = code.replace(loop, separated).replace('i<298', 'i<293')
+  assert.throws(() => run(over), /300 commands/)
+  assert.equal(run(over.replace('i<293', 'i<292')).at(-1).message, '291')
+})
+
 for (const language of ['python', 'typescript']) {
   const arrived = run('tractor.driveToField()').at(-1).state
   const execute = (code, farm = arrived) => run(code, farm, { language })
@@ -56,10 +105,10 @@ for (const language of ['python', 'typescript']) {
     assert.match(execute(example, covered)[0].message, /Enough crops/)
     assert.match(execute(example, { ...farm, contract: null })[0].message, /No active order/)
     const steps = execute(example, farm)
-    assert.deepEqual(steps.map((s) => s.message), [
-      'wheat 2 short, plant by day 4',
-      'carrot 2 short, plant by day 3',
-    ])
+    assert.deepEqual(
+      steps.map((s) => s.message),
+      ['wheat 2 short, plant by day 4', 'carrot 2 short, plant by day 3'],
+    )
     assert.deepEqual(steps.at(-1).state, before)
     const partial = interruptedPlanting(145)
     assert.equal(execute(inspect('Carrot'), partial)[0].message, '4 4 3 1')
@@ -70,12 +119,10 @@ for (const language of ['python', 'typescript']) {
     farm.fields[0].rows[0] = { state: 'growing', crop: 'corn', readyDay: 4, moisture: 25 }
     const programs = [{ name: 'Forecast', fields: [1], language, code: inspect('Corn') }]
     const steps = run('farm.wait(4)', farm, { language, programs })
-    assert.deepEqual(steps.filter((s) => s.kind === 'print').map((s) => s.message), [
-      '5 4 1 2',
-      '5 5 1 2',
-      '5 5 1 2',
-      '0 0 ' + absent + ' 2',
-    ])
+    assert.deepEqual(
+      steps.filter((s) => s.kind === 'print').map((s) => s.message),
+      ['5 4 1 2', '5 5 1 2', '5 5 1 2', '0 0 ' + absent + ' 2'],
+    )
     assert.equal(steps.at(-1).state.missed, 1)
   })
 
