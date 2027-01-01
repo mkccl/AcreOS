@@ -95,7 +95,10 @@ function validField(f: Field, id: number, day: number) {
           sections.length >= SECTIONS ||
           new Set(sections).size !== sections.length ||
           !sections.every((n) => isCount(n) && n < SECTIONS) ||
-          (row.state === 'tilled' ? !seed || !crops.includes(seed) : seed !== undefined)
+          // Only a direct drill leaves paid seed on a soil row.
+          (row.state === 'tilled' || (row.state === 'soil' && f.drill && seed !== undefined)
+            ? !seed || !crops.includes(seed)
+            : seed !== undefined)
         )
           return false
       }
@@ -109,7 +112,7 @@ function validField(f: Field, id: number, day: number) {
       )
     }) &&
     tools.includes(f.tool) &&
-    [f.turbo, f.wide, f.sensor, f.irrigation, f.greenhouse, f.lastPair].every(
+    [f.turbo, f.wide, f.drill, f.sensor, f.irrigation, f.greenhouse, f.lastPair].every(
       (v) => typeof v === 'boolean',
     ) &&
     (!f.lastPair ||
@@ -274,6 +277,7 @@ export function parseFarm(raw: string): Farm {
       if (!Object.hasOwn(plot, 'stubble')) plot.stubble = []
       if (!Object.hasOwn(plot, 'tractor')) plot.tractor = 'a84'
       if (!Object.hasOwn(plot, 'fuel')) plot.fuel = TANK_LITRES
+      if (!Object.hasOwn(plot, 'drill')) plot.drill = false
     }
   }
   validate(farm)

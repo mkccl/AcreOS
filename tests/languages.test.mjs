@@ -276,6 +276,7 @@ test('the example libraries plan the same farm actions in both languages', () =>
     'Plant corn': tilled,
     'Mixed planting': tilled,
     'Wide passes': wide,
+    'Direct drill': purchase(unlocked(), 0, 'drill'),
     'Water corn': dry,
     'Sensor check': dry,
     Harvest: ripe,
