@@ -47,6 +47,32 @@ function duration(step: Step, before: Farm) {
   }
 }
 
+function mergeClip(state: Farm, { step, move }: Clip) {
+  const field = step.state.fields[step.field]
+  // An unfinished harvest only changes its own field, including the paired move.
+  // Its pass was valid when planned. A faster tractor may since have used the
+  // last crate slot, so don't reserve space a second time for these sections.
+  if (
+    step.kind === 'work' &&
+    field.tool === 'harvester' &&
+    step.worked?.every((i) => field.rows[i].state === 'ripe')
+  ) {
+    const fields = [...state.fields]
+    fields[step.field] = field
+    return { ...state, fields }
+  }
+  if (move) state = plan(state, 'move', move.value, move.line, step.field).state
+  return plan(
+    state,
+    step.kind,
+    step.value,
+    step.line,
+    step.field,
+    step.crop,
+    step.worked?.length === 2,
+  ).state
+}
+
 // The planner reserves shared resources in tractor order. Replay independent passes together,
 // joining at transactions and day boundaries. Each end time is a valid save/stop point.
 export function timeline(initial: Farm, steps: Step[]) {
@@ -60,20 +86,7 @@ export function timeline(initial: Farm, steps: Step[]) {
     group.sort((a, b) => a.end - b.end)
     for (const clip of group) {
       const { step } = clip
-      if (clocks.size > 1) {
-        if (clip.move)
-          state = plan(state, 'move', clip.move.value, clip.move.line, step.field).state
-        const merged = plan(
-          state,
-          step.kind,
-          step.value,
-          step.line,
-          step.field,
-          step.crop,
-          step.worked?.length === 2,
-        )
-        clip.step = { ...step, state: merged.state }
-      }
+      if (clocks.size > 1) clip.step = { ...step, state: mergeClip(state, clip) }
       state = clip.step.state
       time = clip.end
       clips.push(clip)
