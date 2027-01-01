@@ -22,29 +22,9 @@ export type TextSegment = {
   match: boolean
 }
 
-export type CopyTextArea = {
-  value: string
-  style: {
-    position: string
-    top: string
-    left: string
-    opacity: string
-  }
-  setAttribute: (name: string, value: string) => void
-  focus?: (options?: FocusOptions) => void
-  select: () => void
-  setSelectionRange?: (start: number, end: number) => void
-  remove: () => void
-}
-
-export type ClipboardEnv = {
+type ClipboardEnv = {
   clipboard?: Pick<Clipboard, 'writeText'>
-  doc?: {
-    createElement: (tag: 'textarea') => CopyTextArea
-    body: { appendChild: (node: never) => unknown } | null
-    execCommand?: (command: string) => boolean
-    activeElement?: unknown
-  }
+  doc?: Document
 }
 
 const ENUM_MEMBER = /\b([A-Z][A-Za-z0-9]*)\.([A-Z][A-Za-z0-9]*)\b/g
@@ -116,11 +96,7 @@ export function apiReferenceFor(language: Language): ApiReferenceEntry[] {
 }
 
 export function tokenizeQuery(query: string): string[] {
-  return query
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
+  return query.trim().toLowerCase().split(/\s+/).filter(Boolean)
 }
 
 function commandNames(item: string): string[] {
@@ -268,12 +244,7 @@ export function highlightMatches(text: string, query: string): TextSegment[] {
 }
 
 export async function copySnippet(text: string, env?: ClipboardEnv): Promise<CopyMethod> {
-  const clipboard =
-    env && 'clipboard' in env
-      ? env.clipboard
-      : typeof navigator !== 'undefined'
-        ? navigator.clipboard
-        : undefined
+  const clipboard = env ? env.clipboard : globalThis.navigator?.clipboard
   if (clipboard?.writeText) {
     try {
       await clipboard.writeText(text)
@@ -283,10 +254,9 @@ export async function copySnippet(text: string, env?: ClipboardEnv): Promise<Cop
     }
   }
 
-  const doc: ClipboardEnv['doc'] =
-    env && 'doc' in env ? env.doc : typeof document !== 'undefined' ? document : undefined
+  const doc = env ? env.doc : globalThis.document
   if (doc?.body && typeof doc.execCommand === 'function') {
-    const previous = doc.activeElement as { focus?: (options?: FocusOptions) => void } | null
+    const previous = doc.activeElement as HTMLElement | null
     const area = doc.createElement('textarea')
     area.value = text
     area.setAttribute('readonly', '')
@@ -295,7 +265,7 @@ export async function copySnippet(text: string, env?: ClipboardEnv): Promise<Cop
     area.style.top = '0'
     area.style.left = '-9999px'
     area.style.opacity = '0'
-    doc.body.appendChild(area as never)
+    doc.body.appendChild(area)
     try {
       area.focus?.({ preventScroll: true })
       area.select()

@@ -8,9 +8,7 @@ import {
   countByKind,
   filterApiEntries,
   highlightMatches,
-  parseApiEntries,
   suggestNamespaces,
-  type CopyTextArea,
 } from '../src/game/apiSearch.ts'
 
 test('apiReferenceFor derives all entries from apiFor in both Python and TypeScript without separator artifacts', () => {
@@ -60,7 +58,11 @@ test('search finds functions, properties and enums by partial name or descriptio
   // Language-specific filtering: Python print vs TypeScript console.log
   assert.equal(filterApiEntries(py, 'print').length, 1)
   assert.equal(filterApiEntries(ts, 'print').length, 0)
-  assert.ok(filterApiEntries(ts, 'console.log').some((e) => e.snippets[0] === 'console.log("Hello, farm!")'))
+  assert.ok(
+    filterApiEntries(ts, 'console.log').some(
+      (e) => e.snippets[0] === 'console.log("Hello, farm!")',
+    ),
+  )
   assert.equal(filterApiEntries(py, 'console.log').length, 0)
 
   // Description search works across both languages
@@ -128,18 +130,25 @@ test('kind filters classify functions, properties and all game enums accurately'
   assert.equal(filterApiEntries(ts, 'driveTo', 'property').length, 0)
 })
 
-test('parseApiEntries automatically integrates future movement entries added to the API source', () => {
-  const extended = parseApiEntries([
-    ...apiFor('typescript'),
-    ['tractor.move(8) · tractor.position', 'Move the tractor 8 m along the field or read its metre offset.'],
-  ])
-  const matches = filterApiEntries(extended, '8 m')
-  assert.ok(matches.length >= 1)
-  assert.deepEqual(matches[0].snippets, ['tractor.move(8)', 'tractor.position'])
-  assert.deepEqual(matches[0].kinds, ['function', 'property'])
-  assert.equal(filterApiEntries(extended, 'metre offset').length, 1)
-  assert.ok(filterApiEntries(extended, 'position', 'property').some((e) => e.snippets.includes('tractor.position')))
-  assert.ok(filterApiEntries(extended, 'move', 'function').some((e) => e.snippets.includes('tractor.move(8)')))
+test('movement and interrupted planting are searchable in either language', () => {
+  for (const language of ['python', 'typescript'] as const) {
+    const entries = apiReferenceFor(language)
+    const moves = filterApiEntries(entries, 'tractor.move', 'function')
+    assert.ok(moves.some((entry) => entry.snippets.includes('tractor.move(Direction.Right)')))
+    const [directions] = filterApiEntries(entries, 'direction.left', 'enum')
+    assert.deepEqual(directions.enumValues, [
+      'Direction.Right',
+      'Direction.Left',
+      'Direction.Down',
+      'Direction.Up',
+    ])
+    assert.equal(filterApiEntries(entries, 'row.seed', 'property')[0].heading, 'row.seed')
+    assert.ok(
+      filterApiEntries(entries, 'position', 'property').some((entry) =>
+        entry.snippets.includes('tractor.position'),
+      ),
+    )
+  }
 })
 
 test('no-match recovery helpers suggest existing namespaces and highlight matches cleanly', () => {
@@ -187,7 +196,7 @@ test('copySnippet uses navigator.clipboard, falls back to execCommand, and signa
       restoredFocus = true
     },
   }
-  const fakeArea: CopyTextArea = {
+  const fakeArea = {
     value: '',
     style: { position: '', top: '', left: '', opacity: '' },
     setAttribute() {},
@@ -217,10 +226,10 @@ test('copySnippet uses navigator.clipboard, falls back to execCommand, and signa
       createElement() {
         return fakeArea
       },
-      execCommand(command) {
+      execCommand(command: string) {
         return command === 'copy'
       },
-    },
+    } as unknown as Document,
   })
   assert.equal(fallback, 'fallback')
   assert.equal(selectedText, 'farm.wait(1)')
@@ -242,7 +251,7 @@ test('copySnippet uses navigator.clipboard, falls back to execCommand, and signa
       execCommand() {
         return false
       },
-    },
+    } as unknown as Document,
   })
   assert.equal(manual, 'manual')
 })
