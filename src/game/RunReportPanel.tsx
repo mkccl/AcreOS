@@ -1,16 +1,35 @@
 import { money } from './farm'
-import type { Report } from './runReport'
+import { reportTotals, type Report } from './runReport'
 import './runReport.css'
 
+function change(net: number) {
+  return (net > 0 ? '+' : net < 0 ? '−' : '') + money(Math.abs(net))
+}
+
 export function RunReportPanel({ report }: { report: Report }) {
+  const total = reportTotals(report.days)
   return (
     <div className="runReport">
       <small>
-        {report.stopped ? 'Stopped · ' : ''}Completed actions from the last schedule in this session
+        {report.stopped ? 'Stopped early · ' : ''}Last schedule · Completed actions only
       </small>
       {report.omitted > 0 && <p>Showing the latest {report.days.length} mornings.</p>}
+      <dl>
+        <div>
+          <dt>Crates harvested</dt>
+          <dd>{total.crates}</dd>
+        </div>
+        <div>
+          <dt>Deliveries</dt>
+          <dd>{total.deliveries}</dd>
+        </div>
+        <div>
+          <dt>Net cash</dt>
+          <dd>{change(total.net)}</dd>
+        </div>
+      </dl>
       {report.days.map((day) => {
-        const rows = day.tractors.flatMap((t) => t.work).reduce((sum, w) => sum + w.rows, 0)
+        const { crates, net } = reportTotals([day])
         return (
           <details
             key={day.day}
@@ -23,7 +42,7 @@ export function RunReportPanel({ report }: { report: Report }) {
             <summary>
               Day {day.day}
               <span>
-                {rows} {rows === 1 ? 'row' : 'rows'} finished
+                {crates} {crates === 1 ? 'crate' : 'crates'} · {change(net)}
               </span>
             </summary>
             {day.warning && <p className="reportError">{day.warning}</p>}
@@ -40,10 +59,14 @@ export function RunReportPanel({ report }: { report: Report }) {
                     {w.crates > 0 && ' · +' + w.crates + (w.crates === 1 ? ' crate' : ' crates')}
                   </p>
                 ))}
-                {!t.work.length && <p>No sections worked</p>}
-                <p>
-                  Earned {money(t.earned)} · Spent {money(t.spent)} · Deliveries {t.deliveries}
-                </p>
+                {!t.work.length && !t.events.length && !t.errors.length && (
+                  <p>No sections worked</p>
+                )}
+                {(t.earned > 0 || t.spent > 0) && (
+                  <p>
+                    Earned {money(t.earned)} · Spent {money(t.spent)}
+                  </p>
+                )}
                 {t.events.map((event, j) => (
                   <p key={j}>{event}</p>
                 ))}

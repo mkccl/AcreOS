@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { initial, plan, purchase, type Farm, type Step } from '../src/game/farm.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { timeline } from '../src/game/playback.ts'
-import { newReport, recordCommit } from '../src/game/runReport.ts'
+import { newReport, recordCommit, reportTotals } from '../src/game/runReport.ts'
 
 function twoFields() {
   return purchase({ ...initial(), served: ['bakery', 'stand'], balance: 5000 }, 0, 'field')
@@ -39,6 +39,7 @@ test('stop after the faster tractor sows counts only its committed seed and sect
   }
   steps.push(plan(steps.at(-1)!.state, 'wait', '1', 3))
   const report = replay(farm, steps, 4)
+  assert.deepEqual(reportTotals(report.days), { crates: 0, deliveries: 0, net: -40 })
   assert.equal(report.days.length, 1)
   assert.deepEqual(
     report.days[0].tractors.map((t) => [t.field, t.spent, t.work[0]?.sections]),
@@ -106,6 +107,37 @@ test('wide harvest credits each crop separately and records delivery proceeds', 
   )
   assert.equal(t.deliveries, 1)
   assert.equal(t.earned, 800)
+  assert.deepEqual(reportTotals(replay(farm, steps).days), { crates: 2, deliveries: 1, net: 800 })
+})
+
+test('daily summaries count output once when a row is harvested and replanted', () => {
+  const farm = initial()
+  farm.fields[0].tool = 'harvester'
+  farm.fields[0].greenhouse = true
+  farm.fields[0].drill = true
+  farm.fields[0].rows[0] = { state: 'ripe', crop: 'wheat', readyDay: 1, moisture: 35 }
+  const steps: Step[] = []
+  function add(kind: Step['kind'], value = '') {
+    const step = plan(steps.at(-1)?.state ?? farm, kind, value, 1)
+    if (kind !== 'wait') step.program = 'Rotation'
+    steps.push(step)
+  }
+  add('wait', '1')
+  for (const tool of ['harvester', 'seeder']) {
+    if (tool === 'seeder') add('park')
+    add('attach', tool)
+    add('drive')
+    for (let i = 0; i < 5; i++) {
+      add('move', 'right')
+      add('work', '0')
+    }
+  }
+  add('wait', '1')
+  add('sell', '1')
+  const { days } = replay(farm, steps)
+  assert.deepEqual(reportTotals([days[0]]), { crates: 2, deliveries: 0, net: -25 })
+  assert.equal(days[1].tractors[0].events.length, 1)
+  assert.deepEqual(reportTotals(days), { crates: 2, deliveries: 0, net: 85 })
 })
 
 test('seven busy mornings outlive console eviction without retaining steps or snapshots', () => {
