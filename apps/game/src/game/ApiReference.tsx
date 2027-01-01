@@ -1,327 +1,315 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Copy, Search, X } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown, ArrowLeft, ChevronDown, Search, X } from 'lucide-react'
+import { ApiGuide } from './ApiGuide'
+import { lessonsFor, searchLessons } from './apiLessons'
 import {
   apiReferenceFor,
-  copySnippet,
   countByKind,
+  entriesForTopic,
   filterApiEntries,
   highlightMatches,
   suggestNamespaces,
   type ApiFilter,
-  type ApiKind,
+  type ApiReferenceEntry,
+  type ApiTopic,
 } from './apiSearch'
-import { languages, type Language } from './language'
+import type { Field } from './farm'
+import { isLanguage, languages, type Language } from './language'
 import './apiReference.css'
 
-const FILTERS: ReadonlyArray<{ id: ApiFilter; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'function', label: 'Functions' },
-  { id: 'property', label: 'Properties' },
-  { id: 'enum', label: 'Enums' },
-]
+const topics: Record<ApiTopic | 'all', string> = {
+  all: 'All topics',
+  tractor: 'Tractor',
+  field: 'Fields & rows',
+  crop: 'Crops & products',
+  farm: 'Farm & trade',
+  weather: 'Weather & events',
+  scripts: 'Scripts & memory',
+}
 
-const KIND_LABELS: Record<ApiKind, string> = {
-  function: 'fn',
-  property: 'prop',
-  enum: 'enum',
+const kinds: Record<ApiFilter, string> = {
+  all: 'All types',
+  function: 'Functions',
+  property: 'Properties',
+  enum: 'Enums',
 }
 
 function Highlighted({ text, query }: { text: string; query: string }) {
-  const segments = highlightMatches(text, query)
-  return (
-    <>
-      {segments.map((segment, index) =>
-        segment.match ? (
-          <mark className="apiRefMark" key={index}>
-            {segment.text}
-          </mark>
-        ) : (
-          <Fragment key={index}>{segment.text}</Fragment>
-        ),
-      )}
-    </>
+  return highlightMatches(text, query).map((segment, i) =>
+    segment.match ? (
+      <mark key={i}>{segment.text}</mark>
+    ) : (
+      <Fragment key={i}>{segment.text}</Fragment>
+    ),
   )
 }
 
-type CopyState = {
-  snippet: string
-  manual: boolean
-}
-
-export function ApiReference({ language }: { language: Language }) {
-  const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<ApiFilter>('all')
-  const [copied, setCopied] = useState<CopyState | null>(null)
-  const searchInput = useRef<HTMLInputElement>(null)
-  const list = useRef<HTMLDivElement>(null)
-  const revision = useRef(0)
-  const manualInput = useRef<HTMLInputElement>(null)
-  const copyTimer = useRef<number | undefined>(undefined)
-
-  const languageName = languages[language].name
-  const entries = useMemo(() => apiReferenceFor(language), [language])
-  const counts = useMemo(() => countByKind(entries, query), [entries, query])
-  const results = useMemo(() => filterApiEntries(entries, query, filter), [entries, query, filter])
-  const suggestions = useMemo(() => suggestNamespaces(entries), [entries])
-
-  useEffect(() => {
-    if (list.current) list.current.scrollTop = 0
-    setCopied(null)
-    return () => {
-      revision.current++
-      window.clearTimeout(copyTimer.current)
-    }
-  }, [language, query, filter])
-
-  useEffect(() => {
-    if (copied?.manual && manualInput.current) {
-      manualInput.current.focus()
-      manualInput.current.select()
-    }
-  }, [copied])
-
-  async function handleCopy(snippet: string) {
-    window.clearTimeout(copyTimer.current)
-    const id = ++revision.current
-    const method = await copySnippet(snippet)
-    if (revision.current !== id) return
-    if (method === 'manual') {
-      setCopied({ snippet, manual: true })
-      return
-    }
-    setCopied({ snippet, manual: false })
-    copyTimer.current = window.setTimeout(() => {
-      setCopied((current) => (current?.snippet === snippet && !current.manual ? null : current))
-    }, 2000)
-  }
-
-  function copyButton(value: string, style: 'snippet' | 'enum' | 'single') {
-    const active = copied?.snippet === value && !copied.manual
-    const css = { snippet: 'apiRefSnippetBtn', enum: 'apiRefEnumChip', single: 'apiRefCopyBtn' }
-    return (
-      <button
-        key={value}
-        type="button"
-        className={cn(css[style], active && 'copied')}
-        aria-label={'Copy ' + value}
-        title={'Copy ' + value}
-        onClick={() => handleCopy(value)}
-      >
-        {style !== 'single' && (
-          <span>
-            <Highlighted text={value} query={query} />
-          </span>
-        )}
-        {active ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-        {style === 'single' && (active ? 'Copied' : 'Copy')}
-      </button>
-    )
-  }
-
-  function resetSearch() {
-    setQuery('')
-    setFilter('all')
-    searchInput.current?.focus()
-  }
-
-  const trimmed = query.trim()
-  const isFiltered = trimmed.length > 0 || filter !== 'all'
-  const copyShortcut =
-    typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘C' : 'Ctrl+C'
-
+function ReferenceEntry({ entry, query }: { entry: ApiReferenceEntry; query: string }) {
   return (
-    <section className="apiRef" aria-label={languageName + ' API reference'}>
-      <div className="apiRefControls">
-        <div className="apiRefSearchRow">
-          <div className="apiRefSearchBox">
-            <Search className="apiRefSearchIcon" aria-hidden="true" />
-            <input
-              ref={searchInput}
-              className="apiRefInput"
-              type="search"
-              maxLength={120}
-              value={query}
-              autoComplete="off"
-              spellCheck={false}
-              aria-label={'Search ' + languageName + ' API'}
-              placeholder={'Search ' + languageName + ' API…'}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape' && query) {
-                  e.stopPropagation()
-                  setQuery('')
-                }
-              }}
-            />
-            {query && (
-              <button
-                type="button"
-                className="apiRefClearBtn"
-                aria-label="Clear search"
-                title="Clear search"
-                onClick={() => {
-                  setQuery('')
-                  searchInput.current?.focus()
-                }}
-              >
-                <X />
-              </button>
-            )}
-          </div>
-          <span
-            className="apiRefCount"
-            aria-label={results.length + ' of ' + entries.length + ' entries'}
-          >
-            {isFiltered ? `${results.length}/${entries.length}` : entries.length}
-          </span>
-        </div>
-
-        <div className="apiRefFilters" role="group" aria-label="Filter API by kind">
-          {FILTERS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="apiRefChip"
-              aria-pressed={filter === item.id}
-              onClick={() => setFilter(item.id)}
-            >
-              {item.label}
-              <span className="apiRefChipCount">{counts[item.id]}</span>
-            </button>
+    <li>
+      <div className="apiNames">
+        {entry.snippets.map((snippet, index) => {
+          // Explain inputs separately so the reference teaches the parts of a call.
+          const start = snippet.indexOf('(')
+          const name = start < 0 ? snippet : snippet.slice(0, start)
+          const inputs = start < 0 ? null : snippet.slice(start + 1, -1)
+          return (
+            <Fragment key={snippet}>
+              {index > 0 && <span>{entry.separator}</span>}
+              <code>
+                <Highlighted text={name} query={query} />
+              </code>
+              {inputs !== null && (
+                <span>
+                  {inputs ? (
+                    <>
+                      example input{' '}
+                      <code>
+                        <Highlighted text={inputs} query={query} />
+                      </code>
+                    </>
+                  ) : (
+                    'no input needed'
+                  )}
+                </span>
+              )}
+            </Fragment>
+          )
+        })}
+      </div>
+      <p>
+        <Highlighted text={entry.description} query={query} />
+      </p>
+      {entry.enumValues.length > 0 && (
+        <div className="apiChoices">
+          {entry.enumValues.map((value) => (
+            <code key={value}>
+              <Highlighted text={value} query={query} />
+            </code>
           ))}
         </div>
-      </div>
+      )}
+    </li>
+  )
+}
 
-      <div ref={list} className="apiRefList" role={results.length > 0 ? 'list' : undefined}>
-        {results.length === 0 ? (
-          <div className="apiRefEmpty">
-            <p>
-              {trimmed
-                ? filter === 'all'
-                  ? `No ${languageName} API entries match “${trimmed}”.`
-                  : `No ${FILTERS.find((f) => f.id === filter)?.label.toLowerCase()} match “${trimmed}” in ${languageName}.`
-                : `No entries in this category.`}
-            </p>
-            <div className="apiRefEmptyActions">
-              {filter !== 'all' && counts.all > 0 && (
-                <button
-                  type="button"
-                  className="apiRefActionBtn accent"
-                  onClick={() => setFilter('all')}
-                >
-                  Show all {counts.all} {counts.all === 1 ? 'match' : 'matches'}
-                </button>
-              )}
-              <button type="button" className="apiRefActionBtn" onClick={resetSearch}>
-                Reset search
-              </button>
+export function ApiReference({
+  language: editorLanguage,
+  field,
+  onClose,
+}: {
+  language: Language
+  field: Field
+  onClose: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const search = useRef<HTMLInputElement>(null)
+  const scroll = useRef<HTMLDivElement>(null)
+  const reference = useRef<HTMLElement>(null)
+  const [language, setLanguage] = useState(editorLanguage)
+  const [query, setQuery] = useState('')
+  const [topic, setTopic] = useState<ApiTopic | 'all'>('all')
+  const [filter, setFilter] = useState<ApiFilter>('all')
+
+  const trimmed = query.trim()
+  const lessons = searchLessons(lessonsFor(language), trimmed)
+  const all = apiReferenceFor(language)
+  const entries = useMemo(() => (topic === 'all' ? all : entriesForTopic(all, topic)), [all, topic])
+  const counts = useMemo(() => countByKind(entries, trimmed), [entries, trimmed])
+  const results = useMemo(
+    () => filterApiEntries(entries, trimmed, filter),
+    [entries, trimmed, filter],
+  )
+  const filtered = topic !== 'all' || filter !== 'all'
+  const showReference = filtered || results.length > 0 || !lessons.length
+
+  useLayoutEffect(() => {
+    const element = dialog.current!
+    element.showModal()
+    return () => element.close()
+  }, [])
+
+  useLayoutEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = 0
+  }, [query])
+
+  function resetFilters() {
+    setTopic('all')
+    setFilter('all')
+  }
+
+  function updateSearch(value: string) {
+    resetFilters()
+    setQuery(value)
+    search.current?.focus({ preventScroll: true })
+  }
+
+  function jumpToReference() {
+    reference.current?.focus({ preventScroll: true })
+    reference.current?.scrollIntoView({ block: 'start' })
+  }
+
+  return (
+    <dialog
+      className="apiRef"
+      ref={dialog}
+      aria-label="API guide"
+      onClose={(event) => {
+        // Ignore a stale close after a Strict Mode remount.
+        if (!event.currentTarget.open) onClose()
+      }}
+      onCancel={(event) => {
+        if (query) {
+          event.preventDefault()
+          updateSearch('')
+        }
+      }}
+      onKeyDown={(event) => {
+        if (
+          event.key === '/' &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.altKey &&
+          !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)
+        ) {
+          event.preventDefault()
+          search.current?.focus()
+        }
+      }}
+    >
+      <div className="apiTop">
+        <button type="button" className="apiBack" onClick={onClose} aria-label="Back to editor">
+          <ArrowLeft size={17} /> <span>Back to editor</span>
+        </button>
+        <div className="apiSearch">
+          <Search size={18} aria-hidden="true" />
+          <input
+            ref={search}
+            type="search"
+            maxLength={120}
+            value={query}
+            autoComplete="off"
+            spellCheck={false}
+            aria-label={'Search guides and ' + languages[language].name + ' API'}
+            placeholder="Search the API…"
+            onChange={(e) => updateSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && query) {
+                e.preventDefault()
+                updateSearch('')
+              }
+            }}
+          />
+          {query ? (
+            <button type="button" aria-label="Clear search" onClick={() => updateSearch('')}>
+              <X size={16} />
+            </button>
+          ) : (
+            <kbd aria-hidden="true">/</kbd>
+          )}
+        </div>
+        <label className="apiLanguage">
+          <select
+            aria-label="Guide language"
+            value={language}
+            onChange={(e) => {
+              if (isLanguage(e.target.value)) setLanguage(e.target.value)
+            }}
+          >
+            {Object.entries(languages).map(([id, option]) => (
+              <option key={id} value={id}>
+                {option.name}
+              </option>
+            ))}
+          </select>
+          <span aria-hidden="true">{language === 'python' ? 'Py' : 'TS'}</span>
+          <ChevronDown size={14} />
+        </label>
+      </div>
+      <div className="apiScroll" ref={scroll}>
+        {language !== editorLanguage && (
+          <p className="apiLanguageNote">
+            Your editor is still set to {languages[editorLanguage].name}.
+          </p>
+        )}
+        {lessons.length > 0 && showReference && (
+          <button
+            type="button"
+            className={trimmed ? 'apiJump apiResultsJump' : 'apiJump'}
+            onClick={jumpToReference}
+          >
+            {trimmed ? 'Jump to API results' : 'Jump to API reference'} <ArrowDown size={16} />
+          </button>
+        )}
+        <ApiGuide lessons={lessons} field={field} />
+        {showReference && (
+          <section
+            className="apiDictionary"
+            ref={reference}
+            tabIndex={-1}
+            aria-label="API reference"
+          >
+            <div className="apiFilters">
+              <h2>API reference</h2>
+              <select
+                aria-label="Reference topic"
+                value={topic}
+                onChange={(e) => {
+                  setTopic(e.target.value as ApiTopic | 'all')
+                  setFilter('all')
+                }}
+              >
+                {Object.entries(topics).map(([id, label]) => (
+                  <option value={id} key={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Reference type"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value as ApiFilter)}
+              >
+                {Object.entries(kinds).map(([id, label]) => (
+                  <option value={id} key={id}>
+                    {label} ({counts[id as ApiFilter]})
+                  </option>
+                ))}
+              </select>
             </div>
-            {suggestions.length > 0 && (
-              <div className="apiRefSuggestions">
-                <span>Try</span>
-                {suggestions.map((term) => (
-                  <button
-                    key={term}
-                    type="button"
-                    className="apiRefSuggestion"
-                    onClick={() => {
-                      setFilter('all')
-                      setQuery(term)
-                      searchInput.current?.focus()
-                    }}
-                  >
+            {results.length > 0 ? (
+              <>
+                <p className="apiIntro">
+                  Functions perform a task or answer a question. Put inputs inside parentheses after
+                  the name. Properties describe what’s true now. Enums give you named choices, like{' '}
+                  <code>Crop.Wheat</code>.
+                </p>
+                <ul>
+                  {results.map((entry) => (
+                    <ReferenceEntry key={entry.id} entry={entry} query={trimmed} />
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <div className="apiEmpty">
+                <p role="status">
+                  {trimmed ? `No entries match “${trimmed}”.` : 'No entries match these filters.'}
+                </p>
+                {filtered && (
+                  <button type="button" onClick={resetFilters}>
+                    Reset filters
+                  </button>
+                )}
+                {suggestNamespaces(all).map((term) => (
+                  <button type="button" key={term} onClick={() => updateSearch(term)}>
                     {term}
                   </button>
                 ))}
               </div>
             )}
-          </div>
-        ) : (
-          results.map((entry) => (
-            <div key={entry.id} className="apiRefCard" role="listitem">
-              <div className="apiRefCardHead">
-                {entry.snippets.length === 1 ? (
-                  <code className="apiRefSingleCode">
-                    <Highlighted text={entry.snippets[0]} query={query} />
-                  </code>
-                ) : (
-                  <div className="apiRefSnippets">
-                    {entry.snippets.map((snippet, index) => (
-                      <Fragment key={snippet}>
-                        {index > 0 && (
-                          <span className="apiRefSep" aria-hidden="true">
-                            {entry.separator.trim()}
-                          </span>
-                        )}
-                        {copyButton(snippet, 'snippet')}
-                      </Fragment>
-                    ))}
-                  </div>
-                )}
-                <span className="apiRefKindTag" data-kind={entry.kind}>
-                  {KIND_LABELS[entry.kind]}
-                </span>
-                {entry.snippets.length === 1 && copyButton(entry.snippets[0], 'single')}
-              </div>
-              <p className="apiRefDesc">
-                <Highlighted text={entry.description} query={query} />
-              </p>
-              {entry.enumValues.length > 0 && (
-                <div className="apiRefEnums" role="group" aria-label="Enum values">
-                  {entry.enumValues.map((value) => copyButton(value, 'enum'))}
-                </div>
-              )}
-            </div>
-          ))
+          </section>
         )}
       </div>
-
-      <div
-        role="status"
-        aria-live="polite"
-        className={copied ? 'apiRefToastRegion' : 'apiRefSrOnly'}
-      >
-        {copied && !copied.manual && (
-          <div className="apiRefStatusBar">
-            <Check aria-hidden="true" />
-            <span>
-              Copied <code>{copied.snippet}</code>
-            </span>
-          </div>
-        )}
-        {copied?.manual && (
-          <div className="apiRefStatusBar manual">
-            <div className="apiRefStatusHead">
-              <span>Press {copyShortcut} or select the text to copy it.</span>
-              <button
-                type="button"
-                className="apiRefClearBtn"
-                aria-label="Dismiss copy box"
-                onClick={() => setCopied(null)}
-              >
-                <X />
-              </button>
-            </div>
-            <div className="apiRefManualRow">
-              <input
-                ref={manualInput}
-                className="apiRefManualInput"
-                readOnly
-                aria-label="Snippet to copy"
-                value={copied.snippet}
-                onFocus={(e) => e.currentTarget.select()}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    e.stopPropagation()
-                    setCopied(null)
-                  }
-                }}
-              />
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
+    </dialog>
   )
 }

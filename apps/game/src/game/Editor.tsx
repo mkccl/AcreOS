@@ -32,7 +32,6 @@ import { gameCompletions, valueContext } from './gameCompletions.ts'
 import { farmCompletions, helperCompletions, rowArgument } from './completions'
 import {
   editorSearchExtension,
-  openSearchPanel,
   searchKeymap,
   searchPanelOpen,
   toggleEditorSearch,
@@ -41,7 +40,6 @@ import './editorSearch.css'
 
 export type EditorHandle = {
   commands?: () => void
-  openSearch: () => void
   toggleSearch: () => void
 }
 
@@ -103,9 +101,6 @@ export default memo(function Editor({
   useImperativeHandle(
     ref,
     () => ({
-      openSearch() {
-        if (editor.current) openSearchPanel(editor.current)
-      },
       toggleSearch() {
         if (editor.current) toggleEditorSearch(editor.current)
       },

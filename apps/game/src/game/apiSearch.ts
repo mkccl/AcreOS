@@ -281,3 +281,34 @@ export async function copySnippet(text: string, env?: ClipboardEnv): Promise<Cop
 
   return 'manual'
 }
+
+// A combined entry can belong to more than one topic (e.g. row.perennial and tractor.clear).
+export const apiTopics = {
+  tractor: ['tractor'],
+  field: ['field', 'row', 'RowState'],
+  crop: ['Crop', 'Product'],
+  farm: ['farm'],
+  weather: [
+    'weather',
+    'event',
+    'FarmEvent',
+    'farm.events',
+    'farm.event_tonight',
+    'farm.eventTonight',
+    'farm.deliver_rush',
+    'farm.deliverRush',
+  ],
+  scripts: ['memory', 'use', 'print', 'console'],
+}
+
+export type ApiTopic = keyof typeof apiTopics
+
+export function entriesForTopic(entries: ApiReferenceEntry[], topic: ApiTopic) {
+  return entries.filter((entry) =>
+    entry.snippets.some((snippet) => {
+      const [name] = snippet.split('(')
+      const [namespace] = name.split('.')
+      return apiTopics[topic].includes(namespace) || apiTopics[topic].includes(name)
+    }),
+  )
+}
