@@ -291,17 +291,22 @@ export async function makeWorld(
   const foliage = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   // Crops bow under the tractor instead of growing through its hood.
   const press = { value: new T.Vector4(0, 0, 1, 0) }
+  const footprint = { value: tractor.fleet[initial.tractor].footprint }
   foliage.onBeforeCompile = (shader) => {
     shader.uniforms.press = press
+    shader.uniforms.footprint = footprint
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 press;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec4 press;\nuniform vec2 footprint;',
+      )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vec2 away = (modelMatrix * vec4(transformed, 1.0)).xz - press.xy;
         vec2 local = vec2(dot(away, press.zw), dot(away, vec2(-press.w, press.z)));
-        float under = (1.0 - smoothstep(1.15, 1.5, abs(local.y)))
-          * (1.0 - smoothstep(2.7, 3.2, local.x)) * smoothstep(-3.6, -2.6, local.x);
+        float under = (1.0 - smoothstep(0.0, 0.35, abs(local.y) - footprint.y))
+          * (1.0 - smoothstep(0.0, 0.5, local.x - footprint.x)) * smoothstep(-3.6, -2.6, local.x);
         transformed.y *= 1.0 - 0.9 * under;`,
       )
   }
@@ -1028,6 +1033,7 @@ export async function makeWorld(
     rig.position.set(pose.x, 0, pose.z)
     rig.rotation.y = -pose.angle
     press.value.set(pose.x, pose.z, Math.cos(pose.angle), Math.sin(pose.angle))
+    footprint.value = tractor.fleet[f.tractor].footprint
     const travel = odometer + driven
     tractor.drive(f.tractor, f.turbo, travel, curvature)
     const active = !!work && u > 0
