@@ -104,7 +104,9 @@ type Playback = {
   fieldId: number
   programs: Program[]
   speed: () => number
-  ready: () => void
+  preview?: boolean
+  ready: (clips: Clip[]) => void
+  stepped: () => void
   frame: (activities: Activity[]) => void
   commit: (step: Step) => void
   done: (steps: Step[]) => void
@@ -134,7 +136,9 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
   let timer = window.setTimeout(() => fail('Script runtime failed to load. Try again.'), 15000)
   let frame = 0
   let stopped = false
-  let paused = false
+  let paused = !!options.preview
+  let singleStep = false
+  let resume: () => void
   worker.onerror = () => {
     if (!stopped) fail('Script runtime could not start. Reload the page and try again.')
   }
@@ -156,42 +160,64 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
     } catch (e) {
       return fail((e as Error).message)
     }
-    options.ready()
     let i = 0
     let time = 0
-    let previous = performance.now()
+    let previous: number
+    resume = () => {
+      previous = performance.now()
+      frame = requestAnimationFrame(tick)
+    }
     function tick(now: number) {
-      if (stopped) return
+      if (stopped || paused) return
       const delta = Math.min(110, Math.max(0, now - previous))
       previous = now
-      if (!paused) {
-        time += delta * options.speed()
-        while (i < clips.length && clips[i].end <= time) options.commit(clips[i++].step)
-        if (i === clips.length) {
-          options.done(data.steps)
-          return
+      time += delta * options.speed()
+      // Stop at the next save point, even when a fast frame covers many clips.
+      // Simultaneous tractors complete together at the same instant.
+      const reached = singleStep && i < clips.length && time >= clips[i].end
+      if (reached) time = clips[i].end
+      while (i < clips.length && clips[i].end <= time) options.commit(clips[i++].step)
+      if (i === clips.length) {
+        options.done(data.steps)
+        return
+      }
+      const activities: Activity[] = []
+      for (let j = i; j < clips.length; j++) {
+        const { start, end, step, move } = clips[j]
+        if (start <= time) {
+          const progress = (time - start) / (end - start)
+          const line = move && progress < 0.5 ? move.line : step.line
+          activities.push({ step, progress, line })
         }
-        const activities: Activity[] = []
-        for (let j = i; j < clips.length; j++) {
-          const { start, end, step, move } = clips[j]
-          if (start <= time) {
-            const progress = (time - start) / (end - start)
-            const line = move && progress < 0.5 ? move.line : step.line
-            activities.push({ step, progress, line })
-          }
-          if (!step.program || activities.length === farm.fields.length) break
-        }
-        options.frame(activities)
+        if (!step.program || activities.length === farm.fields.length) break
+      }
+      options.frame(activities)
+      if (reached) {
+        paused = true
+        singleStep = false
+        options.stepped()
+        return
       }
       frame = requestAnimationFrame(tick)
     }
-    frame = requestAnimationFrame(tick)
+    options.ready(clips)
+    if (!stopped && !paused && !frame) resume()
   }
   worker.postMessage({ id, language: options.language, code, farm, fieldId, programs })
   return {
     pause() {
+      if (compiling || stopped) return paused
       paused = !paused
+      singleStep = false
+      if (paused) cancelAnimationFrame(frame)
+      else resume()
       return paused
+    },
+    step() {
+      if (compiling || stopped || !paused) return
+      singleStep = true
+      paused = false
+      resume()
     },
     stop() {
       stopped = true

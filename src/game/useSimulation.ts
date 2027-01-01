@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Progress } from '@/lib/saves'
 import { clockTime, initial, names, shiftTime, type Farm, type Program, type Step } from './farm'
 import { canDeliver, capacity, offers, stored } from './market'
-import { createPlayer, type Activity } from './playback'
+import { createPlayer, type Activity, type Clip } from './playback'
 import { useFarmAudio } from './useFarmAudio'
 import type { Acceleration } from './graphics'
 import type { World, View } from './world'
@@ -39,6 +39,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
   const [farm, setFarm] = useState(() => progress?.farm ?? initial())
   const [fieldId, setFieldId] = useState(progress?.fieldId ?? 0)
   const [mode, setMode] = useState<Mode>('idle')
+  const [preview, setPreview] = useState<Clip[] | null>(null)
   const [activities, setActivities] = useState<Activity[]>([])
   const [automatic, setAutomatic] = useState(false)
   const [speed, setSpeed] = useState(progress?.speed ?? 5)
@@ -131,6 +132,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
     frame.current = []
     updateClock()
     setMode('idle')
+    setPreview(null)
     setAutomatic(false)
     setActivities([])
     setLine(0)
@@ -190,6 +192,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
     days: number,
     finish: (result: RunResult) => void,
     onFailure: (message: string) => void,
+    inspect = false,
   ) {
     if (job.current || !ready) return
     const before = current.current
@@ -197,12 +200,13 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
     const all: Step[] = []
     setAutomatic(days > 0)
     setLine(0)
-    append(
-      days
-        ? 'Advancing to day ' + (before.day + days) + '…'
-        : 'Running ' + languages[language].file + '…',
-      'success',
-    )
+    if (!inspect)
+      append(
+        days
+          ? 'Advancing to day ' + (before.day + days) + '…'
+          : 'Running ' + languages[language].file + '…',
+        'success',
+      )
     function fail(message: string) {
       stop(true)
       if (!days) setLine(Number(message.match(/Line (\d+)/)?.[1]) || 0)
@@ -220,7 +224,12 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
           fieldId: target,
           programs: programs.filter((p) => p.fields.length),
           speed: () => rate.current,
-          ready: () => setMode('running'),
+          preview: inspect,
+          ready(clips) {
+            if (inspect) setPreview(clips)
+            setMode(inspect ? 'paused' : 'running')
+          },
+          stepped: () => setMode('paused'),
           fail,
           frame(actions) {
             const previous = frame.current
@@ -309,6 +318,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
     commit,
     run,
     stop,
+    preview,
     mode,
     activities,
     automatic,
@@ -331,7 +341,15 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
     capture: () => world.current?.capture() ?? '',
     running: mode !== 'idle',
     pause() {
-      if (job.current && mode !== 'loading') setMode(job.current.pause() ? 'paused' : 'running')
+      if (!job.current || mode === 'loading') return
+      setPreview(null)
+      setMode(job.current.pause() ? 'paused' : 'running')
+    },
+    step() {
+      if (!job.current || mode !== 'paused') return
+      setPreview(null)
+      job.current.step()
+      setMode('running')
     },
     changeSpeed(value: number) {
       rate.current = value
