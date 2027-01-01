@@ -120,6 +120,13 @@ function through(...points: Pose[]): Route {
 }
 
 export function toGarage(from: Pose) {
+  // A partial pass can leave the tractor mid-row. Exit straight before turning
+  // onto the service lane, with the implement raised.
+  const east = Math.cos(from.angle) > 0
+  if (from.x >= 0 && from.x <= length) {
+    const exit = { ...from, x: east ? length + 4 : -4 }
+    return through(from, exit, { ...garage, x: east ? length - 1 : -12 }, garage)
+  }
   return through(from, { ...garage, x: from.x > 0 ? length - 1 : -12 }, garage)
 }
 
@@ -152,9 +159,14 @@ export function drivePath(before: Field, after: Field) {
   const entry = across ? { ...end, x: end.x - dx } : end
   // Back out before changing lanes when already facing into the field.
   // This leaves enough room to steer into the target without circling other rows.
-  const trip = after.last === -1 ? toGarage(start)
-    : before.last === -1 ? fromGarage()
-    : before.last === 'entrance' ? fromEntrance(entry.z) : undefined
+  const trip =
+    after.last === -1
+      ? toGarage(start)
+      : before.last === -1
+        ? fromGarage()
+        : before.last === 'entrance'
+          ? fromEntrance(entry.z)
+          : undefined
   const back = !trip && start.angle === entry.angle && start.z !== entry.z ? 8 : 0
   const reverse = (s: number) => ({ ...start, x: start.x - Math.cos(start.angle) * s })
   const turn = trip ?? route(reverse(back), entry)

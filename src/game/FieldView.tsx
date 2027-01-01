@@ -237,7 +237,10 @@ export function FieldView({
         <img alt="" src={model.preview} />
         <span>
           <b>
-            {field.name}{field.last !== -1 && field.last !== 'entrance' && ' · Row ' + (currentRow(field) + 1) + ' · ' + position(field) * STEP_LENGTH + ' m'}
+            {field.name}
+            {field.last !== -1 &&
+              field.last !== 'entrance' &&
+              ' · Row ' + (currentRow(field) + 1) + ' · ' + position(field) * STEP_LENGTH + ' m'}
             <ChevronDown size={14} />
           </b>
           <span className="muted">

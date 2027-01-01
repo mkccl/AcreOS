@@ -639,7 +639,11 @@ export async function makeWorld(
   }
   const produce = { wheat: 0xe5b23a, carrot: 0xf47a1c, corn: 0xffd23f }
   function draw(f: SceneField, step?: Step, t = 0) {
-    const moving = step?.kind === 'work' || step?.kind === 'move' || step?.kind === 'drive' || step?.kind === 'park'
+    const moving =
+      step?.kind === 'work' ||
+      step?.kind === 'move' ||
+      step?.kind === 'drive' ||
+      step?.kind === 'park'
     const samePass = moving && anim === step && field.rows === f.rows
     if (anim !== step) {
       if (path && anim?.field === f.id) {

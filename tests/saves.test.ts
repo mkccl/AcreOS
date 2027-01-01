@@ -88,6 +88,19 @@ test('existing slots accept game progress and retain it across renames', () => {
   assert.equal(readFarm(first)?.name, 'Foxglove')
 })
 
+test('a legacy entrance save with an odd pass count resumes on the left', () => {
+  const legacy = initial()
+  Object.assign(legacy.fields[0], { last: 'entrance', distance: 40 })
+  const code = 'tractor.move(Direction.Down)'
+  writeFarm(first, null, { ...farm, progress: { farm: legacy, code, speed: 5, follow: true } })
+  const stored = readFarm(first)!.progress!
+  assert.equal(stored.code, code)
+  const row = plan(stored.farm, 'move', 'down', 1).state
+  assert.equal(position(row.fields[0]), 0)
+  const moved = plan(row, 'move', 'right', 2).state
+  assert.equal(position(moved.fields[0]), 1)
+})
+
 test('a save preserves partial coverage and the last unworked move', () => {
   const aligned = plan(plan(initial(), 'drive', '', 1).state, 'move', 'down', 1).state
   const moved = plan(aligned, 'move', 'right', 2).state

@@ -74,7 +74,10 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
   const sound = useFarmAudio(
     !ready || mode === 'paused'
       ? 'off'
-      : active?.kind === 'move' || active?.kind === 'drive' || active?.kind === 'park' || (active?.kind === 'work' && driving)
+      : active?.kind === 'move' ||
+          active?.kind === 'drive' ||
+          active?.kind === 'park' ||
+          (active?.kind === 'work' && driving)
         ? 'drive'
         : active?.kind === 'work'
           ? farm.fields[fieldId].tool
@@ -227,7 +230,9 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
             if (
               dirty ||
               actions.some(
-                (a) => a.step.field === selected.current && ['work', 'move', 'drive', 'park'].includes(a.step.kind),
+                (a) =>
+                  a.step.field === selected.current &&
+                  ['work', 'move', 'drive', 'park'].includes(a.step.kind),
               )
             ) {
               draw()

@@ -418,7 +418,9 @@ test('forecasts count actual yields across fields and separate dry or late crops
   assert.equal(forecast(wilted, 'corn').shortage, 4)
   const onTime = play(
     dry,
-    'tractor.park()\ntractor.attach(Attachment.Sprayer)\ntractor.drive_to_field()\n' + pass('tractor.water(field.rows[0])') + '\nfarm.wait()',
+    'tractor.park()\ntractor.attach(Attachment.Sprayer)\ntractor.drive_to_field()\n' +
+      pass('tractor.water(field.rows[0])') +
+      '\nfarm.wait()',
     { fieldId: 1 },
   )
   assert.equal(forecast(onTime, 'corn').ripe, 2)
@@ -486,7 +488,7 @@ test('one A84 needs explicit trips and the entrance is a resumable stop before a
       pass(),
     ].join('\n'),
     farm,
-  ).filter(s => s.kind !== 'move' && (s.kind !== 'work' || !s.state.fields[0].rows[2].progress))
+  ).filter((s) => s.kind !== 'move' && (s.kind !== 'work' || !s.state.fields[0].rows[2].progress))
   assert.deepEqual(
     steps.map((s) => s.kind),
     ['drive', 'work', 'park', 'attach', 'drive', 'work'],
@@ -530,7 +532,11 @@ test('parked tractors cannot work, and one field cannot dispatch another tractor
 
 test('parking folds wide implements and neither repeat parking nor the current tool causes another trip', () => {
   const wide = purchase(ready(), 0, 'wide')
-  const outside = play(wide, 'tractor.drive_to_field()\ntractor.move(field.rows[2])\n' + pass('tractor.work_pair(field.rows[2])'))
+  const outside = play(
+    wide,
+    'tractor.drive_to_field()\ntractor.move(field.rows[2])\n' +
+      pass('tractor.work_pair(field.rows[2])'),
+  )
   assert.deepEqual(play(outside, 'tractor.attach("cultivator")'), outside)
   const steps = compile(mp, 'tractor.park()\ntractor.park()\ntractor.attach("sprayer")', outside)
   assert.deepEqual(
@@ -562,7 +568,8 @@ test('switches in the field require an explicit park, even in helpers and schedu
   assert.throws(() => play(initial(), 'tractor.plant(field.rows[0])'), /Cultivate the row first/)
   const seeded = play(
     farm,
-    'tractor.park()\ntractor.attach(Attachment.Seeder)\ntractor.drive_to_field()\n' + pass('tractor.plant(field.rows[0])'),
+    'tractor.park()\ntractor.attach(Attachment.Seeder)\ntractor.drive_to_field()\n' +
+      pass('tractor.plant(field.rows[0])'),
   )
   assert.throws(() => play(seeded, 'tractor.cultivate(field.rows[1])'), /tractor\.park\(\)/)
   const continued = compile(mp, samples['Plant wheat'], seeded)

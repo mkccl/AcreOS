@@ -110,3 +110,15 @@ test('method completions pair parentheses once and put the cursor in the argumen
     }
   }
 })
+
+test('movement overloads appear once and the current row suggests progress', () => {
+  for (const language of ['python', 'typescript']) {
+    const complete = farmCompletions(language)
+    const members = complete(context('tractor.', language)).options
+    for (const method of ['move', 'work', 'park'])
+      assert.equal(members.filter((option) => option.label === method).length, 1)
+    assert.ok(
+      complete(context('tractor.row.', language)).options.some((o) => o.label === 'completed'),
+    )
+  }
+})
