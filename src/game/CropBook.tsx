@@ -3,7 +3,7 @@ import { ArrowRight, CloudRain, LockKeyhole, Sprout, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CropIcon, type BusinessProps } from './Business'
 import { calendar, cropInfo, crops, seasonDays, type Crop } from './crops'
-import { cashChange, hasWide, money } from './farm'
+import { cashChange, hasWide, money, type Farm } from './farm'
 import {
   affordableRows,
   fertilizerCost,
@@ -19,8 +19,8 @@ import { discount, demand, saleValue } from './market'
 import { careScript, plantingScript, scriptFor } from './scripts'
 import './planning.css'
 
-export function WeatherStrip({ day }: { day: number }) {
-  const today = calendar(day)
+export function WeatherStrip({ farm: { day, seed } }: { farm: Farm }) {
+  const today = calendar(day, seed)
   return (
     <section aria-label="Weather forecast" className="forecast">
       <div className="lineTitle">
@@ -31,7 +31,7 @@ export function WeatherStrip({ day }: { day: number }) {
       </div>
       <div className="outlook">
         {Array.from({ length: 7 }, (_, i) => {
-          const { season, rain } = calendar(day + i)
+          const { season, rain } = calendar(day + i, seed)
           const label = 'Day ' + (day + i) + ' · ' + season + (rain ? ' · rain' : ' · dry')
           return (
             <span key={i} aria-label={label} title={label} data-rain={rain}>
@@ -70,7 +70,7 @@ export function CropBook({
   const { free, output, cost, maintenance, net, margin } = cropPlan(farm, field, crop)
   return (
     <>
-      <WeatherStrip day={farm.day} />
+      <WeatherStrip farm={farm} />
       <div className="lineTitle">
         <h3>{field.name}</h3>
         <button className="link" onClick={() => open('fields')}>

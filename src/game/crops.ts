@@ -1,3 +1,5 @@
+import { rains, type Seed } from './seeds.ts'
+
 export const seasons = ['spring', 'summer', 'autumn', 'winter'] as const
 export type Season = (typeof seasons)[number]
 export const seasonDays = 7
@@ -278,24 +280,26 @@ export const crops = Object.keys(catalogue) as Crop[]
 export type Stock = Record<Crop, number>
 export const emptyStock = () => Object.fromEntries(crops.map((c) => [c, 0])) as Stock
 
-export function calendar(day: number) {
+export function calendar(day: number, seed: Seed) {
   const offset = (day - 1) % yearDays
   const year = Math.floor((day - 1) / yearDays) + 1
   const season = seasons[Math.floor(offset / seasonDays)]
   // The forecast for a day describes the coming night. Keep the introductory dry spell
   // predictable, then vary rainfall with the year. Reloading never rerolls the forecast.
-  const rain = [5, 8, 13, 15, 17, 20, 25].includes((offset + (year - 1) * 3) % yearDays)
+  const rain = seed
+    ? rains(seed, year, offset)
+    : [5, 8, 13, 15, 17, 20, 25].includes((offset + (year - 1) * 3) % yearDays)
   return { season, year, seasonDay: (offset % seasonDays) + 1, rain }
 }
 
 export function inSeason(crop: Crop, day: number) {
-  return cropInfo[crop].seasons.includes(calendar(day).season)
+  return cropInfo[crop].seasons.includes(calendar(day, undefined).season)
 }
 
 export function nextSeasonDay(crop: Crop, day: number) {
   for (let i = 0; i < seasons.length; i++) {
     if (inSeason(crop, day)) return day
-    day += seasonDays - calendar(day).seasonDay + 1
+    day += seasonDays - calendar(day, undefined).seasonDay + 1
   }
   throw Error('No planting window for ' + crop)
 }

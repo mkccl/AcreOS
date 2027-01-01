@@ -65,7 +65,7 @@ Open [localhost:3000](http://localhost:3000) in a browser with WebGL 2. Both lan
 
 ## First delivery
 
-Choose **New Game**, pick an empty slot, name your farm and select **Start Game**. The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
+Choose **New Game**, pick an empty slot, name your farm and select **Start Game**. You can keep the suggested [farm seed](#farm-seeds). The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
 
 1. Select **Run script** in the editor. Your only tractor, the A84, drives out of the garage with its cultivator and cultivates the first 8 m. Select **Load next script** and run the loop to finish all six rows on North Field.
 2. Select **Load next script** in the console, then run it. The planting script calls `tractor.park()` before attaching the seeder. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
@@ -74,6 +74,14 @@ Choose **New Game**, pick an empty slot, name your farm and select **Start Game*
 5. Choose another buyer in **Contracts**. The village grocer wants ten carrots in five days. With six rows, you’ll need two harvests. Plant the first batch today.
 
 The folder button opens example scripts. Search the **API** tab by name or description, filter by function, property or enum, and copy a command without replacing your draft. The **Guide** explains the farm controls. Drag to orbit, scroll to zoom, or use the map to inspect the full field. Ctrl or ⌘ + Enter runs or pauses a script.
+
+## Farm seeds
+
+Every new farm grows from a seed. It sets which nights it rains, the soil in each row, how each price rises and falls, and how much most buyers order and pay. Keep the suggested seed, choose **New seed**, or enter your own with up to 16 letters, numbers or hyphens. Capitals don't matter.
+
+The same seed gives the same farm in every browser. To race a friend, send them your seed. You can copy it in **New Game**, from the farm in **Load Game**, or in **Settings** while you play. Reloading, previewing or resetting the farm never changes its seed, and the rain forecast always comes true. The price outlook only changes when you sell.
+
+Every farm has an easy start. The bakery order is always the same, and the first four buyers never ask for more or pay less than on a farm without a seed. Farms started before seeds, the demo and the practice exercises have no seed and keep their original weather, soil, prices and orders.
 
 ## Choose a language
 
@@ -381,4 +389,6 @@ Challenges live in `src/game/challenges`. `registry.ts` holds the farms, goals a
 
 Editable scenes for the root lifter, cotton picker, cane cutter, farm and warehouse previews are in [crop-shop.blend](art/crop-shop.blend). The shop loads the rendered WebP files from `public/shop`.
 
-Tests compare both runtimes across all examples, exercise mixed-language schedules and play from a new save through both large supply orders. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, skipped-row recovery and the Gemini adapter with a simulated response.
+Tests compare both runtimes across all examples, exercise mixed-language schedules and play from a new save through both large supply orders. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, seeded farms, skipped-row recovery and the Gemini adapter with a simulated response.
+
+Each seed's weather, soil, prices and orders are calculated from its text in `src/game/seeds.ts` and `src/game/seededMarket.ts`. Saves store only the seed, so changing those formulas changes farms in progress. The tests play the first orders on 250 seeds and the full campaign on 20 to check that every sampled farm can be won.

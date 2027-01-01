@@ -110,13 +110,13 @@ export function tractorPlace(field: Field) {
   }
 }
 
-export function rowStatus(field: Field, row: Row, day?: number) {
+export function rowStatus(field: Field, row: Row, farm?: Farm) {
   const job = rowJob(field, row)
   const done = row.progress && row.progress.sections.length + '/' + SECTIONS
   const dry = !field.irrigation && needsWater(row)
   let text: string
   if (row.progress?.care) text = done + ' ' + job.done
-  else if (dry && day && calendar(day).rain) text = 'Rain tonight'
+  else if (dry && farm && calendar(farm.day, farm.seed).rain) text = 'Rain tonight'
   else if (dry) text = 'Water now' + (done ? ' · ' + done : '')
   else if (done) text = done + ' ' + job.done
   else if (row.state === 'growing') text = 'Ripe day ' + row.readyDay
@@ -195,7 +195,7 @@ export function rowReport(farm: Farm, field: Field, index: number) {
   const care = row.progress?.care
   const done = row.progress?.sections ?? []
   const left = all.filter((n) => !done.includes(n))
-  const status = rowStatus(field, row, farm.day)
+  const status = rowStatus(field, row, farm)
   const crop = row.crop ? cropInfo[row.crop].name : ''
   const seed = row.progress?.seed
   const facts: string[] = [
@@ -211,7 +211,7 @@ export function rowReport(farm: Farm, field: Field, index: number) {
   if (pickBy(row)) facts.push('Pick by day ' + pickBy(row) + ' to avoid spoilage.')
   const days = row.readyDay - farm.day
 
-  const rain = calendar(farm.day).rain
+  const rain = calendar(farm.day, farm.seed).rain
   if (row.state === 'growing') {
     const count = rowYield(row, field)
     facts.push('Expected harvest · ' + count + (count === 1 ? ' crate.' : ' crates.'))
@@ -316,9 +316,9 @@ export function rowReport(farm: Farm, field: Field, index: number) {
   }
 }
 
-export function rowLabel(field: Field, index: number, day?: number) {
+export function rowLabel(field: Field, index: number, farm?: Farm) {
   const row = field.rows[index]
-  const { text, moisture } = rowStatus(field, row, day)
+  const { text, moisture } = rowStatus(field, row, farm)
   const spot = tractorPlace(field)
   const here = spot.place === 'row' && (spot.row === index || (spot.pair && spot.row + 1 === index))
   return [

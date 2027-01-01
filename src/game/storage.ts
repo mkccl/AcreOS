@@ -42,7 +42,7 @@ export const OUTLOOK_DAYS = 7
 
 // Assume no more sales through the forecast.
 export function outlookPrice(crop: Item, day: number, market?: Market) {
-  if (!market || day < market.day) return marketPrice(crop, day)
+  if (!market || day < market.day) return marketPrice(crop, day, market?.seed)
   return market.day === day ? saleValue(market, crop, 1) : spotPrice(market, crop, day - market.day)
 }
 
