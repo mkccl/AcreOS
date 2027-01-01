@@ -447,8 +447,8 @@ export function parseFarm(raw: string): Farm {
   return farm
 }
 
-export function isCurrent(slot: Slot, farm: Farm | null) {
-  return JSON.stringify(readFarm(slot)) === JSON.stringify(farm)
+export function isCurrent(slot: Slot, farm: Farm | null, read = readFarm) {
+  return JSON.stringify(read(slot)) === JSON.stringify(farm)
 }
 
 // A stale tab must not overwrite a newly created farm or delete its replacement.
@@ -515,11 +515,11 @@ export function createNewSeasonSave(
 
 export type SavedFarm = { slot: Slot; farm: Farm }
 
-export function readMenuSaves() {
+export function readMenuSaves(read = readFarm) {
   let latest: SavedFarm | undefined
   const entries = slots.map((slot) => {
     try {
-      const farm = readFarm(slot)
+      const farm = read(slot)
       if (farm && (!latest || farm.lastPlayedAt > latest.farm.lastPlayedAt)) {
         latest = { slot, farm }
       }

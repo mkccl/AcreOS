@@ -2,7 +2,7 @@
 
 Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and schedule seven tractors across three farms. Supply 19 buyers, from the local bakery to the national retailers with their 320-crate order.
 
-[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Challenges](https://acreos.hivedale.com/challenges) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Events](#farm-events) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
+[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Challenges](https://acreos.hivedale.com/challenges) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [Google sign-in](#google-sign-in-and-cloud-saves) · [First delivery](#first-delivery) · [Events](#farm-events) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
 
 ![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
 
@@ -65,7 +65,18 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [localhost:3000](http://localhost:3000) in a browser with WebGL 2. Both languages and local debugging hints work without an API key. The browser stores your [saves and settings](#main-menu). If 3D playback is slow, see [graphics settings](#graphics-settings).
+Open [localhost:3000](http://localhost:3000) in a browser with WebGL 2. Both languages and local debugging hints work without an API key. Guest farms and settings stay in your browser. You can also enable [Google sign-in and cloud saves](#google-sign-in-and-cloud-saves). If 3D playback is slow, see [graphics settings](#graphics-settings).
+
+### Google sign-in and cloud saves
+
+AcreOS works without Google credentials. To enable **Sign in with Google** on the main menu, use Node.js 24 and a persistent SQLite file on the server.
+
+1. Follow [Google’s web setup guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) to configure the consent screen and create a **Web application** OAuth client. Under **Authorized JavaScript origins**, add `http://localhost`, `http://localhost:3000` and the public HTTPS origin for each deployment you use. Add test users if the Google project is in testing.
+2. Copy [`.env.example`](.env.example) to `.env.local`, set `GOOGLE_CLIENT_ID` to the web client ID and restart the dev server. The Google button uses a popup and JavaScript callback. It needs no client secret, redirect URI, Gemini key or Drive permissions.
+3. For a hosted build, set `GOOGLE_CLIENT_ID`, `ACREOS_ORIGIN` (for example `https://acreos.hivedale.com`) and `ACREOS_DB_PATH` in the server process. Use a private writable directory outside the web root on a persistent volume. The default database is `~/.local/share/acreos/farms.sqlite`. AcreOS creates the tables on first use. All requests must reach the same database. Separate ephemeral instances will lose or split sessions and saves.
+4. Sign in, create a farm and choose **Settings → Manage save & exit**. In a separate browser sign in with the same account and check **Continue**. Sign out from **Cloud saves** to return to the original browser slots.
+
+The server [verifies Google ID tokens](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) and keys farms by the verified Google subject and slot. The database holds each farm, including its scripts and drafts. Sessions last 30 days and use an HTTP-only cookie. AcreOS stores the email for display during the session and discards the Google credential after verification. Sign-out revokes the current session and keeps the farms.
 
 ## First delivery
 
@@ -437,9 +448,11 @@ Analysis sends the current field image (when WebGL is available), script, questi
 
 **Continue** returns to the farm you last played. **Load Game** opens the save picker to resume, rename, back up or delete a farm. **New Game** uses an empty slot and never overwrites an existing farm.
 
-To move a farm between browsers, open **Load Game**, select the farm and choose **Download backup**. On the other browser choose **Load Game → Import backup**. Review the progress and scripts, choose an empty slot and select **Restore farm**. The JSON file can be up to 5 MB. Restoring keeps the scripts in your library and clears their assignments by default. Keep schedules on only for scripts you trust. Nothing runs during import.
+With **Sign in with Google**, you get three separate cloud slots. Use the same Google account on another device to continue. To bring an existing guest farm along, select **Cloud saves → Copy** on the main menu, review the scripts and choose an empty cloud slot. The browser copy stays separate. **Cloud saves → Sign out** returns you to browser saves. Sound settings, practice progress and challenge records stay on the device.
 
-If another tab changes your slot or the browser runs out of storage, open **Settings → Download recovery copy**. This saves the current tab’s farm, assignments and drafts to a file without overwriting the other tab. You can retry saving or restore the recovery file to an empty slot.
+To move a farm using a file, open **Load Game**, select the farm and choose **Download backup**. On the other browser choose **Load Game → Import backup**. Review the progress and scripts, choose an empty slot and select **Restore farm**. The JSON file can be up to 5 MB. Restoring keeps the scripts in your library and clears their assignments by default. Keep schedules on only for scripts you trust. Nothing runs during import.
+
+When playing with cloud saves, wait for the save confirmation in **Settings** or use **Manage save & exit** before switching devices. If a save fails, keep the tab open and choose **Settings → Download recovery copy** to keep your farm, assignments and drafts. Retry after reconnecting. If the slot changed elsewhere or your sign-in expired, download the recovery copy before reloading. You can import the file into an empty slot without overwriting newer progress.
 
 Use the arrow keys and Enter to choose an option, or click or tap it. Escape goes back. **Settings** controls sound, in-game music and fullscreen on supported browsers.
 

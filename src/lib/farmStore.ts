@@ -1,0 +1,129 @@
+import { accountChannel, guest, maxSaveBytes, type AccountState, type Player } from './account.ts'
+import {
+  isCurrent,
+  parseFarm,
+  readFarm,
+  writeFarm,
+  type Farm,
+  type Progress,
+  type Slot,
+} from './saves.ts'
+
+async function accountApi(method: string, session?: string, data?: unknown) {
+  const body = JSON.stringify(data)
+  if (body && new Blob([body]).size > maxSaveBytes) {
+    throw Error('This farm exceeds the 5 MB cloud limit. Shorten its scripts and try again.')
+  }
+  const response = await fetch('/api/account', {
+    method,
+    body,
+    headers: {
+      'X-AcreOS': '1',
+      ...(session && { 'X-AcreOS-Session': session }),
+      ...(body && { 'Content-Type': 'application/json' }),
+    },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => null)
+  if (response?.status === 409) {
+    throw Error('This slot changed on another tab or device. Reload to see the latest save.')
+  }
+  if (response?.status === 401) {
+    if (method === 'DELETE') return
+    throw Error('Your sign-in changed or expired. Reload and sign in again.')
+  }
+  if (response?.status === 400) throw Error('AcreOS couldn’t validate this save.')
+  if (!response?.ok)
+    throw Error('Couldn’t reach your account. Check your connection and try again.')
+  return response.json()
+}
+
+export async function loadAccount(): Promise<AccountState> {
+  // A first visit can create a login cookie. A second tab must use that cookie
+  // before requesting its Google challenge, especially just after signing out.
+  const read = () => accountApi('GET')
+  return navigator.locks ? navigator.locks.request(accountChannel, read) : read()
+}
+export const signIn = (credential: string): Promise<AccountState> =>
+  accountApi('POST', undefined, { credential })
+export const signOut = (player: Player): Promise<void> => accountApi('DELETE', player.session)
+
+// A game keeps its own store for its entire lifetime. Cloud farms are only held in
+// memory here, never in the guest slots or a shared browser cache.
+export class FarmStore {
+  readonly player: Player | null
+  private readonly saves = new Map<Slot, { data: string; revision: string }>()
+
+  constructor(state: AccountState = guest) {
+    this.player = state.player
+    if (state.player) for (const save of state.saves) this.saves.set(save.slot, save)
+  }
+
+  read = (slot: Slot) => {
+    if (!this.player) return readFarm(slot)
+    const save = this.saves.get(slot)
+    return save ? parseFarm(save.data) : null
+  }
+
+  write(slot: Slot, previous: Farm | null, farm: Farm | null): void | Promise<void> {
+    if (!this.player) return writeFarm(slot, previous, farm)
+    if (!isCurrent(slot, previous, this.read)) throw Error('Save changed')
+    const current = this.saves.get(slot)
+    const data = farm && JSON.stringify(farm)
+    if (data === current?.data) return
+    const revision = current?.revision ?? null
+    return accountApi('PUT', this.player.session, { slot, revision, farm }).then((result) => {
+      if (data) this.saves.set(slot, { data, revision: result.revision })
+      else this.saves.delete(slot)
+    })
+  }
+}
+
+export type SaveStatus = 'saved' | 'saving' | { error: string }
+
+// Drain one write at a time. While the server is replying, keep just the latest
+// complete snapshot. A failure leaves it available for retry or recovery export.
+export class FarmAutosave {
+  latest: Farm
+  pending: Progress | null = null
+  private writing?: Promise<boolean>
+  private readonly store: FarmStore
+  private readonly slot: Slot
+  private readonly notify: (status: SaveStatus) => void
+
+  constructor(store: FarmStore, slot: Slot, farm: Farm, notify: (status: SaveStatus) => void) {
+    this.store = store
+    this.slot = slot
+    this.latest = farm
+    this.notify = notify
+  }
+
+  flush(): Promise<boolean> {
+    if (this.writing) return this.writing
+    const progress = this.pending
+    if (!progress) return Promise.resolve(true)
+    const next = { ...this.latest, progress }
+    const saved = () => {
+      this.writing = undefined
+      this.latest = next
+      if (this.pending !== progress) return this.flush()
+      this.pending = null
+      this.notify('saved')
+      return true
+    }
+    const failed = (e: unknown) => {
+      this.writing = undefined
+      this.notify({ error: this.store.player ? (e as Error).message : 'This tab could not save.' })
+      return false
+    }
+    try {
+      const write = this.store.write(this.slot, this.latest, next)
+      if (!write) return Promise.resolve(saved())
+      this.notify('saving')
+      this.writing = write.then(saved, failed)
+      return this.writing
+    } catch (e) {
+      return Promise.resolve(failed(e))
+    }
+  }
+}

@@ -28,6 +28,7 @@ import {
   TOO_LONG_SHARE_LINK_ERROR,
   UNSUPPORTED_SHARE_ERROR,
 } from '../src/game/scriptShare.ts'
+import { FarmStore } from '../src/lib/farmStore.ts'
 import { readFarm, slots, writeFarm, type Farm } from '../src/lib/saves.ts'
 
 const storage = new Map<string, string>()
@@ -408,6 +409,7 @@ test('review dialogs render untrusted script text safely as escaped plain text w
     const titleHtml = renderToStaticMarkup(
       createElement(TitleSharedScriptDialog, {
         incoming: shared,
+        store: new FarmStore(),
         saves: [
           {
             slot: 'sprout',

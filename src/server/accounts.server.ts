@@ -1,0 +1,262 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { parseCookie, serializeCookie } from 'cookie-es'
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose'
+import { guest, maxSaveBytes, type AccountState, type CloudSave } from '../lib/account.ts'
+import { MAX_FARM_NAME, parseFarm, slots, type Slot } from '../lib/saves.ts'
+
+const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
+const sessionSeconds = 30 * 24 * 60 * 60
+const loginSeconds = 30 * 60
+
+// The subject is Google's permanent account identifier. Email is only for display.
+async function verifyGoogle(
+  credential: string,
+  clientId: string,
+  nonce: string,
+  keys: JWTVerifyGetKey,
+) {
+  const { payload } = await jwtVerify(credential, keys, {
+    algorithms: ['RS256'],
+    issuer: ['https://accounts.google.com', 'accounts.google.com'],
+    audience: clientId,
+    requiredClaims: ['sub', 'iat', 'exp', 'nonce'],
+    maxTokenAge: '5m',
+    clockTolerance: 30,
+  })
+  if (
+    payload.nonce !== nonce ||
+    payload.aud !== clientId ||
+    (payload.azp !== undefined && payload.azp !== clientId) ||
+    typeof payload.sub !== 'string' ||
+    !payload.sub ||
+    typeof payload.email !== 'string' ||
+    !payload.email ||
+    payload.email_verified !== true
+  )
+    throw Error('Invalid Google identity')
+  return { subject: payload.sub, email: payload.email }
+}
+
+export function openAccounts(path: string) {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+  const db = new DatabaseSync(path, { timeout: 3000 })
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    CREATE TABLE IF NOT EXISTS sessions (
+      digest TEXT PRIMARY KEY, nonce TEXT NOT NULL, expires INTEGER NOT NULL,
+      subject TEXT, email TEXT
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
+    CREATE TABLE IF NOT EXISTS farms (
+      subject TEXT NOT NULL, slot TEXT NOT NULL, revision TEXT NOT NULL, data TEXT NOT NULL,
+      PRIMARY KEY (subject, slot)
+    ) STRICT;
+  `)
+  return db
+}
+
+let connection: DatabaseSync | undefined
+function database() {
+  const path = process.env.ACREOS_DB_PATH || join(homedir(), '.local/share/acreos/farms.sqlite')
+  return (connection ??= openAccounts(path))
+}
+
+const secret = () => randomBytes(32).toString('base64url')
+const digest = (token: string) => createHash('sha256').update(token).digest('hex')
+
+function reply(data: unknown, status = 200, cookie?: string) {
+  const headers = new Headers({ 'Cache-Control': 'private, no-store' })
+  if (cookie) headers.set('Set-Cookie', cookie)
+  return Response.json(data, { status, headers })
+}
+
+function snapshot(
+  db: DatabaseSync,
+  subject: string,
+  email: string,
+  session: string,
+  expiresAt: number,
+): AccountState {
+  const saves = db.prepare('SELECT slot, revision, data FROM farms WHERE subject = ?').all(subject)
+  return { player: { email, session, expiresAt }, saves: saves as CloudSave[] }
+}
+
+// Limit streamed bodies too. A missing Content-Length must not bypass the limit.
+async function readJson(request: Request, limit: number) {
+  if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') throw Error()
+  if (Number(request.headers.get('content-length')) > limit || !request.body) throw Error()
+  const reader = request.body.getReader()
+  const chunks = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > limit) {
+      await reader.cancel()
+      throw Error()
+    }
+    chunks.push(value)
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+
+function writeSlot(
+  db: DatabaseSync,
+  subject: string,
+  slot: Slot,
+  revision: string | null,
+  data: string | null,
+) {
+  // Comparing the revision inside the write also protects against a deleted and recreated slot.
+  const next = data === null ? null : randomUUID()
+  let result
+  if (data === null) {
+    result = db
+      .prepare('DELETE FROM farms WHERE subject = ? AND slot = ? AND revision = ?')
+      .run(subject, slot, revision)
+  } else if (revision === null) {
+    result = db
+      .prepare('INSERT OR IGNORE INTO farms (subject, slot, revision, data) VALUES (?, ?, ?, ?)')
+      .run(subject, slot, next, data)
+  } else {
+    result = db
+      .prepare(
+        'UPDATE farms SET data = ?, revision = ? WHERE subject = ? AND slot = ? AND revision = ?',
+      )
+      .run(data, next, subject, slot, revision)
+  }
+  if (!result.changes) return reply(null, 409)
+  return reply({ revision: next })
+}
+
+type Options = { clientId?: string; origin?: string; db?: DatabaseSync; keys?: JWTVerifyGetKey }
+type Session = { nonce: string; expires: number } & (
+  { subject: null; email: null } | { subject: string; email: string }
+)
+
+export async function accountRequest(
+  request: Request,
+  options: Options = {
+    clientId: process.env.GOOGLE_CLIENT_ID,
+    origin: process.env.ACREOS_ORIGIN,
+  },
+): Promise<Response> {
+  const { method, headers } = request
+  const { clientId } = options
+  if (!clientId) return method === 'GET' ? reply(guest) : reply(null, 503)
+
+  const site = new URL(options.origin || request.url)
+  const secure = site.protocol === 'https:'
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(site.hostname)
+  if (
+    (!secure && !local) ||
+    headers.get('X-AcreOS') !== '1' ||
+    (headers.has('Sec-Fetch-Site') && headers.get('Sec-Fetch-Site') !== 'same-origin') ||
+    ((method !== 'GET' || headers.has('Origin')) && headers.get('Origin') !== site.origin)
+  )
+    return reply(null, 403)
+
+  const db = options.db ?? database()
+  const name = secure ? '__Host-acreos' : 'acreos'
+  const cookie = (token: string, maxAge: number) =>
+    serializeCookie(name, token, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'strict',
+      secure,
+      maxAge,
+    })
+  const sessionCookie = parseCookie(headers.get('cookie') ?? '')[name]
+  if (!sessionCookie && method !== 'GET') return reply(null, 401)
+  const tokenHash = digest(sessionCookie ?? '')
+  // Resolve the session after reading the upload. A concurrent logout can revoke
+  // a session while a large save is still arriving.
+  const body =
+    method === 'POST' || method === 'PUT'
+      ? await readJson(request, method === 'POST' ? 16_384 : maxSaveBytes).catch(() => null)
+      : null
+  const session = db
+    .prepare('SELECT nonce, subject, email, expires FROM sessions WHERE digest = ? AND expires > ?')
+    .get(tokenHash, Date.now()) as Session | undefined
+
+  if (method === 'GET') {
+    if (session?.subject)
+      return reply(snapshot(db, session.subject, session.email, session.nonce, session.expires))
+    if (session) return reply({ player: null, google: { clientId, nonce: session.nonce } })
+    const token = secret()
+    const nonce = secret()
+    db.prepare('DELETE FROM sessions WHERE expires <= ?').run(Date.now())
+    db.prepare('INSERT INTO sessions (digest, nonce, expires) VALUES (?, ?, ?)').run(
+      digest(token),
+      nonce,
+      Date.now() + loginSeconds * 1000,
+    )
+    return reply({ player: null, google: { clientId, nonce } }, 200, cookie(token, loginSeconds))
+  }
+
+  if (method === 'POST') {
+    if (!session || session.subject) return reply(null, 401)
+    if (typeof body?.credential !== 'string') return reply(null, 400)
+    const identity = await verifyGoogle(
+      body.credential,
+      clientId,
+      session.nonce,
+      options.keys ?? googleKeys,
+    ).catch(() => null)
+    if (!identity) return reply(null, 401)
+
+    // Consume this browser's one-time login challenge and rotate both tokens.
+    const token = secret()
+    const nonce = secret()
+    const expires = Date.now() + sessionSeconds * 1000
+    const { changes } = db
+      .prepare(
+        `
+      UPDATE sessions SET digest = ?, nonce = ?, expires = ?, subject = ?, email = ?
+      WHERE digest = ? AND subject IS NULL AND expires > ?
+    `,
+      )
+      .run(digest(token), nonce, expires, identity.subject, identity.email, tokenHash, Date.now())
+    if (!changes) return reply(null, 401)
+    return reply(
+      snapshot(db, identity.subject, identity.email, nonce, expires),
+      200,
+      cookie(token, sessionSeconds),
+    )
+  }
+
+  // Bind the page to the same login even if another tab changes the browser cookie.
+  if (!session?.subject || headers.get('X-AcreOS-Session') !== session.nonce)
+    return reply(null, 401)
+  if (method === 'DELETE') {
+    db.prepare('DELETE FROM sessions WHERE digest = ?').run(tokenHash)
+    return reply(null, 200, cookie('', 0))
+  }
+
+  if (method === 'PUT') {
+    if (
+      !body ||
+      !slots.includes(body.slot) ||
+      !(body.revision === null || typeof body.revision === 'string')
+    )
+      return reply(null, 400)
+    let data = null
+    if (body.farm !== null) {
+      try {
+        const farm = parseFarm(JSON.stringify(body.farm))
+        if (farm.name.length > MAX_FARM_NAME) return reply(null, 400)
+        data = JSON.stringify(farm)
+      } catch {
+        return reply(null, 400)
+      }
+    }
+    return writeSlot(db, session.subject, body.slot, body.revision, data)
+  }
+
+  return reply(null, 405)
+}

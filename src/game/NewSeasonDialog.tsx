@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Award, Check, Download, Flame, Sprout, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import type { FarmStore } from '@/lib/farmStore'
 import {
   MAX_FARM_NAME,
   createNewSeasonSave,
@@ -25,16 +26,18 @@ import { MAX_SEED, parseSeed, randomSeed } from './seeds'
 
 type Props = {
   slot: Slot
+  store: FarmStore
   save: Save
   progress: Progress
   busy: boolean
   onCancel: () => void
-  onBackup: () => boolean
-  onStart: (targetSlot: Slot, nextSave: Save) => void
+  onBackup: () => Promise<boolean>
+  onStart: (targetSlot: Slot, nextSave: Save) => Promise<void>
 }
 
 export function NewSeasonDialog({
   slot,
+  store,
   save,
   progress,
   busy,
@@ -47,12 +50,13 @@ export function NewSeasonDialog({
   const mastery = seasonMastery(history)
   const nextSeason = seasonNumber(farm) + 1
 
-  const [menuSaves, setMenuSaves] = useState(readMenuSaves)
+  const [menuSaves, setMenuSaves] = useState(() => readMenuSaves(store.read))
   useEffect(() => {
-    const refresh = () => setMenuSaves(readMenuSaves())
+    if (store.player) return
+    const refresh = () => setMenuSaves(readMenuSaves(store.read))
     window.addEventListener('storage', refresh)
     return () => window.removeEventListener('storage', refresh)
-  }, [])
+  }, [store])
 
   const emptySlots = menuSaves.entries.filter((e) => e.farm === null).map((e) => e.slot)
 
@@ -88,12 +92,12 @@ export function NewSeasonDialog({
     )
   }
 
-  function triggerBackup() {
+  async function triggerBackup() {
     setError('')
-    if (onBackup()) setBackedUp(true)
+    if (await onBackup()) setBackedUp(true)
   }
 
-  function launch() {
+  async function launch() {
     if (!effectiveTarget || !canSubmit) return
     setError('')
     try {
@@ -103,7 +107,7 @@ export function NewSeasonDialog({
         seed: resolvedSeed,
         preserveCreatedAt: replacing,
       })
-      onStart(effectiveTarget, nextSave)
+      await onStart(effectiveTarget, nextSave)
     } catch (e) {
       setError((e as Error).message)
     }
