@@ -52,7 +52,8 @@ import { advise, mission, samplesFor, skipsRows } from './scripts'
 import { languages, type Language } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
 import { demoProgress } from './demo'
-import { RunBar, ScriptIcon, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
+import { ScriptIcon } from './ScriptIcon'
+import { RunBar, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
 import { Workspace } from './Workspace'
 import { coach } from './coach'
 import { coachReport } from './coachReport'
@@ -213,6 +214,7 @@ export default function Game(props: GameProps) {
     otherDrafts: progress?.otherDrafts,
   }))
   const [programs, setPrograms] = useState<Program[]>(progress?.programs ?? [])
+  const saveFileButton = useRef<HTMLButtonElement>(null)
   const [activeFile, setActiveFile] = useState(progress?.activeFile)
   const active = programs.find((p) => p.name === activeFile)
   const language = active ? programLanguage(active) : (editor.language ?? 'python')
@@ -761,6 +763,16 @@ export default function Game(props: GameProps) {
           language={language}
           code={code}
           filename={activeFile}
+          programs={programs}
+          openFile={farm.workspace ? openFile : undefined}
+          choose={choose}
+          run={() => run()}
+          preview={() => run(0, true)}
+          save={() => {
+            if (running) return
+            if (active) saveFileButton.current?.click()
+            else show('programs')
+          }}
           helpers={
             farm.workspace
               ? programs
@@ -771,6 +783,7 @@ export default function Game(props: GameProps) {
           fileBar={
             farm.workspace && (
               <ScriptFiles
+                saveRef={saveFileButton}
                 farm={farm}
                 programs={programs}
                 active={active}
@@ -1240,6 +1253,14 @@ export default function Game(props: GameProps) {
                   their local storage. Choose Preview in Schedules to check up to seven mornings
                   before you run them. Select an action to inspect the tractors and stock at that
                   point.
+                </p>
+              </div>
+              <div className="entry">
+                <b>Advanced workspace</b>
+                <p>
+                  Select Advanced workspace in the editor toolbar to open Monaco. Press F1 for
+                  commands. Hover over farm API members for help or local variables while paused
+                  for their recorded values. Switch back to the standard editor at any time.
                 </p>
               </div>
               <div className="entry">
