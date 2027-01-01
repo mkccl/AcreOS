@@ -252,6 +252,8 @@ export function useSimulation(progress: Progress | undefined) {
               stored(after) >= capacity(after)
             if (remaining > 1 && !stopForOrder && !steps.some((s) => s.error)) {
               job.current?.stop()
+              frame.current = []
+              setActivities([])
               launch(remaining - 1)
               return
             }

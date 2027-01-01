@@ -153,6 +153,24 @@ test('harvested rows from single-field saves retain stubble after migration', ()
   assert.deepEqual(readFarm(first), migrated)
 })
 
+test('multi-field saves from before the stubble change still open and keep their assignments', () => {
+  const game = purchase(
+    { ...initial(), balance: 5000, deliveries: 2, served: ['bakery', 'stand'] },
+    0,
+    'field',
+  )
+  const programs = [{ name: 'Morning', code: 'print(farm.day)', fields: [1] }]
+  const progress = { farm: game, fieldId: 1, programs, code: 'print(1)', speed: 5, follow: true }
+  const raw = JSON.stringify({ ...farm, progress }, (k, v) => (k === 'stubble' ? undefined : v))
+  const key = 'acreos:save:v1:' + first
+  storage.set(key, raw)
+  const loaded = readFarm(first)!
+  assert.deepEqual(loaded.progress, progress)
+  assert.equal(storage.get(key), raw)
+  writeFarm(first, loaded, loaded)
+  assert.deepEqual(readFarm(first), loaded)
+})
+
 test('multi-field programs, stock and equipment round-trip within one slot', () => {
   let game = { ...initial(), balance: 20_000, deliveries: 2, served: ['stand', 'bakery'] }
   for (const item of ['field', 'sensor', 'wide', 'irrigation', 'greenhouse', 'silo'] as const) {
