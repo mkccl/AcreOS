@@ -6,7 +6,6 @@ export const seasonDays = 7
 export const yearDays = seasonDays * seasons.length
 export const soils = ['loam', 'sand', 'clay'] as const
 export type Soil = (typeof soils)[number]
-export type Header = 'lifter' | 'picker' | 'cutter'
 export type CropProfile = {
   name: string
   seed: number
@@ -25,7 +24,6 @@ export type CropProfile = {
   seasons: readonly Season[]
   crates: number
   soil?: Soil
-  header?: Header
   water?: number
   shelfLife?: number
   regrow?: number
@@ -89,7 +87,6 @@ const catalogue = {
     seasons: cool,
     crates: 3,
     soil: 'sand',
-    header: 'lifter',
   },
   sunflower: {
     name: 'Sunflowers',
@@ -159,7 +156,6 @@ const catalogue = {
     seasons: cool,
     crates: 4,
     soil: 'clay',
-    header: 'lifter',
   },
   rice: {
     name: 'Rice',
@@ -220,7 +216,6 @@ const catalogue = {
     seasons: warm,
     crates: 3,
     soil: 'sand',
-    header: 'picker',
   },
   sugarcane: {
     name: 'Sugarcane',
@@ -232,7 +227,6 @@ const catalogue = {
     seasons: ['summer'],
     crates: 5,
     soil: 'clay',
-    header: 'cutter',
     water: 35,
   },
   strawberry: {

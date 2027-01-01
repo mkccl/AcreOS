@@ -1,3 +1,4 @@
+import { harvesterFor } from './harvesters'
 import type { Snapshot } from './debug'
 import { languages, scriptKey, type Language } from './language'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -141,7 +142,7 @@ export function useSimulation(
           (active?.kind === 'work' && driving)
         ? 'drive'
         : active?.kind === 'work'
-          ? farm.fields[fieldId].tool
+          ? active.vehicle?.from.tool ?? farm.fields[fieldId].tool
           : 'idle',
   )
 
@@ -156,6 +157,16 @@ export function useSimulation(
           : undefined,
       silo: f.silo,
       ownedHarvesters: f.ownedHarvesters,
+      awayHarvesters: frame.current.flatMap(({step}) => {
+        if (step.field === selected.current) return []
+        const machine = step.vehicle?.from.activeHarvester
+        if (machine) return [machine]
+        if (f.fields[step.field].tool !== 'harvester') return []
+        return (step.worked ?? []).flatMap(i => {
+          const crop = f.fields[step.field].rows[i].crop
+          return crop ? [harvesterFor[crop]] : []
+        })
+      }),
       plants: Object.keys(f.plants),
       shipping: Object.values(f.plants).some((plant) => plant.incoming > 0),
     }
@@ -278,7 +289,7 @@ export function useSimulation(
     const before = practiceStart ?? current.current
     const target = practiceStart ? 0 : selected.current
     const all: Step[] = []
-    recording.current = programs.some((p) => p.fields.length) ? newReport() : null
+    recording.current = programs.some((p) => p.fields.length) || farm.ownedHarvesters.some(k=>farm.fleet?.[k]?.morning !== undefined) ? newReport() : null
     const fast = days > 7
     setAutomatic(days > 0)
     setLine(0)

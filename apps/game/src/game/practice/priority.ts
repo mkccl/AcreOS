@@ -24,7 +24,6 @@ function start(): Farm {
   farm.served = ['bakery', 'grocer', 'bistro']
   const field = farm.fields[0]
   field.tool = 'harvester'
-  field.lifter = true
   field.minutes = 592
   field.rows = LAYOUT.map(
     ({ crop, fertility, weeds }, index): Row => ({

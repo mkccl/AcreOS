@@ -8,7 +8,6 @@ import { tractorRig } from '../../game/tractorRig.ts'
 import { fieldNames, tractorModels, tractors } from '../../game/farm.ts'
 import { farmModels } from '../../game/farmModels.ts'
 import { industryModels, plantIds, plantNames } from '../../game/industryModels.ts'
-import { headerNames } from '../../game/growing.ts'
 import { cropKit } from '../../game/cropVisuals.ts'
 import { random } from '../../game/fieldWorld.ts'
 
@@ -98,7 +97,7 @@ export async function loadModels(files: string[], load = loadScene) {
     }
   })
 
-  const { tank, boom, createOpeners, createYard, createBackdrop, createHeader } = farmModels(
+  const { tank, boom, createOpeners, createYard, createBackdrop } = farmModels(
     random(501),
   )
   const seeder = models.find((model) => model.name === 'Seeder')
@@ -111,9 +110,6 @@ export async function loadModels(files: string[], load = loadScene) {
     )
   }
   add('Sprayer', 'Machinery', new T.Group().add(tank, boom), -1.05)
-  for (const id of ['lifter', 'picker', 'cutter'] as const) {
-    add(headerNames[id], 'Machinery', createHeader(id), 1.1, 0.46)
-  }
   for (const kind of harvesterIds) {
     const { body } = createHarvester(kind)
     add(body.name, 'Harvesters', body, 0.76, kind === 'strawberry' ? 0.21 : 0.39)

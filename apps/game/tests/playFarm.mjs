@@ -63,8 +63,7 @@ function tend(farm, id, tool, wanted, crop = 'wheat') {
       hasWide(field) &&
       !!below &&
       wanted(below, field) &&
-      nextTool(field, below) === tool &&
-      cropInfo[row.crop ?? 'wheat'].header === cropInfo[below.crop ?? 'wheat'].header
+      nextTool(field, below) === tool
     if (field.tool !== tool) {
       if (field.last !== -1) act('park', '')
       act('attach', tool)
@@ -79,8 +78,8 @@ function tend(farm, id, tool, wanted, crop = 'wheat') {
         act('work', String(i), pair)
       }
     } catch (error) {
-      // A full store is the only refusal the checks above cannot see.
-      if (!/full/.test(error.message)) throw error
+      // The store or shared harvester may have run out of capacity.
+      if (!/full|out of shift time/.test(error.message)) throw error
       return before
     }
   }
@@ -164,16 +163,9 @@ export function playMorning(farm) {
     const kind = harvesterFor[crop]
     if (!harvesterQuote(farm, kind).reason) farm = buyHarvester(farm, kind)
   }
-  const late = Object.keys(target?.needs ?? {}).some((c) =>
-    farm.fields.every((f) => cropInfo[c]?.header && !f[cropInfo[c].header]),
-  )
   if (upcoming !== target || farm.served.length > 2) buy(0, 'silo')
   const plants = products.some((p) => target?.needs[p] && !farm.plants[p])
-  for (const c of [...Object.keys(wants(farm, target))]) {
-    const h = cropInfo[c].header
-    if (h && farm.fields.every((f) => !f[h])) buy(farm.fields.length > 1 ? 1 : 0, h)
-  }
-  if (!late && !plants) {
+  if (!plants) {
     if (farm.silo) buy(0, 'field')
     for (const f of farm.fields)
       for (const item of ['wide', 'irrigation', 'turbo', 'expand', 'greenhouse'])
@@ -201,8 +193,7 @@ export function playMorning(farm) {
     }
     for (let i = 0; i < farm.fields[id].rows.length; i += 2) {
       const field = farm.fields[id]
-      // Fruit never leaves its row. Keep the field with the special headers free for crops
-      // that need them.
+      // Keep one field free of permanent fruit rows.
       const special = farm.fields.length > 1 && id === 1
       const open = crops.filter(
         (c) => !plantingBlock(farm, field, c) && !(special && cropInfo[c].regrow),

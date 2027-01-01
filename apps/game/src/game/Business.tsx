@@ -51,7 +51,7 @@ import { calendar } from './crops'
 import { plantingBlock, rainCovers, rainMoisture, rowNeedsWater } from './growing'
 
 export type Department =
-  'farms' | 'production' | 'crops' | 'contracts' | 'stock' | 'shop' | 'fields'
+  'fleet' | 'farms' | 'production' | 'crops' | 'contracts' | 'stock' | 'shop' | 'fields'
 export type Trade = (change: (farm: Farm) => Farm, message: string) => void
 export type BusinessProps = {
   farm: Farm

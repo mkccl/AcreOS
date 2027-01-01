@@ -1,5 +1,5 @@
 import {
-  harvesterBlock,
+  harvesterBlock, harvesterFor, machineSpecs, machineLog, resetFleet, bayTravel, serviceInterval, serviceMinutes, serviceCost, type Fleet,
   harvesterNames,
   harvesterPrices,
   isHarvester,
@@ -48,7 +48,6 @@ import {
   fertilizerCost,
   frostSafe,
   grow,
-  headerNames,
   pickBy,
   picked,
   plantingBlock,
@@ -172,6 +171,7 @@ export const tractors = {
 }
 export type Field = {
   tractor: TractorModel
+  activeHarvester?: Harvester
   fuel: number
   id: number
   name: string
@@ -184,9 +184,6 @@ export type Field = {
   drill: boolean
   irrigation: boolean
   greenhouse: boolean
-  lifter: boolean
-  picker: boolean
-  cutter: boolean
   last: number | 'entrance' // -1 in the garage, otherwise the last row or the field entrance
   lastDirection?: 1 | -1
   lastPair: boolean
@@ -205,6 +202,7 @@ export interface Farm extends Market {
   workspace?: boolean
   ownedTractors: TractorModel[]
   ownedHarvesters: Harvester[]
+  fleet?: Fleet
   fields: Field[]
   harvests: number
 }
@@ -245,6 +243,7 @@ export type Step = {
   line: number
   state: Farm
   message: string
+  vehicle?: { from: Field; to: Field }
   worked?: number[]
   section?: number
   crop?: Crop
@@ -265,6 +264,7 @@ export function worksDuringMove(move?: Step, work?: Step) {
     !!move &&
     isSectionMove(move) &&
     work?.kind === 'work' &&
+    !work.vehicle && !move.vehicle &&
     work.field === move.field &&
     work.program === move.program
   )
@@ -294,6 +294,7 @@ export const nextPassMinutes = (field: Field) =>
   passMinutes(field) + (needsFuel(field) ? REFILL_MINUTES : 0)
 export function shiftTime(field: Field, step?: Step, progress = 0) {
   if (!step || step.kind === 'wait') return field.minutes
+  if (step.vehicle) return step.vehicle.from.minutes + (step.vehicle.to.minutes-step.vehicle.from.minutes)*progress
   const end = step.state.fields[field.id].minutes
   return field.minutes + (end - field.minutes) * progress
 }
@@ -302,7 +303,7 @@ export const clockTime = (minutes: number) =>
 export const money = (dollars: number) => '$' + dollars.toLocaleString('en-US')
 export const cashChange = (amount: number) =>
   (amount < 0 ? '−' : amount > 0 ? '+' : '') + money(Math.abs(amount))
-export const tractorName = (field: Field) => tractors[field.tractor].code + '–0' + (field.id + 1)
+export const tractorName = (field: Field) => field.activeHarvester ? harvesterNames[field.activeHarvester] : tractors[field.tractor].code + '–0' + (field.id + 1)
 
 export function newField(id: number, seed: Seed): Field {
   return {
@@ -319,9 +320,6 @@ export function newField(id: number, seed: Seed): Field {
     drill: false,
     irrigation: false,
     greenhouse: false,
-    lifter: false,
-    picker: false,
-    cutter: false,
     last: -1,
     lastPair: false,
     distance: 0,
@@ -378,21 +376,6 @@ export const gear = {
     name: 'Greenhouse',
     price: 3600,
     detail: 'Double every yield and plant in any season.',
-  },
-  lifter: {
-    name: headerNames.lifter,
-    price: 750,
-    detail: 'Field kit for potatoes and sugar beets. Buy the matching machine in Harvesters.',
-  },
-  picker: {
-    name: headerNames.picker,
-    price: 1600,
-    detail: 'Field kit for the cotton module picker. Buy the machine in Harvesters.',
-  },
-  cutter: {
-    name: headerNames.cutter,
-    price: 1900,
-    detail: 'Field kit for the sugarcane harvester. Buy the machine in Harvesters.',
   },
   silo: { name: 'Grain silo', price: 1400, detail: 'Store up to 150 raw crates at home.' },
   workspace: {
@@ -661,7 +644,7 @@ export function tomorrow(farm: Farm, weather?: 'rain' | 'frost' | 'gale'): Farm 
       return grow(r, f, farm.day, farm.seed, frost, farm, weather ? weather === 'rain' : undefined)
     }),
   }))
-  return { ...next, fields, spoiled }
+  return { ...next, fields, spoiled, ...(farm.fleet && { fleet: resetFleet(farm.fleet) }) }
 }
 
 // Describe what tonight's events will do. Uses the same rules as tomorrow().
@@ -735,7 +718,41 @@ function requireField(field: Field) {
 // A row can be ineligible during a normal scan. A direct pass still raises the full hint.
 export class IneligibleRow extends Error {}
 
-// Preview and execution use the same checks, including both rows of a wide pass.
+// Each successful section consumes machine time exactly once. Old scripts
+// can still accompany a harvester with a tractor. Both paths use this meter.
+function meter(farm: Farm, kind: Harvester, sections: number, preview = false) {
+  const spec = machineSpecs[kind]
+  const log = { ...machineLog(farm.fleet, kind) }
+  for (let i = 0; i < sections; i++) {
+    if (log.metres && log.metres % serviceInterval === 0) {
+      log.minutes += serviceMinutes
+      log.cost += serviceCost
+    }
+    const litres = spec.fuel / SECTIONS
+    if (log.fuel < litres) {
+      log.minutes += REFILL_MINUTES
+      log.fuel = spec.tank
+    }
+    log.fuel = farm.runLimits?.fuel ? spec.tank : Math.round((log.fuel - litres) * 10) / 10
+    log.metres += STEP_LENGTH
+    log.minutes += spec.pass / SECTIONS
+    if (log.metres % ROW_LENGTH === 0 && farm.served.length >= 3) log.cost += spec.fuel
+  }
+  if (farm.runLimits?.shift) log.minutes = 0
+  if (!preview && log.minutes > SHIFT_MINUTES) throw new IneligibleRow(harvesterNames[kind] + ' is out of shift time. Try again tomorrow.')
+  return { ...farm, fleet: { ...farm.fleet, [kind]: log } }
+}
+
+export function assignHarvester(farm: Farm, kind: Harvester, morning?: number): Farm {
+  if (!farm.ownedHarvesters.includes(kind)) throw Error('Buy this harvester first.')
+  if (morning !== undefined && (!Number.isInteger(morning) || !farm.fields[morning]))
+    throw Error('Choose an owned field.')
+  const log = { ...machineLog(farm.fleet, kind) }
+  if (morning === undefined) delete log.morning
+  else log.morning = morning
+  return { ...farm, fleet: { ...farm.fleet, [kind]: log } }
+}
+
 export function workRows(
   farm: Farm,
   field: Field,
@@ -772,19 +789,20 @@ export function workRows(
       const reason = harvesterBlock(farm.ownedHarvesters, row.crop)
       if (reason) throw Error(reason)
     }
-    const header = row.crop && cropInfo[row.crop].header
-    if (header && field.tool === 'harvester' && !field[header])
-      throw Error('Buy the ' + headerNames[header].toLowerCase() + ' before harvest.')
     if (care) {
       const reason = careBlock(row, care)
       if (reason) throw new IneligibleRow(reason)
     } else if (!fits(field, row) && !(repeat && recultivates(field, row)))
       throw new IneligibleRow('Row ' + (i + 1) + ' is ' + rowHint(field, row))
   }
-  if (pair && field.tool === 'harvester') {
-    const [left, right] = worked.map((i) => cropInfo[field.rows[i].crop!].header)
-    if (left !== right)
-      throw new IneligibleRow('Harvest these rows separately. They need different attachments.')
+  if (field.tool === 'harvester') {
+    let checked = farm
+    for (const i of worked) {
+      const row = field.rows[i]
+      const count = field.pendingSection === undefined ? SECTIONS - (row.progress?.sections.length ?? 0)
+        : row.progress?.sections.includes(field.pendingSection) ? 0 : 1
+      checked = meter(checked,harvesterFor[row.crop!],count)
+    }
   }
   if (index !== currentRow(field))
     throw new IneligibleRow(
@@ -997,6 +1015,7 @@ function work(farm: Farm, field: Field, worked: number[], crop: Crop, care?: Car
     if (recultivates(field, row)) continue
     const done = row.progress?.sections ?? []
     if (done.includes(section)) continue
+    if (field.tool === 'harvester') result = meter(result, harvesterFor[row.crop!], 1)
     const sections = [...done, section]
     message = label + ' · ' + sections.length + '/' + SECTIONS + ' sections'
     if (field.tool === 'seeder' && !done.length)
@@ -1057,6 +1076,86 @@ function work(farm: Farm, field: Field, worked: number[], crop: Crop, care?: Car
   })
   return { state, message, section, crop }
 }
+// A trip must be able to finish the row and return, including service
+// stops. The command planner and the field guide use the same estimate.
+export function canDispatch(farm: Farm, row: Row, travelling = true) {
+  if (!row.crop || row.state !== 'ripe' || row.progress?.care) return false
+  const kind = harvesterFor[row.crop]
+  if (!farm.ownedHarvesters.includes(kind)) return false
+  const next = meter(farm,kind,SECTIONS - (row.progress?.sections.length ?? 0),true)
+  const travel = travelling && !farm.runLimits?.shift ? 2 * bayTravel : 0
+  return machineLog(next.fleet,kind).minutes + travel <= SHIFT_MINUTES
+}
+
+// Only the renderer sees the vehicle pose. The tractor keeps its actual
+// tool, shift, tank and location even if playback stops mid-row.
+export function dispatchHarvester(start: Farm, id: number, kind: Harvester, line = 0, crop?: Crop) {
+  if (!start.fields[id]) throw Error('Choose an owned field.')
+  if (!start.ownedHarvesters.includes(kind)) throw Error('Buy the ' + harvesterNames[kind] + ' first.')
+  let state = start
+  const steps: Step[] = []
+  const name = harvesterNames[kind]
+  const log = () => machineLog(state.fleet, kind)
+  const field = start.fields[id]
+  let pose: Field = {
+    ...field, tool: 'harvester', activeHarvester: kind, last: -1, lastPair: false,
+    facesRight: false, position: 0, pendingSection: undefined, lastDirection: undefined,
+    distance: log().metres, fuel: log().fuel, minutes: log().minutes,
+  }
+  function push(action: Pick<Step, 'kind' | 'message' | 'section' | 'worked' | 'crop'>, next: Field) {
+    steps.push({ ...action, field: id, line, state, value: kind,
+      message: name + ' · ' + action.message, vehicle: { from: pose, to: next } })
+    pose = next
+  }
+  let blocked = ''
+  for (const [index,row] of field.rows.entries()) {
+    if (row.state !== 'ripe' || !row.crop || row.progress?.care || harvesterFor[row.crop] !== kind || (crop && row.crop !== crop)) continue
+    if (rowYield(row,field) > room(state,id)) {
+      blocked = 'Not enough storage on ' + field.name + '. Sell or haul crates.'
+      continue
+    }
+    // Reserve the entire return trip up front. Stop never leaves a vehicle
+    // stranded or refunds minutes for sections already committed.
+    const travel = steps.length || start.runLimits?.shift ? 0 : bayTravel * 2
+    if (!canDispatch(state,row,!steps.length)) {
+      blocked = 'Shift full. Try again tomorrow.'
+      break
+    }
+    if (!steps.length) {
+      state = { ...state, fleet: { ...state.fleet, [kind]: { ...log(), minutes: log().minutes + travel } } }
+      push({kind:'drive',message:'Departed for ' + field.name}, {...pose,last:'entrance',facesRight:true, minutes: pose.minutes+travel/2})
+    }
+    const right = position(pose) === 0
+    push({kind:'move',message:'Row ' + (index+1)}, {...pose,last:index,facesRight:right})
+    for (let n=0;n<SECTIONS;n++) {
+      const section = right ? n : SECTIONS-1-n
+      const skip = row.progress?.sections.includes(section)
+      const tractor = state.fields[id]
+      const before = log()
+      let message = 'Crossed finished section'
+      if (!skip) {
+        const done = work(state,{...pose,pendingSection:section},[index],row.crop)
+        const { rows,stubble } = done.state.fields[id]
+        state = updateField(done.state,{...tractor,rows,stubble})
+        message = done.message
+      }
+      const after = log()
+      if (after.fuel > before.fuel) message += ' · Refueled'
+      if (after.cost - before.cost >= serviceCost) message += ' · Serviced'
+      push(skip ? {kind:'move',message} : {kind:'work',message,worked:[index],section,crop:row.crop},
+        {...pose,rows:state.fields[id].rows,stubble:state.fields[id].stubble,
+          position:right ? section+1 : section, distance:pose.distance+STEP_LENGTH,
+          minutes: pose.minutes + after.minutes-before.minutes, fuel:after.fuel})
+    }
+  }
+  if (steps.length) push({kind:'park',message:'Returned to bay'}, {...pose,last:-1,position:0,minutes:log().minutes})
+  if (blocked || (!steps.length && !crop)) steps.push({
+    ...plan(state,'notice',name + ' · ' + (blocked || 'No matching ripe rows'),line,id),
+    error: !!blocked,
+  })
+  return steps
+}
+
 // A scheduled crew can finish sections in a different order than they were
 // planned. Apply the validated rows directly. Rechecking an unfinished pass
 // against a later tractor's debit or deposit can spuriously reject it.

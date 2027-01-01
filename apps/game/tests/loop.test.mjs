@@ -311,7 +311,8 @@ test('a farm funded by playing can meet the 100-crate deadline and supply the se
   assert.equal(farm.day, due)
   assert.equal(farm.contract, null)
   assert.equal(farm.deliveries, 13)
-  assert.equal(farm.balance, 24289)
+  // Includes nightly machine fuel and servicing.
+  assert.equal(farm.balance, 21208)
   assert.deepEqual(farm.stock, { ...emptyStock(), carrot: 6, corn: 2 })
 
   // The new fleet can also sustain an automatic pickup every three days.

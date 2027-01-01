@@ -28,6 +28,7 @@ export function scheduleStop(before: Farm, after: Farm, error: boolean) {
 }
 
 function duration(step: Step, before: Farm) {
+  if (step.vehicle) return step.kind === 'work' ? Math.max(300,(step.vehicle.to.minutes-step.vehicle.from.minutes)*100) : step.kind === 'move' ? 1000 : 4000
   const field = before.fields[step.field]
   switch (step.kind) {
     case 'move': {
@@ -103,6 +104,7 @@ export function timeline(initial: Farm, steps: Step[], debug = false) {
       step.state.balance < cropInfo.wheat.seed && step.state.balance < state.balance
     if (
       step.program &&
+      !step.vehicle &&
       !usesReserve &&
       ['work', 'move', 'drive', 'park', 'attach', 'print', 'notice'].includes(step.kind)
     ) {

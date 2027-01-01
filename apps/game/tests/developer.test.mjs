@@ -54,9 +54,6 @@ test('all buyers can take orders without completing the campaign or replacing th
         f.wide &&
         f.irrigation &&
         f.greenhouse &&
-        f.lifter &&
-        f.cutter &&
-        f.picker &&
         f.rows.length === 12,
     ),
   )

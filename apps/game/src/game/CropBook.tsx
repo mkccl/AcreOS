@@ -10,7 +10,6 @@ import { cashChange, hasWide, money, type Farm } from './farm'
 import {
   affordableRows,
   fertilizerCost,
-  headerNames,
   plantingBlock,
   cropPlan,
   rainMoisture,
@@ -149,7 +148,6 @@ export function CropBook({
           {' · ' +
             harvesterNames[machine] +
             (needsMachine ? ' · ' + money(harvesterPrices[machine]) : ' (owned)')}
-          {info.header && ' · requires ' + headerNames[info.header]}
         </small>
         <dl className="metrics">
           <div>
@@ -216,11 +214,7 @@ export function CropBook({
                     ? open('contracts')
                     : open(
                         'shop',
-                        needsMachine
-                          ? machine
-                          : info.header && !field[info.header]
-                            ? info.header
-                            : 'greenhouse',
+                        needsMachine ? machine : 'greenhouse',
                       )
                 }
               >
@@ -229,6 +223,7 @@ export function CropBook({
               </button>
             )
           )}
+          {!needsMachine && <button className="link" onClick={() => open('fleet',machine)}>Harvester garage <ArrowRight/></button>}
           <button className="link" onClick={() => open('stock')}>
             Storage <ArrowRight />
           </button>

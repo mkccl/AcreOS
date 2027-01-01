@@ -71,9 +71,6 @@ function unlock(farm: Farm, equipment: boolean) {
       drill: true,
       greenhouse: true,
       irrigation: true,
-      lifter: true,
-      picker: true,
-      cutter: true,
     })
     field.rows = field.rows.map(irrigatedRow)
   }

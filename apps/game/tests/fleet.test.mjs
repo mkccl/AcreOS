@@ -303,8 +303,6 @@ test('all seven expanded tractors can work a busy morning without sharing one co
   for (const product of ['flour', 'oil', 'fabric', 'sugar']) farm = build(farm, product)
   for (const field of farm.fields) {
     for (const item of [
-      'lifter',
-      'picker',
       'wide',
       'irrigation',
       'turbo',
@@ -463,13 +461,13 @@ test('a custom schedule funds three farms and serves all 19 buyers from scratch'
   farm = buy(farm, 'farm', 'warehouse')
   order('port')
   earn(30000)
-  equip('wide', 'irrigation', 'greenhouse', 'lifter')
+  equip('wide', 'irrigation', 'greenhouse')
   for (const id of ['sieve', 'pea']) farm = buyHarvester(farm, id)
   order('kitchen')
   earn(25000)
   farm = buy(farm, 'farm')
   earn(49000)
-  equip('wide', 'irrigation', 'greenhouse', 'picker', 'lifter')
+  equip('wide', 'irrigation', 'greenhouse')
   for (const p of ['fabric', 'oil', 'sugar']) farm = build(farm, p)
   for (const id of ['beet', 'cotton', 'sunflower']) {
     earn(8000)
@@ -594,10 +592,10 @@ for (const language of ['python', 'typescript']) {
     assert.ok(wheat.fields[0].rows.some((row) => row.crop === 'wheat'))
   })
   test(
-    language + ' kitchen hints use each field’s equipment instead of switching in a loop',
+    language + ' kitchen hints can plant potatoes on either field with one farm-wide harvester',
     () => {
       const home = buy(fields(3), 'field', 'greenhouse')
-      const farm = accept({ ...purchase(home, 1, 'lifter'), day: 30 }, 'kitchen')
+      const farm = accept({ ...home, day: 30 }, 'kitchen')
       for (const field of farm.fields) for (const row of field.rows) row.state = 'tilled'
       for (const [fieldId, crop] of [
         [0, 'pea'],
@@ -610,7 +608,7 @@ for (const language of ['python', 'typescript']) {
         assert.ok(planted.fields[fieldId].rows.some((row) => row.crop === crop))
       }
       const noPeas = { ...farm, stock: { ...farm.stock, pea: 8 } }
-      assert.equal(mission(noPeas, 0, language).target, 1)
+      assert.equal(mission(noPeas, 0, language).target, undefined)
     },
   )
   test(language + ' campaign sells expiring surplus after full-price demand runs out', () => {

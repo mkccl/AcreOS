@@ -45,9 +45,8 @@ import {
   type Field,
   type TractorModel,
 } from './farm'
-import { harvesterCrops, harvesterIds, isHarvester } from './harvesters'
+import { harvesterCrops, harvesterIds, machineSpecs, isHarvester } from './harvesters'
 import { cropInfo } from './crops'
-import { headerNames } from './growing'
 import { capacity, stored } from './market'
 import { outdoors, type ShopItem as Item } from './shopScenes'
 import { Showroom } from './Showroom'
@@ -70,9 +69,6 @@ const categories = [
       'sensor',
       'irrigation',
       'greenhouse',
-      'lifter',
-      'picker',
-      'cutter',
     ],
   },
 ] as const
@@ -101,17 +97,6 @@ function listing(farm: Farm, field: Field, item: Item) {
   if (isHarvester(item)) {
     const { name, price, owned, reason } = harvesterQuote(farm, item)
     const crops = harvesterCrops(item).map((c) => cropInfo[c])
-    const upgrades = crops.flatMap((c) =>
-      c.header
-        ? [
-            'For ' +
-              c.name.toLowerCase() +
-              ', install the ' +
-              headerNames[c.header].toLowerCase() +
-              ' on each field as well.',
-          ]
-        : [],
-    )
     return {
       name,
       price,
@@ -119,7 +104,7 @@ function listing(farm: Farm, field: Field, item: Item) {
       status: item === 'grain' ? 'Starter' : owned ? 'Owned' : '',
       action: owned ? '' : 'Buy',
       detail:
-        'Harvests ' + crops.map((c) => c.name.toLowerCase()).join(', ') + '. ' + upgrades.join(' '),
+        'Harvests ' + crops.map((c) => c.name.toLowerCase()).join(', ') + '.',
       reason: owned ? '' : reason,
       change: (f: Farm) => buyHarvester(f, item),
       receipt: name + ' purchased · −' + money(price),
@@ -231,8 +216,8 @@ function Workshop({
     ? 'Finish or stop the script to make changes.'
     : (order?.reason ?? entry.reason)
   const group = categoryOf(item)
-  const harvester = isHarvester(item)
-  const farmWide = group.title === 'Farm' || harvester
+  const harvester = isHarvester(item) ? machineSpecs[item] : undefined
+  const farmWide = group.title === 'Farm' || !!harvester
   function buy() {
     if (order) {
       trade(order.change, entry.name + ' on ' + field.name + (total ? ' · −' + money(total) : ''))
@@ -295,9 +280,8 @@ function Workshop({
                   <Stat icon={LandPlot} label="Access">
                     All fields
                   </Stat>
-                  <Stat icon={Wheat} label="Selection">
-                    Automatic by crop
-                  </Stat>
+                  <Stat icon={Clock3} label="Time per row">{harvester.pass} min</Stat>
+                  <Stat icon={Fuel} label="Fuel per row">{harvester.fuel} L · {harvester.tank} L tank</Stat>
                 </>
               ) : item === 'workspace' ? (
                 <>
@@ -337,7 +321,7 @@ function Workshop({
       <div className="shopCheckout">
         {harvester && (
           <p className="shopNote">
-            Use Attachment.Harvester in scripts. Each machine unlocks once for the whole farm.
+            Dispatch and schedule this machine in Fleet. It has its own shift and fuel tank.
           </p>
         )}
         {order && <p className="shopNote">{tractorTip}</p>}

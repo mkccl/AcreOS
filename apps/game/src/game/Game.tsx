@@ -36,6 +36,7 @@ import {
   Truck,
   Route,
   Warehouse,
+  Wheat,
   Store,
   CalendarClock,
   Factory,
@@ -70,6 +71,7 @@ import { Programs } from './Programs'
 import { Production } from './ProductionPanel'
 import { Farms } from './Farms'
 import type { ShopItem } from './shopScenes'
+import { HarvesterGarage } from './HarvesterGarage'
 import { CropBook } from './CropBook'
 import { NewSeasonDialog } from './NewSeasonDialog'
 import { DeveloperTools } from './DeveloperTools'
@@ -103,6 +105,7 @@ const titles = {
   farms: 'Farms & logistics',
   contracts: 'Contracts',
   crops: 'Crop planner',
+  fleet: 'Harvester garage',
   production: 'Production',
   stock: 'Storage & market',
   programs: 'Scripts & schedules',
@@ -115,6 +118,7 @@ type Menu = keyof typeof titles | null
 const departments = [
   ['contracts', Truck, 'Contracts'],
   ['crops', Sprout, 'Crops'],
+  ['fleet', Wheat, 'Fleet'],
   ['stock', Warehouse, 'Storage'],
   ['production', Factory, 'Production'],
   ['shop', Store, 'Shop'],
@@ -544,7 +548,7 @@ export default function Game(props: GameProps) {
       return
     }
     const worked = steps.filter((s) => s.kind === 'work')
-    if (worked.length && steps.every((s) => !s.program && s.kind !== 'wait' && s.kind !== 'buy')) {
+    if (worked.length && steps.every((s) => !s.vehicle && !s.program && s.kind !== 'wait' && s.kind !== 'buy')) {
       const prior = mission(before, source, language).stage
       const rows = after.fields[source].rows
       const gaps = rows.flatMap((r, i) =>
@@ -625,6 +629,14 @@ export default function Game(props: GameProps) {
     show(inspect ? 'preview' : null)
     if (autosave?.pending) void persist()
     sim.run(code, language, programs, days, complete, setErr, inspect, activeFile, developerLimits)
+  }
+  function dispatch(source: string) {
+    if (running || !ready) return
+    invalidateHint()
+    setFinished(false)
+    show(null)
+    sim.changeView('follow')
+    sim.run(source, language, [], 0, complete, setErr, false, 'Harvester dispatch', developerLimits)
   }
   function playPreview(single: boolean) {
     if (!sim.preview?.length) return
@@ -805,7 +817,7 @@ export default function Game(props: GameProps) {
               <span>{text}</span>
               {key === 'stock' && <small>{stored(farm)}</small>}
               {((key === 'contracts' && canDeliver(farm)) ||
-                (key === 'programs' && programs.some((p) => p.fields.length))) && <i />}
+                (key === 'programs' && (programs.some((p) => p.fields.length) || farm.ownedHarvesters.some(k=>farm.fleet?.[k]?.morning!==undefined)))) && <i />}
             </button>
           ))}
         </nav>
@@ -1200,6 +1212,9 @@ export default function Game(props: GameProps) {
               onStart={startNewSeason}
             />
           )}
+          {menu === 'fleet' && (
+            <HarvesterGarage {...business} initial={shopItem} choose={choose} dispatch={dispatch} language={language} load={replace} />
+          )}
           {menu === 'crops' && (
             <CropBook {...business} initialCrop={selectedCrop} language={language} load={replace} />
           )}
@@ -1253,6 +1268,7 @@ export default function Game(props: GameProps) {
           {(menu === 'programs' || schedulePreview) && (
             <div hidden={schedulePreview}>
               <Programs
+                garage={() => show('fleet')}
                 clearMemory={() => {
                   sim.commit({ ...farm, memory: {} })
                   report('Farm memory cleared')
@@ -1356,7 +1372,8 @@ export default function Game(props: GameProps) {
                 <p>
                   Six crates go into storage. Deliver them by day 3 to earn $800 and unlock carrots.
                   The grain combine comes with your farm. Buy the carrot top-lifter in Shop →
-                  Harvesters before planting carrots. Each machine works on all your fields.
+                  Harvesters before planting carrots. In Fleet, send an owned machine to a field or schedule
+                  a morning harvest. Each machine uses its own shift and fuel across all fields.
                   Supply different buyers to unlock land and crops. Each buyer pays once per pickup
                   window.
                 </p>

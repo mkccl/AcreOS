@@ -1,3 +1,4 @@
+import { harvesterFor, harvesterNames } from './harvesters.ts'
 import { todayNet } from './cashFlow.ts'
 import { asItem, asProduct, itemInfo, processing, space, truckLeft } from './industry.ts'
 import { asEvent, eventTonight, sowRushBy, upcomingEvents } from './events.ts'
@@ -20,6 +21,7 @@ import {
 import { activeRules, asRule, codeLimit, hasRule, seasonNumber } from './seasons.ts'
 import {
   asCrop,
+  dispatchHarvester,
   forecast,
   currentRow,
   tractorPosition,
@@ -90,7 +92,7 @@ export type Bridge = {
   read: (what: string, key: number | string, daysAhead?: number) => string | number | boolean | null
   canWork: (index: number, crop: string, pair: boolean) => boolean
   emit: (
-    kind: Step['kind'],
+    kind: Step['kind'] | 'dispatch',
     value: string,
     line: number,
     crop: string,
@@ -185,6 +187,19 @@ export function compilePlan(
   }
 
   function runMorning() {
+    // Book machine time first. Empty routes cost nothing and don't keep
+    // unrelated tractor programs from starting.
+    for (const kind of state.ownedHarvesters) {
+      const id = state.fleet?.[kind]?.morning
+      if (id === undefined) continue
+      const route = dispatchHarvester(state, id, kind)
+      if (!route.some(s=>s.vehicle || s.error)) continue
+      for (const step of route) {
+        step.program = harvesterNames[kind]
+        steps.push(step)
+        state = step.state
+      }
+    }
     const count = state.fields.length
     for (let id = 0; id < count && !exceeded; id++) {
       const program = options.programs?.find((p) => p.fields.includes(id))
@@ -476,8 +491,15 @@ export function compilePlan(
     },
     emit(kind, value, line, crop, pair, care) {
       if (exceeded) return commandLimit
-      if (tractorActions.has(kind)) bringHome()
       try {
+        if (kind === 'dispatch') {
+          const selected = asCrop(value)
+          const route = dispatchHarvester(state,fieldId,harvesterFor[selected],active.location(line).editorLine,selected)
+          for(const step of route) add(step)
+          if (!route.length) add(plan(state,'notice','No ripe ' + cropInfo[selected].name.toLowerCase(),active.location(line).editorLine,fieldId))
+          return exceeded ? commandLimit : ''
+        }
+        if (tractorActions.has(kind)) bringHome()
         if (kind === 'wait') {
           if (morning) throw Error(waitError)
           const outdated = options.programs?.find((p) => p.fields.length && legacySeed(p))
@@ -541,7 +563,7 @@ export function compilePlan(
   }
   if (exceeded) throw Error(commandLimit)
   // Park a tractor this script drove. One last used by a morning routine stays put.
-  const used = steps.filter((s) => s.field === primary && tractorActions.has(s.kind)).at(-1)
+  const used = steps.filter((s) => s.field === primary && !s.vehicle && tractorActions.has(s.kind)).at(-1)
   if (options.fromGarage && used && !used.program && state.fields[primary].last !== -1)
     steps.push(returnHome(state, primary, 'Returned to the garage'))
   return steps

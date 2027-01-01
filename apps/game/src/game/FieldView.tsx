@@ -35,7 +35,7 @@ import {
   needsFuel,
   REFILL_MINUTES,
 } from './farm'
-import { harvesterNames } from './harvesters'
+import { machineSpecs, harvesterNames } from './harvesters'
 import { harvestMachine } from './fieldWorld'
 import { siteName } from './logistics'
 import { FieldTable } from './FieldMap'
@@ -73,7 +73,7 @@ export function FieldView({
   mission,
   open,
 }: Props) {
-  const { field, farm, activities, running, mode, ready, fallback, changeView, sound } = sim
+  const { field: tractorField, farm, activities, running, mode, ready, fallback, changeView, sound } = sim
   const expanded = playback?.openField ?? wide
   const viewLabel = playback
     ? expanded
@@ -85,8 +85,9 @@ export function FieldView({
   const muted = ready && sound.muted
   const soundLabel = muted ? 'Unmute game' : 'Mute game'
   const tiles = useTileGrid(sim)
-  const model = tractors[field.tractor]
-  const working = activities.find((a) => a.step.field === field.id)
+  const working = activities.find((a) => a.step.field === tractorField.id)
+  const field = working?.step.vehicle?.from ?? tractorField
+  const model = field.activeHarvester ? {...tractors[field.tractor],...machineSpecs[field.activeHarvester]} : tractors[field.tractor]
   const { offer, count, total, ready: packed } = orderProgress(farm)
   const task = working?.step
   const harvester =
@@ -318,7 +319,7 @@ export function FieldView({
             </span>
             <span className="muted">
               {tractorName(field)} · Fuel {field.fuel} L ·{' '}
-              {needsFuel(field) ? 'Refill +' + REFILL_MINUTES + ' min' : model.fuel + ' L/pass'}
+              {(field.activeHarvester ? field.fuel < model.fuel : needsFuel(field)) ? 'Refill +' + REFILL_MINUTES + ' min' : model.fuel + ' L/pass'}
             </span>
           </span>
           <span className="divide" />

@@ -1,4 +1,4 @@
-import { harvesterIds } from '../src/game/harvesters.ts'
+import { harvesterIds, harvesterFor, machineSpecs } from '../src/game/harvesters.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
@@ -37,14 +37,10 @@ const plant = (crop, index = 0) =>
 
 test('all twenty crop IDs have a natural planting window, grow, yield and sell in real Python', () => {
   for (const crop of crops) {
-    const { header, days, regrow, seed } = cropInfo[crop]
+    const { days, regrow, seed } = cropInfo[crop]
     const day = nextSeasonDay(crop, 1)
     assert.ok(day <= 28 && inSeason(crop, day))
     let farm = purchase({ ...advanced(), day }, 0, 'irrigation')
-    if (header) {
-      assert.throws(() => play(farm, plant(crop)), /Buy the/)
-      farm = purchase(farm, 0, header)
-    }
     const field = play(farm, plant(crop)).fields[0]
     const count = rowYield(field.rows[0], field)
     const result = play(
@@ -74,7 +70,7 @@ test('all twenty crop IDs have a natural planting window, grow, yield and sell i
         'farm.wait(' + regrow + ')\n' + pass('tractor.harvest(field.rows[0])'),
       )
       assert.equal(second.harvests, 2)
-      assert.equal(second.balance, result.balance - 6 * (16 + 8) * regrow)
+      assert.equal(second.balance, result.balance - 6 * (16 + 8) * regrow - machineSpecs[harvesterFor[crop]].fuel)
       assert.equal(play(second, careScript('clear')).fields[0].rows[0].crop, null)
     }
   }
@@ -204,9 +200,9 @@ test('unpicked perishables spoil after the last harvest day and berries regrow',
   assert.equal(stored(next), 0)
 })
 
-test('a wide implement cannot lift roots and harvest grain in one pass', () => {
+test('owned machines can harvest roots and grain side by side', () => {
   let farm = advanced()
-  for (const item of ['lifter', 'irrigation', 'wide']) farm = purchase(farm, 0, item)
+  for (const item of ['irrigation', 'wide']) farm = purchase(farm, 0, item)
   const ripe = play(
     farm,
     [
@@ -214,10 +210,9 @@ test('a wide implement cannot lift roots and harvest grain in one pass', () => {
       plant('wheat', 1),
       'farm.wait(3)',
       tool('Harvester'),
-      'assert not tractor.can_work(field.rows[0], pair=True)',
+      'assert tractor.can_work(field.rows[0], pair=True)',
     ].join('\n'),
   )
-  assert.throws(() => play(ripe, 'tractor.work_pair(field.rows[0])'), /different attachments/)
   const after = play(ripe, samples.Harvest)
   assert.equal(after.harvests, 2)
   assert.ok(after.stock.potato > 0 && after.stock.wheat > 0)

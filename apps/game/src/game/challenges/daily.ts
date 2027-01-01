@@ -206,7 +206,7 @@ function survey(roll: Roll, seed: string): Job {
   const crop = pick(['oats', 'soybean', 'sunflower', 'potato'] as const, roll)
   const { days, soil } = cropInfo[crop]
   const start = () =>
-    farmWith({ tool: 'seeder', drill: true, sensor: true, lifter: true }, 12, undefined, seed)
+    farmWith({ tool: 'seeder', drill: true, sensor: true }, 12, undefined, seed)
   const [field] = start().fields
   const yields = field.rows.map((row) => rowYield(sown(row, crop, 1, false), field))
   const passes = 3 + roll(2)

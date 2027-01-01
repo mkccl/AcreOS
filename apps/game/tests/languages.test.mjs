@@ -1099,7 +1099,7 @@ test('both runtimes use the same planting rules, care passes and crop data', () 
   const farm = unlocked()
   farm.served.push('bistro', 'stand', 'grain', 'cooperative')
   farm.deliveries = 6
-  const ready = purchase(purchase(farm, 0, 'lifter'), 0, 'greenhouse')
+  const ready = purchase(farm, 0, 'greenhouse')
   const steps = run(
     `const r = field.rows[0];
     console.log(weather.season, weather.seasonDay, weather.year, r.soil);

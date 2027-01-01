@@ -104,7 +104,7 @@ function makeApi(language: Language) {
       ts
         ? 'farm.inSeason(Crop.Rice) · farm.canPlant(Crop.Rice)'
         : 'farm.in_season(Crop.Rice) · farm.can_plant(Crop.Rice)',
-      'Check the natural planting window, or check season, greenhouse, buyer, harvester and attachment requirements on this field. Check shift, cash and row eligibility separately.',
+      'Check the natural planting window, or check season, greenhouse, buyer, harvester requirements on this field. Check shift, cash and row eligibility separately.',
     ],
     [
       ts ? 'farm.affordableRows(Crop.Tomato)' : 'farm.affordable_rows(Crop.Tomato)',
@@ -131,6 +131,10 @@ function makeApi(language: Language) {
         ? 'tractor.travelMinutes · tractor.changeMinutes'
         : 'tractor.travel_minutes · tractor.change_minutes',
       'Time for one trip, and time to change tools including the return to the garage if needed. Budget another trip to drive out.',
+    ],
+    [
+      'farm.harvest(Crop.Wheat)',
+      'Dispatch the owned machine for this crop. It collects matching ripe rows on the current field, then returns to its bay. It uses its own fuel and shift. Schedule a machine in Harvesters to run before tractor scripts.',
     ],
     [
       'tractor.attach(Attachment.Cultivator)',
@@ -201,7 +205,7 @@ function makeApi(language: Language) {
       'The row must be the current one. A seeder charges once at the first section. Use the same crop for the whole row. Harvest adds crates on the final section.',
     ],
     ...crops.map((c) => {
-      const { seed, days, unlock, seasons, header } = cropInfo[c]
+      const { seed, days, unlock, seasons } = cropInfo[c]
       const tier = unlock ? ' ' + buyerGoal(unlock) + ' to unlock.' : ''
       return [
         'Crop.' + member(c),
@@ -218,8 +222,7 @@ function makeApi(language: Language) {
           (c === 'corn'
             ? ' Water before the third night unless rain or irrigation covers it.'
             : '') +
-          ' Machine: ' + harvesterNames[harvesterFor[c]] + '.' +
-          (header ? ' Requires Gear.' + member(header) + ' from the shop.' : ''),
+          ' Machine: ' + harvesterNames[harvesterFor[c]] + '.',
       ]
     }),
     [

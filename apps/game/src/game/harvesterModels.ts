@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { gap, random } from './fieldWorld.ts'
 import { harvesterNames, intake, type Harvester } from './harvesters.ts'
+import { parkingBay } from './parking.ts'
 import { modelParts, type Point } from './modelParts.ts'
 
 const rubber = 0x20252a,
@@ -596,6 +597,8 @@ export function harvesterFleet(
   parent: T.Group,
   onCreate: (model: T.Group, kind: Harvester) => void,
 ) {
+  const parked = new T.Group()
+  parked.name = 'Parked harvesters'
   const cache = new Map<Harvester, ReturnType<typeof createHarvester>[]>()
   function machine(kind: Harvester, duplicate: boolean) {
     const models = cache.get(kind) ?? []
@@ -605,21 +608,46 @@ export function harvesterFleet(
       models.push(model)
       cache.set(kind, models)
       onCreate(model.body, kind)
-      parent.add(model.body)
     }
     return models[index]
   }
-  function show(primary?: Harvester, secondary?: Harvester, forward = true) {
+  function deploy(kind: Harvester, duplicate = false) {
+    const model = machine(kind, duplicate)
+    const { body } = model
+    if (body.parent !== parent) parent.add(body)
+    body.visible = true
+    body.rotation.y = 0
+    return model
+  }
+  function show(
+    primary?: Harvester,
+    secondary?: Harvester,
+    forward = true,
+    owned: readonly Harvester[] = [],
+    away: readonly Harvester[] = [],
+  ) {
     for (const models of cache.values()) for (const model of models) model.body.visible = false
+    for (const kind of owned) {
+      if (kind === primary || kind === secondary || away.includes(kind)) continue
+      // Move the same body between the world and the moving vehicle group.
+      const model = machine(kind, false)
+      const { body } = model
+      if (body.parent !== parked) {
+        const bay = parkingBay(kind)
+        parked.add(body)
+        body.position.set(bay.x, 0, bay.z)
+        body.rotation.y = -bay.angle
+        model.drive(0, 0, 0, false)
+      }
+      body.visible = true
+    }
     if (!primary) return []
-    const lead = machine(primary, false)
+    const lead = deploy(primary)
     lead.body.position.set(0, 0, 0)
-    lead.body.visible = true
     if (!secondary) return [lead]
-    const other = machine(secondary, secondary === primary)
-    other.body.visible = true
+    const other = deploy(secondary, secondary === primary)
     other.body.position.set(intake(primary) - intake(secondary), 0, forward ? gap : -gap)
     return [lead, other]
   }
-  return { show }
+  return { show, parked }
 }

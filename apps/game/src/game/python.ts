@@ -234,6 +234,8 @@ class _Farm:
         return _get("in_season", str(crop))
     def affordable_rows(self, crop):
         return _get("affordable_rows", str(crop))
+    def harvest(self, crop):
+        _send("dispatch", crop)
     def can_plant(self, crop):
         return _get("can_plant", str(crop))
     def expiring_tonight(self, item):

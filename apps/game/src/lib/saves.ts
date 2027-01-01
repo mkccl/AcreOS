@@ -1,4 +1,4 @@
-import { harvesterFor, isHarvester, type Harvester } from '../game/harvesters.ts'
+import { machineSpecs, harvesterFor, isHarvester, type Harvester } from '../game/harvesters.ts'
 import { checkMemory } from '../game/memory.ts'
 import { isLanguage } from '../game/language.ts'
 import { validCashFlow, cashStatement } from '../game/cashFlow.ts'
@@ -96,6 +96,7 @@ function isCount(n: number) {
 function validField(f: Field, id: number, day: number, buyers: number, machines: Harvester[]) {
   return (
     f?.id === id &&
+    f.activeHarvester === undefined &&
     typeof f.name === 'string' &&
     !!f.name.trim() &&
     Array.isArray(f.rows) &&
@@ -129,8 +130,7 @@ function validField(f: Field, id: number, day: number, buyers: number, machines:
             ? !seed ||
               !crops.includes(seed) ||
               !machines.includes(harvesterFor[seed]) ||
-              cropInfo[seed].unlock > buyers ||
-              (cropInfo[seed].header && !f[cropInfo[seed].header!])
+              cropInfo[seed].unlock > buyers
             : seed !== undefined)
         )
           return false
@@ -141,7 +141,6 @@ function validField(f: Field, id: number, day: number, buyers: number, machines:
         row.crop !== null &&
         crops.includes(row.crop) &&
         machines.includes(harvesterFor[row.crop]) &&
-        (!cropInfo[row.crop].header || f[cropInfo[row.crop].header!]) &&
         row.readyDay > 0 &&
         (row.state === 'ripe'
           ? row.readyDay <= day && (!pickBy(row) || pickBy(row) >= day)
@@ -156,9 +155,6 @@ function validField(f: Field, id: number, day: number, buyers: number, machines:
       f.sensor,
       f.irrigation,
       f.greenhouse,
-      f.lifter,
-      f.picker,
-      f.cutter,
       f.lastPair,
     ].every((v) => typeof v === 'boolean') &&
     (!f.lastPair ||
@@ -278,6 +274,11 @@ function validProgress(data: Progress) {
     f.ownedHarvesters.includes('grain') &&
     new Set(f.ownedHarvesters).size === f.ownedHarvesters.length &&
     f.ownedHarvesters.every((id) => typeof id === 'string' && isHarvester(id)) &&
+    (f.fleet === undefined || (f.fleet !== null && typeof f.fleet === 'object' && !Array.isArray(f.fleet) &&
+     Object.entries(f.fleet).every(([kind,log])=>isHarvester(kind) && f.ownedHarvesters.includes(kind) &&
+       log && typeof log.fuel === 'number' && isCount(log.fuel * 10) && log.fuel <= machineSpecs[kind].tank &&
+       isCount(log.minutes) && log.minutes <= SHIFT_MINUTES && isCount(log.metres) && log.metres % 8 === 0 && isCount(log.cost) &&
+       (log.morning === undefined || (isCount(log.morning) && log.morning < f.fields.length))))) &&
     Array.isArray(f.ownedTractors) &&
     f.ownedTractors.includes('a84') &&
     new Set(f.ownedTractors).size === f.ownedTractors.length &&
@@ -461,8 +462,20 @@ export function parseFarm(raw: string): Farm {
     if (!Object.hasOwn(field, 'ownedTractors')) field.ownedTractors = ['a84']
     for (const plot of field.fields) {
       if (!plot || typeof plot !== 'object') continue
+      // A paid field upgrade becomes farm-wide ownership, including on
+      // saves that predate the shop. Never charge for the same machine twice.
+      for (const [legacy, kinds] of [
+        ['lifter', ['sieve', 'beet']],
+        ['picker', ['cotton']],
+        ['cutter', ['cane']],
+      ] as const) {
+        if (plot[legacy] === true && Array.isArray(field.ownedHarvesters)) {
+          for (const kind of kinds)
+            if (!field.ownedHarvesters.includes(kind)) field.ownedHarvesters.push(kind)
+        }
+        delete plot[legacy]
+      }
       if (classic && Array.isArray(plot.rows)) {
-        plot.lifter = plot.picker = plot.cutter = false
         plot.rows = plot.rows.map((row: object, index: number) => {
           const { soil, fertility, previous, weeds } = bareRow(plot.id, index)
           return { soil, fertility, previous, weeds, ...row }
