@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { PixelButton } from '@/components/ui/pixel-button'
+import { MAX_SEED, parseSeed, randomSeed } from '@/game/seeds'
+import { useCopy } from '@/lib/useCopy'
 import { MAX_FARM_NAME, slotLabel, type Farm, type Slot } from '@/lib/saves'
 
 export type FarmAction =
@@ -10,15 +12,19 @@ export type FarmAction =
 type DialogProps = {
   action: FarmAction
   onCancel: () => void
-  onConfirm: (name: string) => void
+  onConfirm: (name: string, seed: string) => void
   error: string | null
 }
 
 export function FarmDialog({ action, onCancel, onConfirm, error }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(action.farm?.name ?? '')
+  const [seedText, setSeedText] = useState(randomSeed)
+  const seed = parseSeed(seedText)
+  const [copyLabel, copy] = useCopy(seed, 'Copy')
   const deleting = action.kind === 'delete'
   const creating = action.kind === 'create'
+  const ready = deleting || (!!name.trim() && (!creating || !!seed))
 
   useEffect(() => {
     const element = dialog.current!
@@ -37,7 +43,7 @@ export function FarmDialog({ action, onCancel, onConfirm, error }: DialogProps) 
         className="game-panel"
         onSubmit={(event) => {
           event.preventDefault()
-          if (deleting || name.trim()) onConfirm(name.trim())
+          if (ready) onConfirm(name.trim(), seed)
         }}
       >
         <span className="pixel-label">{slotLabel(action.slot)}</span>
@@ -62,6 +68,34 @@ export function FarmDialog({ action, onCancel, onConfirm, error }: DialogProps) 
             />
           </label>
         )}
+        {creating && (
+          <div className="seed-picker">
+            <label htmlFor="farm-seed">Farm seed</label>
+            <input
+              id="farm-seed"
+              value={seedText}
+              onChange={(event) => setSeedText(event.target.value)}
+              aria-describedby="seed-help"
+              aria-invalid={!seed}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+            />
+            <div className="panel-actions">
+              <PixelButton type="button" onClick={() => setSeedText(randomSeed())}>
+                New seed
+              </PixelButton>
+              <PixelButton type="button" disabled={!seed} onClick={copy}>
+                <span aria-live="polite">{copyLabel}</span>
+              </PixelButton>
+            </div>
+            <p id="seed-help">
+              {seed
+                ? 'Sets the rain, soil, prices and orders. The same seed always grows the same farm.'
+                : `Use 1 to ${MAX_SEED} letters A to Z, numbers or hyphens.`}
+            </p>
+          </div>
+        )}
         {error && <p role="alert">{error}</p>}
         <div className="panel-actions">
           <PixelButton type="button" onClick={onCancel}>
@@ -70,7 +104,7 @@ export function FarmDialog({ action, onCancel, onConfirm, error }: DialogProps) 
           <PixelButton
             type="submit"
             tone={deleting ? 'danger' : 'primary'}
-            disabled={!deleting && !name.trim()}
+            disabled={!ready}
           >
             {deleting ? 'Delete' : creating ? 'Start Game' : 'Save name'}
           </PixelButton>

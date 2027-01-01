@@ -138,6 +138,17 @@
   outline: 2px solid var(--game-gold);
 }
 
+.seed-picker {
+  display: grid;
+  gap: 10px;
+}
+
+.game-panel .seed-picker input {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  margin-top: 0;
+}
+
 .restore-dialog {
   width: min(560px, 94vw);
 }

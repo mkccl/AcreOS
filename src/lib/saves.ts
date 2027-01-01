@@ -25,6 +25,7 @@ import { bareRow, careBlock, careTools, pickBy } from '../game/growing.ts'
 import { depotCapacity, estates, haulCapacity, homeFields, type Store } from '../game/logistics.ts'
 import { items, type Item } from '../game/industry.ts'
 import { cropInfo, emptyStock, soils, yearDays } from '../game/crops.ts'
+import { parseSeed } from '../game/seeds.ts'
 import { capacity, crops, offers, stored } from '../game/market.ts'
 
 export type Progress = EditorDrafts & {
@@ -72,6 +73,9 @@ function migrate(old: LegacyFarm): FieldFarm {
     ],
   }
 }
+
+const validSeed = (seed: unknown) =>
+  seed === undefined || (typeof seed === 'string' && !!seed && parseSeed(seed) === seed)
 
 function isCount(n: number) {
   return Number.isSafeInteger(n) && n >= 0
@@ -262,6 +266,7 @@ function validProgress(data: Progress) {
     [f.day, f.balance, f.harvests, f.deliveries, f.missed].every(isCount) &&
     validCashFlow(f) &&
     f.day > 0 &&
+    validSeed(f.seed) &&
     typeof f.silo === 'boolean' &&
     Array.isArray(f.served) &&
     f.served.length <= f.deliveries &&
@@ -338,6 +343,8 @@ export type Farm = {
   name: string
   createdAt: number
   lastPlayedAt: number
+  // The seed picked in New Game. Once played, `progress.farm` carries it too.
+  seed?: string
   progress?: Progress
 }
 
@@ -359,6 +366,7 @@ function validate(farm: Farm) {
     !farm.name.trim() ||
     !isTimestamp(farm.createdAt) ||
     !isTimestamp(farm.lastPlayedAt) ||
+    !validSeed(farm.seed) ||
     (farm.progress !== undefined && !validProgress(farm.progress))
   ) {
     throw new Error('Invalid save')

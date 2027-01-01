@@ -39,6 +39,7 @@ import {
 } from 'lucide-react'
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
+import { useCopy } from '@/lib/useCopy'
 import { cn } from '@/lib/utils'
 import { cashChange, clockTime, initial, money, type Program } from './farm'
 import { depotCapacity, estates, siteIndex } from './logistics'
@@ -104,6 +105,16 @@ function Logo() {
     </svg>
   )
 }
+function SeedLine({ seed }: { seed: string }) {
+  const [label, copy] = useCopy(seed, 'Copy')
+  return (
+    <button className="example" onClick={copy}>
+      <Sprout />
+      Farm seed {seed}
+      <span aria-live="polite">{label}</span>
+    </button>
+  )
+}
 function Star() {
   return (
     <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
@@ -139,7 +150,7 @@ export default function Game(props: GameProps) {
   const [editorReady, setEditorReady] = useState(false)
   const editorMounted = useCallback(() => setEditorReady(true), [])
   const [ready, setReady] = useState(false)
-  const sim = useSimulation(progress, ready, demo ? 'demo' : 'farm')
+  const sim = useSimulation(progress, ready, demo ? 'demo' : 'farm', demo ? undefined : save.seed)
   const { farm, field, fieldId, running, mode, speed, follow, logs, append } = sim
 
   useEffect(() => {
@@ -533,7 +544,7 @@ export default function Game(props: GameProps) {
     : navigation
       ? objective.title
       : (code === objective.code ? 'Run · ' : 'Load · ') + objective.title
-  const weather = calendar(farm.day)
+  const weather = calendar(farm.day, farm.seed)
   const business = { farm, field, busy: running, trade, open: show }
   const manage =
     modal &&
@@ -1104,6 +1115,7 @@ export default function Game(props: GameProps) {
                   </button>
                 </>
               )}
+              {farm.seed && <SeedLine seed={farm.seed} />}
               <div className="detail">
                 <Monitor />
                 GPU acceleration
@@ -1205,7 +1217,7 @@ export default function Game(props: GameProps) {
                 className="primary"
                 onClick={() => {
                   if (props.slot === null) return props.onRestartDemo()
-                  sim.commit(initial())
+                  sim.commit(initial(farm.seed))
                   sim.choose(0)
                   setPrograms([])
                   openDraft({ language, code: starter })

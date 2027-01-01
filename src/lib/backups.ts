@@ -74,9 +74,9 @@ export function parseBackup(text: string): Farm {
     throw new Error('This backup needs a newer version of AcreOS. Reload the page and try again.')
   }
   try {
-    const { name, createdAt, lastPlayedAt, progress } = parseFarm(JSON.stringify(data.farm))
+    const { name, createdAt, lastPlayedAt, seed, progress } = parseFarm(JSON.stringify(data.farm))
     if (name.length > MAX_FARM_NAME) throw new Error(invalid)
-    return { name, createdAt, lastPlayedAt, ...(progress && { progress }) }
+    return { name, createdAt, lastPlayedAt, ...(seed && { seed }), ...(progress && { progress }) }
   } catch {
     throw new Error(invalid)
   }

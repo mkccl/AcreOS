@@ -13,7 +13,7 @@ export function coachReport(farm: Farm, field: Field, error: string, logs: { tex
   const depot = farm.depots[siteIndex(field.id)]
   const report = {
     day: farm.day,
-    weather: calendar(farm.day),
+    weather: calendar(farm.day, farm.seed),
     balance: farm.balance,
     order: farm.contract && { ...farm.contract, needs: activeOffer(farm)?.needs },
     site: siteName(field.id),

@@ -9,6 +9,7 @@ import {
 } from './crops.ts'
 import type { Farm, Field } from './farm.ts'
 import { buyerGoal, saleValue } from './market.ts'
+import { seededSoil, type Seed } from './seeds.ts'
 
 export const stages = ['soil', 'tilled', 'growing', 'ripe'] as const
 export type Stage = (typeof stages)[number]
@@ -28,13 +29,13 @@ export const fertilizerCost = 20
 export const careTools = { fertilize: 'sprayer', weed: 'sprayer', clear: 'cultivator' } as const
 export type Care = keyof typeof careTools
 
-export function bareRow(field: number, index: number): Row {
+export function bareRow(field: number, index: number, seed?: Seed): Row {
   return {
     state: 'soil',
     crop: null,
     readyDay: 0,
     moisture: 0,
-    soil: soils[(field + index) % soils.length],
+    soil: seed ? seededSoil(seed, field, index) : soils[(field + index) % soils.length],
     fertility: 60,
     previous: null,
     weeds: false,
@@ -119,11 +120,11 @@ export function pickBy(row: Row) {
   return life ? row.readyDay + life - 1 : 0
 }
 
-export function grow(row: Row, field: Field, day: number): Row {
+export function grow(row: Row, field: Field, day: number, seed: Seed): Row {
   if (row.state !== 'growing' || !row.crop) return row
   const moisture = field.irrigation
     ? 100
-    : Math.min(100, row.moisture + (calendar(day).rain ? 50 : 0))
+    : Math.min(100, row.moisture + (calendar(day, seed).rain ? 50 : 0))
   const cost = waterUse(row.crop)
   if (moisture < cost) return { ...row, moisture, readyDay: row.readyDay + 1 }
   // Partial watering or care belongs to the old growth stage only.

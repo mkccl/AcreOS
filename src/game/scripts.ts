@@ -33,7 +33,7 @@ import {
   cropInfo,
   crops,
   inventory,
-  offers,
+  offersFor,
   stored,
   unavailable,
   type Crop,
@@ -484,7 +484,7 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
   const offer = activeOffer(farm)
   const seeds = planting(farm, field)
   const has = (stage: Stage) => rows.some((r) => atStage(field, r, stage))
-  const dry = rows.some(needsWater) && !calendar(farm.day).rain
+  const dry = rows.some(needsWater) && !calendar(farm.day, farm.seed).rain
   const resuming = rows.some((row) => row.progress?.seed)
   const stage: Stage = has('ripe')
     ? 'ripe'
@@ -647,7 +647,7 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
     }
   }
   if (!offer && stage !== 'ripe' && !dry && !resuming) {
-    if (offers.every((o) => unavailable(farm, o)))
+    if (offersFor(farm).every((o) => unavailable(farm, o)))
       return {
         ...base,
         title: 'Wait for buyers',
@@ -666,7 +666,7 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
   if ((stage === 'growing' && !dry) || shift) {
     const thirsty = farm.fields.find(
       (f) =>
-        !calendar(farm.day).rain &&
+        !calendar(farm.day, farm.seed).rain &&
         f.id !== field.id &&
         f.rows.some(needsWater) &&
         hasTime(f, 'sprayer'),

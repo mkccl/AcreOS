@@ -10,6 +10,8 @@ import {
   type Plants,
 } from './industry.ts'
 import { calendar, emptyStock, yearDays } from './crops.ts'
+import { seededOffer, seededPrice } from './seededMarket.ts'
+import { remember, type Seed } from './seeds.ts'
 import {
   assertCrop,
   assertPositiveInt,
@@ -23,6 +25,8 @@ export { capacity, stored, storeCrop, takeCrop, type Lot } from './logistics.ts'
 export { cropInfo, crops, emptyStock, type Crop, type Stock } from './crops.ts'
 
 export interface Market extends Store {
+  // Absent on farms from before seeds, the demo and practice.
+  seed?: string
   depots: Depot[]
   warehouse: boolean
   pressure?: Partial<Record<Item, number>>
@@ -231,8 +235,12 @@ export const offers: Offer[] = [
   },
 ]
 
-export function buyer(id: string) {
-  const offer = offers.find((o) => o.id === id)
+const seededOffers = remember((seed) => offers.map((offer) => seededOffer(seed, offer)))
+/** The orders on this farm. Ids, deadlines and unlocks match `offers` on every farm. */
+export const offersFor = ({ seed }: { seed?: Seed }) => (seed ? seededOffers(seed) : offers)
+
+export function buyer(id: string, m: Market) {
+  const offer = offersFor(m).find((o) => o.id === id)
   if (!offer) throw Error('Choose a buyer such as Buyer.Bakery.')
   return offer
 }
@@ -288,9 +296,10 @@ export function inventory(m: Market, item: Item) {
   return isProduct(item) ? (m.plants[item]?.stock ?? 0) : m.stock[item]
 }
 
-export function marketPrice(crop: Item, day: number): number {
+export function marketPrice(crop: Item, day: number, seed?: Seed): number {
   if (!isProduct(crop)) assertCrop(crop)
   assertPositiveInt(day, 'Day')
+  if (seed) return seededPrice(seed, crop, day)
   const { price } = itemInfo[crop]
   const index = items.indexOf(crop)
   const { period, offset } = priceWave[crop] ?? { period: 7 + (index % 6), offset: index }
@@ -302,7 +311,7 @@ export function marketPrice(crop: Item, day: number): number {
 // lots cannot reset the tier. Contracts have separate negotiated rates.
 export function demand(m: Market, item: Item) {
   const index = items.indexOf(item)
-  const { seasonDay, year } = calendar(m.day)
+  const { seasonDay, year } = calendar(m.day, m.seed)
   const daily = (index * 5 + seasonDay * 3 + year * 7 + Math.floor((m.day - 1) / 7) * 4) % 11
   const quota = isProduct(item) ? 4 + Math.floor(daily / 2) : 12 + daily
   return Math.max(0, quota - (m.sold[item] ?? 0))
@@ -317,7 +326,8 @@ export function discount(m: Market, item: Item, ahead = 0) {
 }
 
 export function spotPrice(m: Market, item: Item, ahead = 0) {
-  return Math.round((marketPrice(item, m.day + ahead) * (100 - discount(m, item, ahead))) / 100)
+  const price = marketPrice(item, m.day + ahead, m.seed)
+  return Math.round((price * (100 - discount(m, item, ahead))) / 100)
 }
 
 export function saleValue(m: Market, item: Item, count: number) {
@@ -332,7 +342,7 @@ export function filled(m: Market, offer: Offer) {
 
 export function activeOffer(m: Market): Offer | undefined {
   if (!m.contract) return undefined
-  return offers.find((offer) => offer.id === m.contract?.id)
+  return offersFor(m).find((offer) => offer.id === m.contract?.id)
 }
 
 export function canDeliver(m: Market): boolean {
@@ -345,7 +355,7 @@ export function canDeliver(m: Market): boolean {
 }
 
 export function canAccept(m: Market, id: string): boolean {
-  const offer = offers.find((item) => item.id === id)
+  const offer = offersFor(m).find((item) => item.id === id)
   return m.contract === null && !!offer && !unavailable(m, offer)
 }
 
@@ -356,7 +366,7 @@ export function accept<T extends Market>(m: T, id: string): T {
       `Cannot accept "${id}": finish or cancel the active contract ("${m.contract.id}") first.`,
     )
   }
-  const offer = offers.find((item) => item.id === id)
+  const offer = offersFor(m).find((item) => item.id === id)
   if (!offer) {
     throw new Error(`Unknown contract "${id}".`)
   }
