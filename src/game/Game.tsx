@@ -970,6 +970,16 @@ export default function Game(props: GameProps) {
                 commands. TypeScript accepts type annotations without checking types.
               </p>
               <div className="entry">
+                <b>Find a tile</b>
+                <p>
+                  {sim.fallback
+                    ? 'Read the row and column labels in the field table.'
+                    : 'Select Grid below the camera controls. Point at a tile, tap it or use the arrow keys.'}{' '}
+                  Each column is one 8 m section. R2 C3 is row 2, column 3, from 16 to 24 m.
+                  Scripts count from zero, so row 2 is <code>field.rows[1]</code>.
+                </p>
+              </div>
+              <div className="entry">
                 <b>Preview and step through a script</b>
                 <p>
                   Preview checks your draft and any scheduled work it triggers without changing the
