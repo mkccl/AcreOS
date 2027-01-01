@@ -40,6 +40,8 @@ Choose **Challenges** in the main menu or open [Challenges](https://acreos.hived
 | Read the soil | Store 12 crates of oats. | Game days, fuel, code size |
 | Three-crop relay | Store six crates each of wheat, carrots and corn. | Game days, fuel, code size |
 
+**Daily challenge** at the top of the page is new every day at midnight UTC. Everyone gets the same farm, job and medal limits for that date. The jobs take turns: a watering round, a quick turnaround, a soil survey and a mixed order, with different crops, rows and amounts each time. Each day keeps its own personal best. To race a friend, open the challenge and send them the page address. It still opens that day's challenge later. No account or server is involved.
+
 Open **Medals** below the editor to see the limits for bronze, silver and gold. A medal needs every limit in its column. Code size counts each word, number and symbol, including text in quotes, and a very long word counts once per 20 characters. Comments, spacing and descriptive names are free. Python and TypeScript have their own code limits. Buying equipment ends the run without a score.
 
 Your browser keeps a personal best and its script for each challenge and language. A better medal always wins. With the same medal, time decides first, then fuel, then code size. After each scored run you see the change against your best. Use the restore button in the editor to load your best script again. Challenges use no save slots and never change a farm.
@@ -393,7 +395,7 @@ pnpm build
 pnpm preview
 ```
 
-Challenges live in `src/game/challenges`. `registry.ts` holds the farms, goals and medal limits, and `scoreRun` in `score.ts` scores planned steps without React or a browser. `tests/fixtures/challenge-solutions.mjs` keeps a script for every medal in both languages. If a rule or limit changes, `pnpm test` shows whether each medal is still reachable.
+Challenges live in `src/game/challenges`. `registry.ts` holds the farms, goals and medal limits, and `scoreRun` in `score.ts` scores planned steps without React or a browser. `tests/fixtures/challenge-solutions.mjs` keeps a script for every medal in both languages. If a rule or limit changes, `pnpm test` shows whether each medal is still reachable. `daily.ts` builds the daily challenge and its limits from the UTC date. The tests earn every medal in both languages on the first 120 days. Set `DAYS=2000` to check further ahead. Changing a job in `daily.ts` also changes past days.
 
 Editable scenes for the root lifter, cotton picker, cane cutter, farm and warehouse previews are in [crop-shop.blend](art/crop-shop.blend). The shop loads the rendered WebP files from `public/shop`.
 

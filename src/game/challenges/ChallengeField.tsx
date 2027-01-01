@@ -29,7 +29,6 @@ import { PracticeSharedScriptDialog, useSharedScriptHash } from '../SharedScript
 import { useSimulation, type RunResult } from '../useSimulation'
 import { challengeShareBaseUrl } from './challengeShare'
 import type { Best } from './records'
-import { challenges } from './registry'
 import { ScorePanel, type Finished } from './ScorePanel'
 import { medalFor, medalName, scoreRun, type Challenge, type Outcome } from './score'
 import '../simulation.css'
@@ -40,7 +39,8 @@ const titles = { preview: 'Script preview', map: 'Field map', restore: 'Replace 
 
 type Props = {
   challenge: Challenge
-  index: number
+  label: string
+  next?: Challenge
   language: Language
   setLanguage: (next: Language) => void
   speed: number
@@ -54,7 +54,8 @@ type Props = {
 
 export function ChallengeField({
   challenge,
-  index,
+  label,
+  next,
   language,
   setLanguage,
   speed,
@@ -90,7 +91,6 @@ export function ChallengeField({
   const log = useRef<HTMLDivElement>(null)
   const { farm, field, running, mode, sound } = sim
   const passed = !!outcome?.done && !running
-  const next = challenges[index + 1]
   const nextLabel = !passed ? 'Show medals' : next ? 'Next challenge' : 'All challenges'
   const { progress } = outcome ?? challenge.check(farm)
   const bestMedal = best && medalFor(challenge, language, best.score)
@@ -191,7 +191,7 @@ export function ChallengeField({
       aria-label={challenge.title + ' · ' + challenge.goal + ' Inspect field map'}
     >
       <span className="eyebrow">
-        <MapIcon size={15} /> Challenge {index + 1} of {challenges.length}
+        <MapIcon size={15} /> {label}
         <ChevronRight size={14} />
       </span>
       <b>{challenge.title}</b>

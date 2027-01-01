@@ -120,8 +120,8 @@ test('personal bests are kept per challenge and language and only improve', () =
   assert.deepEqual(both['first-furrows'], { python: run(116, 50), typescript: run(200) })
   // A medal outranks a faster run that misses one of its limits.
   assert.equal(recordRun(both, challenge, 'python', run(110, 500)).improved, false)
-  assert.deepEqual(mergeRecords(first.records, both, challenges), both)
-  assert.deepEqual(mergeRecords(both, first.records, challenges), both)
+  assert.deepEqual(mergeRecords(first.records, both, findChallenge), both)
+  assert.deepEqual(mergeRecords(both, first.records, findChallenge), both)
   assert.deepEqual(parseRecords(JSON.stringify(both)), both)
 })
 
