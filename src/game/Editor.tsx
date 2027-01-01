@@ -61,7 +61,7 @@ const readOnly = new Compartment()
 const config = (locked: boolean) => [
   EditorState.readOnly.of(locked),
   EditorView.editable.of(!locked),
-  ...(locked ? [EditorView.contentAttributes.of({ tabindex: '0', 'aria-readonly': 'true' })] : []),
+  EditorView.contentAttributes.of({ 'aria-readonly': String(locked) }),
 ]
 export default memo(function Editor({
   ref,
@@ -134,6 +134,7 @@ export default memo(function Editor({
         EditorView.theme({}, { dark: true }),
         EditorView.contentAttributes.of({
           'aria-label': languages[language].name + ' script',
+          tabindex: '0',
           spellcheck: 'false',
         }),
         editorSearchExtension(),
@@ -189,7 +190,14 @@ export default memo(function Editor({
       v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: code } })
   }, [code])
   useEffect(() => {
-    editor.current!.dispatch({ effects: readOnly.reconfigure(config(locked)) })
+    const view = editor.current!
+    if (view.state.readOnly === locked) return
+    // Chromium can blur a focused contenteditable when its editability changes.
+    // Leave focus alone if the player is using search, a dialog or a run control.
+    const focused = view.root.activeElement === view.contentDOM
+    view.dispatch({ effects: readOnly.reconfigure(config(locked)) })
+    if (focused && view.root.activeElement === view.dom.ownerDocument.body)
+      view.contentDOM.focus({ preventScroll: true })
   }, [locked])
   useEffect(() => {
     const v = editor.current!,
