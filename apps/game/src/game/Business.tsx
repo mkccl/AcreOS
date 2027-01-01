@@ -40,7 +40,7 @@ import {
 import { allocation, priceOutlook, storageSale } from './storage'
 import './storage.css'
 import { FieldMap } from './FieldMap'
-import { RushOrder } from './Events'
+import { RushOrder } from './Events.tsx'
 import { BuyerPath } from './BuyerPath'
 import { CashFlow } from './CashFlowPanel'
 import { itemInfo, items, products, productInfo, processing, type Item } from './industry'

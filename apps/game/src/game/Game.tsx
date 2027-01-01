@@ -49,7 +49,7 @@ import { cashChange, clockTime, money, resetFarm, type Program } from './farm'
 import { depotCapacity, estates, siteIndex } from './logistics'
 import { activeOffer, canDeliver, capacity, deliver, stored, surplusPercent } from './market'
 import { advise, mission, samplesFor, skipsRows } from './scripts'
-import { languages } from './language'
+import { languages, type Language } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
 import { demoProgress } from './demo'
 import { RunBar, ScriptIcon, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
@@ -59,6 +59,8 @@ import { Shop } from './Shop'
 import { Tutorial } from './tutorial/Tutorial'
 import type { TutorialLevel } from './tutorial/levels'
 import { Contracts, Fields, Storage, type Trade } from './Business'
+import { editFile, programLanguage } from './programLibrary'
+import { NewScriptFile, ScriptFiles } from './ScriptFiles'
 import { Programs } from './Programs'
 import { Production } from './ProductionPanel'
 import { Farms } from './Farms'
@@ -95,6 +97,7 @@ const titles = {
   production: 'Production',
   stock: 'Storage & market',
   programs: 'Scripts & schedules',
+  newFile: 'New script file',
   report: 'Run report',
   preview: 'Script preview',
   newSeason: 'Start a new season',
@@ -208,9 +211,14 @@ export default function Game(props: GameProps) {
     loadedScript: progress?.loadedScript,
     otherDrafts: progress?.otherDrafts,
   }))
-  const { language = 'python', code, backup, loadedScript } = editor
-  const loadedCode = useRef(loadedScript ? code : undefined)
-  const { file } = languages[language]
+  const [programs, setPrograms] = useState<Program[]>(progress?.programs ?? [])
+  const [activeFile, setActiveFile] = useState(progress?.activeFile)
+  const active = programs.find((p) => p.name === activeFile)
+  const language = active ? programLanguage(active) : (editor.language ?? 'python')
+  const code = active ? (active.draft ?? active.code) : editor.code
+  const { backup, loadedScript } = editor
+  const loadedCode = useRef(loadedScript ? editor.code : undefined)
+  const file = active?.name ?? languages[language].file
   const driveCommand =
     language === 'typescript' ? 'tractor.driveToField()' : 'tractor.drive_to_field()'
   const samples = samplesFor(language)
@@ -220,7 +228,6 @@ export default function Game(props: GameProps) {
         ? demoBase.code
         : demoBase?.otherDrafts?.[language]?.code) ?? samples['First row'])
     : samples['First row']
-  const [programs, setPrograms] = useState<Program[]>(progress?.programs ?? [])
   const [wide, setWide] = useState(false)
   const [level, setLevel] = useState<TutorialLevel>((!demo && props.tutorial) || 'beginner')
   const [panel, setPanel] = useState<Modal | 'shop' | 'silo'>(
@@ -259,14 +266,17 @@ export default function Game(props: GameProps) {
   useEffect(() => {
     if (!autosave) return
     const last = autosave.pending ?? autosave.latest.progress
-    autosave.pending = { farm, fieldId, ...editor, programs, speed, follow }
+    autosave.pending = { farm, fieldId, ...editor, programs, activeFile, speed, follow }
     // Keep completed passes and management actions durable. Coalesce editor keystrokes only.
     if (
-      !loadedScript &&
       last?.farm === farm &&
       last.fieldId === fieldId &&
-      last.language === language &&
-      last.programs === programs &&
+      last.activeFile === activeFile &&
+      last.language === editor.language &&
+      (active
+        ? active.draft !== undefined &&
+          last.programs?.find((p) => p.name === activeFile)?.draft !== active.draft
+        : !loadedScript && last.programs === programs) &&
       last.backup === backup &&
       last.speed === speed &&
       last.follow === follow
@@ -275,7 +285,7 @@ export default function Game(props: GameProps) {
       if (player) setSaveStatus('saving')
       saveTimer.current = window.setTimeout(persist, 350)
     } else void persist()
-  }, [autosave, farm, fieldId, editor, programs, speed, follow])
+  }, [autosave, farm, fieldId, editor, programs, activeFile, speed, follow])
   useEffect(() => {
     if (!autosave) return
     function flush() {
@@ -412,19 +422,37 @@ export default function Game(props: GameProps) {
       report((e as Error).message, true)
     }
   }
-  const edit = useCallback((value: string) => {
-    const source = loadedCode.current
-    setEditor((current) => editDraft(current, value, source))
-  }, [])
-  function openDraft(next: EditorDrafts, showReference = false) {
+  const edit = useCallback(
+    (value: string) => {
+      if (activeFile) {
+        setPrograms((current) => editFile(current, activeFile, value))
+        return
+      }
+      const source = loadedCode.current
+      setEditor((current) => editDraft(current, value, source))
+    },
+    [activeFile],
+  )
+  function scratchDraft(target: Language) {
+    const example =
+      code === starter ? samplesFor(target)['First row'] : mission(farm, fieldId, target).code
+    return selectDraft(editor, target, example)
+  }
+  function openFile(name?: string) {
     invalidateHint()
-    loadedCode.current = next.loadedScript ? next.code : undefined
-    setEditor(next)
-    setReference(showReference)
+    setActiveFile(name)
     setWide(false)
+    setReference(false)
     show(null)
     setAssistant(false)
     setFinished(false)
+  }
+
+  function openDraft(next: EditorDrafts, showReference = false) {
+    openFile()
+    loadedCode.current = next.loadedScript ? next.code : undefined
+    setEditor(next)
+    setReference(showReference)
   }
 
   function replace(value: string, target = language) {
@@ -527,7 +555,7 @@ export default function Game(props: GameProps) {
     setPreviewDays(inspect ? days : 0)
     show(inspect ? 'preview' : null)
     if (autosave?.pending) void persist()
-    sim.run(code, language, programs, days, complete, setErr, inspect)
+    sim.run(code, language, programs, days, complete, setErr, inspect, activeFile)
   }
   function playPreview(single: boolean) {
     if (!sim.preview?.length) return
@@ -630,6 +658,7 @@ export default function Game(props: GameProps) {
         'contracts',
         'stock',
         'programs',
+        'newFile',
         'crops',
         'production',
         'newSeason',
@@ -730,16 +759,45 @@ export default function Game(props: GameProps) {
           sim={sim}
           language={language}
           code={code}
+          filename={activeFile}
+          helpers={
+            farm.workspace
+              ? programs
+                  .filter((p) => p.helper && p !== active && programLanguage(p) === language)
+                  .map((p) => p.name)
+              : undefined
+          }
+          fileBar={
+            farm.workspace && (
+              <ScriptFiles
+                farm={farm}
+                programs={programs}
+                active={active}
+                language={language}
+                locked={running && !sim.automatic}
+                busy={running}
+                open={(name, scratch) =>
+                  scratch ? openDraft(scratchDraft(scratch)) : openFile(name)
+                }
+                newFile={() => show('newFile')}
+                update={(file) => {
+                  setPrograms(programs.map((p) => (p === active ? file : p)))
+                  invalidateHint()
+                  append(
+                    file.name + (file.code === active?.code ? ' reverted' : ' saved'),
+                    'success',
+                  )
+                }}
+              />
+            )
+          }
           change={edit}
           onReady={editorMounted}
           reference={reference}
           setReference={setReference}
-          switchLanguage={(next) => {
-            const example =
-              code === starter ? samplesFor(next)['First row'] : mission(farm, fieldId, next).code
-            openDraft(selectDraft(editor, next, example), reference)
-          }}
+          switchLanguage={(next) => openDraft(scratchDraft(next), reference)}
           share={{
+            name: activeFile,
             onStatus: (text, error) => append(text, error ? 'error' : 'success'),
           }}
           tokenBudget={tokenBudget}
@@ -751,7 +809,7 @@ export default function Game(props: GameProps) {
             className="icon"
             onClick={() => show('programs')}
           >
-            <SaveIcon />
+            {farm.workspace ? <CalendarClock /> : <SaveIcon />}
           </button>
           <button
             aria-label="Example scripts"
@@ -892,7 +950,7 @@ export default function Game(props: GameProps) {
                   Diagnose with Gemini
                 </button>
               )}
-              {!running && backup !== undefined && backup !== code && (
+              {!running && !active && backup !== undefined && backup !== code && (
                 <button
                   className="link"
                   onClick={() => {
@@ -971,9 +1029,7 @@ export default function Game(props: GameProps) {
           {modal === 'contracts' && (
             <Contracts
               {...business}
-              onStartSeason={
-                !demo && !running ? () => show('newSeason') : undefined
-              }
+              onStartSeason={!demo && !running ? () => show('newSeason') : undefined}
             />
           )}
           {modal === 'newSeason' && props.slot !== null && autosave && (
@@ -981,7 +1037,7 @@ export default function Game(props: GameProps) {
               slot={props.slot}
               store={props.store}
               save={autosave.latest}
-              progress={{ farm, fieldId, ...editor, programs, speed, follow }}
+              progress={{ farm, fieldId, ...editor, programs, activeFile, speed, follow }}
               busy={running}
               onCancel={() => show('contracts')}
               onBackup={backupFinishedFarm}
@@ -1027,6 +1083,17 @@ export default function Game(props: GameProps) {
               load={replace}
             />
           )}
+          {modal === 'newFile' && farm.workspace && (
+            <NewScriptFile
+              programs={programs}
+              language={language}
+              code={code}
+              create={(next, name) => {
+                setPrograms(next)
+                openFile(name)
+              }}
+            />
+          )}
           {(modal === 'programs' || schedulePreview) && (
             <div hidden={schedulePreview}>
               <Programs
@@ -1043,8 +1110,14 @@ export default function Game(props: GameProps) {
                 load={replace}
                 advance={advance}
                 preview={(days) => run(days, true)}
-                save={(next, message) => {
+                activeFile={activeFile}
+                openFile={farm.workspace ? openFile : undefined}
+                save={(next, message, renamed) => {
                   setPrograms(next)
+                  if (activeFile && !next.some((p) => p.name === activeFile)) {
+                    setActiveFile(renamed)
+                    invalidateHint()
+                  }
                   report(message)
                 }}
               />
@@ -1116,10 +1189,10 @@ export default function Game(props: GameProps) {
               <div className="entry">
                 <b>1. Supply the bakery</b>
                 <p>
-                  Run {file} to cultivate row 1. The loop over <code>tractor.route</code> moves and
-                  works one 8 m section at a time. Five sections complete a row. Use “Load next
-                  script” to finish the field, then plant, grow and harvest. The tractor returns to
-                  the garage when your script ends.
+                  Run {languages[language].file} to cultivate row 1. The loop over{' '}
+                  <code>tractor.route</code> moves and works one 8 m section at a time. Five
+                  sections complete a row. Use “Load next script” to finish the field, then plant,
+                  grow and harvest. The tractor returns to the garage when your script ends.
                 </p>
               </div>
               <div className="entry">
@@ -1162,9 +1235,20 @@ export default function Game(props: GameProps) {
                 <b>6. Automate your tractors</b>
                 <p>
                   Load “Daily routine”, edit the crop, then save and assign it under Schedules. Each
-                  morning the assigned tractors work their own fields. They share money and use their local storage.
-                  Choose Preview in Schedules to check up to seven mornings before you run them.
-                  Select an action to inspect the tractors and stock at that point.
+                  morning the assigned tractors work their own fields. They share money and use
+                  their local storage. Choose Preview in Schedules to check up to seven mornings
+                  before you run them. Select an action to inspect the tractors and stock at that
+                  point.
+                </p>
+              </div>
+              <div className="entry">
+                <b>Work with multiple files</b>
+                <p>
+                  After supplying two buyers, buy Script workspace under Shop → Farm. Choose New or
+                  open a saved script from the file picker. Run and Preview use your edits on the
+                  selected field. Save updates the code used by schedules and other files. To share
+                  code, enable Helper in Schedules and type <code>use(</code> in another file of the
+                  same language.
                 </p>
               </div>
               <div className="entry">
@@ -1222,7 +1306,10 @@ export default function Game(props: GameProps) {
           )}
           {modal === 'examples' && (
             <>
-              <p>Load an example into {file}. Edit it before running or save it under Schedules.</p>
+              <p>
+                Load an example into {languages[language].file}. Edit it before running or save it
+                under Schedules.
+              </p>
               {Object.entries(samples)
                 .filter(([name]) => name !== 'Shuttle wheat' || farm.depots.length)
                 .map(([k, v]) => (
@@ -1393,7 +1480,7 @@ export default function Game(props: GameProps) {
           {modal === 'restore' && (
             <>
               <p>
-                Replace your draft with the original{' '}
+                Replace your {languages[language].file} draft with the original{' '}
                 {demo ? 'delivery demo' : 'cultivation example'}? Your farm and saved scripts stay
                 as they are.
               </p>

@@ -28,6 +28,7 @@ import {
 import type { Trade } from './Business'
 import {
   gear,
+  MAX_PROGRAMS,
   hasWide,
   tractorOrder,
   money,
@@ -54,7 +55,7 @@ const tractorTip = 'Models unlock for all fields. Upgrades stay with the selecte
 const all = { title: 'All equipment', icon: LayoutGrid }
 const categories = [
   { title: 'Tractors', icon: Tractor, items: tractorModels },
-  { title: 'Farm', icon: Warehouse, items: ['field', 'silo', 'farm', 'warehouse'] },
+  { title: 'Farm', icon: Warehouse, items: ['field', 'workspace', 'silo', 'farm', 'warehouse'] },
   {
     title: 'Field upgrades',
     icon: Wrench,
@@ -98,7 +99,7 @@ function listing(farm: Farm, field: Field, item: Item) {
   return {
     name,
     detail,
-    preview: '/shop/' + item + '-thumb.webp',
+    preview: item === 'workspace' ? '/shop/workspace.svg' : '/shop/' + item + '-thumb.webp',
     price,
     reason: owned ? '' : reason,
     status: !owned
@@ -202,7 +203,7 @@ function Workshop({
     ? 'Finish or stop the script to make changes.'
     : (order?.reason ?? entry.reason)
   const group = categoryOf(item)
-  const farmWide = item === 'field' || item === 'silo' || item === 'farm' || item === 'warehouse'
+  const farmWide = group.title === 'Farm'
   function buy() {
     if (order) {
       trade(order.change, entry.name + ' on ' + field.name + (total ? ' · −' + money(total) : ''))
@@ -211,7 +212,10 @@ function Workshop({
   return (
     <>
       <div className="showroom" data-zoom={zoom}>
-        <img src={'/shop/' + item + '.webp'} alt={entry.name} />
+        <img
+          src={item === 'workspace' ? entry.preview : '/shop/' + item + '.webp'}
+          alt={entry.name}
+        />
         <button aria-label="Previous item" onClick={() => step(-1)}>
           <ChevronLeft />
         </button>
@@ -230,7 +234,8 @@ function Workshop({
         <div className="shopInfo">
           <div className="shopType">
             <group.icon />
-            {entry.role ?? (farmWide ? 'Farm expansion' : 'Field upgrade')}
+            {entry.role ??
+              (item === 'workspace' ? 'Software' : farmWide ? 'Farm expansion' : 'Field upgrade')}
           </div>
           <h2 aria-live="polite">{entry.name}</h2>
           {order && isTractor(item) ? (
@@ -270,7 +275,16 @@ function Workshop({
             <>
               <p>{entry.detail}</p>
               <dl>
-                {farmWide ? (
+                {item === 'workspace' ? (
+                  <>
+                    <Stat icon={LayoutGrid} label="Files">
+                      {MAX_PROGRAMS}
+                    </Stat>
+                    <Stat icon={Tractor} label="Access">
+                      All tractors
+                    </Stat>
+                  </>
+                ) : farmWide ? (
                   <>
                     <Stat icon={LandPlot} label="Fields">
                       {farm.fields.length}

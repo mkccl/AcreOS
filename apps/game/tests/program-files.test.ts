@@ -524,3 +524,26 @@ test('Programs renders the Saved scripts Import control even when the library is
   // Download lives inside the expanded Code section, keeping the collapsed card actions uncluttered.
   assert.ok(!busyHtml.includes('programCodeDownload'))
 })
+
+test('Schedules opens workspace files in place and protects drafts from other files', async () => {
+  const { ScriptFiles } = await vite.ssrLoadModule('/src/game/ScriptFiles.tsx')
+  const farm = { ...initial(), workspace: true }
+  const active = { name: 'North', fields: [0], code: 'print(1)', draft: '' }
+  const props = {
+    farm,
+    field: farm.fields[0],
+    language: 'python',
+    code: 'print(42)',
+    programs: [active],
+    busy: false,
+  }
+  const legacy = renderToStaticMarkup(createElement(Programs, { ...props, farm: initial() }))
+  assert.match(legacy, /aria-label="Load North"/)
+  const html = renderToStaticMarkup(createElement(Programs, { ...props, openFile() {} }))
+  assert.match(html, /aria-label="Open North"/)
+  assert.match(html, /disabled=""[^>]*aria-label="Update North"/)
+  const picker = renderToStaticMarkup(createElement(ScriptFiles, { ...props, active, locked: true }))
+  assert.match(picker, /aria-label="Open script file"[^>]*disabled=""/)
+  assert.match(picker, /selected="">● North · Python · North Field/)
+  assert.match(picker, /aria-label="Discard file edits"/)
+})

@@ -34,8 +34,8 @@ import {
 } from './farm'
 import { siteName } from './logistics'
 import { FieldTable } from './FieldMap'
-import { IncomeStallNotice } from './IncomeStall'
-import { EventNotices } from './Events'
+import { IncomeStallNotice } from './IncomeStall.tsx'
+import { EventNotices } from './Events.tsx'
 import { useTileGrid } from './TileGrid'
 import type { useSimulation } from './useSimulation'
 

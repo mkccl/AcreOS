@@ -27,9 +27,9 @@ import {
   closeBrackets,
   closeBracketsKeymap,
 } from '@codemirror/autocomplete'
-import { languages, type Language } from './language'
+import { languages, scriptKey, type Language } from './language'
 import { gameCompletions, valueContext } from './gameCompletions.ts'
-import { farmCompletions, rowArgument } from './completions'
+import { farmCompletions, helperCompletions, rowArgument } from './completions'
 import {
   editorSearchExtension,
   openSearchPanel,
@@ -66,6 +66,8 @@ const config = (locked: boolean) => [
 ]
 export default memo(function Editor({
   ref,
+  filename,
+  helpers,
   language,
   code,
   change,
@@ -76,6 +78,8 @@ export default memo(function Editor({
   onSearchOpenChange,
 }: {
   ref?: Ref<EditorHandle>
+  filename?: string
+  helpers?: string[]
   language: Language
   code: string
   change: (v: string) => void
@@ -85,7 +89,9 @@ export default memo(function Editor({
   breakpoints: Map<string, number[]>
   onSearchOpenChange?: (open: boolean) => void
 }) {
-  const key = (value: string) => language + '\n' + value
+  const key = (value: string) => scriptKey(language, value, filename)
+  const helperNames = useRef(helpers)
+  helperNames.current = helpers
   const refEl = useRef<HTMLDivElement>(null)
   const editor = useRef<EditorView | null>(null)
   const onEdit = useRef(change)
@@ -146,9 +152,15 @@ export default memo(function Editor({
         }),
         editorSearchExtension(),
         autocompletion({
-          override: [gameCompletions, farmCompletions(language), ...native],
+          override: [
+            (context) => helperCompletions(context, helperNames.current),
+            gameCompletions,
+            farmCompletions(language),
+            ...native,
+          ],
           activateOnTypingDelay: 60,
-          activateOnCompletion: (option) => option.type === 'method' && option.detail !== '()',
+          activateOnCompletion: (option) =>
+            (option.type === 'method' && option.detail !== '()') || option.label === 'use',
           interactionDelay: 0,
         }),
         closeBrackets(),

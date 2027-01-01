@@ -64,7 +64,7 @@ const names = (farm) => buyerProgress(farm).left.map((l) => l.offer.name)
 
 for (const [count, next, hint] of [
   [0, 1, 'Your first buyer unlocks Carrots and 2 new orders'],
-  [1, 2, '1 more buyer unlocks Corn, East Field, Direct drill and 2 new orders'],
+  [1, 2, '1 more buyer unlocks Corn, East Field, Direct drill, Script workspace and 2 new orders'],
   [2, 3, '1 more buyer unlocks 6 crops, Flour mill, Oil press and 4 new orders'],
   [3, 4, '1 more buyer unlocks 6 crops, South Field, Sugar factory and 4 new orders'],
   [4, 5, '1 more buyer unlocks 4 crops, Winery, Textile mill and 2 new orders'],
@@ -115,6 +115,7 @@ test('each milestone matches the rule that actually opens the item', () => {
   const [field] = initial().fields
   for (const [name, item, fields] of [
     ['Direct drill', 'drill', 1],
+    ['Script workspace', 'workspace', 1],
     ['East Field', 'field', 1],
     ['South Field', 'field', 2],
   ]) {

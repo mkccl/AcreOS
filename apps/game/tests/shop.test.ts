@@ -31,3 +31,15 @@ test('bundles respect the combined seed reserve and never persist a partial purc
   assert.throws(() => order.change(farm), /Need \$900 more/)
   assert.deepEqual(farm, initial())
 })
+
+test('Script workspace unlocks with East Field, reserves seed and is paid for once across fields', () => {
+  const farm = { ...initial(), balance: 5000 }
+  assert.throws(() => purchase(farm, 0, 'workspace'), /buyers/)
+  const east = purchase({ ...farm, deliveries: 2, served: ['bakery', 'stand'] }, 0, 'field')
+  assert.throws(() => purchase({ ...east, balance: 600 }, 0, 'workspace'), /for seed/)
+  const next = purchase(east, 1, 'workspace')
+  assert.equal(next.workspace, true)
+  assert.equal(next.balance, east.balance - 600)
+  assert.equal(next.fields, east.fields)
+  assert.throws(() => purchase(next, 0, 'workspace'), /Already installed/)
+})
