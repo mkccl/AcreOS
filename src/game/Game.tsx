@@ -1076,7 +1076,7 @@ export default function Game(props: GameProps) {
                   Run {file} to cultivate row 1. The loop over <code>tractor.route</code> moves and
                   works one 8 m section at a time. Five sections complete a row. Use “Load next
                   script” to finish the field, then plant, grow and harvest. The tractor returns to
-                  the garage each time you run a script that uses it.
+                  the garage when your script ends.
                 </p>
               </div>
               <div className="entry">

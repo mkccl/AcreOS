@@ -352,6 +352,7 @@ test('farm errors can be handled in Python and line numbers include inline loops
     ].join('\n'),
   )
   assert.equal(farm.fields[0].rows[0].state, 'tilled')
+  farm.fields[0].tool = 'harvester'
   assert.throws(() => play(farm, 'for row in field.rows: tractor.work(row)'), /Line 1 .*tilled/)
   const till = compile(
     mp,
