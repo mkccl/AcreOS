@@ -147,7 +147,11 @@ Manual and scheduled Python can check `field.wide`, `tractor.model`, `tractor.fu
 
 The schedule runs when you advance game time. Closing the tab pauses the farm. Each morning resets shifts and grows crops before running assigned scripts. The multi-morning control stops for deliveries, deadlines, full storage and script errors. A manual `farm.wait(n)` advances the number of days you specify, including any scheduled work, so check the deadline first. Keep `farm.wait()` out of a daily routine.
 
-For example, add this to a wheat routine to keep 30 crates for the grain supplier and sell the excess.
+To take orders automatically, open **Example scripts → Rotate wheat buyers**. Add the example to the end of a wheat routine to ship a ready order and choose between the bakery and roadside stand. The example alone only handles orders.
+
+`farm.buyer` identifies the current buyer. If the farm is free, check `farm.can_accept(Buyer.Bakery)` in Python or `farm.canAccept(Buyer.Bakery)` in TypeScript before calling `farm.accept(Buyer.Bakery)`. Both languages respect unlocks and pickup windows. The supermarket keeps its contract after delivery.
+
+Add this to a wheat routine to keep 30 crates for the grain supplier and sell the excess.
 
 ```python
 surplus = farm.stock(Crop.Wheat) - 30
