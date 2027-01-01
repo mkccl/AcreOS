@@ -7,8 +7,10 @@ import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import { demoProgress } from '../src/game/demo.ts'
 import { initial, plan, purchase } from '../src/game/farm.ts'
 import { describe, inspectPlan, jump, momentAt } from '../src/game/inspectPlan.ts'
+import { storeCrop } from '../src/game/logistics.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { createPlayer, timeline } from '../src/game/playback.ts'
+import { build } from '../src/game/production.ts'
 import { pythonRunner } from '../src/game/python.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
 
@@ -100,6 +102,42 @@ test('a single action shows its own clock, fuel, position, seed and stock change
   const sold = view(inspectPlan(stocked, sale, 0))
   assert.deepEqual(sold.Wheat, ['1', '−2'])
   assert.equal(sold.Balance[1], '+$' + (sale[0].step.state.balance - stocked.balance))
+})
+
+test('inspection follows crates from a remote depot to the oil press and a sale', () => {
+  let farm = {
+    ...initial(),
+    balance: 50000,
+    contract: null,
+    deliveries: 6,
+    served: ['bakery', 'stand', 'grocer', 'grain', 'bistro', 'distributor'],
+  }
+  for (const item of ['field', 'field', 'farm']) farm = purchase(farm, 0, item)
+  farm = storeCrop(build(farm, 'oil'), 'sunflower', 4, 3)
+  const steps = compilePlan(
+    runners,
+    [
+      'farm.collect()',
+      'farm.ship(Crop.Sunflower, 2)',
+      'farm.wait(1)',
+      'farm.process(Product.Oil, 2)',
+      'farm.wait(1)',
+      'farm.sell(Product.Oil, 2)',
+    ].join('\n'),
+    farm,
+    { fieldId: 3 },
+  )
+  const clips = timeline(farm, steps)
+  const at = (index) => view(inspectPlan(farm, clips, index))
+  assert.deepEqual(at(0)['Riverbend · Sunflowers'], ['0', '−4'])
+  assert.deepEqual(at(0)['Home · Sunflowers'], ['4', '+4'])
+  assert.deepEqual(at(1)['Home · Sunflowers'], ['0', '−4'])
+  assert.deepEqual(at(1)['Cooking oil in transit'], ['2', '+2'])
+  assert.deepEqual(at(2)['Cooking oil inputs'], ['2', '+2'])
+  assert.deepEqual(at(3)['Cooking oil processing'], ['2', '+2'])
+  assert.deepEqual(at(4)['Cooking oil'], ['2', '+2'])
+  assert.deepEqual(at(5)['Cooking oil'], ['0', '−2'])
+  assert.equal(farm.depots[0].stock.sunflower, 4)
 })
 
 test('tractors that finish together are inspected as one moment with their combined cost', () => {

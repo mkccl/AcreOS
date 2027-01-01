@@ -103,6 +103,8 @@ Check the planted crop with `row.crop == Crop.Wheat`, the current tool with `tra
 
 Choose **Preview** beside **Run script**. The game checks the draft against your current farm, including any morning routines triggered by `farm.wait()`. You can see the planned actions, shift time, fuel, balance, storage and missed orders before spending anything.
 
+Select any action to inspect the farm at that moment. For example, follow sunflowers from a depot to home storage, then check when the oil press receives the shipment and when the oil becomes available to sell. The details show changes for all tractors finishing together. Selecting an action does not move the starting point for playback.
+
 - **Edit** or Escape discards the plan. If the script fails, go back to the editor and check the highlighted line.
 - Select an action to see where each tractor will be, how much fuel it will have and what will change in storage and cash. The arrow keys move through actions. Home and End jump to the first and last. Actions that finish together show their combined result. Inspecting an action leaves the farm unchanged.
 - **Run one step** commits the first action and pauses. On a new farm that takes the tractor out of the garage. Select **Step** again to move and cultivate the first 8 m. A horizontal move and its matching work call play together. Tractors finishing at the same instant also stop together.
