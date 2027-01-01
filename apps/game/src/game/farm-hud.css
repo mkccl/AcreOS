@@ -1,15 +1,5 @@
-/* The farm shares the title screen's ink, stepped edges and gold selection.
-   Keep the code, times and readings in a monospace face. */
 .app.farmHud {
-  --leaf: var(--game-gold);
-  --faint: var(--game-muted);
-  --border: #414461;
-  --panel: var(--game-panel);
-  --screen: #13152d;
-  --rim: inset 0 0 0 2px var(--game-line), inset 0 4px #ffffff20, inset 0 -6px #101128;
-  --label: 400 23px/1 var(--font-heading);
   background: var(--game-ink);
-  color: var(--game-light);
 
   .top {
     background:
@@ -206,9 +196,7 @@
   .wideRun:hover:not(:disabled) {
     background: var(--game-gold);
     color: var(--game-ink);
-    box-shadow:
-      inset 0 0 0 2px #fff2a1,
-      inset 0 -6px #de8731;
+    box-shadow: var(--gold-rim);
   }
   .runbar button:hover:not(:disabled),
   .speed:hover {

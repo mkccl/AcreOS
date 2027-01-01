@@ -40,9 +40,8 @@
 .app .sharedScriptUrl {
   width: 100%;
   padding: 9px 11px;
-  border-radius: 8px;
-  border: 1px solid #35433c;
-  background: #0e1412;
+  border: 1px solid var(--game-line);
+  background: var(--screen);
   color: #e4ede6;
   font: 12px/1.4 var(--mono);
 }

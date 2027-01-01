@@ -19,7 +19,7 @@
     flex-shrink: 0;
   }
   .mapTop button[aria-pressed='true'] {
-    background: #b2f36d1f;
+    background: var(--selected);
     color: var(--leaf);
   }
   svg {
@@ -29,7 +29,7 @@
   }
 
   .mapYard,
-  .mapYard span,
+  .mapYard > span,
   .mapKey,
   .mapKey span,
   .mapStatus {
@@ -39,18 +39,18 @@
   .mapYard {
     margin: 8px 0;
     font-size: 12px;
-    color: #becac3;
+    color: var(--game-muted);
   }
-  .mapYard span {
+  .mapYard > span {
     gap: 6px;
     min-height: 30px;
     padding: 0 10px;
-    border: 1px solid #44504a;
-    border-radius: 6px;
+    border: 1px solid var(--game-line);
+    background: var(--screen);
   }
   .mapYard i {
     width: 28px;
-    border-top: 2px dotted #74806f;
+    border-top: 2px dotted var(--game-line);
   }
 
   .mapScale,
@@ -64,7 +64,7 @@
   }
   .mapScale {
     font-size: 12px;
-    color: #aab8b2;
+    color: var(--game-muted);
   }
   .mapTrack {
     display: grid;
@@ -87,21 +87,21 @@
   .mapRow {
     position: relative;
     height: var(--height);
-    border-radius: 7px;
     font-size: 12px;
-    color: #c6d1ca;
+    color: #deddeb;
     cursor: pointer;
   }
   .mapRow b {
-    font-weight: 600;
+    font: 600 12px var(--mono);
     text-align: center;
   }
   .mapRow:hover {
-    background: #242d29;
+    background: var(--raised);
   }
   .mapRow:has(input:checked) {
-    background: #b2f36d1f;
-    color: #f0f7f1;
+    background: var(--selected);
+    box-shadow: inset 3px 0 var(--game-gold);
+    color: var(--game-gold);
   }
   .mapRow:has(input:focus-visible) {
     outline: 2px solid var(--leaf);
@@ -134,8 +134,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 24px;
-    border-radius: 3px;
+    height: calc(var(--height) - 8px);
+    box-shadow:
+      inset 0 2px #ffffff26,
+      inset 0 -3px #100c2366;
     color: #fff;
   }
   [data-ground='soil'] {
@@ -163,13 +165,7 @@
     border-radius: 50%;
     border: 2px solid var(--panel);
     background: var(--leaf);
-    color: #10180b;
-  }
-  .mapYard .mapTractor {
-    display: grid;
-    min-height: 0;
-    padding: 0;
-    border-radius: 50%;
+    color: var(--game-ink);
   }
   .mapTractor[data-left='true'] svg {
     transform: scaleX(-1);
@@ -200,7 +196,7 @@
     gap: 4px 12px;
     margin-top: 8px;
     font-size: 12px;
-    color: #aab8b2;
+    color: var(--game-muted);
   }
   .mapKey span {
     gap: 5px;
@@ -213,19 +209,18 @@
   .mapReport {
     margin-top: 12px;
     padding: 12px 14px;
-    border-radius: 10px;
-    background: #202c24;
+    border-left: 3px solid var(--game-gold);
+    background: var(--screen);
     font-size: 13px;
     line-height: 1.5;
-    color: #d4dfd8;
+    color: #deddeb;
   }
   .mapReport .lineTitle {
     margin: 0 0 4px;
   }
   .mapReport h4 {
-    font-size: 14px;
-    font-weight: 600;
-    color: #eff5f0;
+    font: var(--label);
+    color: var(--game-light);
   }
   .mapReport p {
     margin: 2px 0 0;
@@ -258,25 +253,50 @@
   gap: 24px;
   grid-template-columns: minmax(0, 1fr);
 
+  .fleetItem {
+    padding: 14px 8px;
+    gap: 8px;
+  }
+  .fleetItem b {
+    font: 400 20px/1.05 var(--font-heading);
+    text-wrap: balance;
+  }
+  .listingEnd {
+    font: 500 12px var(--mono);
+  }
   .fleetItem[aria-pressed='true'] {
-    background: #b2f36d0d;
+    background: var(--selected);
+    box-shadow: inset 3px 0 var(--game-gold);
+    .listingEnd {
+      color: var(--game-gold);
+    }
+  }
+  > section:first-child .actions {
+    display: grid;
+    justify-items: start;
+    gap: 0;
+  }
+  > section:last-child > .lineTitle:first-child {
+    margin-top: 0;
   }
 
-  @container (min-width: 900px) {
-    grid-template-columns: minmax(300px, 32%) minmax(0, 1fr);
+  @container (max-width: 739px) {
+    > section:first-child .actions {
+      display: flex;
+      gap: 0 12px;
+      margin-top: 6px;
+    }
+  }
+
+  @container (min-width: 740px) {
+    grid-template-columns: minmax(290px, 33%) minmax(0, 1fr);
     gap: var(--gutter);
     > section:first-child {
       border-right: 1px solid var(--border);
       padding-right: var(--gutter);
     }
-    > section:last-child > .lineTitle:first-child {
-      margin-top: 0;
-    }
     .fieldMap {
-      --height: 40px;
-    }
-    .mapRow [data-ground] {
-      height: 32px;
+      --height: clamp(32px, 3.9dvh, 44px);
     }
   }
 }

@@ -20,20 +20,19 @@
     display: grid;
     place-items: center;
     gap: 4px;
-    background: #222927;
-    color: #b7c3bb;
-    border-radius: 7px;
+    background: var(--screen);
+    color: var(--game-muted);
     padding: 8px 0;
     font-size: 11px;
   }
   .outlook span:first-child {
     color: var(--leaf);
-    box-shadow: inset 0 0 0 1px #b2f36d66;
+    box-shadow: inset 0 0 0 1px var(--leaf);
   }
   .outlook svg {
     width: 18px;
     height: 18px;
-    color: #ffda84;
+    color: var(--game-gold);
   }
   .outlook .eventIcon {
     color: #ffc38a;
@@ -56,21 +55,20 @@
     padding: 8px 2px;
     font-size: 12px;
     border: 1px solid var(--border);
-    border-radius: 8px;
-    background: #1b2121;
-    color: #cdd9d0;
+    background: var(--screen);
+    color: var(--game-light);
     overflow-wrap: anywhere;
   }
   .varieties [aria-pressed='true'] {
     color: var(--leaf);
-    background: #263425;
-    border-color: #b2f36d88;
+    background: var(--selected);
+    border-color: var(--leaf);
   }
   .varieties button svg {
     position: absolute;
     top: 6px;
     right: 6px;
-    color: #98a6a0;
+    color: var(--game-muted);
   }
   .varieties .cropIcon,
   .seedCard .cropIcon {
@@ -78,9 +76,8 @@
     height: 26px;
   }
   .seedCard {
-    background: #1c2421;
+    background: var(--screen);
     padding: 16px;
-    border-radius: 10px;
   }
   .seedCard .lineTitle {
     margin: 0 0 6px;
@@ -100,11 +97,11 @@
   }
   .metrics dt {
     font-size: 12px;
-    color: #aab8b2;
+    color: var(--game-muted);
   }
   .metrics dd {
     font-size: 16px;
-    color: #ffda84;
+    color: var(--game-gold);
     font-weight: 600;
   }
   .rowList small {
@@ -171,14 +168,14 @@
     gap: 7px;
   }
   .freight {
-    color: #ffda84;
+    color: var(--game-gold);
   }
   .ingredients {
     flex-wrap: wrap;
     margin: 12px 0;
   }
   .ingredients [aria-pressed='true'] {
-    border-color: #b2f36d88;
+    border-color: var(--leaf);
     color: var(--leaf);
   }
   .ingredients .cropIcon {
@@ -187,8 +184,7 @@
   }
   .pipeline div {
     padding: 8px 10px;
-    border-radius: 6px;
-    background: #222927;
+    background: var(--screen);
   }
   .pipeline div:last-child dd,
   .factories button[aria-pressed='true'] svg {
@@ -207,7 +203,7 @@
     color: var(--leaf);
   }
   .dispatch button:disabled {
-    color: #cad3ce;
+    color: var(--game-muted);
     opacity: 0.66;
     background: transparent;
   }
@@ -285,7 +281,7 @@
     margin-top: 16px;
     background: linear-gradient(
       transparent calc(50% - 0.5px),
-      #57615d 50%,
+      var(--game-line) 50%,
       transparent calc(50% + 0.5px)
     );
   }
@@ -293,11 +289,10 @@
     position: relative;
     flex: 1;
     max-width: 48px;
-    border-radius: 4px;
     min-width: 0;
   }
   .history button[aria-pressed='true'] {
-    background: #d3ffd31a;
+    background: var(--selected);
   }
   .history span {
     position: absolute;
@@ -334,7 +329,6 @@
     display: block;
     min-width: 0;
     padding: 10px;
-    border-radius: 7px;
     background: #ffffff08;
     border: 1px solid var(--border);
     font-weight: 550;
@@ -343,7 +337,7 @@
   }
   .fleetFields button[aria-pressed='true'] {
     color: var(--leaf);
-    border-color: #b2f36d77;
+    border-color: var(--leaf);
   }
   .fleetFields button small {
     margin-top: 5px;

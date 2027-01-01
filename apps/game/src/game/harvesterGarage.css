@@ -14,10 +14,9 @@
     scrollbar-width: thin;
     padding: 3px 3px 8px;
     button {
-      background: #232c2c;
+      background: var(--screen);
       flex: 0 0 158px;
-      border: 1px solid #435050;
-      border-radius: 10px;
+      border: 1px solid var(--border);
       padding: 10px 12px;
       display: grid;
       grid-template-rows: 76px auto 1fr;
@@ -29,11 +28,11 @@
       font-size: 13px;
     }
     button[aria-pressed='true'] {
-      background: #273f32;
+      background: var(--selected);
       border-color: var(--leaf);
     }
     button:hover {
-      border-color: #b6c5bd;
+      border-color: var(--game-light);
     }
     span {
       color: var(--leaf);
@@ -49,9 +48,8 @@
     display: grid;
     gap: 16px;
     border: 1px solid var(--border);
-    border-radius: 14px;
     padding: clamp(14px, 3cqw, 26px);
-    background: #192122;
+    background: var(--screen);
   }
   .machineProfile {
     display: flex;
@@ -77,7 +75,7 @@
     gap: 1em;
     border-block: 1px solid var(--border);
     padding-block: 16px;
-    color: #b9c9c4;
+    color: var(--game-muted);
     font-size: 13px;
     b {
       display: block;
@@ -113,8 +111,7 @@
       min-height: 40px;
     }
     .primary {
-      background: var(--leaf);
-      color: #16220f;
+      margin-top: 0;
     }
     .primary:disabled {
       opacity: 0.45;
@@ -123,7 +120,7 @@
   small,
   > p {
     display: block;
-    color: #b9c9c4;
+    color: var(--game-muted);
     line-height: 1.55;
     font-size: 13px;
   }

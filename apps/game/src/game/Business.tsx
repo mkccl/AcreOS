@@ -1,7 +1,7 @@
 import type { ShopItem } from './shopScenes'
 import type { Language } from './language'
 import { useState } from 'react'
-import { ArrowRight, Check, CircleAlert, RefreshCw, Sprout, Truck, Warehouse } from 'lucide-react'
+import { ArrowRight, Check, CircleAlert, RefreshCw, Truck, Warehouse } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   clockTime,
@@ -580,12 +580,6 @@ export function Fields({
             Day {farm.day} · {farm.harvests} {farm.harvests === 1 ? 'row' : 'rows'} harvested
           </span>
         </div>
-        <div className="actions">
-          <button className="link" onClick={() => open('farms')}>
-            Farms &amp; logistics <ArrowRight />
-          </button>
-          <small>Manage pickups and check cash flow</small>
-        </div>
         {farm.fields.map((f) => {
           const program = programs.find((p) => p.fields.includes(f.id))
           return (
@@ -598,7 +592,7 @@ export function Fields({
               <img className="fleetPreview" src={tractors[f.tractor].preview} alt="" />
               <span className="listingBody">
                 <b>
-                  {f.name} · {tractorName(f)}
+                  {f.name} · <span className="whitespace-nowrap">{tractorName(f)}</span>
                 </b>
                 <small>
                   {siteName(f.id)} · {f.rows.length} rows ·{' '}
@@ -612,6 +606,22 @@ export function Fields({
             </button>
           )
         })}
+        <div className="actions">
+          <button className="link" onClick={() => open('crops')}>
+            Crop planner <ArrowRight />
+          </button>
+          <small>
+            {calendar(farm.day, farm.seed).rain
+              ? `Rain tonight · +${rainMoisture(farm)} moisture`
+              : 'Dry tonight'}
+          </small>
+        </div>
+        <div className="actions">
+          <button className="link" onClick={() => open('farms')}>
+            Farms &amp; logistics <ArrowRight />
+          </button>
+          <small>Manage pickups and check cash flow</small>
+        </div>
       </section>
       <section aria-label="Selected field">
         <div className="lineTitle">
@@ -624,16 +634,6 @@ export function Fields({
           {field.fuel}/{TANK_LITRES} L · {tractors[field.tractor].fuel} L/pass ·{' '}
           {tractors[field.tractor].travel} min/trip · {tractors[field.tractor].attach} min/hitch
         </small>
-        <div className="actions">
-          <button className="smallButton" onClick={() => open('crops')}>
-            <Sprout /> Crop planner
-          </button>
-          <small>
-            {calendar(farm.day, farm.seed).rain
-              ? `Rain tonight · +${rainMoisture(farm)} moisture`
-              : 'Dry tonight'}
-          </small>
-        </div>
         <FieldMap trip={trip} key={field.id} farm={farm} field={field} busy={busy} paused={paused} />
         <p>{goal.description}</p>
         <div className="actions">

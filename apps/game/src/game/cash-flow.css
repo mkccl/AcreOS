@@ -26,7 +26,7 @@
     text-align: right;
     font-size: 13px;
     font-weight: 450;
-    color: #becac3;
+    color: var(--game-muted);
   }
   &[open] summary svg:last-child {
     transform: rotate(180deg);
@@ -51,14 +51,13 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    color: #ced7d2;
+    color: #deddeb;
     font-size: 12px;
   }
   .flowHeading span::before {
     content: '';
     width: 7px;
     height: 7px;
-    border-radius: 2px;
     background: var(--leaf);
   }
   .flowHeading span:last-child::before,
@@ -69,9 +68,8 @@
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    background: #101515;
+    background: var(--screen);
     padding: 4px;
-    border-radius: 10px;
     margin: 4px 0 12px;
   }
   .flowChart button {
@@ -79,15 +77,14 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
-    color: #b7c5bd;
+    color: var(--game-muted);
     padding: 8px 0 5px;
-    border-radius: 6px;
     font-size: 11px;
     overflow-wrap: anywhere;
   }
   .flowChart button[aria-pressed='true'] {
     color: var(--leaf);
-    background: #b2f36d1a;
+    background: var(--selected);
   }
   .flowChart span {
     height: 68px;
@@ -95,7 +92,7 @@
     align-items: end;
     justify-content: center;
     gap: 3px;
-    border-bottom: 1px solid #49534e;
+    border-bottom: 1px solid var(--border);
   }
   .flowChart i {
     width: min(29%, 30px);
@@ -104,7 +101,7 @@
   }
   dl {
     margin: 3px 0 10px;
-    color: #ced7d2;
+    color: #deddeb;
     font-size: 13px;
   }
   dl > div {

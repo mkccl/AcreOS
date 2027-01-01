@@ -6,14 +6,13 @@
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    color: #b6c4bd;
+    color: var(--game-muted);
     font-size: 13px;
   }
   select {
-    border: 1px solid #435048;
+    border: 1px solid var(--game-line);
     padding: 5px 8px;
-    border-radius: 6px;
-    background: #202a26;
+    background: var(--screen);
     color: var(--leaf);
     font-weight: 550;
   }
@@ -25,7 +24,6 @@
     background: var(--border);
     accent-color: var(--leaf);
     border: 0;
-    border-radius: 4px;
     overflow: hidden;
   }
   progress::-webkit-progress-bar {
@@ -45,9 +43,8 @@
   }
   .practiceRow {
     padding: 14px;
-    border-radius: 12px;
-    background: #202c26;
-    border: 1px solid #384b3e;
+    background: var(--screen);
+    border: 1px solid var(--border);
   }
   .practiceTiles {
     display: grid;
@@ -69,7 +66,6 @@
     align-items: center;
     justify-content: center;
     grid-row: 2;
-    border-radius: 5px;
     height: 42px;
     background:
       linear-gradient(#35241750, #35241799),
@@ -77,7 +73,7 @@
     text-shadow: 0 1px 3px black;
   }
   .practiceTiles span:first-child {
-    background: #121b18;
+    background: var(--raised);
     color: #c3d2c9;
   }
   .practiceTiles [data-current='true'] {
@@ -94,8 +90,7 @@
     gap: 6px;
     margin-top: 12px;
     padding: 12px 14px;
-    border-radius: 10px;
-    background: #0c1112;
+    background: var(--game-ink);
     color: #cbeca8;
     font: 13px/1.55 var(--mono);
     white-space: pre-wrap;
@@ -108,7 +103,7 @@
   .tutorialNote {
     margin: 12px 0;
     font-size: 13px;
-    color: #a4b2aa;
+    color: var(--game-muted);
   }
   .tutorialTasks li {
     display: flex;
@@ -129,7 +124,6 @@
   }
   footer button {
     gap: 3px;
-    border-radius: 9px;
     padding: 0 9px;
     height: 42px;
   }
@@ -168,9 +162,8 @@
   gap: 12px;
   padding: 14px;
   margin-bottom: 12px;
-  background: #202c26;
-  border: 1px solid #384b3e;
-  border-radius: 12px;
+  background: var(--screen);
+  border: 1px solid var(--border);
 
   p {
     margin: 0;
@@ -185,7 +178,6 @@
   }
   button {
     border: 1px solid var(--leaf);
-    border-radius: 8px;
     color: var(--leaf);
     min-height: 40px;
   }
