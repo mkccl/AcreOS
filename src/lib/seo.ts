@@ -70,6 +70,12 @@ export const publicPageMeta = {
     description:
       'Practice Python and TypeScript on replayable 3D farm exercises covering loops, crop conditions, watering, and timed harvests.',
   },
+  challenges: {
+    path: '/challenges',
+    title: 'Challenges · AcreOS',
+    description:
+      'Earn bronze, silver and gold medals in AcreOS with Python or TypeScript scripts that save time, fuel and code on fixed farms.',
+  },
   demo: {
     path: '/demo',
     title: 'Automation demo · AcreOS',
