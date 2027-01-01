@@ -10,6 +10,7 @@ const namespaces = Object.entries(pythonValues)
 
 const library = `
 import json as _json
+from math import isfinite as _isfinite
 from _bridge import _emit, _read, _source, _can_work
 class _Constants:
     def __setattr__(self, name, value):
@@ -256,6 +257,8 @@ def _plain(value, depth=1):
     elif type(value) == list:
         for item in value:
             _plain(item, depth + 1)
+    elif type(value) == float and not _isfinite(value):
+        raise ValueError("Memory needs finite numbers.")
     elif type(value) not in (int, float, str, bool):
         raise ValueError("Memory needs plain data.")
 class _Memory:

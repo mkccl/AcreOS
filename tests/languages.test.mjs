@@ -1216,3 +1216,11 @@ test('Python classes support constructors while imports and private access stay 
       /system access/,
     )
 })
+
+test('Python rejects non-finite memory values before JSON encoding', () => {
+  for (const value of ['nan', 'inf', '-inf'])
+    assert.throws(
+      () => run(`memory.set("x", [float("${value}")])`, initial(), { language: 'python' }),
+      /Line 1 · ValueError: Memory needs finite numbers/,
+    )
+})
