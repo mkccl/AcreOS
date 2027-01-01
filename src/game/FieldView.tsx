@@ -1,0 +1,228 @@
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Crosshair,
+  Map as MapIcon,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  Sprout,
+  Sunrise,
+  Truck,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { Cargo, CropIcon } from './Business'
+import { money, names, needsWater, orderProgress, tractorName } from './farm'
+import { cropInfo } from './market'
+import type { useSimulation } from './useSimulation'
+
+type Props = {
+  sim: ReturnType<typeof useSimulation>
+  wide: boolean
+  setWide: (wide: boolean) => void
+  action: string
+  run: () => void
+  next: () => void
+  nextLabel: string
+  choose: (id: number) => void
+  advance: () => void
+  open: (tab: 'fields' | 'contracts') => void
+}
+
+export function FieldView({
+  sim,
+  wide,
+  setWide,
+  action,
+  run,
+  next,
+  nextLabel,
+  choose,
+  advance,
+  open,
+}: Props) {
+  const { field, farm, activities, running, mode, ready, fallback, changeView } = sim
+  const working = activities.find((a) => a.step.field === field.id)
+  const { offer, count, total, ready: packed } = orderProgress(farm)
+  const label =
+    mode === 'paused'
+      ? 'Paused'
+      : working?.step.kind === 'work'
+        ? 'Working'
+        : working
+          ? 'Running'
+          : 'Idle'
+  const task = working?.step
+  const progress = task?.kind === 'work' ? (task.worked?.map((i) => i + 1).join('–') ?? '') : ''
+  return (
+    <section
+      className={cn('field', fallback && 'simple', sim.overview && 'overview')}
+      aria-label="Farm simulation"
+    >
+      <canvas
+        ref={sim.canvas}
+        aria-label={field.name + ' and ' + tractorName(field)}
+        className={cn(ready && !fallback && 'shown')}
+      />
+      {(!ready || fallback) && (
+        <div className="substitute">
+          <div className="soilpic" />
+          <img src="/farm/rig.png" alt="Tractor" />
+        </div>
+      )}
+      <div className="vignette" />
+      <div className="mission glass">
+        <button className="orderButton" onClick={() => open('contracts')}>
+          <span className="eyebrow">
+            <Truck size={16} />
+            {offer?.name ?? 'Contracts'}
+            <ChevronRight size={14} />
+          </span>
+          {offer ? (
+            <>
+              <span className="orderSummary">
+                <Cargo offer={offer} />
+                <b>{money(offer.reward)}</b>
+              </span>
+              <span className="progress">
+                <span className="meter">
+                  <span style={{ width: (100 * count) / total + '%' }} />
+                </span>
+                <span>
+                  {count}/{total} ·{' '}
+                  {farm.contract?.due === farm.day ? 'Due today' : 'Due day ' + farm.contract?.due}
+                </span>
+              </span>
+            </>
+          ) : (
+            <b>
+              {farm.missed && !farm.deliveries ? 'Find another buyer' : 'Ready for a new order'}
+            </b>
+          )}
+        </button>
+        {running ? (
+          <span className="jobLink">
+            <Sprout />
+            {mode === 'loading'
+              ? 'Starting…'
+              : mode === 'paused'
+                ? 'Paused'
+                : progress
+                  ? names[field.tool] + ' · Row ' + progress
+                  : (task?.program ?? 'Running…')}
+          </span>
+        ) : (
+          <button className="jobLink" onClick={next}>
+            {packed ? <Check /> : <Sprout />}
+            <span>{nextLabel}</span>
+            <ArrowRight />
+          </button>
+        )}
+      </div>
+      {fallback && (
+        <div className="rows" role="list" aria-label="Field rows">
+          {field.rows.map((r, i) => (
+            <div
+              role="listitem"
+              key={i}
+              data-stage={r.state}
+              className={cn(task?.worked?.includes(i) && 'moving')}
+            >
+              <span>
+                {i + 1}{' '}
+                {r.crop && (
+                  <>
+                    <CropIcon crop={r.crop} />
+                    {cropInfo[r.crop].name}
+                  </>
+                )}
+              </span>
+              <span>{needsWater(r) ? 'Water now' : r.state}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <button
+        className="glass tomorrow"
+        aria-label="Next day"
+        title="Next day"
+        disabled={!ready || running}
+        onClick={advance}
+      >
+        <Sunrise size={17} />
+        <span>Next day</span>
+      </button>
+      <button
+        title={wide ? 'Exit full view' : 'Full view'}
+        aria-label={wide ? 'Exit full view' : 'Full view'}
+        className="glass icon expand"
+        onClick={() => setWide(!wide)}
+      >
+        {wide ? <Minimize2 /> : <Maximize2 />}
+      </button>
+      {!fallback && (
+        <div className="viewbar glass">
+          <button aria-label="Zoom in" title="Zoom in" onClick={() => changeView('in')}>
+            <Plus />
+          </button>
+          <button aria-label="Zoom out" title="Zoom out" onClick={() => changeView('out')}>
+            <Minus />
+          </button>
+          <button
+            aria-label="Follow tractor"
+            title="Follow tractor"
+            onClick={() => changeView('follow')}
+          >
+            <Crosshair />
+          </button>
+          <button
+            aria-label="Field overview"
+            title="Field overview"
+            aria-pressed={sim.overview}
+            onClick={() => changeView('overview')}
+          >
+            <MapIcon />
+          </button>
+        </div>
+      )}
+      {farm.fields.length > 1 && (
+        <div className="plots glass" role="group" aria-label="Switch fields">
+          {farm.fields.map((f) => (
+            <button key={f.id} onClick={() => choose(f.id)} aria-pressed={f.id === field.id}>
+              {activities.some((a) => a.step.field === f.id) && <i />}
+              {f.name.split(' ')[0]}
+            </button>
+          ))}
+        </div>
+      )}
+      <button className="machine glass" onClick={() => open('fields')}>
+        <img alt="" src="/farm/tractor.png" />
+        <span>
+          <b>
+            {field.name}
+            <ChevronDown size={14} />
+          </b>
+          <span className="muted">
+            {tractorName(field)} · {names[field.tool]}
+          </span>
+        </span>
+        <span className="divide" />
+        <span className="machineState">
+          <i className={cn(working && 'live')} />
+          {label}
+        </span>
+      </button>
+      {wide && (
+        <button className="wideRun" onClick={run} disabled={!ready || mode === 'loading'}>
+          {mode === 'running' ? <Pause /> : <Play />}
+          {action}
+        </button>
+      )}
+    </section>
+  )
+}

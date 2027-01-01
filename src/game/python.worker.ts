@@ -12,7 +12,7 @@ self.onmessage = async ({ data }) => {
     const { loadMicroPython } = await loader
     const mp = await loadMicroPython({ url: wasmHref })
     self.postMessage({ id, ready: true })
-    const steps = compile(mp, code, farm)
+    const steps = compile(mp, code, farm, { fieldId: data.fieldId, programs: data.programs })
     self.postMessage({ id, steps })
   } catch (e) {
     self.postMessage({ id, error: (e as Error).message })
