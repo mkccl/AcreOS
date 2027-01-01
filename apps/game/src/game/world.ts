@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { NightFrame } from './overnight'
 import { sunriseView } from './sunrise'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { fieldCamera, vehicleAt, type CameraMode, type View } from './fieldCamera'
 import { shuttleCapacity } from './logistics'
 import { cropInfo } from './crops'
 import { frostSafe } from './growing'
@@ -48,7 +48,6 @@ const themes = [
   { soil: 0xb3a49b, meadow: 0x9fc7a4, grass: 0x9ed3a0, lane: 0xb9aa9c, light: 1.18 },
   { soil: 0xffa982, meadow: 0xf7d694, grass: 0xffd98a, lane: 0xf0b48e, light: 1.3 },
 ]
-export type View = 'overhead' | 'follow' | 'overview' | 'in' | 'out' | 'reset'
 type SceneField = Field & {
   silo: boolean
   ownedHarvesters: Harvester[]
@@ -64,6 +63,7 @@ export interface World {
   // True while driving to a row with the implement raised.
   draw: (field: SceneField, step?: Step, t?: number) => boolean
   view: (mode: View) => void
+  pickVehicle: (x: number, y: number) => boolean
   overnight: (frame?: NightFrame) => void
   grid: (project?: (transform: number[]) => void) => void
   capture: () => string
@@ -72,8 +72,9 @@ export interface World {
 export async function makeWorld(
   canvas: HTMLCanvasElement,
   initial: SceneField,
-  overview = false,
-  sunriseEnabled = false,
+  overview: boolean,
+  sunriseEnabled: boolean,
+  onMode: (mode: CameraMode) => void,
 ): Promise<World> {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -87,13 +88,6 @@ export async function makeWorld(
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   const scene = new T.Scene()
-  const camera = new T.OrthographicCamera(-12, 12, 10, -10, 0.1, 350)
-  const orbit = new OrbitControls(camera, canvas)
-  orbit.minZoom = 0.075
-  orbit.maxZoom = 2.3
-  orbit.enablePan = false
-  orbit.maxPolarAngle = 1.22
-  orbit.minPolarAngle = 0.09
   const loader = new T.TextureLoader()
   const [gltf, bodies, equipment, farmyard, soil, tilled, panorama] = await Promise.all([
     new GLTFLoader().loadAsync('/models/a84.glb'),
@@ -566,6 +560,7 @@ export async function makeWorld(
     )
     m.position.set(x, 0.04, z)
     m.rotation.x = -Math.PI / 2
+    m.raycast = () => {} // Contact shadows extend beyond the vehicle.
     parent.add(m)
     return m
   }
@@ -587,14 +582,10 @@ export async function makeWorld(
   })
   scene.add(harvesters.parked)
   const noPress = new T.Vector2(-1, -1)
-  let pairedOffset = 0
-  let harvesting = false
-  const center = new T.Vector3(),
-    delta = new T.Vector3(),
-    sunOffset = new T.Vector3(8, 19, 23),
-    overviewOffset = new T.Vector3(0, 95, 9),
-    followOffset = new T.Vector3(-34, 55, 52)
-  const followPolar = new T.Spherical().setFromVector3(followOffset).phi
+  const sunOffset = new T.Vector3(8, 19, 23)
+  const controls = fieldCamera(canvas, rig, overview, onMode, bounds)
+  const { camera, orbit } = controls
+  let lens: T.OrthographicCamera | T.PerspectiveCamera = camera
   let field = initial,
     anim: Step | undefined,
     progress = 0,
@@ -617,7 +608,7 @@ export async function makeWorld(
       nightSky = undefined
       ambient.intensity = 1.16
       rim.intensity = 0.5
-      aim()
+      light()
     } else {
       const { sky, haze, zoom, night, dawn } = frame
       // WebGL texture storage keeps its original size when the canvas resizes.
@@ -650,11 +641,11 @@ export async function makeWorld(
     }
     render()
   }
-  let overhead = false
   let pending = 0
   const render = () => {
     if (pending) cancelAnimationFrame(pending)
     pending = 0
+    if (!nightSky && controls.animate(performance.now())) requestRender()
     // Keep the yard in shadow coverage when zooming out from the tractor.
     const extent = T.MathUtils.clamp((camera.right / camera.zoom) * 1.5, 16, 110)
     const shadow = sun.shadow.camera
@@ -669,21 +660,20 @@ export async function makeWorld(
       shadow.updateProjectionMatrix()
       renderer.shadowMap.needsUpdate = true
     }
-    sun.position.copy(vehicle.position).addScaledVector(sunOffset, Math.max(1, extent / 20))
+    const focus = nightSky ? vehicle.position : orbit.target
+    if (!sun.target.position.equals(focus)) {
+      sun.target.position.copy(focus)
+      renderer.shadowMap.needsUpdate = true
+    }
+    sun.position.copy(focus).addScaledVector(sunOffset, Math.max(1, extent / 20))
     // Tile picking relies on the orthographic ground transform.
-    const sky = !overview && !overhead && !projectGrid && widthPx && heightPx ? panorama : null
+    const sky = !controls.orthographic && !projectGrid && widthPx && heightPx ? panorama : null
     scene.background = nightSky ?? sky?.background ?? null
     scene.fog = nightSky ? nightFog : sky?.fog ?? null
-    const lens = nightSky
-      ? nightCamera
-      : sky?.follow(
-          center,
-          orbit.getAzimuthalAngle(),
-          orbit.getPolarAngle() - followPolar,
-          camera.zoom,
-          widthPx / heightPx,
-        ) ?? camera
+    lens = nightSky ? nightCamera : sky ? controls.perspective(sky) : camera
     fitMeadow(lens, orbit.target, ground)
+    // MapControls casts its pan ray through the orthographic camera even at sunrise.
+    if (lens !== camera) camera.updateMatrixWorld()
     lens.updateMatrixWorld()
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse),
@@ -715,17 +705,9 @@ export async function makeWorld(
     if (!w || !h || (widthPx === w && heightPx === h)) return
     widthPx = w
     heightPx = h
-    const width = Math.max(18.9, (16.3 * w) / h)
     updateBufferSize()
+    if (!nightSky) controls.resize()
     requestRender()
-    // A temporary fullscreen shot must not reset a manually zoomed overview.
-    if (nightSky || (camera.right === width / 2 && camera.top === (width * h) / w / 2)) return
-    camera.left = -width / 2
-    camera.right = width / 2
-    camera.top = (width * h) / w / 2
-    camera.bottom = -camera.top
-    if (overview) camera.zoom = fit()
-    camera.updateProjectionMatrix()
   }
   const hasIndustry = (f: SceneField) => f.id === 0 && !!f.plants?.length
   let ranks = occupiedRows(initial.ownedHarvesters)
@@ -741,34 +723,18 @@ export async function makeWorld(
     uv.needsUpdate = true
   }
   showParking()
-  const west = () => (ranks ? aisleX - bayOffset - 10 : -43)
-  const east = () => (hasIndustry(field) ? 84 : 61)
-  const south = () =>
-    Math.max(
-      (field.rows.length - 1) * gap + 12,
-      hasIndustry(field) ? 67 : 0,
-      ranks ? yardEnd(ranks) : 0,
-    )
-  function fit() {
-    // Leave room for the objective, tractor and the equipment yard.
-    const height = Math.max(0.6, 1 - 245 / Math.max(1, canvas.clientHeight))
-    return Math.min(
-      (camera.right * 2) / (east() - west()),
-      (camera.top * 2 * height) / (south() + 23),
-    )
+  function bounds() {
+    return {
+      west: ranks ? aisleX - bayOffset - 10 : -43,
+      east: hasIndustry(field) ? 84 : 61,
+      south: Math.max(
+        (field.rows.length - 1) * gap + 12,
+        hasIndustry(field) ? 67 : 0,
+        ranks ? yardEnd(ranks) : 0,
+      ),
+    }
   }
-  function aim() {
-    const followDistance = harvesting ? 0 : field.tractor === 'heavy' ? 0.4 : 1.42
-    center.set(
-      overview
-        ? (west() + east()) / 2
-        : vehicle.position.x - followDistance * Math.cos(vehicle.rotation.y),
-      overview ? 0 : 1,
-      overview ? (south() - 23) / 2 : vehicle.position.z + pairedOffset - 0.42,
-    )
-    delta.subVectors(center, orbit.target)
-    orbit.target.copy(center)
-    camera.position.add(delta)
+  function light() {
     const shift = shiftTime(field, anim, progress) / SHIFT_MINUTES
     const noon = Math.sin(shift * Math.PI)
     const evening = smooth(sat((shift - 0.55) / 0.45))
@@ -778,22 +744,20 @@ export async function makeWorld(
       sun.color.lerp(weatherLight[field.event], 0.75)
       sun.intensity *= field.event === 'gale' ? 0.62 : 0.85
     }
-    sun.target.position.copy(vehicle.position)
     sunOffset.set(8 - shift * 28, 19 + noon * 9, 23 - 9 * noon)
   }
-  function view(mode: View) {
-    if (mode === 'in' || mode === 'out') {
-      camera.zoom = T.MathUtils.clamp(camera.zoom * (mode === 'in' ? 1.25 : 0.8), 0.075, 2.3)
-    } else {
-      overhead = mode === 'overhead'
-      overview = mode === 'overview'
-      aim()
-      camera.position.copy(center).add(overview ? overviewOffset : followOffset)
-      camera.zoom = overview ? fit() : 1
-    }
-    camera.updateProjectionMatrix()
-    orbit.update()
+  function pickVehicle(x: number, y: number) {
+    if (nightSky) return false
+    const rect = canvas.getBoundingClientRect()
+    const point = new T.Vector2(
+      (2 * (x - rect.left)) / rect.width - 1,
+      1 - (2 * (y - rect.top)) / rect.height,
+    )
+    const hit = vehicleAt(lens, point, [rig, ...vehicle.children, ...harvesters.parked.children])
+    if (!hit) return false
+    controls.select(hit)
     render()
+    return true
   }
   type Tile = (typeof passes)[number]['strips'][number]['base']
   // Stretch a ground tile over part of a row without stretching its texture.
@@ -883,10 +847,6 @@ export async function makeWorld(
     field = f
     anim = step
     progress = t
-    if (overview && resized) {
-      camera.zoom = fit()
-      camera.updateProjectionMatrix()
-    }
     const theme = samePass ? themes[f.id % themes.length] : backdrop(f.id)
     const work = step?.worked
     if (quality.sample(moving ? performance.now() : 0)) {
@@ -898,7 +858,7 @@ export async function makeWorld(
     const primary = carrier.visible
       ? undefined
       : fieldMachine(from, work?.[0], f.ownedHarvesters, moving ? undefined : f.awayHarvesters)
-    harvesting = !!primary
+    const harvesting = !!primary
     const pose =
       motion?.pose ?? (from.last === -1 && !primary ? garage : tractorPose(from, primary))
     const tractorPosition = !harvesting ? pose : fieldMachine(f) ? garage : tractorPose(f)
@@ -937,7 +897,6 @@ export async function makeWorld(
       primary && !from.activeHarvester && paired && aligned && typeof index === 'number'
         ? harvestMachine(f, index + 1, f.ownedHarvesters)
         : undefined
-    pairedOffset = secondary ? gap / 2 : 0
     const machines = harvesters.show(
       primary,
       secondary,
@@ -1074,7 +1033,8 @@ export async function makeWorld(
       }
       dustPos.needsUpdate = true
     }
-    aim()
+    controls.update(f.id, f.tractor === 'heavy', resized)
+    light()
     renderer.shadowMap.needsUpdate = true
     render()
     return moving && u === 0
@@ -1082,14 +1042,16 @@ export async function makeWorld(
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   resize()
-  camera.position.copy(overview ? overviewOffset : followOffset)
-  orbit.update()
   draw(initial)
   orbit.addEventListener('change', requestRender)
   return {
     acceleration: status,
     draw,
-    view,
+    view(mode) {
+      controls.view(mode)
+      render()
+    },
+    pickVehicle,
     overnight,
     grid(project) {
       projectGrid = project

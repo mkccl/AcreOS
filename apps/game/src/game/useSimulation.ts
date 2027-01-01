@@ -22,7 +22,8 @@ import { createPlayer, scheduleStop, type Activity, type Clip } from './playback
 import { newReport, recordCommit, type Report } from './runReport'
 import { useFarmAudio } from './useFarmAudio'
 import type { Acceleration } from './graphics'
-import type { World, View } from './world'
+import type { World } from './world'
+import type { CameraMode, View } from './fieldCamera'
 
 type PlaybackPhase = 'idle' | 'loading' | 'running' | 'paused' | 'stepping'
 export type Log = { text: string; tone?: 'success' | 'error' | 'sub' }
@@ -113,8 +114,10 @@ export function useSimulation(
     highlight(n)
     setSnapshot(undefined)
   }
-  const [overview, setOverview] = useState(progress?.follow === false)
-  const [follow, setFollow] = useState(progress?.follow ?? true)
+  // The saved preference chooses the opening shot. A vehicle lock lasts only in this field.
+  const [cameraMode, setCameraMode] = useState<CameraMode>(
+    progress?.follow === false ? 'overview' : 'free',
+  )
   const [acceleration, setAcceleration] = useState<Acceleration | 'unavailable'>()
   const sceneReady = acceleration !== undefined
   const fallback = acceleration === 'unavailable'
@@ -130,7 +133,6 @@ export function useSimulation(
   const selected = useRef(fieldId)
   const frame = useRef<Activity[]>([])
   const rate = useRef(speed)
-  const autoFollow = useRef(follow)
   const active = activities.find((a) => a.step.field === fieldId)?.step
   const sound = useFarmAudio(
     !ready || mode === 'paused'
@@ -230,15 +232,19 @@ export function useSimulation(
         if (!alive) return
         const farm = current.current
         const initial = sceneField()
-        const follow = autoFollow.current
-        const w = await mod.makeWorld(canvas.current!, initial, !follow, kind !== 'practice')
+        const w = await mod.makeWorld(
+          canvas.current!,
+          initial,
+          cameraMode === 'overview',
+          kind !== 'practice',
+          setCameraMode,
+        )
         if (!alive) {
           w.dispose()
           return
         }
         world.current = w
         if (initial.id !== selected.current || farm !== current.current) draw()
-        if (follow !== autoFollow.current) w.view(autoFollow.current ? 'follow' : 'overview')
         if (w.acceleration === 'software' && !practiceStart)
           append('Software rendering detected. See Settings for GPU acceleration tips.', 'sub')
         setAcceleration(w.acceleration)
@@ -257,7 +263,6 @@ export function useSimulation(
   }, [])
 
   function changeView(view: View) {
-    if (view !== 'in' && view !== 'out') setOverview(view === 'overview')
     world.current?.view(view)
   }
 
@@ -502,8 +507,9 @@ export function useSimulation(
     logs,
     setLogs,
     append,
-    overview,
-    follow,
+    overview: cameraMode === 'overview',
+    following: cameraMode === 'follow',
+    pickVehicle: (x: number, y: number) => world.current?.pickVehicle(x, y) ?? false,
     ready,
     sceneReady,
     fallback,
@@ -536,9 +542,7 @@ export function useSimulation(
       setSpeed(value)
     },
     toggleFollow() {
-      autoFollow.current = !follow
-      setFollow(!follow)
-      changeView(follow ? 'overview' : 'follow')
+      changeView(cameraMode === 'follow' ? 'free' : 'follow')
     },
   }
 }

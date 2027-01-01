@@ -259,9 +259,10 @@ export function FieldView({
             <Minus />
           </button>
           <button
-            aria-label="Follow tractor"
-            title="Follow tractor"
-            onClick={() => changeView('follow')}
+            aria-label={sim.following ? 'Release camera' : 'Follow tractor'}
+            title={sim.following ? 'Release camera' : 'Follow tractor · Click a vehicle to follow it'}
+            aria-pressed={sim.following}
+            onClick={sim.toggleFollow}
           >
             <Crosshair />
           </button>

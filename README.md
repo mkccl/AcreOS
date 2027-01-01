@@ -139,7 +139,9 @@ The local bakery has already ordered six crates of wheat for $800, due by the en
 
 The folder button opens example scripts. Search the **API** tab by name or description, filter by function, property or enum, and copy a command without replacing your draft. The **Guide** explains the farm controls. Drag to orbit, scroll to zoom, or use the map to inspect the full field. Ctrl or ⌘ + Enter runs or pauses a script.
 
-When a farm script runs, the editor folds down to the current instruction. Choose **Show script** or press Escape to bring back the editor and console. Choose **Open field** to watch the tractor again. A breakpoint brings the debugger back automatically. Switch between **Overhead camera** and **Follow tractor** to change the viewing angle.
+**Run script** keeps the editor and console visible so you can follow the highlighted line. Pause and choose **Step** to advance one tractor action at a time. During playback, choose **Open field** to fold the editor down to the current instruction. Choose **Show script** or press Escape to bring it back. A breakpoint brings the debugger back automatically.
+
+The camera starts free and keeps your chosen view through script runs. Drag to pan, right-drag to orbit and scroll to zoom. Click or tap a tractor or harvester to follow it. Click it again, pan, or select **Release camera** to stop following. **Field overview** fits the whole farm in view.
 
 ## Farm seeds
 
@@ -534,7 +536,7 @@ if surplus > 0:
 
 ## Visual debugging demo
 
-On a new farm, open **Example scripts** (the folder icon), choose **Debug skipped rows** and select **Run script**. The camera switches to the field overview. The dark strips are the rows you cultivated. The console lists the three you missed.
+On a new farm, open **Example scripts** (the folder icon), choose **Debug skipped rows** and select **Run script**. Choose **Field overview** to check coverage. The dark strips are the rows you cultivated. The console lists the three you missed.
 
 ![TypeScript skips every other row, leaving rows 2, 4 and 6 untilled in the field overview](docs/screenshots/skipped-rows.webp)
 

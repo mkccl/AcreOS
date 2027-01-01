@@ -195,7 +195,8 @@ export default function Game(props: GameProps) {
   const editorMounted = useCallback(() => setEditorReady(true), [])
   const [ready, setReady] = useState(false)
   const sim = useSimulation(progress, ready, demo ? 'demo' : 'farm', demo ? undefined : save.seed, demo ? undefined : save.events)
-  const { farm, field, fieldId, running, mode, speed, follow, logs, append } = sim
+  const { farm, field, fieldId, running, mode, speed, logs, append } = sim
+  const closeUp = !sim.overview
 
   useEffect(() => {
     if (!sim.sceneReady || !editorReady) return
@@ -245,17 +246,17 @@ export default function Game(props: GameProps) {
     : samples['First row']
   const [wide, setWide] = useState(false)
   const [dispatching, setDispatching] = useState(false)
-  const [showScript, setShowScript] = useState(false)
+  const [expandPlayback, setExpandPlayback] = useState(false)
   // Morning routines keep the editor unlocked. Previews and breakpoints need the full workspace.
   const playing = running && mode !== 'loading' && !sim.automatic && !sim.preview && !sim.snapshot
-  const openField = playing && !showScript && !wide
-  const lines = useMemo(() => (playing ? code.split('\n') : []), [playing, code])
+  const openField = playing && expandPlayback && !wide
+  const lines = useMemo(() => (openField ? code.split('\n') : []), [openField, code])
   const activity = sim.activities.find((a) => a.step.field === fieldId) ?? sim.activities[0]
   const line = dispatching || activity?.step.program ? 0 : sim.line
   useEffect(() => {
     if (sim.snapshot) {
       setWide(false)
-      setShowScript(true)
+      setExpandPlayback(false)
     }
   }, [sim.snapshot])
   const [level, setLevel] = useState<TutorialLevel>((!demo && props.tutorial) || 'beginner')
@@ -308,7 +309,9 @@ export default function Game(props: GameProps) {
   useEffect(() => {
     if (!autosave) return
     const last = autosave.pending ?? autosave.latest.progress
-    autosave.pending = { farm, fieldId, ...editor, programs, activeFile, speed, follow, developerLimits }
+    autosave.pending = {
+      farm, fieldId, ...editor, programs, activeFile, speed, follow: closeUp, developerLimits,
+    }
     // Keep completed passes and management actions durable. Coalesce editor keystrokes only.
     if (
       last?.farm === farm &&
@@ -321,13 +324,13 @@ export default function Game(props: GameProps) {
         : !loadedScript && last.programs === programs) &&
       last.backup === backup &&
       last.speed === speed &&
-      last.follow === follow
+      last.follow === closeUp
     ) {
       window.clearTimeout(saveTimer.current)
       if (player) setSaveStatus('saving')
       saveTimer.current = window.setTimeout(persist, 350)
     } else void persist()
-  }, [autosave, farm, fieldId, editor, programs, activeFile, speed, follow, developerLimits])
+  }, [autosave, farm, fieldId, editor, programs, activeFile, speed, closeUp, developerLimits])
   useEffect(() => {
     if (!autosave) return
     function flush() {
@@ -559,7 +562,6 @@ export default function Game(props: GameProps) {
       )
       if (gaps.length > 0 && gaps.length < rows.length && skipsRows(code, language)) {
         setMissed(true)
-        sim.changeView('overview')
         append('Unfinished rows · ' + gaps.join(', '), 'error')
         return
       }
@@ -627,7 +629,7 @@ export default function Game(props: GameProps) {
     setAssistant(false)
     if (!days) setReference(false)
     if (!inspect) setFinished(false)
-    setShowScript(false)
+    setExpandPlayback(false)
     setPreviewDays(inspect ? days : 0)
     show(inspect ? 'preview' : null)
     if (autosave?.pending) void persist()
@@ -639,8 +641,7 @@ export default function Game(props: GameProps) {
     invalidateHint()
     setFinished(false)
     show(null)
-    setShowScript(false)
-    sim.changeView('follow')
+    setExpandPlayback(false)
     setDispatching(true)
     sim.run(source, language, [], 0, complete, setErr, false, 'Harvester dispatch', developerLimits)
   }
@@ -691,7 +692,7 @@ export default function Game(props: GameProps) {
   }, [shopping])
   function showWorkspace() {
     setWide(false)
-    setShowScript(true)
+    setExpandPlayback(false)
   }
   useRunKeys(!ready || shopping || !!menu || !!shared.incoming, run, showWorkspace)
   function localHint() {
@@ -883,7 +884,7 @@ export default function Game(props: GameProps) {
         wide={wide}
         setWide={(next) => (next ? setWide(true) : showWorkspace())}
         playback={
-          playing && !wide ? { openField, toggle: () => setShowScript(openField) } : undefined
+          playing && !wide ? { openField, toggle: () => setExpandPlayback(!openField) } : undefined
         }
         action={runLabel(sim.mode)}
         run={() => run()}
@@ -988,7 +989,7 @@ export default function Game(props: GameProps) {
             className="nowPlaying"
             title="Show script and console (Esc)"
             onClick={() => {
-              setShowScript(true)
+              setExpandPlayback(false)
               app.current?.querySelector<HTMLButtonElement>('.runbar .run')?.focus()
             }}
           >
@@ -1228,7 +1229,7 @@ export default function Game(props: GameProps) {
               slot={props.slot}
               store={props.store}
               save={autosave.latest}
-              progress={{ farm, fieldId, ...editor, programs, activeFile, speed, follow }}
+              progress={{ farm, fieldId, ...editor, programs, activeFile, speed, follow: closeUp }}
               busy={running}
               onCancel={() => show('contracts')}
               onBackup={backupFinishedFarm}
@@ -1476,7 +1477,8 @@ export default function Game(props: GameProps) {
                 </p>
               </div>
               <p>
-                Drag to orbit, scroll to zoom, or use the map to check coverage. Press Ctrl or ⌘ +
+                Drag to pan, right-drag to orbit and scroll to zoom. Click a tractor or harvester to
+                follow it. Click it again or pan to release the camera. Press Ctrl or ⌘ +
                 Enter to run or pause, and Ctrl or ⌘ + F inside the editor (or the search button
                 above the script) to find and replace. Click a dot beside a line or press F9 to
                 pause before it runs. Line steps through code, including calculations. Continue runs
@@ -1613,9 +1615,9 @@ export default function Game(props: GameProps) {
                 </p>
               )}
               {sim.fallback && <p>Using the row view because the 3D scene could not load.</p>}
-              <button className="example" onClick={sim.toggleFollow}>
+              <button className="example" onClick={sim.toggleFollow} aria-pressed={sim.following}>
                 <Crosshair />
-                Follow tractor during runs<span>{follow ? 'On' : 'Off'}</span>
+                Follow vehicle<span>{sim.following ? 'On' : 'Off'}</span>
               </button>
               <button
                 className="example"
@@ -1723,7 +1725,7 @@ export default function Game(props: GameProps) {
                         ]
                       : welcome,
                   )
-                  sim.changeView(follow ? 'follow' : 'overview')
+                  sim.changeView(sim.overview ? 'overview' : 'reset')
                 }}
               >
                 {demo ? 'Restart demo' : 'Reset farm'}
