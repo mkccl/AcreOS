@@ -1,5 +1,7 @@
 import { MAX_CODE, MAX_NAME, MAX_PROGRAMS, type Program } from './farm.ts'
 import type { Language } from './language.ts'
+import { legacySeed } from './legacyDaily.ts'
+import { samplesFor } from './scripts.ts'
 
 export function programLanguage(program: Program): Language {
   return program.language ?? 'python'
@@ -99,4 +101,11 @@ export function duplicateProgram(
     program: copy,
     message: sourceName + ' duplicated as ' + title,
   }
+}
+
+export function dailyReplacement(program: Program): Program | undefined {
+  const seed = legacySeed(program)
+  if (seed === undefined) return
+  const daily = samplesFor(programLanguage(program))['Daily routine']
+  return { ...program, code: daily.replace('Crop.Wheat', seed) }
 }

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import { initial } from '../src/game/farm.ts'
-import { dailyReplacement, legacyDaily } from '../src/game/legacyDaily.ts'
+import { legacyDaily, previousDaily, legacySeed } from '../src/game/legacyDaily.ts'
+import { dailyReplacement } from '../src/game/programLibrary.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { pythonRunner } from '../src/game/python.ts'
 import { samplesFor } from '../src/game/scripts.ts'
@@ -68,3 +69,19 @@ for (const [language, template] of Object.entries(legacyDaily)) {
     assert.equal(steps.at(-1).state.day, initial().day + 1)
   })
 }
+
+test('pre-garage and pre-enum daily examples keep their crop choice and match exactly', () => {
+  for (const [language, templates] of Object.entries(previousDaily)) {
+    assert.equal(new Set(templates).size, language === 'python' ? 4 : 2)
+    for (const template of templates) {
+      const code = template.replace('Crop.Wheat', 'Crop.Carrot').replace('"wheat"', '"carrot"')
+      const program = { name: 'Carrot field', language, fields: [0], code }
+      assert.equal(legacySeed(program), 'Crop.Carrot')
+      const update = dailyReplacement(program)
+      assert.match(update.code, /Crop.Carrot/)
+      assert.match(update.code, /tractor.move\(direction\)/)
+      assert.deepEqual(update.fields, [0])
+      assert.equal(legacySeed({ ...program, code: code + '\nprint(7)' }), undefined)
+    }
+  }
+})

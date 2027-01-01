@@ -1,6 +1,4 @@
 import type { Program } from './farm.ts'
-import { programLanguage } from './programLibrary.ts'
-import { samplesFor } from './scripts.ts'
 
 // Verbatim Daily routine samples from c3ca8c8, before scripted movement (#16).
 export const legacyDaily = {
@@ -68,15 +66,59 @@ tend(Attachment.Cultivator, RowState.Soil);
 tend(Attachment.Seeder, RowState.Tilled);`,
 }
 
-export function dailyReplacement(program: Program): Program | undefined {
-  const language = programLanguage(program)
-  for (const crop of ['Wheat', 'Carrot', 'Corn']) {
-    const choice = 'Crop.' + crop
-    if (program.code === legacyDaily[language].replace('Crop.Wheat', choice)) {
-      return {
-        ...program,
-        code: samplesFor(language)['Daily routine'].replace('Crop.Wheat', choice),
-      }
+// Rebuild the other released examples from fixed snippets, never from a
+// player's source. The earlier ones predate garage trips (#12) or enums (#9).
+const beforeGarage = {
+  python: legacyDaily.python.replace(
+    /        changing = [\s\S]*?(?=        if field\.wide)/,
+    `        if tractor.tool != tool:
+            if farm.minutes_left < tractor.attach_minutes:
+                return
+            tractor.attach(tool)
+`,
+  ),
+  typescript: legacyDaily.typescript.replace(
+    /    const changing = [\s\S]*?(?=    if \(field\.wide)/,
+    `    if (tractor.tool !== tool) {
+      if (farm.minutesLeft < tractor.attachMinutes) return;
+      tractor.attach(tool);
+    }
+`,
+  ),
+}
+const beforeEnums = beforeGarage.python.replace(
+  /(?:Crop|RowState|Attachment)\.(\w+)/g,
+  (_, id: string) => JSON.stringify(id.toLowerCase()),
+)
+
+export const previousDaily = {
+  python: [
+    legacyDaily.python,
+    beforeGarage.python,
+    beforeEnums,
+    beforeEnums.replace('tractor.attach_minutes', '12'),
+  ],
+  typescript: [legacyDaily.typescript, beforeGarage.typescript],
+}
+
+function choices(templates: string[]) {
+  const versions = new Map<string, string>()
+  for (const template of templates) {
+    for (const crop of ['Wheat', 'Carrot', 'Corn']) {
+      const choice = 'Crop.' + crop
+      const code = template.includes('Crop.Wheat')
+        ? template.replace('Crop.Wheat', choice)
+        : template.replace('"wheat"', JSON.stringify(crop.toLowerCase()))
+      versions.set(code, choice)
     }
   }
+  return versions
+}
+const released = {
+  python: choices(previousDaily.python),
+  typescript: choices(previousDaily.typescript),
+}
+
+export function legacySeed(program: Program) {
+  return released[program.language ?? 'python'].get(program.code)
 }

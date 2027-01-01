@@ -15,11 +15,11 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { MAX_NAME, MAX_PROGRAMS, tractorName, type Farm, type Field, type Program } from './farm'
 import { languages, type Language } from './language'
-import { dailyReplacement } from './legacyDaily'
 import { prepare } from './prepare'
 import {
   assignProgram,
   countLines,
+  dailyReplacement,
   duplicateProgram,
   programLanguage,
   renameProgram,
@@ -274,8 +274,8 @@ export function Programs({
         </p>
       )}
       {updates.map(({ program, replacement }) => (
-        <details key={program.name} className="min-w-0">
-          <summary className="cursor-pointer wrap-anywhere">
+        <details key={program.name} className="routineUpdate">
+          <summary>
             Review update for {program.name} · {languages[programLanguage(program)].name}
           </summary>
           <small>
