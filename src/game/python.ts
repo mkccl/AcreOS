@@ -55,6 +55,7 @@ class _Field:
     name = property(lambda self: _get("name"))
     index = property(lambda self: _get("index"))
     wide = property(lambda self: _get("wide"))
+    drill = property(lambda self: _get("drill"))
     sensor = property(lambda self: _get("sensor"))
     irrigation = property(lambda self: _get("irrigation"))
     greenhouse = property(lambda self: _get("greenhouse"))
@@ -104,7 +105,7 @@ class _Tractor:
     def cultivate(self, row):
         self._use(Attachment.Cultivator, row)
     def plant(self, row, crop=Crop.Wheat):
-        if row.state == RowState.Soil:
+        if row.state == RowState.Soil and not _get("drill"):
             raise ValueError("Cultivate the row first, then park, attach the seeder and drive back.")
         self._use(Attachment.Seeder, row, crop)
     def harvest(self, row):

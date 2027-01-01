@@ -55,6 +55,7 @@ const library = String.raw`
     get name() { return get("name") },
     get rows() { return Array.from({length: get("count")}, (_, i) => row(i)) },
     get wide() { return get("wide") },
+    get drill() { return get("drill") },
     get sensor() { return get("sensor") },
     get irrigation() { return get("irrigation") },
     get greenhouse() { return get("greenhouse") }
@@ -102,7 +103,7 @@ const library = String.raw`
     },
     cultivate(row) { use("cultivator", row) },
     plant(row, crop) {
-      if (row.state === "soil") throw Error("Cultivate the row first, then park, attach the seeder and drive back.")
+      if (row.state === "soil" && !field.drill) throw Error("Cultivate the row first, then park, attach the seeder and drive back.")
       use("seeder", row, crop)
     },
     harvest(row) { use("harvester", row) },

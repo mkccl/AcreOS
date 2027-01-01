@@ -93,7 +93,16 @@ export async function loadModels(files: string[], load = loadScene) {
     }
   })
 
-  const { tank, boom, createYard, createBackdrop } = farmModels(random(501))
+  const { tank, boom, createOpeners, createYard, createBackdrop } = farmModels(random(501))
+  const seeder = models.find((model) => model.name === 'Seeder')
+  if (seeder) {
+    add(
+      'Direct drill',
+      'Machinery',
+      new T.Group().add(seeder.object.clone(), createOpeners()),
+      -0.5,
+    )
+  }
   add('Sprayer', 'Machinery', new T.Group().add(tank, boom), -1.05)
   const { house, silo, station, pump } = createYard()
   add('Greenhouse', 'Structures', house)
