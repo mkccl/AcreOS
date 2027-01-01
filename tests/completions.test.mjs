@@ -67,6 +67,8 @@ test('item arguments include products and crops, while recipes and rows keep the
       ['farm.process(', 'Product'],
       ['farm.ship(', 'Crop'],
       ['farm.accept(', 'Buyer'],
+      ['farm.supplied(', 'Buyer'],
+      [language === 'python' ? 'farm.affordable_rows(' : 'farm.affordableRows(', 'Crop'],
       ['row.seed == ', 'Crop'],
     ]) {
       const result = gameCompletions(context(prefix, language))

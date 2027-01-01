@@ -27,6 +27,7 @@ import { build, processBatches, ship } from './production.ts'
 import type { Language } from './language.ts'
 import { postCash } from './cashFlow.ts'
 import {
+  affordableRows,
   bareRow,
   careBlock,
   careTools,
@@ -39,7 +40,6 @@ import {
   picked,
   plantingBlock,
   rowYield,
-  seedFloor,
   seedReserve,
   sown,
   type Care,
@@ -615,7 +615,6 @@ export function workRows(
     )
   if (field.pendingSection === undefined) checkTime(field, routeMinutes(field))
   if (field.tool === 'seeder') {
-    const info = cropInfo[crop]
     const starting = worked.filter((i) => !field.rows[i].progress).length
     const reason = plantingBlock(farm, field, crop)
     if (starting && reason) throw Error(reason)
@@ -623,7 +622,7 @@ export function workRows(
       const seed = field.rows[i].progress?.seed
       if (seed && seed !== crop) throw Error('Finish this row with ' + cropInfo[seed].name + '.')
     }
-    if (starting && farm.balance < starting * info.seed + seedFloor(crop))
+    if (starting > affordableRows(farm, crop))
       throw Error('Not enough cash for seed. Deliver an order or sell stored crops.')
   }
   if (care === 'fertilize' && farm.balance < fertilizerCost + cropInfo.wheat.seed)
@@ -693,6 +692,18 @@ export function routeMinutes(field: Field) {
   let preview = field
   for (const direction of rowRoute(field)) preview = advance(preview, direction)
   return preview.minutes - field.minutes
+}
+
+// A tool change returns to the garage and puts the tractor back at the
+// entrance. Staying in the field preserves its position across row changes.
+export function workMinutes(field: Field, index: number) {
+  const row = field.rows[index]
+  const tool = row.progress?.care ? careTools[row.progress.care] : nextTool(field, row)
+  const changing = field.tool !== tool
+  const leaving = changing || field.last === -1
+  const setup =
+    (changing ? changeMinutes(field) : 0) + (leaving ? tractors[field.tractor].travel : 0)
+  return setup + routeMinutes({ ...field, last: index, position: leaving ? 0 : position(field) })
 }
 
 function move(farm: Farm, field: Field, value: string) {

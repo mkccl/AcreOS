@@ -5,6 +5,7 @@ import { CropIcon, type BusinessProps } from './Business'
 import { calendar, cropInfo, crops, seasonDays, type Crop } from './crops'
 import { hasWide, money } from './farm'
 import {
+  affordableRows,
   fertilizerCost,
   headerNames,
   plantingBlock,
@@ -64,7 +65,7 @@ export function CropBook({
   const best = crops
     .filter((c) => !plantingBlock(farm, field, c))
     .map((c) => ({ id: c, ...cropPlan(farm, field, c) }))
-    .filter((p) => p.free.length && p.cost + seedFloor(p.id) <= farm.balance)
+    .filter((p) => p.free.length && p.free.length <= affordableRows(farm, p.id))
     .sort((a, b) => b.margin - a.margin)[0]
   const { free, output, cost, net, margin } = cropPlan(farm, field, crop)
   return (
@@ -166,10 +167,9 @@ export function CropBook({
         ) : (
           <p>No open rows. Harvest annual crops or clear perennial rows first.</p>
         )}
-        {!reason && free.length > 0 && farm.balance < cost + seedFloor(crop) && (
+        {!reason && free.length > affordableRows(farm, crop) && (
           <small className="warning">
-            You can afford {Math.max(0, Math.floor((farm.balance - seedFloor(crop)) / info.seed))}{' '}
-            of {free.length} rows.
+            You can afford {affordableRows(farm, crop)} of {free.length} rows.
             {seedFloor(crop) > 0 && ' Keep $25 for wheat in case the harvest spoils.'}
           </small>
         )}

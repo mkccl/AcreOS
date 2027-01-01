@@ -17,7 +17,16 @@ import {
   type Row,
   type Step,
 } from './farm'
-import { garage, gap, length, random, drivePath, tractorPose, sectionSpans } from './fieldWorld'
+import {
+  garage,
+  gap,
+  length,
+  harvestHeader,
+  random,
+  drivePath,
+  tractorPose,
+  sectionSpans,
+} from './fieldWorld'
 import { cropKit, headroom, produceColor, type Planting } from './cropVisuals'
 
 const sat = (x: number) => Math.min(1, Math.max(0, x))
@@ -756,8 +765,7 @@ export async function makeWorld(
     tractor.drive(f.tractor, f.turbo, travel, curvature)
     const active = !!work && u > 0
     const target = work && f.rows[work[0]]
-    const harvestCrop = target?.crop ?? (typeof f.last === 'number' && f.rows[f.last]?.previous)
-    const attachment = harvestCrop && cropInfo[harvestCrop].header
+    const attachment = harvestHeader(f, work?.[0])
     for (const s of sections) {
       s.reel.visible = !attachment
       s.lifter.visible = attachment === 'lifter'

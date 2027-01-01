@@ -1,3 +1,4 @@
+import { cropInfo } from './crops.ts'
 import {
   facesRight,
   position,
@@ -8,6 +9,13 @@ import {
   type Field,
   type Row,
 } from './farm.ts'
+
+export function harvestHeader(field: Field, working?: number) {
+  const index = working ?? field.last
+  const row = typeof index === 'number' ? field.rows[index] : undefined
+  const crop = row?.crop ?? row?.previous
+  return crop ? cropInfo[crop].header : undefined
+}
 
 export const gap = 7.3,
   length = ROW_LENGTH

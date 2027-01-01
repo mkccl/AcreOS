@@ -3,7 +3,7 @@ import { asItem, asProduct, itemInfo, processing, space, truckLeft } from './ind
 import { buildBlock, processLimit, shipLimit } from './production.ts'
 import { calendar, inSeason } from './crops.ts'
 import { haulCapacity, haulLimit, localStore, room, siteIndex, siteName } from './logistics.ts'
-import { cropPlan, pickBy, plantingBlock, rowYield, type Care } from './growing.ts'
+import { affordableRows, cropPlan, pickBy, plantingBlock, rowYield, type Care } from './growing.ts'
 import {
   asCrop,
   forecast,
@@ -24,6 +24,7 @@ import {
   tractors,
   plan,
   SHIFT_MINUTES,
+  workMinutes,
   workRows,
   type Farm,
   type Program,
@@ -148,6 +149,8 @@ export function compilePlan(
             return position(field)
           case 'sections':
             return SECTIONS
+          case 'work_minutes':
+            return workMinutes(field, Number(key))
           case 'route_minutes':
             return routeMinutes(field)
           case 'route':
@@ -184,6 +187,8 @@ export function compilePlan(
             return calendar(state.day).seasonDay
           case 'in_season':
             return inSeason(asCrop(String(key)), state.day)
+          case 'affordable_rows':
+            return affordableRows(state, asCrop(String(key)))
           case 'can_plant':
             return !plantingBlock(state, field, asCrop(String(key)))
           case 'expires': {
@@ -259,6 +264,8 @@ export function compilePlan(
             return capacity(state) - stored(state)
           case 'buyer':
             return state.contract?.id ?? ''
+          case 'supplied':
+            return state.served.includes(buyer(String(key)).id)
           case 'can_accept':
             return canAccept(state, String(key))
           case 'can_deliver':

@@ -11,6 +11,7 @@ import {
   entrance,
   fromEntrance,
   fromGarage,
+  harvestHeader,
   toGarage,
   gap,
   length,
@@ -18,6 +19,21 @@ import {
   sectionSpans,
   tractorPose,
 } from '../src/game/fieldWorld.ts'
+
+test('the idle harvester uses the current crop and keeps its header just after picking', () => {
+  const field = initial().fields[0]
+  field.last = 0
+  Object.assign(field.rows[0], { previous: 'potato', crop: 'wheat', state: 'ripe' })
+  Object.assign(field.rows[1], { previous: 'sugarcane', crop: 'cotton', state: 'ripe' })
+  assert.equal(harvestHeader(field), undefined)
+  assert.equal(harvestHeader(field, 1), 'picker')
+  field.last = 1
+  assert.equal(harvestHeader(field), 'picker')
+  Object.assign(field.rows[1], { previous: 'cotton', crop: null, state: 'soil' })
+  assert.equal(harvestHeader(field), 'picker')
+  field.last = -1
+  assert.equal(harvestHeader(field), undefined)
+})
 
 test('a pass stops on its row and each explicit move ends at the next saved pose', () => {
   let farm = plan(initial(), 'drive', '', 1).state

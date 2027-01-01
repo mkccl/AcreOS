@@ -4,13 +4,13 @@ import type { Language } from './language.ts'
 import { offers } from './market.ts'
 import { member } from './pythonValues.ts'
 
-// The simple routine reports a full store. The manager can sell and retry,
-// or leave the crop in the field until tomorrow's pickup.
-export const tendPython = (skipFull = false) => `def tend(tool, state):
+// The simple routine reports a full store or a seed shortage. The manager
+// can wait for a pickup, switch to cheaper seed or skip investing today.
+export const tendPython = (managed = false) => `def tend(tool, state):
     for row in field.rows:
         if row.state != state or row.care:
             continue
-${skipFull ? '        if tool == Attachment.Harvester and row.crates > farm.local_left:\n            continue\n' : ''}        if tool == Attachment.Sprayer:
+${managed ? '        if tool == Attachment.Harvester and row.crates > farm.local_left:\n            continue\n' : ''}        if tool == Attachment.Sprayer:
             if not row.needs_water or weather.rain_expected:
                 continue
         if field.drill and state == RowState.Soil:
@@ -21,13 +21,17 @@ ${skipFull ? '        if tool == Attachment.Harvester and row.crates > farm.loca
         seed = row.seed or crop
         if tool == Attachment.Seeder and not row.seed and not farm.can_plant(crop):
             continue
-        changing = tractor.tool != tool
-        travel = tractor.travel_minutes if changing or tractor.in_garage else 0
-        cost = travel + (tractor.change_minutes if changing else 0)
-        if not row.completed:
-            cost += tractor.pass_minutes
-        if farm.minutes_left < cost:
+${
+  managed
+    ? `        if tool == Attachment.Seeder and not row.seed and not farm.affordable_rows(seed):
+            if not farm.affordable_rows(Crop.Wheat):
+                continue
+            seed = Crop.Wheat
+`
+    : ''
+}        if farm.minutes_left < row.work_minutes:
             continue
+        changing = tractor.tool != tool
         if changing:
             tractor.park()
             tractor.attach(tool)
@@ -45,22 +49,27 @@ ${skipFull ? '        if tool == Attachment.Harvester and row.crates > farm.loca
                 tractor.move(direction)
                 tractor.work(row, seed)`
 
-export const tendTypeScript = (skipFull = false) => `function tend(tool: string, state: string) {
+export const tendTypeScript = (managed = false) => `function tend(tool: string, state: string) {
   for (const row of field.rows) {
     if (row.state !== state || row.care) continue;
-${skipFull ? '    if (tool === Attachment.Harvester && row.crates > farm.localLeft) continue;\n' : ''}    if (tool === Attachment.Sprayer && (!row.needsWater || weather.rainExpected)) continue;
+${managed ? '    if (tool === Attachment.Harvester && row.crates > farm.localLeft) continue;\n' : ''}    if (tool === Attachment.Sprayer && (!row.needsWater || weather.rainExpected)) continue;
     if (field.drill && state === RowState.Soil) {
       // Finish a partial cultivation before drilling.
       const started = row.completed > 0 && !row.seed;
       if (started !== (tool === Attachment.Cultivator)) continue;
     }
-    const seed = row.seed ?? crop;
+    ${managed ? 'let' : 'const'} seed = row.seed ?? crop;
     if (tool === Attachment.Seeder && !row.seed && !farm.canPlant(crop)) continue;
+${
+  managed
+    ? `    if (tool === Attachment.Seeder && !row.seed && !farm.affordableRows(seed)) {
+      if (!farm.affordableRows(Crop.Wheat)) continue;
+      seed = Crop.Wheat;
+    }
+`
+    : ''
+}    if (farm.minutesLeft < row.workMinutes) continue;
     const changing = tractor.tool !== tool;
-    const travel = changing || tractor.inGarage ? tractor.travelMinutes : 0;
-    let cost = travel + (changing ? tractor.changeMinutes : 0);
-    if (!row.completed) cost += tractor.passMinutes;
-    if (farm.minutesLeft < cost) continue;
     if (changing) {
       tractor.park();
       tractor.attach(tool);
@@ -127,6 +136,7 @@ if (farm.canDeliver) farm.deliver();
 const buyers = [${buyers}];
 for (const buyer of buyers) {
   if (farm.due) break;
+  if (!farm.unlocked(Crop.Soybean) && farm.supplied(buyer)) continue;
   if (farm.canAccept(buyer) && farm.readyFor(buyer)) {
     farm.accept(buyer);
     farm.deliver();
@@ -149,8 +159,12 @@ for (const [raw, product] of lines) {
   keep.set(raw, missing * ${batchSize});
 }
 
-// Save ten carrots for the third buyer. Hold surplus for tomorrow's demand.
-const grocer = !farm.due && farm.unlocked(Crop.Corn) && !farm.unlocked(Crop.Soybean);
+// Supply three different buyers. Only save carrots if the grocer still needs a delivery.
+const starting = !farm.due && !farm.unlocked(Crop.Soybean);
+const grocer = starting && farm.unlocked(Crop.Corn) && !farm.supplied(Buyer.Grocer);
+if (grocer && !farm.affordableRows(Crop.Wheat) && farm.stock(Crop.Carrot)) {
+  farm.sell(Crop.Carrot, 1);
+}
 const goods = [${goods}];
 for (const item of goods) {
   const reserve = grocer && item === Crop.Carrot ? 10 : farm.target(item);
@@ -173,7 +187,7 @@ const required = available.find(seed => farm.sowingNeed(seed) > 0);
 const depleted = field.rows.some(row => row.isEmpty && row.fertility < 40);
 const legume = [Crop.Soybean, Crop.Pea].find(seed => farm.canPlant(seed));
 if (required) crop = required;
-else if (grocer) crop = Crop.Carrot;
+else if (starting) crop = grocer ? Crop.Carrot : Crop.Wheat;
 else if (depleted && legume) crop = legume;
 else {
   for (const seed of available) {
@@ -200,6 +214,8 @@ buyers = [${buyers}]
 for buyer in buyers:
     if farm.due:
         break
+    if not farm.unlocked(Crop.Soybean) and farm.supplied(buyer):
+        continue
     if farm.can_accept(buyer) and farm.ready_for(buyer):
         farm.accept(buyer)
         farm.deliver()
@@ -222,8 +238,11 @@ for raw, product in lines:
     missing = max(0, farm.need(product) - pending)
     keep[raw] = missing * ${batchSize}
 
-# Save ten carrots for the third buyer. Hold surplus for tomorrow's demand.
-grocer = not farm.due and farm.unlocked(Crop.Corn) and not farm.unlocked(Crop.Soybean)
+# Supply three different buyers. Only save carrots if the grocer still needs a delivery.
+starting = not farm.due and not farm.unlocked(Crop.Soybean)
+grocer = starting and farm.unlocked(Crop.Corn) and not farm.supplied(Buyer.Grocer)
+if grocer and not farm.affordable_rows(Crop.Wheat) and farm.stock(Crop.Carrot):
+    farm.sell(Crop.Carrot, 1)
 goods = [${goods}]
 for item in goods:
     reserve = 10 if grocer and item == Crop.Carrot else farm.target(item)
@@ -248,8 +267,8 @@ depleted = any(row.is_empty and row.fertility < 40 for row in field.rows)
 legumes = [seed for seed in (Crop.Soybean, Crop.Pea) if farm.can_plant(seed)]
 if required:
     crop = required[0]
-elif grocer:
-    crop = Crop.Carrot
+elif starting:
+    crop = Crop.Carrot if grocer else Crop.Wheat
 elif depleted and legumes:
     crop = legumes[0]
 else:
