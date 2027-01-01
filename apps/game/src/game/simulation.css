@@ -256,13 +256,21 @@
     background: #ffffff27;
     overflow: hidden;
   }
-  .expand {
+  .fieldActions {
+    position: absolute;
     right: 22px;
     top: 23px;
-    color: white;
-    width: 40px;
+    display: flex;
+    gap: 10px;
+  }
+  .fieldActions .glass {
+    position: static;
     height: 40px;
     border-radius: 10px;
+  }
+  .fieldActions .icon {
+    color: white;
+    width: 40px;
   }
   .viewbar {
     bottom: 22px;
@@ -976,11 +984,16 @@
     .progress {
       font-size: 10px;
     }
-    .expand {
+    .fieldActions {
       top: 12px;
       right: 12px;
-      width: 34px;
+      gap: 8px;
+    }
+    .fieldActions .glass {
       height: 34px;
+    }
+    .fieldActions .icon {
+      width: 34px;
     }
     .viewbar {
       bottom: 12px;
