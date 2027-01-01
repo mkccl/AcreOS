@@ -308,6 +308,37 @@ for (const language of ['python', 'typescript']) {
     }
   })
 
+  test(
+    language +
+      ' resumes only the interrupted care task without clearing or fertilizing neighbouring rows',
+    () => {
+      for (const care of ['fertilize', 'clear']) {
+        const start = { ...unlocked(), deliveries: 6, served: offers.slice(0, 6).map((o) => o.id) }
+        const field = start.fields[0]
+        field.tool = care === 'clear' ? 'cultivator' : 'sprayer'
+        if (care === 'clear') {
+          for (const row of field.rows)
+            Object.assign(row, { state: 'ripe', crop: 'apple', readyDay: 1 })
+        }
+        const code = [
+          language === 'python' ? 'tractor.drive_to_field()' : 'tractor.driveToField()',
+          'tractor.move(Direction.Right)',
+          'tractor.' + care + '(field.rows[0])',
+        ].join('\n')
+        const partial = execute(code, start).at(-1).state
+        const goal = mission(partial, 0, language)
+        assert.match(goal.title, /Finish/)
+        const done = execute(goal.code, partial).at(-1).state
+        const rows = done.fields[0].rows
+        assert.equal(rows[0].progress, undefined)
+        assert.equal(rows[0].crop, null)
+        assert.equal(rows[0].fertility, care === 'clear' ? 60 : 100)
+        assert.equal(done.balance, start.balance - (care === 'clear' ? 0 : 20))
+        assert.deepEqual(rows.slice(1), field.rows.slice(1))
+      }
+    },
+  )
+
   test(language + ' drills seasonal crops in one pass and resumes paid seed on bare soil', () => {
     const day = { ...unlocked(), day: 7, deliveries: 3, served: ['bakery', 'stand', 'grocer'] }
     const start = purchase(day, 0, 'drill')

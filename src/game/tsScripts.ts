@@ -86,7 +86,7 @@ for (let i = 0; i < crops.length && i < rows.length; i++) {
 }`
 }
 
-export function tsCareScript(care: Care) {
+export function tsCareScript(care: Care, resume = false) {
   const tests = {
     fertilize:
       'row.fertility < 85 && !row.isReady && farm.balance >= ' +
@@ -94,9 +94,9 @@ export function tsCareScript(care: Care) {
     weed: 'row.weeds',
     clear: 'row.perennial',
   }
-  return `// ${care === 'clear' ? 'Remove every fruit planting, including unpicked fruit' : 'One pass per eligible row'}
+  return `// ${resume ? 'Finish only interrupted rows' : care === 'clear' ? 'Remove every fruit planting, including unpicked fruit' : 'One pass per eligible row'}
 for (const row of field.rows) {
-  if ((!row.completed || row.care === "${care}") && ${tests[care]}) {
+  if ((${resume ? '' : '!row.completed || '}row.care === "${care}") && ${tests[care]}) {
     const changing = tractor.tool !== Attachment.${member(careTools[care])};
     const travel = changing || tractor.inGarage ? tractor.travelMinutes : 0;
     const cost = travel + (changing ? tractor.changeMinutes : 0);
