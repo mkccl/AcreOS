@@ -254,7 +254,7 @@ export default function Game(props: GameProps) {
   const [coachSession, setCoachSession] = useState<string | null>()
   const [checking, setChecking] = useState(false)
   const [coachMessage, setCoachMessage] = useState('')
-  const [answer, setAnswer] = useState<{ note: string; code: string; label: string }>()
+  const [answer, setAnswer] = useState<{ note: string; code: string; label: string; source: string }>()
   const [thinking, setThinking] = useState(false)
   const [err, setErr] = useState('')
   const [finished, setFinished] = useState(false)
@@ -450,10 +450,13 @@ export default function Game(props: GameProps) {
       report((e as Error).message, true)
     }
   }
-  function clearReply() {
+  function cancelCoachRequest() {
     request.current++
     setChecking(false)
     setThinking(false)
+  }
+  function clearReply() {
+    cancelCoachRequest()
     setAnswer(undefined)
     setCoachMessage('')
   }
@@ -478,7 +481,8 @@ export default function Game(props: GameProps) {
   }
   const edit = useCallback(
     (value: string) => {
-      clearReply()
+      // Keep finished advice readable while the player types a fix.
+      cancelCoachRequest()
       if (activeFile) {
         setPrograms((current) => editFile(current, activeFile, value))
         return
@@ -659,7 +663,7 @@ export default function Game(props: GameProps) {
   }, [shopping])
   useRunKeys(!ready || shopping || !!modal || !!shared.incoming, run, () => setWide(false))
   function localHint() {
-    return { ...advise(farm, code, err, fieldId, language), label: 'Local hint' }
+    return { ...advise(farm, code, err, fieldId, language), label: 'Local hint', source: code }
   }
 
   // Opening the tab checks access only. Capture and send the field exclusively
@@ -685,8 +689,11 @@ export default function Game(props: GameProps) {
       if (!access.player || !access.confirmed) {
         setAnswer(local)
         setCoachSession(undefined)
-        setGate(access)
-        show('gemini')
+        // Once dismissed, leave local hints accessible until the player requests live help.
+        if (diagnose || !gate) {
+          setGate(access)
+          show('gemini')
+        }
         return
       }
       const session = access.player.session
@@ -701,12 +708,18 @@ export default function Game(props: GameProps) {
         image: sim.capture(),
         report: coachReport(farm, field, err, logs),
       })
-      if (request.current === id) setAnswer({ ...reply, label: 'Gemini' })
+      if (request.current === id) setAnswer({ ...reply, label: 'Gemini', source: code })
     } catch (error) {
       if (request.current !== id) return
       setCoachSession(undefined)
       setAnswer(local)
-      setCoachMessage(error instanceof CoachError ? error.message : 'Gemini is unavailable.')
+      setCoachMessage(
+        error instanceof CoachError
+          ? error.status === 401 && player
+            ? 'Your sign-in changed. Back up unsaved changes, then reload and sign in again.'
+            : error.message
+          : 'Gemini is unavailable.',
+      )
     } finally {
       if (request.current === id) {
         setChecking(false)
@@ -985,14 +998,18 @@ export default function Game(props: GameProps) {
                     {coachMessage && <p>{coachMessage}</p>}
                     <p>{answer.note}</p>
                     <pre>{answer.code}</pre>
-                    <button
-                      disabled={running}
-                      className="link"
-                      onClick={() => replace(answer.code)}
-                    >
-                      <Copy />
-                      Use this script
-                    </button>
+                    {answer.source === code ? (
+                      <button
+                        disabled={running}
+                        className="link"
+                        onClick={() => replace(answer.code)}
+                      >
+                        <Copy />
+                        Use this script
+                      </button>
+                    ) : (
+                      <p>Your script has changed since this hint. Request a new hint to update it.</p>
+                    )}
                   </>
                 ) : (
                   <p>Select a hint for your current field and script.</p>
