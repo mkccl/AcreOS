@@ -28,6 +28,7 @@ import { type Language, languages } from '../language'
 import { downloadProgram } from '../programFiles'
 import { RunPreview } from '../RunPreview'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from '../ScriptPane'
+import { Workspace } from '../Workspace'
 import { PracticeSharedScriptDialog, useSharedScriptHash } from '../SharedScriptDialog'
 import { useSimulation, type RunResult } from '../useSimulation'
 import {
@@ -378,7 +379,7 @@ function PracticeField({
           open={() => show('map')}
           mission={goal}
         />
-        <aside className="workspace">
+        <Workspace>
           <ScriptPane
             sim={sim}
             language={language}
@@ -510,7 +511,7 @@ function PracticeField({
               </div>
             )}
           </div>
-        </aside>
+        </Workspace>
         <dialog
           ref={dialog}
           className={cn(
