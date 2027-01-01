@@ -188,7 +188,12 @@ export function playMorning(farm) {
     }
     for (let i = 0; i < farm.fields[id].rows.length; i += 2) {
       const field = farm.fields[id]
-      const open = crops.filter((c) => !plantingBlock(farm, field, c))
+      // Fruit never leaves its row. Keep the field with the special headers free for crops
+      // that need them.
+      const special = farm.fields.length > 1 && id === 1
+      const open = crops.filter(
+        (c) => !plantingBlock(farm, field, c) && !(special && cropInfo[c].regrow),
+      )
       const wanted = open
         .filter((c) => missing(c) > 0)
         .sort((a, b) => cropInfo[b].days - cropInfo[a].days)[0]

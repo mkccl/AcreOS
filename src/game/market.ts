@@ -9,8 +9,9 @@ import {
   type Item,
   type Plants,
 } from './industry.ts'
-import { calendar, emptyStock, yearDays } from './crops.ts'
+import { calendar, cropInfo, emptyStock, yearDays } from './crops.ts'
 import { seededOffer, seededPrice } from './seededMarket.ts'
+import { beginEvents, rushOrder, type FarmEvents } from './events.ts'
 import { remember, type Seed } from './seeds.ts'
 import {
   assertCrop,
@@ -27,6 +28,8 @@ export { cropInfo, crops, emptyStock, type Crop, type Stock } from './crops.ts'
 export interface Market extends Store {
   // Absent on farms from before seeds, the demo and practice.
   seed?: string
+  // Absent on farms that play without events.
+  events?: FarmEvents
   depots: Depot[]
   warehouse: boolean
   pressure?: Partial<Record<Item, number>>
@@ -417,12 +420,31 @@ export function deliver<T extends Market>(m: T): T {
 
   const nextContract = offer.recurring ? { id: offer.id, due: m.contract.due + offer.days } : null
 
-  return {
+  return beginEvents({
     ...postCash(result, 'orders', offer.reward),
     deliveries: m.deliveries + 1,
     served: m.served.includes(offer.id) ? m.served : [...m.served, offer.id],
     contract: nextContract,
     availableFrom: { ...m.availableFrom, [offer.id]: m.contract.due + 1 },
+  })
+}
+
+export function canDeliverRush(m: Market) {
+  const rush = rushOrder(m)?.rush
+  return !!rush && m.stock[rush.crop] >= rush.crates
+}
+
+// A rush order runs beside the contract and never unlocks a buyer milestone.
+export function deliverRush<T extends Market>(m: T): T {
+  const event = rushOrder(m)
+  if (!event?.rush) throw Error('No rush order today.')
+  const { crop, crates, reward } = event.rush
+  const missing = crates - m.stock[crop]
+  if (missing > 0) throw Error(`Rush order needs ${missing} more ${cropInfo[crop].name}.`)
+  return {
+    ...postCash(takeCrop(m, crop, crates), 'orders', reward),
+    deliveries: m.deliveries + 1,
+    events: { ...m.events!, rushed: event.day },
   }
 }
 

@@ -28,7 +28,7 @@ export function dice(seed: string, topic: string) {
   }
 }
 
-function shuffle<T>(list: readonly T[], roll: (sides: number) => number) {
+export function shuffle<T>(list: readonly T[], roll: (sides: number) => number) {
   const result = [...list]
   for (let i = result.length - 1; i > 0; i--) {
     const j = roll(i + 1)

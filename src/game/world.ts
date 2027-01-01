@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { shuttleCapacity } from './logistics'
 import { cropInfo } from './crops'
+import { frostSafe } from './growing'
 import { farmModels, openerRadius } from './farmModels'
 import { industryModels, plantIds, type Plant } from './industryModels'
 import { acceleration, graphicsQuality, type Acceleration } from './graphics'
@@ -45,6 +46,8 @@ type SceneField = Field & {
   // Products whose processing plants stand at the home farm.
   plants?: readonly string[]
   shipping?: boolean
+  // Strikes tonight, so the field shows it all day.
+  event?: 'frost' | 'gale'
 }
 export interface World {
   acceleration: Acceleration
@@ -104,6 +107,7 @@ export async function makeWorld(
   const sunrise = sun.color.clone()
   const midday = new T.Color(0xfff6e2)
   const dusk = new T.Color(0xffbf89)
+  const weatherLight = { frost: new T.Color(0xb9dcff), gale: new T.Color(0xa9b6bd) }
   sun.castShadow = quality.shadows
   sun.shadow.mapSize.set(1024, 1024)
   Object.assign(sun.shadow.camera, {
@@ -303,14 +307,16 @@ export async function makeWorld(
   const foliage = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   // Crops bow under the tractor instead of growing through its hood.
   const press = { value: new T.Vector4(0, 0, 1, 0) }
+  const wind = { value: 0 }
   const footprint = { value: tractor.fleet[initial.tractor].footprint }
   foliage.onBeforeCompile = (shader) => {
     shader.uniforms.press = press
     shader.uniforms.footprint = footprint
+    shader.uniforms.wind = wind
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform vec4 press;\nuniform vec2 footprint;',
+        '#include <common>\nuniform vec4 press;\nuniform vec2 footprint;\nuniform float wind;',
       )
       .replace(
         '#include <begin_vertex>',
@@ -319,7 +325,11 @@ export async function makeWorld(
         vec2 local = vec2(dot(away, press.zw), dot(away, vec2(-press.w, press.z)));
         float under = (1.0 - smoothstep(0.0, 0.35, abs(local.y) - footprint.y))
           * (1.0 - smoothstep(0.0, 0.5, local.x - footprint.x)) * smoothstep(-3.6, -2.6, local.x);
-        transformed.y *= 1.0 - 0.9 * under;`,
+        transformed.y *= 1.0 - 0.9 * under;
+        // A gale bends tall crops the most.
+        float bend = wind * max(transformed.y, 0.0) * (0.55 + 0.15 * sin(transformed.x * 1.7));
+        transformed.x += bend;
+        transformed.y *= 1.0 - 0.25 * wind;`,
       )
   }
   const headlands = [-5, 45].map((x) => tile(10.24, 115, x, 40, -0.023, gravel, 0xc4b698))
@@ -671,6 +681,10 @@ export async function makeWorld(
     const evening = smooth(sat((shift - 0.55) / 0.45))
     sun.color.lerpColors(sunrise, midday, noon).lerp(dusk, evening)
     sun.intensity = 3.04 - 0.52 * noon - 0.15 * evening
+    if (field.event) {
+      sun.color.lerp(weatherLight[field.event], 0.75)
+      sun.intensity *= field.event === 'gale' ? 0.62 : 0.85
+    }
     sun.target.position.copy(rig.position)
     sunOffset.set(8 - shift * 28, 19 + noon * 9, 23 - 9 * noon)
   }
@@ -706,18 +720,26 @@ export async function makeWorld(
     c.g *= 1 - m * (1 - damp.g)
     c.b *= 1 - m * (1 - damp.b)
   }
+  // White rows would freeze tonight. Watering one clears it section by section.
+  // The glow lightens the texture, which a tint alone cannot do.
+  const chill = (m: Tile, row: Row) => {
+    const frozen = field.event === 'frost' && !frostSafe(row, field)
+    m.material.emissive.setHex(frozen ? 0x6f8796 : 0)
+  }
   function earth(m: Tile, row: Row, i: number, theme: (typeof themes)[number], harvested: boolean) {
     m.material.map = row.state === 'soil' ? (harvested ? stubble : soil) : tilled
     m.material.color
       .setHex(row.state === 'soil' && !harvested ? colors[i % 4] : row.crop ? 0xad9379 : 0xffffff)
       .multiply(tint.setHex(theme.soil))
     moisten(m.material.color, row.moisture)
+    chill(m, row)
   }
   function leaves(m: Tile, row: Row, planting: Planting) {
     if (!m.material.map) m.material.needsUpdate = true
     m.material.map = planting.canopy
     m.material.color.setHex(0xffffff)
     moisten(m.material.color, row.moisture, row.state === 'ripe' ? 0.35 : 1)
+    chill(m, row)
     m.position.y = planting.height
   }
   const planted = (row: Row) =>
@@ -780,6 +802,7 @@ export async function makeWorld(
     rig.rotation.y = -pose.angle
     press.value.set(pose.x, pose.z, Math.cos(pose.angle), Math.sin(pose.angle))
     footprint.value = tractor.fleet[f.tractor].footprint
+    wind.value = f.event === 'gale' ? 1 : 0
     const travel = odometer + driven
     tractor.drive(f.tractor, f.turbo, travel, curvature)
     const active = !!work && u > 0

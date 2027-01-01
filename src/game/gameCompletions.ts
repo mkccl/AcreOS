@@ -8,6 +8,7 @@ const namespaces = completeFromList(
 const contexts = [
   ['Buyer', /\bfarm\.buyer\s*[!=]==?\s*\w*$/],
   ['RowState', /\.state\s*[!=]==?\s*\w*$/],
+  ['FarmEvent', /(?:\.kind\s*[!=]==?|\bfarm\.(?:event_tonight|eventTonight)\()\s*\w*$/],
   ['Direction', /\btractor\.move\(\s*\w*$/],
   ['Attachment', /(?:\btractor\.attach\(\s*|\btractor\.tool\s*[!=]==?\s*)\w*$/],
   ['Crop', /\.(?:crop|seed)\s*[!=]==?\s*\w*$/],

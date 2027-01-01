@@ -25,6 +25,7 @@ import { bareRow, careBlock, careTools, pickBy } from '../game/growing.ts'
 import { depotCapacity, estates, haulCapacity, homeFields, type Store } from '../game/logistics.ts'
 import { items, type Item } from '../game/industry.ts'
 import { cropInfo, emptyStock, soils, yearDays } from '../game/crops.ts'
+import { validEvents, validFrequency } from '../game/events.ts'
 import { parseSeed } from '../game/seeds.ts'
 import { capacity, crops, offers, stored } from '../game/market.ts'
 
@@ -272,6 +273,7 @@ function validProgress(data: Progress) {
     f.served.length <= f.deliveries &&
     new Set(f.served).size === f.served.length &&
     f.served.every((id) => offers.some((o) => o.id === id)) &&
+    validEvents(f) &&
     f.availableFrom !== null &&
     typeof f.availableFrom === 'object' &&
     !Array.isArray(f.availableFrom) &&
@@ -345,6 +347,8 @@ export type Farm = {
   lastPlayedAt: number
   // The seed picked in New Game. Once played, `progress.farm` carries it too.
   seed?: string
+  // Events per season chosen in New Game. Absent when the farm plays without them.
+  events?: number
   progress?: Progress
 }
 
@@ -367,6 +371,7 @@ function validate(farm: Farm) {
     !isTimestamp(farm.createdAt) ||
     !isTimestamp(farm.lastPlayedAt) ||
     !validSeed(farm.seed) ||
+    !validFrequency(farm.events) ||
     (farm.progress !== undefined && !validProgress(farm.progress))
   ) {
     throw new Error('Invalid save')

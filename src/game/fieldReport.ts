@@ -20,7 +20,8 @@ import {
   type Tool,
 } from './farm.ts'
 import { calendar, cropInfo } from './crops.ts'
-import { careTools, pickBy, rowYield, type Care } from './growing.ts'
+import { eventTonight } from './events.ts'
+import { careTools, frostSafe, pickBy, rowYield, type Care } from './growing.ts'
 
 export type MapSection = { state: Stage; worked: boolean; gap: boolean }
 export type Command = { kind: Step['kind']; value: string }
@@ -119,6 +120,8 @@ export function rowStatus(field: Field, row: Row, farm?: Farm) {
   else if (dry && farm && calendar(farm.day, farm.seed).rain) text = 'Rain tonight'
   else if (dry) text = 'Water now' + (done ? ' · ' + done : '')
   else if (done) text = done + ' ' + job.done
+  else if (farm && !frostSafe(row, field) && eventTonight(farm, 'frost')) text = 'Frost tonight'
+  else if (farm && row.state === 'ripe' && eventTonight(farm, 'gale')) text = 'Gale tonight'
   else if (row.state === 'growing') text = 'Ripe day ' + row.readyDay
   else if (row.state === 'ripe') text = 'Ready'
   else text = job.verb

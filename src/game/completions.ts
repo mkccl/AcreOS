@@ -101,7 +101,7 @@ export function farmCompletions(language: Language): CompletionSource {
     }
   }
   const globals: Completion[] = [...members.keys()]
-    .filter((name) => name !== 'row')
+    .filter((name) => name !== 'row' && name !== 'event')
     .map((label) => ({
       label,
       type: 'variable',

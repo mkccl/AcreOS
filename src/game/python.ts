@@ -51,6 +51,7 @@ class _Row:
     is_ready = property(lambda self: self.state == RowState.Ripe)
     is_empty = property(lambda self: self.state in (RowState.Soil, RowState.Tilled))
     needs_water = property(lambda self: _get("dry", self.index))
+    frost_safe = property(lambda self: _get("frost_safe", self.index))
     soil = property(lambda self: _get("soil", self.index))
     fertility = property(lambda self: _get("fertility", self.index))
     previous = property(lambda self: _get("previous", self.index) or None)
@@ -62,6 +63,9 @@ class _Row:
         if not _get("sensor"):
             raise ValueError("Buy a moisture sensor for this field to read row.moisture.")
         return _get("moisture", self.index)
+class _Event:
+    def __init__(self, values):
+        self.kind, self.day, self.days_left, self.crop, self.crates, self.reward, self.sow_by = values
 class _Weather:
     season = property(lambda self: _get("season"))
     season_day = property(lambda self: _get("season_day"))
@@ -142,6 +146,12 @@ class _Tractor:
     def clear(self, row):
         self._use(Attachment.Cultivator, row, care="clear")
 class _Farm:
+    events = property(lambda self: [_Event(values) for values in _json.loads(_get("events"))])
+    def event_tonight(self, kind):
+        return _get("event_tonight", str(kind))
+    can_deliver_rush = property(lambda self: _get("can_deliver_rush"))
+    def deliver_rush(self):
+        _send("rush")
     upkeep = property(lambda self: _get("upkeep"))
     def discount(self, item):
         return _get("discount", str(item))

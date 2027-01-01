@@ -38,7 +38,13 @@
     height: 18px;
     color: #ffda84;
   }
-  .outlook [data-rain='true'] svg {
+  .outlook .eventIcon {
+    color: #ffc38a;
+  }
+  .outlook .eventIcon[data-kind='frost'] {
+    color: #a9dcff;
+  }
+  .outlook [data-rain='true'] svg:not(.eventIcon) {
     color: #84d4ff;
   }
   .varieties {

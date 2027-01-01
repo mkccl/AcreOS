@@ -46,6 +46,9 @@ export function RunReportPanel({ report }: { report: Report }) {
               </span>
             </summary>
             {!!day.overnight && <p>Overnight · {change(day.overnight)}</p>}
+            {day.events?.map((event) => (
+              <p key={event}>{event}</p>
+            ))}
             {day.warning && <p className="reportError">{day.warning}</p>}
             {!day.tractors.length && <p>No tractor actions finished.</p>}
             {day.tractors.map((t, i) => (

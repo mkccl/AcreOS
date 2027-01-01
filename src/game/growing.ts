@@ -7,6 +7,7 @@ import {
   type Crop,
   type Soil,
 } from './crops.ts'
+import { FROST_DELAY, FROST_MOISTURE } from './events.ts'
 import type { Farm, Field } from './farm.ts'
 import { buyerGoal, saleValue } from './market.ts'
 import { seededSoil, type Seed } from './seeds.ts'
@@ -85,6 +86,10 @@ export function waterUse(crop: Crop) {
 export const needsWater = (row: Row) =>
   row.state === 'growing' && row.crop !== null && row.moisture < waterUse(row.crop)
 
+// Wet soil holds the day's warmth. Only growing rows can freeze.
+export const frostSafe = (row: Row, field: Field) =>
+  row.state !== 'growing' || field.greenhouse || field.irrigation || row.moisture >= FROST_MOISTURE
+
 // The same yield is used by reports, capacity checks, wide passes and the actual harvest.
 export function rowYield(row: Row, field: Field) {
   if (!row.crop) return 0
@@ -120,8 +125,9 @@ export function pickBy(row: Row) {
   return life ? row.readyDay + life - 1 : 0
 }
 
-export function grow(row: Row, field: Field, day: number, seed: Seed): Row {
+export function grow(row: Row, field: Field, day: number, seed: Seed, frost = false): Row {
   if (row.state !== 'growing' || !row.crop) return row
+  if (frost && !frostSafe(row, field)) return { ...row, readyDay: row.readyDay + FROST_DELAY }
   const moisture = field.irrigation
     ? 100
     : Math.min(100, row.moisture + (calendar(day, seed).rain ? 50 : 0))
