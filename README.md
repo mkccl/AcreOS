@@ -216,6 +216,8 @@ Analysis sends the current field image (when WebGL is available), script, questi
 
 To move a farm between browsers, open **Load Game**, select the farm and choose **Download backup**. On the other browser choose **Load Game → Import backup**. Review the progress and scripts, choose an empty slot and select **Restore farm**. The JSON file can be up to 5 MB. Restoring keeps the scripts in your library and clears their assignments by default. Keep schedules on only for scripts you trust. Nothing runs during import.
 
+If another tab changes your slot or the browser runs out of storage, open **Settings → Download recovery copy**. This saves the current tab’s farm, assignments and drafts to a file without overwriting the other tab. You can retry saving or restore the recovery file to an empty slot.
+
 Use the arrow keys and Enter to choose an option, or click or tap it. Escape goes back. **Settings** controls sound, in-game music and fullscreen on supported browsers.
 
 ### Model gallery
