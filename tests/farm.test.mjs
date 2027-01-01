@@ -22,9 +22,12 @@ test('named values follow live changes and work alongside saved string-based scr
   const farm = play(`row = field.rows[0]
 if row.state == "soil":
     tractor.attach("cultivator")
+    tractor.drive_to_field()
     tractor.work(row)
 assert row.state == RowState.Tilled
+tractor.park()
 tractor.attach(Attachment.Seeder)
+tractor.drive_to_field()
 assert tractor.tool == Attachment.Seeder
 tractor.work(row, Crop.Wheat)
 assert row.crop == Crop.Wheat and row.state == RowState.Growing
