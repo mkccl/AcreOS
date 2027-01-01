@@ -1,6 +1,6 @@
 import { AlertTriangle, LoaderCircle, Play, StepForward } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { clockTime, money, type Farm } from './farm'
+import { clockTime, money, position, STEP_LENGTH, type Farm } from './farm'
 import { capacity, stored } from './market'
 import type { Clip } from './playback'
 import './runPreview.css'
@@ -81,20 +81,38 @@ export function RunPreview({ farm, fieldId, clips, error, play, close }: Props) 
         </div>
       )}
       <ol className="previewSteps" aria-label="Planned actions in playback order" tabIndex={0}>
-        {clips.map(({ step }, i) => (
-          <li key={i} className={step.error ? 'problem' : undefined}>
-            <span>{step.line > 0 ? 'L' + step.line : '—'}</span>
-            <div>
-              {step.program && (
-                <small>
-                  {step.state.fields[step.field].name} · {step.program}
-                </small>
-              )}
-              {step.message}
-            </div>
-            <time>{clockTime(step.state.fields[step.field].minutes)}</time>
-          </li>
-        ))}
+        {clips.map(({ step, move }, i) => {
+          const field = step.state.fields[step.field]
+          const spent = (clips[i - 1]?.step.state.balance ?? farm.balance) - step.state.balance
+          return (
+            <li key={i} className={step.error ? 'problem' : undefined}>
+              <span>
+                {move && move.line !== step.line && (
+                  <>
+                    L{move.line}
+                    <br />
+                  </>
+                )}
+                {step.line > 0 ? 'L' + step.line : '—'}
+              </span>
+              <div>
+                {step.program && (
+                  <small>
+                    {field.name} · {step.program}
+                  </small>
+                )}
+                {move && (
+                  <small>
+                    Move {move.value} to {position(field) * STEP_LENGTH} m
+                    {spent > 0 && ' · Seed −' + money(spent)}
+                  </small>
+                )}
+                {step.message}
+              </div>
+              <time>{clockTime(field.minutes)}</time>
+            </li>
+          )
+        })}
       </ol>
       <div className="previewActions">
         <button onClick={close}>Edit</button>
