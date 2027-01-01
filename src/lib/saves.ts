@@ -1,5 +1,5 @@
 import { isLanguage } from '../game/language.ts'
-import { validCashFlow } from '../game/cashFlow.ts'
+import { validCashFlow, cashStatement } from '../game/cashFlow.ts'
 import type { Draft, EditorDrafts } from '../game/drafts.ts'
 import {
   fieldNames,
@@ -19,6 +19,11 @@ import {
   type Program,
   type Stage,
 } from '../game/farm.ts'
+import { dailyLimit, isProduct, productInfo, products, space, truckLeft } from '../game/industry.ts'
+import { bareRow, careBlock, careTools, pickBy } from '../game/growing.ts'
+import { depotCapacity, estates, haulCapacity, homeFields, type Store } from '../game/logistics.ts'
+import { items, type Item } from '../game/industry.ts'
+import { cropInfo, emptyStock, soils, yearDays } from '../game/crops.ts'
 import { capacity, crops, offers, stored } from '../game/market.ts'
 
 export type Progress = EditorDrafts & {
@@ -55,7 +60,8 @@ function migrate(old: LegacyFarm): FieldFarm {
         tool,
         turbo,
         stubble,
-        rows: rows.map((state) => ({
+        rows: rows.map((state, index) => ({
+          ...bareRow(0, index),
           state,
           crop: state === 'growing' || state === 'ripe' ? 'wheat' : null,
           readyDay: state === 'growing' ? day + 1 : state === 'ripe' ? day : 0,
@@ -70,7 +76,7 @@ function isCount(n: number) {
   return Number.isSafeInteger(n) && n >= 0
 }
 
-function validField(f: Field, id: number, day: number) {
+function validField(f: Field, id: number, day: number, buyers: number) {
   return (
     f?.id === id &&
     typeof f.name === 'string' &&
@@ -82,39 +88,60 @@ function validField(f: Field, id: number, day: number) {
     f.rows.every((row) => {
       if (
         !stages.includes(row?.state) ||
+        !soils.includes(row.soil) ||
+        !isCount(row.fertility) ||
+        row.fertility > 100 ||
+        !(row.previous === null || crops.includes(row.previous)) ||
+        typeof row.weeds !== 'boolean' ||
         !isCount(row.readyDay) ||
         !isCount(row.moisture) ||
         row.moisture > 100
       )
         return false
       if (row.progress !== undefined) {
-        const { sections, seed } = row.progress ?? {}
+        const { sections, seed, care } = row.progress ?? {}
         if (
           !Array.isArray(sections) ||
           !sections.length ||
           sections.length >= SECTIONS ||
           new Set(sections).size !== sections.length ||
           !sections.every((n) => isCount(n) && n < SECTIONS) ||
-          // Only a direct drill leaves paid seed on a soil row.
-          (row.state === 'tilled' || (row.state === 'soil' && f.drill && seed !== undefined)
-            ? !seed || !crops.includes(seed)
+          (care !== undefined && (!Object.hasOwn(careTools, care) || !!careBlock(row, care))) ||
+          (!care &&
+          (row.state === 'tilled' || (row.state === 'soil' && f.drill && seed !== undefined))
+            ? !seed ||
+              !crops.includes(seed) ||
+              cropInfo[seed].unlock > buyers ||
+              (cropInfo[seed].header && !f[cropInfo[seed].header!])
             : seed !== undefined)
         )
           return false
       }
       if (row.state === 'soil' || row.state === 'tilled')
-        return row.crop === null && row.readyDay === 0
+        return row.crop === null && row.readyDay === 0 && !row.weeds
       return (
         row.crop !== null &&
         crops.includes(row.crop) &&
+        (!cropInfo[row.crop].header || f[cropInfo[row.crop].header!]) &&
         row.readyDay > 0 &&
-        (row.state === 'ripe' ? row.readyDay <= day : row.readyDay > day)
+        (row.state === 'ripe'
+          ? row.readyDay <= day && (!pickBy(row) || pickBy(row) >= day)
+          : row.readyDay > day)
       )
     }) &&
     tools.includes(f.tool) &&
-    [f.turbo, f.wide, f.drill, f.sensor, f.irrigation, f.greenhouse, f.lastPair].every(
-      (v) => typeof v === 'boolean',
-    ) &&
+    [
+      f.turbo,
+      f.wide,
+      f.drill,
+      f.sensor,
+      f.irrigation,
+      f.greenhouse,
+      f.lifter,
+      f.picker,
+      f.cutter,
+      f.lastPair,
+    ].every((v) => typeof v === 'boolean') &&
     (!f.lastPair ||
       (f.wide && typeof f.last === 'number' && f.last >= 0 && f.last + 1 < f.rows.length)) &&
     (f.lastDirection === undefined || f.lastDirection === 1 || f.lastDirection === -1) &&
@@ -171,6 +198,48 @@ function validDraft(data: Draft) {
   )
 }
 
+function validStore(f: Store, day: number, limit: number) {
+  if (
+    !crops.every((c) => isCount(f.stock?.[c])) ||
+    Object.keys(f.stock).length !== crops.length ||
+    stored(f) > limit ||
+    !Array.isArray(f.lots) ||
+    f.lots.length > limit
+  )
+    return false
+  const total = emptyStock()
+  const last = emptyStock()
+  for (const lot of f.lots) {
+    if (!crops.includes(lot?.crop) || !isCount(lot.count) || !lot.count || !isCount(lot.expires))
+      return false
+    const life = cropInfo[lot.crop].shelfLife
+    if (!life || lot.expires <= Math.max(day, last[lot.crop]) || lot.expires > day + life)
+      return false
+    last[lot.crop] = lot.expires
+    total[lot.crop] += lot.count
+  }
+  return crops.every((c) => !cropInfo[c].shelfLife || f.stock[c] === total[c])
+}
+
+function validPlants(f: FieldFarm) {
+  const plants = f.plants
+  if (!plants || typeof plants !== 'object' || Array.isArray(plants)) return false
+  for (const [id, plant] of Object.entries(plants)) {
+    if (
+      !isProduct(id) ||
+      productInfo[id].unlock > f.served.length ||
+      !plant ||
+      ![plant.inputs, plant.incoming, plant.stock].every(isCount) ||
+      !Array.isArray(plant.queue) ||
+      plant.queue.length !== productInfo[id].days ||
+      !plant.queue.every((n) => isCount(n) && n <= dailyLimit) ||
+      space(plant) < 0
+    )
+      return false
+  }
+  return truckLeft(plants) >= 0
+}
+
 function validProgress(data: Progress) {
   const f = data?.farm
   return (
@@ -184,7 +253,8 @@ function validProgress(data: Progress) {
     new Set(f.ownedTractors).size === f.ownedTractors.length &&
     f.ownedTractors.every((model) => tractorModels.includes(model)) &&
     f.fields.every(
-      (field, id) => validField(field, id, f.day) && f.ownedTractors.includes(field.tractor),
+      (field, id) =>
+        validField(field, id, f.day, f.served?.length) && f.ownedTractors.includes(field.tractor),
     ) &&
     [f.day, f.balance, f.harvests, f.deliveries, f.missed].every(isCount) &&
     validCashFlow(f) &&
@@ -200,13 +270,39 @@ function validProgress(data: Progress) {
     Object.entries(f.availableFrom).every(
       ([id, day]) => offers.some((o) => o.id === id) && isCount(day),
     ) &&
-    crops.every((c) => isCount(f.stock?.[c])) &&
-    Object.keys(f.stock).length === crops.length &&
-    stored(f) <= capacity(f) &&
+    isCount(f.spoiled) &&
+    validStore(f, f.day, capacity(f)) &&
+    typeof f.warehouse === 'boolean' &&
+    (!f.warehouse || (f.silo && f.served.length >= 6)) &&
+    Array.isArray(f.depots) &&
+    f.depots.length <= estates.length &&
+    f.fields.length === Math.min(f.fields.length, homeFields.length) + 2 * f.depots.length &&
+    f.depots.every(
+      (depot, i) =>
+        f.served.length >= estates[i].unlock &&
+        typeof depot?.auto === 'boolean' &&
+        isCount(depot.hauled) &&
+        depot.hauled <= haulCapacity &&
+        validStore(depot, f.day, depotCapacity),
+    ) &&
+    Array.isArray(f.net) &&
+    f.net.length <= Math.min(yearDays, f.day - 1) &&
+    f.net.every(Number.isSafeInteger) &&
+    !!f.sold &&
+    typeof f.sold === 'object' &&
+    !Array.isArray(f.sold) &&
+    Object.entries(f.sold).every(([id, n]) => items.includes(id as Item) && isCount(n)) &&
+    validPlants(f) &&
     (f.contract === null ||
       (isCount(f.contract?.due) &&
         f.contract.due >= f.day &&
-        offers.some((offer) => offer.id === f.contract?.id && offer.unlock <= f.served.length))) &&
+        offers.some(
+          (offer) =>
+            offer.id === f.contract?.id &&
+            offer.unlock <= f.served.length &&
+            (!offer.farms || (f.warehouse && f.depots.length + 1 >= offer.farms)) &&
+            products.every((p) => !offer.needs[p] || f.plants[p]),
+        ))) &&
     (data.fieldId === undefined || (isCount(data.fieldId) && data.fieldId < f.fields.length)) &&
     (data.programs === undefined || validPrograms(data.programs, f.fields.length)) &&
     validDraft(data) &&
@@ -271,9 +367,45 @@ export function parseFarm(raw: string): Farm {
   if (field && Object.hasOwn(field, 'rows')) farm.progress.farm = migrate(field)
   // Only supply absent properties on earlier multi-field saves.
   else if (Array.isArray(field?.fields)) {
+    // Only migrate the complete old three-crop shape, never patch partial new saves.
+    const classic =
+      !Object.hasOwn(field, 'lots') &&
+      !Object.hasOwn(field, 'spoiled') &&
+      field.stock &&
+      Object.keys(field.stock).length === 3 &&
+      ['wheat', 'carrot', 'corn'].every((key) => Object.hasOwn(field.stock, key))
+    if (classic) {
+      if (Array.isArray(field.cashFlow)) {
+        for (const entry of field.cashFlow)
+          if (entry && typeof entry === 'object' && !Object.hasOwn(entry, 'operations'))
+            entry.operations = 0
+      }
+      field.stock = { ...emptyStock(), ...field.stock }
+      field.lots = []
+      field.spoiled = 0
+    }
+    if (!Object.hasOwn(field, 'plants')) field.plants = {}
+    if (['warehouse', 'sold', 'depots', 'net'].every((k) => !Object.hasOwn(field, k))) {
+      field.warehouse = false
+      field.sold = {}
+      field.depots = []
+      field.net =
+        validCashFlow(field) && field.cashFlow?.length && isCount(field.day)
+          ? cashStatement(field)
+              .days.slice(0, -1)
+              .map((d) => d.net)
+          : []
+    }
     if (!Object.hasOwn(field, 'ownedTractors')) field.ownedTractors = ['a84']
     for (const plot of field.fields) {
       if (!plot || typeof plot !== 'object') continue
+      if (classic && Array.isArray(plot.rows)) {
+        plot.lifter = plot.picker = plot.cutter = false
+        plot.rows = plot.rows.map((row: object, index: number) => {
+          const { soil, fertility, previous, weeds } = bareRow(plot.id, index)
+          return { soil, fertility, previous, weeds, ...row }
+        })
+      }
       if (!Object.hasOwn(plot, 'stubble')) plot.stubble = []
       if (!Object.hasOwn(plot, 'tractor')) plot.tractor = 'a84'
       if (!Object.hasOwn(plot, 'fuel')) plot.fuel = TANK_LITRES

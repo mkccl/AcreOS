@@ -1,7 +1,16 @@
 import { languages, type Language } from './language'
 import { useEffect, useRef, useState } from 'react'
 import type { Progress } from '@/lib/saves'
-import { clockTime, initial, names, shiftTime, type Farm, type Program, type Step } from './farm'
+import {
+  cashChange,
+  clockTime,
+  initial,
+  names,
+  shiftTime,
+  type Farm,
+  type Program,
+  type Step,
+} from './farm'
 import { offers } from './market'
 import { createPlayer, scheduleStop, type Activity, type Clip } from './playback'
 import { newReport, recordCommit, type Report } from './runReport'
@@ -18,22 +27,26 @@ export const welcome: Log[] = [
   { text: 'Load the next script here after each run.', tone: 'sub' },
 ]
 
+const milestones: Record<number, string> = {
+  1: 'Carrots and two new orders unlocked.',
+  2: 'Corn, Direct drill, East Field and recurring orders unlocked.',
+  3: 'Six crops, the flour mill and oil press unlocked. Open Production to build.',
+  4: 'South Field, six crops, the sugar factory and regional distributor unlocked.',
+  5: 'Cotton, sugarcane, strawberries, grapes, the winery and textile mill unlocked.',
+  6: 'All 20 crops, Riverbend and the warehouse unlocked. Open the shop to expand.',
+  9: 'Highmoor unlocked. Buy your third farm to supply the national retailers.',
+  [offers.length]: 'All ' + offers.length + ' buyers supplied! You can keep growing your farm.',
+}
+
 export function unlocks(before: Farm, after: Farm) {
   if (after.served.length === before.served.length) return ''
-  if (after.served.length === offers.length && before.served.length < offers.length)
-    return 'All seven buyers supplied! You can keep growing your farm.'
-  if (before.contract?.id === 'distributor' && !before.served.includes('distributor'))
-    return 'Regional supplier! You shipped 100 crates together.'
-  switch (after.served.length) {
-    case 1:
-      return 'Carrots and two new orders unlocked.'
-    case 2:
-      return 'Corn, Direct drill, East Field and recurring orders unlocked.'
-    case 4:
-      return 'South Field and the regional distributor unlocked.'
-    default:
-      return ''
-  }
+  const messages: string[] = []
+  if (after.served.includes('distributor') && !before.served.includes('distributor'))
+    messages.push('Regional supplier! You shipped 100 crates together.')
+  // Fast runs commit a whole morning, possibly with several new deliveries.
+  for (let count = before.served.length + 1; count <= after.served.length; count++)
+    if (milestones[count]) messages.push(milestones[count])
+  return messages.join(' ')
 }
 
 export function useSimulation(
@@ -57,7 +70,7 @@ export function useSimulation(
     if (kind === 'practice') return []
     if (kind === 'demo')
       return [
-        { text: 'Automation demo · One buyer left', tone: 'success' },
+        { text: 'Automation demo · Supply the supermarket', tone: 'success' },
         { text: 'Preview the delivery, then choose Run all. Watch South Field harvest the corn.' },
         { text: 'Demo changes are temporary. Your saves stay untouched.', tone: 'sub' },
       ]
@@ -101,7 +114,12 @@ export function useSimulation(
 
   function sceneField() {
     const f = current.current
-    return { ...f.fields[selected.current], silo: f.silo }
+    return {
+      ...f.fields[selected.current],
+      silo: f.silo,
+      plants: Object.keys(f.plants),
+      shipping: Object.values(f.plants).some((plant) => plant.incoming > 0),
+    }
   }
 
   function append(text: string, tone?: Log['tone']) {
@@ -220,6 +238,7 @@ export function useSimulation(
     const target = practiceStart ? 0 : selected.current
     const all: Step[] = []
     recording.current = programs.some((p) => p.fields.length) ? newReport() : null
+    const fast = days > 7
     setAutomatic(days > 0)
     setLine(0)
     if (!inspect)
@@ -238,14 +257,16 @@ export function useSimulation(
     function launch(remaining: number) {
       setPhase('loading')
       let dirty = false
+      const start = remaining === days ? before : current.current
       try {
         job.current = player.play({
           language,
           code: days ? 'farm.wait(1)' : source,
-          farm: remaining === days ? before : current.current,
+          farm: start,
           fieldId: target,
           programs: programs.filter((p) => p.fields.length),
           speed: () => rate.current,
+          fast,
           preview: inspect,
           previewMornings: inspect ? days : 0,
           ready(clips) {
@@ -281,36 +302,70 @@ export function useSimulation(
           },
           commit(step) {
             const prior = current.current
-            if (recording.current) recordCommit(recording.current, prior, step)
+            if (recording.current && !fast) recordCommit(recording.current, prior, step)
             const f = step.state
             current.current = f
             setFarm(f)
             if (
+              fast ||
               (step.field === selected.current &&
                 ['work', 'move', 'drive', 'park', 'attach', 'buy'].includes(step.kind)) ||
               step.kind === 'wait' ||
-              prior.silo !== f.silo
+              prior.silo !== f.silo ||
+              ['build', 'ship'].includes(step.kind)
             )
               dirty = true
             const label = step.program
               ? f.fields[step.field].name + ' · ' + step.program + ' · '
               : ''
-            append(
-              label + step.message,
-              step.error
-                ? 'error'
-                : ['print', 'deliver', 'sell'].includes(step.kind)
-                  ? 'success'
-                  : undefined,
-            )
+            if (fast) {
+              const sales = f.deliveries - prior.deliveries
+              append(
+                'Day ' +
+                  f.day +
+                  ' · ' +
+                  cashChange(f.balance - prior.balance) +
+                  (sales ? ' · ' + sales + ' delivered' : '') +
+                  (f.spoiled > prior.spoiled
+                    ? ' · ' + (f.spoiled - prior.spoiled) + ' spoiled'
+                    : ''),
+                sales ? 'success' : 'sub',
+              )
+              updateClock()
+            } else
+              append(
+                label + step.message,
+                step.error
+                  ? 'error'
+                  : ['print', 'deliver', 'sell'].includes(step.kind)
+                    ? 'success'
+                    : undefined,
+              )
             const unlocked = unlocks(prior, f)
             if (unlocked && !practiceStart) append(unlocked, 'success')
           },
           done(steps) {
-            all.push(...steps)
+            if (fast) {
+              // This entire morning was just committed as one save point.
+              let prior = start
+              for (const step of steps) {
+                if (recording.current) recordCommit(recording.current, prior, step)
+                prior = step.state
+                if (step.error) {
+                  all.push(step)
+                  append(step.message, 'error')
+                } else if (step.kind === 'print' || step.kind === 'deliver') {
+                  append(step.message, 'success')
+                }
+              }
+            } else all.push(...steps)
             const after = current.current
             const failed = steps.some((s) => s.error)
-            if (!inspect && remaining > 1 && !scheduleStop(before, after, failed)) {
+            if (
+              !inspect &&
+              remaining > 1 &&
+              (fast ? !failed : !scheduleStop(before, after, failed))
+            ) {
               job.current?.stop()
               frame.current = []
               setActivities([])
@@ -331,6 +386,7 @@ export function useSimulation(
   }
 
   return {
+    demo: kind === 'demo',
     farm,
     fieldId,
     field: farm.fields[fieldId],

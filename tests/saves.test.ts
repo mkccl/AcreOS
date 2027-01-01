@@ -14,6 +14,8 @@ import {
   SHIFT_MINUTES,
   tomorrow,
 } from '../src/game/farm.ts'
+import { offers, sell, storeCrop } from '../src/game/market.ts'
+import { haul, setRoute } from '../src/game/logistics.ts'
 import { readFarm, readMenuSaves, slots, writeFarm } from '../src/lib/saves.ts'
 
 const storage = new Map<string, string>()
@@ -167,7 +169,7 @@ test('old saves keep planted wheat, tractor progress and editor settings until t
   const { farm: game, ...settings } = loaded.progress
   assert.deepEqual(settings, editor)
   assert.deepEqual(game.contract, { id: 'bakery', due: 16 })
-  assert.deepEqual(game.stock, { wheat: 0, carrot: 0, corn: 0 })
+  assert.deepEqual(game.stock, initial().stock)
   assert.equal(game.fields.length, 1)
   const field = game.fields[0]
   assert.deepEqual(
@@ -414,4 +416,131 @@ test('parking and a fresh departure survive save and restore even after an odd n
   assert.equal(passDirection(field), -1)
   // Older saves with two uninterrupted passes finished on the opposite side.
   assert.equal(passDirection({ ...field, lastDirection: undefined }), 1)
+})
+
+test('three-crop saves gain soil history and empty specialty stock without rewriting the original', () => {
+  const game = initial()
+  game.stock.wheat = 3
+  const old = JSON.parse(
+    JSON.stringify(game, (k, v) =>
+      [
+        'lots',
+        'spoiled',
+        'previous',
+        'soil',
+        'fertility',
+        'weeds',
+        'lifter',
+        'picker',
+        'cutter',
+      ].includes(k)
+        ? undefined
+        : v,
+    ),
+  )
+  old.stock = { wheat: 3, carrot: 0, corn: 0 }
+  const key = 'acreos:save:v1:' + first
+  const raw = JSON.stringify({
+    ...farm,
+    progress: { code: 'print(1)', speed: 5, follow: true, farm: old },
+  })
+  storage.set(key, raw)
+  const loaded = readFarm(first)!
+  assert.deepEqual(loaded.progress?.farm, game)
+  assert.equal(storage.get(key), raw)
+  writeFarm(first, loaded, loaded)
+  const bad = structuredClone(loaded)
+  bad.progress!.farm.stock.lettuce = 2
+  assert.throws(() => writeFarm(first, loaded, bad), /Invalid save/)
+  bad.progress!.farm.lots = [{ crop: 'lettuce', count: 2, expires: 3 }]
+  writeFarm(first, loaded, bad)
+  assert.deepEqual(readFarm(first), bad)
+  const invalid = structuredClone(bad)
+  invalid.progress!.farm.fields[0].rows[0].fertility = 110
+  assert.throws(() => writeFarm(first, bad, invalid), /Invalid save/)
+})
+
+test('processing plants migrate once and pending batches survive a save without overbooking', () => {
+  const state = initial()
+  state.contract = null
+  state.served = ['bakery', 'stand', 'grocer', 'bistro', 'grain']
+  state.deliveries = 5
+  const save = { ...farm, progress: { farm: state, code: 'print(1)', speed: 5, follow: true } }
+  const key = 'acreos:save:v1:' + first
+  const old = JSON.stringify(save, (k, v) => (k === 'plants' ? undefined : v))
+  storage.set(key, old)
+  assert.deepEqual(readFarm(first), save)
+  assert.equal(storage.get(key), old)
+  const next = structuredClone(save)
+  next.progress.farm.plants.wine = { incoming: 2, inputs: 3, queue: [3, 2, 1], stock: 6 }
+  writeFarm(first, readFarm(first), next)
+  assert.deepEqual(readFarm(first), next)
+  const advanced = tomorrow(readFarm(first)!.progress!.farm)
+  assert.deepEqual(advanced.plants.wine, { incoming: 0, inputs: 5, queue: [2, 1, 0], stock: 9 })
+  for (const bad of [
+    { stock: 15 },
+    { inputs: -1 },
+    { queue: [3, 4] },
+    { queue: [0, 7, 0] },
+    { incoming: 9 },
+  ]) {
+    const invalid = structuredClone(next)
+    Object.assign(invalid.progress.farm.plants.wine!, bad)
+    assert.throws(() => writeFarm(first, next, invalid), /Invalid save/)
+  }
+  assert.deepEqual(readFarm(first), next)
+})
+
+test('cash history, demand, depot limits and routes survive reload and reject incomplete state', () => {
+  const base = {
+    ...initial(),
+    balance: 55000,
+    contract: null,
+    served: offers.slice(0, 6).map((o) => o.id),
+    deliveries: 6,
+  }
+  const land = purchase(purchase(base, 0, 'field'), 0, 'field')
+  const previous = {
+    ...farm,
+    progress: { farm: land, code: 'print(farm.day)', speed: 5, follow: true },
+  }
+  const key = 'acreos:save:v1:' + first
+  const old = JSON.stringify(previous, (k, v) =>
+    ['warehouse', 'sold', 'depots', 'net'].includes(k) ? undefined : v,
+  )
+  storage.set(key, old)
+  const migrated = readFarm(first)!
+  assert.deepEqual(migrated.progress!.farm.cashFlow, land.cashFlow)
+  assert.deepEqual(migrated.progress!.farm.net, [])
+  assert.equal(storage.get(key), old)
+  const expanded = tomorrow(
+    purchase(purchase(purchase(land, 0, 'farm'), 0, 'silo'), 0, 'warehouse'),
+  )
+  const stocked = setRoute(storeCrop(expanded, 'tomato', 12, 4), 0, true)
+  const trading = sell(haul(stocked, 0, 'tomato', 6), 'tomato', 3)
+  const next = { ...previous, progress: { ...previous.progress, farm: trading, fieldId: 4 } }
+  writeFarm(first, migrated, next)
+  assert.deepEqual(readFarm(first), next)
+  const depot = trading.depots[0]
+  for (const change of [
+    { depots: [] },
+    { depots: [{ ...depot, hauled: 37 }] },
+    { depots: [{ ...depot, auto: 1 }] },
+    { depots: [{ ...depot, lots: [] }] },
+    { sold: { tomato: -1 } },
+    { sold: { pear: 1 } },
+    { net: undefined },
+    { net: [1, 2] },
+    { net: [0.5] },
+    { silo: false },
+  ]) {
+    const invalid = structuredClone(next)
+    Object.assign(invalid.progress.farm, change)
+    assert.throws(() => writeFarm(first, next, invalid), /Invalid save/)
+  }
+  assert.deepEqual(readFarm(first), next)
+  const fresh = tomorrow(readFarm(first)!.progress!.farm)
+  assert.equal(fresh.stock.tomato, 9)
+  assert.deepEqual(fresh.sold, {})
+  assert.equal(fresh.depots[0].hauled, 6)
 })

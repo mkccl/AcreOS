@@ -1,8 +1,10 @@
+import { cropInfo } from './crops.ts'
 import type { Language } from './language.ts'
 import { canDeliver, capacity, stored } from './market.ts'
 import {
   currentRow,
   plan,
+  replayWork,
   tractors,
   worksDuringMove,
   type Farm,
@@ -48,29 +50,12 @@ function duration(step: Step, before: Farm) {
 }
 
 function mergeClip(state: Farm, { step, move }: Clip) {
-  const field = step.state.fields[step.field]
-  // An unfinished harvest only changes its own field, including the paired move.
-  // Its pass was valid when planned. A faster tractor may since have used the
-  // last crate slot, so don't reserve space a second time for these sections.
-  if (
-    step.kind === 'work' &&
-    field.tool === 'harvester' &&
-    step.worked?.every((i) => field.rows[i].state === 'ripe')
-  ) {
-    const fields = [...state.fields]
-    fields[step.field] = field
-    return { ...state, fields }
-  }
   if (move) state = plan(state, 'move', move.value, move.line, step.field).state
-  return plan(
-    state,
-    step.kind,
-    step.value,
-    step.line,
-    step.field,
-    step.crop,
-    step.worked?.length === 2,
-  ).state
+  // Reuse the planned rows for every pass. A faster tractor can fill the last
+  // crate slot or spend the remaining cash while this pass is still underway.
+  return step.kind === 'work'
+    ? replayWork(state, step)
+    : plan(state, step.kind, step.value, step.line, step.field).state
 }
 
 // The planner reserves shared resources in tractor order. Replay independent passes together,
@@ -108,7 +93,15 @@ export function timeline(initial: Farm, steps: Step[]) {
     }
     const elapsed = duration(step, before)
     before = step.state
-    if (step.program && !['buy', 'sell', 'accept', 'deliver'].includes(step.kind)) {
+    // A final seed purchase can spend the $25 reserve required by an earlier
+    // fertilizer or perishable pass. Keep this debit behind all those passes.
+    const usesReserve =
+      step.state.balance < cropInfo.wheat.seed && step.state.balance < state.balance
+    if (
+      step.program &&
+      !usesReserve &&
+      ['work', 'move', 'drive', 'park', 'attach', 'print', 'notice'].includes(step.kind)
+    ) {
       const start = clocks.get(step.field) ?? time
       const end = start + elapsed
       group.push({ step, move, start, end })
@@ -132,6 +125,7 @@ type Playback = {
   fieldId: number
   programs: Program[]
   speed: () => number
+  fast?: boolean
   preview?: boolean
   previewMornings?: number
   ready: (clips: Clip[]) => void
@@ -208,7 +202,12 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
     compiling = false
     let clips: Clip[]
     try {
-      clips = timeline(farm, steps)
+      // Long schedules commit one complete morning at a time. Stop/pause can
+      // never leave a depot transaction or a daily program half applied.
+      clips =
+        options.fast && steps.length
+          ? [{ step: steps.at(-1)!, start: 0, end: 320 }]
+          : timeline(farm, steps)
     } catch (e) {
       return fail((e as Error).message)
     }
@@ -223,7 +222,7 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
       if (stopped || paused) return
       const delta = Math.min(110, Math.max(0, now - previous))
       previous = now
-      time += delta * options.speed()
+      time += delta * (options.fast ? 1 : options.speed())
       // Stop at the next save point, even when a fast frame covers many clips.
       // Simultaneous tractors complete together at the same instant.
       const reached = singleStep && i < clips.length && time >= clips[i].end
@@ -234,7 +233,7 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
         return
       }
       const activities: Activity[] = []
-      for (let j = i; j < clips.length; j++) {
+      for (let j = i; !options.fast && j < clips.length; j++) {
         const { start, end, step, move } = clips[j]
         if (start <= time) {
           const progress = (time - start) / (end - start)

@@ -1,4 +1,6 @@
 import { clockTime, money, position, STEP_LENGTH, type Farm, type Field } from './farm.ts'
+import { processing, productInfo, products } from './industry.ts'
+import { estates } from './logistics.ts'
 import { cropInfo, crops } from './market.ts'
 import type { Clip } from './playback.ts'
 
@@ -46,17 +48,36 @@ export function inspectPlan(farm: Farm, clips: Clip[], index: number) {
       difference: change ? (change < 0 ? '−' : '+') + format(Math.abs(change)) : undefined,
     }
   }
+  const totals = [total('Balance', before.balance, after.balance, money)]
+  // Keep the starter dashboard small. A stock that just fell to zero must
+  // still be visible on the action that moved, consumed or sold it.
+  function stock(label: string, was = 0, now = 0, always = false) {
+    if (always || was || now) totals.push(total(label, was, now, String))
+  }
+  for (const crop of crops) {
+    const name = cropInfo[crop].name
+    const home = after.depots.length ? 'Home · ' + name : name
+    stock(home, before.stock[crop], after.stock[crop], cropInfo[crop].unlock < 3)
+    after.depots.forEach((depot, site) => {
+      stock(estates[site].name + ' · ' + name, before.depots[site]?.stock[crop], depot.stock[crop])
+    })
+  }
+  for (const id of products) {
+    const start = before.plants[id]
+    const end = after.plants[id]
+    if (!end) continue
+    const name = productInfo[id].name
+    stock(name + ' in transit', start?.incoming, end.incoming)
+    stock(name + ' inputs', start?.inputs, end.inputs)
+    stock(name + ' processing', start && processing(start), processing(end))
+    stock(name, start?.stock, end.stock)
+  }
   return {
     first,
     last,
     day: after.day,
     previousDay: before.day,
-    totals: [
-      total('Balance', before.balance, after.balance, money),
-      ...crops.map((crop) =>
-        total(cropInfo[crop].name, before.stock[crop], after.stock[crop], String),
-      ),
-    ],
+    totals,
     fields: after.fields.map((field, id) => {
       const previous = before.fields[id]
       return {

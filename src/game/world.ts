@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { cropInfo } from './crops'
 import { farmModels, openerRadius } from './farmModels'
+import { industryModels, plantIds, type Plant } from './industryModels'
 import { acceleration, graphicsQuality, type Acceleration } from './graphics'
 import { tractorRig } from './tractorRig'
 import {
@@ -16,16 +18,16 @@ import {
   type Step,
 } from './farm'
 import {
-  cropKit,
   garage,
   gap,
   length,
+  harvestHeader,
   random,
   drivePath,
   tractorPose,
   sectionSpans,
-  type Planting,
 } from './fieldWorld'
+import { cropKit, headroom, produceColor, type Planting } from './cropVisuals'
 
 const sat = (x: number) => Math.min(1, Math.max(0, x))
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -36,7 +38,12 @@ const themes = [
   { soil: 0xffa982, meadow: 0xf7d694, grass: 0xffd98a, lane: 0xf0b48e, light: 1.3 },
 ]
 export type View = 'follow' | 'overview' | 'in' | 'out' | 'reset'
-type SceneField = Field & { silo: boolean }
+type SceneField = Field & {
+  silo: boolean
+  // Products whose processing plants stand at the home farm.
+  plants?: readonly string[]
+  shipping?: boolean
+}
 export interface World {
   acceleration: Acceleration
   // True while driving to a row with the implement raised.
@@ -113,12 +120,21 @@ export async function makeWorld(
   rim.position.set(-5, 5, -4)
   scene.add(rim)
   const rand = random(501)
-  const { box, boxGeo, tank, boom, createOpeners, createYard, createBackdrop, createGarage } =
-    farmModels(rand)
+  const {
+    box,
+    boxGeo,
+    tank,
+    boom,
+    createOpeners,
+    createYard,
+    createBackdrop,
+    createGarage,
+    createHeader,
+  } = farmModels(rand)
   const drill = equipment.scene.getObjectByName('Seeder')!
   const header = equipment.scene.getObjectByName('Harvester')!
   const reel = equipment.scene.getObjectByName('Reel')!
-  header.add(reel)
+  header.add(reel, createHeader('lifter'), createHeader('picker'), createHeader('cutter'))
   // The Direct drill bolts onto the seeder, so its folding copies carry it too.
   drill.add(createOpeners())
   rig.add(drill, header)
@@ -170,6 +186,9 @@ export async function makeWorld(
       boom: part('boom'),
       roller: part('Cage_roller'),
       reel: part('Reel'),
+      lifter: part('lifter'),
+      picker: part('picker'),
+      cutter: part('cutter'),
       mist: part('mist'),
     }
   })
@@ -310,10 +329,10 @@ export async function makeWorld(
       return { base, canopy, plants }
     })
     // A row's default bounding sphere is 40 m across in every direction.
-    // Use its actual footprint plus clearance for leaning corn.
+    // Use its actual footprint plus clearance for tall and leaning crops.
     const bounds = new T.Box3(
       new T.Vector3(-1, -0.25, (i - 0.5) * gap - 1),
-      new T.Vector3(length + 1, 3, (i + 0.5) * gap + 1),
+      new T.Vector3(length + 1, headroom, (i + 0.5) * gap + 1),
     )
     scene.add(row)
     return { row, bounds, strips }
@@ -350,6 +369,51 @@ export async function makeWorld(
   yard.add(house, silo, station, pump)
   // The farm's shared silo stands at North Field, beside the sensor station.
   silo.position.x = 34.5
+  // Processing plants face the field from beyond the east headland: outside the
+  // widest turn, and behind the tractor as the follow camera sees it. Nothing
+  // here is modelled until the farm first needs it.
+  const industry = new T.Group()
+  scene.add(industry)
+  const sites: Record<Plant, [x: number, z: number]> = {
+    flour: [60.9, 17.6],
+    oil: [60.9, 32.2],
+    sugar: [61.4, 55.8],
+    wine: [61.1, -4.7],
+    fabric: [74, 25],
+  }
+  let models: ReturnType<typeof industryModels> | undefined
+  const standing = new Map<Plant | 'truck', T.Object3D>()
+  function stand(key: Plant | 'truck', shown: boolean) {
+    let m = standing.get(key)
+    if (shown && !m) {
+      if (!models) {
+        models = industryModels(random(77))
+        industry.add(
+          tile(19.8, 3.86, 60, 25, -0.03, gravel, 0xe6d6c6),
+          tile(3.4, 70, 67.6, 26, -0.032, gravel, 0xe6d6c6),
+        )
+      }
+      if (key === 'truck') {
+        m = models.createTruck()
+        m.position.set(60.2, 0, 25)
+        m.rotation.y = Math.PI
+        contact(0, 0, 8.4, 3.9, 0.7, m)
+      } else {
+        m = models.createPlant(key)
+        m.position.set(sites[key][0], 0, sites[key][1])
+        m.rotation.y = -Math.PI / 2
+      }
+      industry.add(m)
+      standing.set(key, m)
+    }
+    if (m) m.visible = shown
+  }
+  function estate(f: SceneField) {
+    const home = f.id === 0
+    for (const id of plantIds) stand(id, home && !!f.plants?.includes(id))
+    stand('truck', home && !!f.shipping)
+    industry.visible = home && (!!f.shipping || plantIds.some((id) => f.plants?.includes(id)))
+  }
   const drip = new T.Group()
   scene.add(drip)
   const pipe = (parent: T.Object3D) => box(parent, 0x235a78, 0, 0.05, 0, 1, 0.06, 0.07)
@@ -559,21 +623,27 @@ export async function makeWorld(
     camera.updateProjectionMatrix()
     requestRender()
   }
+  const hasIndustry = (f: SceneField) => f.id === 0 && !!f.plants?.length
   function fit() {
     // Leave room for the objective, tractor and the equipment yard.
     const height = Math.max(0.6, 1 - 245 / Math.max(1, canvas.clientHeight))
     return Math.min(
-      (camera.right * 2) / 104,
-      (camera.top * 2 * height) / (field.rows.length * gap + 27),
+      (camera.right * 2) / (hasIndustry(field) ? 128 : 104),
+      (camera.top * 2 * height) /
+        (Math.max(field.rows.length * gap, hasIndustry(field) ? 67 : 0) + 27),
     )
   }
   function aim() {
     center.set(
       overview
-        ? 9
+        ? hasIndustry(field)
+          ? 20
+          : 9
         : rig.position.x - (field.tractor === 'heavy' ? 0.4 : 1.42) * Math.cos(rig.rotation.y),
       overview ? 0 : 1,
-      overview ? ((field.rows.length - 1) * gap - 15) * 0.5 : rig.position.z - 0.42,
+      overview
+        ? (Math.max((field.rows.length - 1) * gap, hasIndustry(field) ? 60 : 0) - 15) * 0.5
+        : rig.position.z - 0.42,
     )
     delta.subVectors(center, orbit.target)
     orbit.target.copy(center)
@@ -642,7 +712,6 @@ export async function makeWorld(
     harvester: { color: 0xf3c75c, size: 3.4, opacity: 0.85 },
     sprayer: { color: 0xc5ebff, size: 2.8, opacity: 0.75 },
   }
-  const produce = { wheat: 0xe5b23a, carrot: 0xf47a1c, corn: 0xffd23f }
   function draw(f: SceneField, step?: Step, t = 0) {
     const moving =
       step?.kind === 'work' ||
@@ -657,7 +726,10 @@ export async function makeWorld(
       }
       path = moving ? drivePath(f, step.state.fields[f.id]) : undefined
     }
-    const resized = field.rows.length !== f.rows.length || field.id !== f.id
+    const resized =
+      field.rows.length !== f.rows.length ||
+      field.id !== f.id ||
+      hasIndustry(field) !== hasIndustry(f)
     field = f
     anim = step
     progress = t
@@ -665,7 +737,7 @@ export async function makeWorld(
       camera.zoom = fit()
       camera.updateProjectionMatrix()
     }
-    const theme = samePass ? themes[f.id] : backdrop(f.id)
+    const theme = samePass ? themes[f.id % themes.length] : backdrop(f.id)
     const work = step?.worked
     if (quality.sample(moving ? performance.now() : 0)) {
       sun.castShadow = renderer.shadowMap.enabled = quality.shadows
@@ -693,7 +765,12 @@ export async function makeWorld(
     tractor.drive(f.tractor, f.turbo, travel, curvature)
     const active = !!work && u > 0
     const target = work && f.rows[work[0]]
+    const attachment = harvestHeader(f, work?.[0])
     for (const s of sections) {
+      s.reel.visible = !attachment
+      s.lifter.visible = attachment === 'lifter'
+      s.picker.visible = attachment === 'picker'
+      s.cutter.visible = attachment === 'cutter'
       s.tool.visible = f.tool === 'cultivator'
       s.drill.visible = f.tool === 'seeder'
       s.openers.visible = f.drill
@@ -720,6 +797,7 @@ export async function makeWorld(
     house.visible = f.greenhouse
     pump.visible = drip.visible = f.irrigation
     station.visible = f.sensor
+    estate(f)
     house.position.x = 9
     pump.position.x = 20.5
     station.position.x = 27
@@ -757,6 +835,7 @@ export async function makeWorld(
         0,
         f.irrigation,
         f.tool,
+        before.progress?.care ?? (current ? step?.care : undefined),
       )
       let moisture = 0
       for (const [j, strip] of strips.entries()) {
@@ -767,7 +846,9 @@ export async function makeWorld(
         const { from, to, worked } = part
         const row = worked ? after : before
         const harvested = worked
-          ? before.state === 'ripe' && before.crop !== 'carrot'
+          ? before.state === 'ripe' &&
+            !!before.crop &&
+            (before.crop === 'corn' || cropInfo[before.crop].group === 'Grains')
           : f.stubble.includes(i)
         earth(base, row, i, theme, harvested)
         span(base, from, to, 12)
@@ -788,7 +869,7 @@ export async function makeWorld(
       const opening = f.tool === 'seeder' && target?.state === 'soil'
       const look = particles[opening ? 'cultivator' : f.tool]
       dustLook.color.setHex(
-        f.tool === 'harvester' && target?.crop ? produce[target.crop] : look.color,
+        f.tool === 'harvester' && target?.crop ? produceColor(target.crop) : look.color,
       )
       dustLook.size = look.size * sat(0.45 + camera.zoom * 0.55)
       dustLook.opacity = look.opacity

@@ -1,6 +1,8 @@
 import { OUTLOOK_DAYS } from './storage.ts'
 import type { Language } from './language.ts'
 import { member, pythonValues } from './pythonValues.ts'
+import { productInfo, products } from './industry.ts'
+import { waterUse } from './growing.ts'
 import { buyerGoal, cropInfo, crops } from './market.ts'
 
 function makeApi(language: Language) {
@@ -18,11 +20,11 @@ function makeApi(language: Language) {
     ],
     [
       'RowState.Soil → RowState.Tilled → RowState.Growing → RowState.Ripe',
-      'Cultivate soil, plant a tilled row and let it grow. Harvesting a ripe row returns it to soil.',
+      'Cultivate soil, plant a tilled row and let it grow. Harvested annuals return to soil. Fruit regrows.',
     ],
     [
       'row.seed',
-      `Seed already paid for on a partly sown row, or ${ts ? 'null' : 'None'}. Finish with this crop and the seeder. Once planted, read row.crop instead.`,
+      `Seed already paid for on a partly sown row, or ${ts ? 'null' : 'None'}. Finish with this crop and the seeder, even after its planting window closes. Once planted, read row.crop instead.`,
     ],
     [
       ts ? 'row.crop · row.readyDay' : 'row.crop · row.ready_day',
@@ -34,7 +36,55 @@ function makeApi(language: Language) {
     ],
     [
       ts ? 'row.needsWater · row.moisture' : 'row.needs_water · row.moisture',
-      'Dry below 25%. A sensor unlocks the exact 0–100 reading. Each night costs 25 points. Use a sprayer on growing crops or install irrigation.',
+      'Dry when the row cannot cover its next night. Rain adds 50 before growth. Buy a sensor for the exact 0–100 reading, or install irrigation.',
+    ],
+    [
+      ts ? 'row.pickBy' : 'row.pick_by',
+      'Last harvest day for perishables. Unpicked produce spoils overnight.',
+    ],
+    [
+      ts
+        ? 'weather.season · weather.seasonDay · weather.year'
+        : 'weather.season · weather.season_day · weather.year',
+      'Spring, summer, autumn and winter, in lowercase. Seven days each. Planting windows apply only to sowing.',
+    ],
+    [
+      ts ? 'weather.rainExpected' : 'weather.rain_expected',
+      'True when rain is forecast for tonight.',
+    ],
+    [
+      'row.soil · row.previous',
+      'Soil is "sand", "loam" or "clay". Previous is the last harvested crop, or empty.',
+    ],
+    [
+      'row.fertility · row.weeds · row.crates',
+      'Fertility (0–100), weed flag and current expected yield. Peas and soybeans restore 30 fertility.',
+    ],
+    [
+      'tractor.fertilize(row) · tractor.weed(row)',
+      'Use the sprayer for +40 fertility ($20) before ripening or to remove weeds (free). Work each section with the sprayer. Effects apply on completion.',
+    ],
+    [
+      'row.perennial · tractor.clear(row)',
+      'Fruit regrows after harvest. Clear a fruit row to remove it and any remaining fruit.',
+    ],
+    [
+      ts
+        ? 'farm.inSeason(Crop.Rice) · farm.canPlant(Crop.Rice)'
+        : 'farm.in_season(Crop.Rice) · farm.can_plant(Crop.Rice)',
+      'Check the natural planting window, or check season, greenhouse, buyer and attachment requirements on this field. Check shift, cash and row eligibility separately.',
+    ],
+    [
+      ts ? 'farm.affordableRows(Crop.Tomato)' : 'farm.affordable_rows(Crop.Tomato)',
+      'New rows you can pay for now. Leaves $25 for wheat when planting perishables or perennial fruit. Check planting rules and field space separately.',
+    ],
+    [
+      ts ? 'farm.expiringTonight(Crop.Lettuce)' : 'farm.expiring_tonight(Crop.Lettuce)',
+      'Number of crates at home that will spoil at the next dawn. Finished products do not spoil.',
+    ],
+    [
+      'farm.expires(Crop.Lettuce)',
+      'Day when the oldest stored lot spoils at dawn, or empty. Sell or deliver before that day.',
     ],
     [
       ts ? 'tractor.driveToField() · tractor.park()' : 'tractor.drive_to_field() · tractor.park()',
@@ -67,12 +117,24 @@ function makeApi(language: Language) {
       'The current row and the tool’s position along it, from 0 at the left edge to 5 at the right edge.',
     ],
     [
+      'row.care',
+      'Unfinished care action (fertilize, weed or clear). Resume it with the same tool.',
+    ],
+    [
       'row.completed · field.sections',
       'Number of sections worked in the current stage and total per row. The stage changes after all five sections are worked.',
     ],
     [
+      ts ? 'row.workMinutes' : 'row.work_minutes',
+      'Minutes to finish this row’s next pass, including interrupted work, tool changes, travel and fuel stops. Assumes the usual tool for the row’s stage or the tool for its unfinished care.',
+    ],
+    [
       'tractor.move(row)',
       'Change to a specific row at the same position. Changing rows costs no extra fuel or shift time.',
+    ],
+    [
+      ts ? 'tractor.routeMinutes' : 'tractor.route_minutes',
+      'Minutes to follow the current route, including repositioning and fuel stops. Check after moving to the row.',
     ],
     [
       'tractor.route',
@@ -85,7 +147,7 @@ function makeApi(language: Language) {
       'The row must be the current one. A seeder charges once at the first section. Use the same crop for the whole row. Harvest adds crates on the final section.',
     ],
     ...crops.map((c) => {
-      const { seed, days, unlock } = cropInfo[c]
+      const { seed, days, unlock, seasons, header } = cropInfo[c]
       const tier = unlock ? ' ' + buyerGoal(unlock) + ' to unlock.' : ''
       return [
         'Crop.' + member(c),
@@ -95,12 +157,19 @@ function makeApi(language: Language) {
           days +
           (days === 1 ? ' day.' : ' days.') +
           tier +
-          (c === 'corn' ? ' Water before the third night.' : ''),
+          ' ' +
+          waterUse(c) +
+          ' moisture/night. ' +
+          (seasons.length === 4 ? 'All seasons.' : seasons.join(', ') + '.') +
+          (c === 'corn'
+            ? ' Water before the third night unless rain or irrigation covers it.'
+            : '') +
+          (header ? ' Requires farm.buy(Gear.' + member(header) + ').' : ''),
       ]
     }),
     [
       ts ? 'tractor.canWork(row, Crop.Wheat)' : 'tractor.can_work(row, Crop.Wheat)',
-      `Returns false in the garage. Checks the attached tool, row, shift, storage, unlocks and cash before a pass. Add ${ts ? 'true as the third argument' : 'pair=True'} for two rows.`,
+      `Returns false in the garage. Checks the attached tool, row, shift, storage, unlocks and cash before a pass. If time runs out for the full route, you can still work the last section you crossed. Add ${ts ? 'true as the third argument' : 'pair=True'} for two rows.`,
     ],
     [
       ts ? 'tractor.workPair(row, Crop.Wheat)' : 'tractor.work_pair(row, Crop.Wheat)',
@@ -129,7 +198,7 @@ function makeApi(language: Language) {
     ],
     [
       ts ? 'field.cratesPerRow' : 'field.crates_per_row',
-      'Crates per fully harvested row on this field. A greenhouse yields 2, otherwise 1.',
+      'Base crates for a starter crop on this field. A greenhouse doubles the base from 1 to 2. Read row.crates for the actual yield after soil, fertility and weeds.',
     ],
     ['field.irrigation · field.greenhouse', 'Check for automatic watering and double yield.'],
     [
@@ -164,11 +233,11 @@ function makeApi(language: Language) {
     ],
     [
       'farm.shortage(Crop.Wheat)',
-      'Crates still missing after stock and all fields’ ripe and on-time growing rows. Greenhouses count double. Thirsty rows count until delayed past the deadline. Partly sown rows do not count. Returns 0 for crops outside the active order or when there is no order.',
+      'Crates still missing after home stock, depots and all fields’ ripe and on-time growing rows. Greenhouses count double. Thirsty rows count until delayed past the deadline. Partly sown rows do not count. Returns 0 for crops outside the active order or when there is no order.',
     ],
     [
       ts ? 'farm.sowBy(Crop.Wheat)' : 'farm.sow_by(Crop.Wheat)',
-      `Last day to plant for the active order assuming timely watering, even if that day has passed or demand is covered. Compare with farm.day. Returns ${ts ? 'null' : 'None'} if the crop is not ordered or there is no order.`,
+      `Last day to plant based on growth time and timely watering, even if that day has passed or demand is covered. Check the planting window separately. Returns ${ts ? 'null' : 'None'} if the crop is not ordered or there is no order.`,
     ],
     [
       ts ? 'farm.due · farm.canDeliver' : 'farm.due · farm.can_deliver',
@@ -181,6 +250,10 @@ function makeApi(language: Language) {
         '.',
     ],
     [
+      'farm.supplied(Buyer.Bakery)',
+      'True once you have delivered to this buyer at least once. Repeat deliveries do not unlock another milestone.',
+    ],
+    [
       ts ? 'farm.canAccept(Buyer.Bakery)' : 'farm.can_accept(Buyer.Bakery)',
       'True only when you have no contract and this buyer is unlocked and available today. Check again after deliveries or day changes.',
     ],
@@ -188,20 +261,113 @@ function makeApi(language: Language) {
       'farm.accept(Buyer.Bakery)',
       'Take an available order at its current deadline. An unavailable buyer or an existing contract raises an error. Recurring orders stay active after delivery.',
     ],
+    [
+      ts ? 'farm.readyFor(Buyer.Bakery)' : 'farm.ready_for(Buyer.Bakery)',
+      'Check whether home storage and plants hold the entire order.',
+    ],
+    [
+      ts ? 'farm.sowingNeed(Crop.Wheat)' : 'farm.sowing_need(Crop.Wheat)',
+      'Raw crates still to grow for the order and its products. Includes depots, rows expected by the deadline, plant queues and alternative inputs. Allow time for hauling and processing.',
+    ],
     ['farm.deliver()', 'Ship the entire order for its reward. Recurring orders renew.'],
     [
       'farm.surplus(Crop.Wheat)',
-      'Shared crates left after reserving the full current order, including a renewed recurring order. Returns all stored crates of this crop if none are needed.',
+      'Crops at home or finished goods at a plant left after reserving the full current order, including a renewed recurring order.',
     ],
     [
       'farm.price(Crop.Wheat) · farm.price(Crop.Wheat, 1)',
-      `Market price per crate today or a whole number of days ahead (0 to ${OUTLOOK_DAYS - 1}). The second call shows tomorrow’s Storage outlook price.`,
+      `Price of the next crate today, including any demand discount. Pass a whole number from 0 to ${OUTLOOK_DAYS - 1} for the Storage outlook. Future days start at full price.`,
     ],
     [
       'farm.sell(Crop.Wheat, 2)',
-      'Sell the specified number of crates at today’s price, even if reserved for a contract.',
+      'Sell the specified number of crates at today’s demand rates, even if reserved for a contract.',
     ],
-    ['farm.unlocked(Crop.Corn)', 'Check if the crop is available.'],
+    [
+      'farm.demand(Crop.Wheat) · farm.margin(Crop.Wheat)',
+      'Remaining full-price crates today (65% after that), and estimated cash after seed per night on this field’s empty rows using today’s prices. Check planting eligibility separately.',
+    ],
+    [
+      ts ? 'farm.netToday · farm.farmCount' : 'farm.net_today · farm.farm_count',
+      'Change in cash since dawn, including purchases, and number of farms owned.',
+    ],
+    ['field.site · field.remote', 'Farm name and whether harvests go to a local depot.'],
+    [
+      ts
+        ? 'farm.localStock(Crop.Wheat) · farm.localLeft'
+        : 'farm.local_stock(Crop.Wheat) · farm.local_left',
+      'Crates and free slots where this field harvests. Home storage supplies buyers and plants.',
+    ],
+    [
+      ts
+        ? 'farm.haulLeft · farm.haulLimit(Crop.Wheat)'
+        : 'farm.haul_left · farm.haul_limit(Crop.Wheat)',
+      'Unused daily pickup capacity, and how much of a crop fits now at home. Each remote farm shares 36 pickups per day.',
+    ],
+    [
+      'farm.haul(Crop.Wheat, 6) · farm.collect()',
+      'Move a specific quantity from this depot or collect everything that fits, earliest expiry first.',
+    ],
+    [
+      ts ? 'farm.autoHaul · farm.setRoute(true)' : 'farm.auto_haul · farm.set_route(True)',
+      'Read or change automatic pickup for this depot. Routes run at dawn after spoilage, before daily scripts.',
+    ],
+    [
+      'farm.unlocked(Crop.Corn)',
+      'Check whether a crop or product has reached its buyer milestone.',
+    ],
+    [
+      'farm.target(Crop.Wheat)',
+      'Full order quantity, including stock you already have. Keep this much before selling or processing extras.',
+    ],
+    ...products.map((p) => {
+      const recipe = productInfo[p]
+      return [
+        'Product.' + member(p),
+        recipe.plant +
+          ' · ' +
+          recipe.crops.map((c) => 'Crop.' + member(c)).join(' or ') +
+          ' → ' +
+          recipe.name +
+          '. Use stock, surplus, need, target, price and sell for products too.',
+      ]
+    }),
+    [
+      ts
+        ? 'farm.hasPlant(Product.Flour) · farm.canBuild(Product.Flour)'
+        : 'farm.has_plant(Product.Flour) · farm.can_build(Product.Flour)',
+      'Check ownership or whether you can build now, including the seed reserve.',
+    ],
+    ['farm.build(Product.Flour)', 'Build the plant for a product once. All fields share it.'],
+    [
+      ts
+        ? 'farm.truckLeft · farm.shipLimit(Crop.Wheat)'
+        : 'farm.truck_left · farm.ship_limit(Crop.Wheat)',
+      'Remaining truck slots and the number of batches you can ship now, accounting for raw stock, space and cash.',
+    ],
+    [
+      'farm.ship(Crop.Wheat, 2)',
+      'Send two batches (four crates) to the flour mill at $10 per batch. They arrive tomorrow.',
+    ],
+    [
+      ts ? 'farm.inTransit(Product.Flour)' : 'farm.in_transit(Product.Flour)',
+      'Batches arriving at the plant tomorrow.',
+    ],
+    [
+      'farm.inputs(Product.Flour) · farm.processing(Product.Flour)',
+      'Batches waiting to be processed and those already in production.',
+    ],
+    [
+      'farm.space(Product.Flour)',
+      'Free slots. A batch reserves one from dispatch through sale or delivery.',
+    ],
+    [
+      ts ? 'farm.processLimit(Product.Flour)' : 'farm.process_limit(Product.Flour)',
+      'Maximum batches you can start now, including stock, cost and daily capacity.',
+    ],
+    [
+      'farm.process(Product.Flour, 2)',
+      'Start two batches. Each makes one finished crate after the processing time in Production.',
+    ],
     [
       'farm.buy(Gear.Sensor)',
       'Choose ' +

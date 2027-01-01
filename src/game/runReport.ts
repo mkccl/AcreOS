@@ -1,4 +1,5 @@
 import { tractorName, type Farm, type Step } from './farm.ts'
+import { rowYield } from './growing.ts'
 import { cropInfo } from './market.ts'
 
 type Work = { label: string; sections: number; rows: number; crates: number }
@@ -82,7 +83,22 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
   entry.earned += Math.max(0, delta)
   entry.spent += Math.max(0, -delta)
   entry.deliveries += after.deliveries - before.deliveries
-  if (['accept', 'buy', 'deliver', 'sell', 'notice'].includes(step.kind) && entry.events.length < 6)
+  if (
+    [
+      'accept',
+      'buy',
+      'deliver',
+      'sell',
+      'notice',
+      'build',
+      'ship',
+      'process',
+      'haul',
+      'collect',
+      'route',
+    ].includes(step.kind) &&
+    entry.events.length < 6
+  )
     entry.events.push(step.message.slice(0, 300))
   if (step.kind !== 'work' || step.section === undefined) return
   for (const index of step.worked ?? []) {
@@ -95,7 +111,9 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
       harvester: 'Harvest',
       sprayer: 'Water',
     }
-    const label = action[field.tool] + (crop ? ' · ' + cropInfo[crop].name : '')
+    const care = { fertilize: 'Fertilize', weed: 'Weed', clear: 'Clear' }
+    const label =
+      (step.care ? care[step.care] : action[field.tool]) + (crop ? ' · ' + cropInfo[crop].name : '')
     let work = entry.work.find((w) => w.label === label)
     if (!work) {
       work = { label, sections: 0, rows: 0, crates: 0 }
@@ -104,7 +122,7 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
     work.sections++
     if (!after.fields[step.field].rows[index].progress) {
       work.rows++
-      if (field.tool === 'harvester') work.crates += field.greenhouse ? 2 : 1
+      if (field.tool === 'harvester') work.crates += rowYield(row, field)
     }
   }
 }

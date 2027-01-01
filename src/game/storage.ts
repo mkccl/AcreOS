@@ -1,7 +1,11 @@
-import { activeOffer, marketPrice, sell, type Crop, type Market } from './market.ts'
+import type { Crop } from './crops.ts'
+import type { Farm } from './farm.ts'
+import { batchSize, type Item } from './industry.ts'
+import { ship } from './production.ts'
+import { activeOffer, inventory, marketPrice, saleValue, sell, type Market } from './market.ts'
 
-export function allocation(market: Market, crop: Crop) {
-  const total = market.stock[crop]
+export function allocation(market: Market, crop: Item) {
+  const total = inventory(market, crop)
   const needed = activeOffer(market)?.needs[crop] ?? 0
   const reserved = Math.min(total, needed)
   return { total, needed, reserved, surplus: total - reserved }
@@ -9,7 +13,7 @@ export function allocation(market: Market, crop: Crop) {
 
 export function storageSale<T extends Market>(
   market: T,
-  crop: Crop,
+  crop: Item,
   count: number,
   confirmed = false,
 ): T {
@@ -19,12 +23,24 @@ export function storageSale<T extends Market>(
   return sell(market, crop, count)
 }
 
+export function storageShipment(farm: Farm, crop: Crop, batches: number, confirmed = false) {
+  if (batches * batchSize > allocation(farm, crop).surplus && !confirmed) {
+    throw new Error('Confirm the shipment of reserved stock first.')
+  }
+  return ship(farm, crop, batches)
+}
+
 export const OUTLOOK_DAYS = 7
 
-export function priceOutlook(crop: Crop, today: number) {
+// Only today's sales count against today's full-price demand.
+export function outlookPrice(crop: Item, day: number, market?: Market) {
+  return market?.day === day ? saleValue(market, crop, 1) : marketPrice(crop, day)
+}
+
+export function priceOutlook(crop: Item, today: number, market?: Market) {
   const days = Array.from({ length: OUTLOOK_DAYS }, (_, offset) => ({
     day: today + offset,
-    price: marketPrice(crop, today + offset),
+    price: outlookPrice(crop, today + offset, market),
   }))
   const best = days.reduce((a, b) => (b.price > a.price ? b : a))
   return { days, best }

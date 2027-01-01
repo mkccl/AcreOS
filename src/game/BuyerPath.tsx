@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   ArrowRight,
+  Factory,
   Check,
   ChevronDown,
   Map as MapIcon,
@@ -14,7 +15,7 @@ import type { Farm } from './farm'
 import { offers } from './market'
 import './buyer-path.css'
 
-const icons = { land: MapIcon, equipment: Tractor, order: Truck }
+const icons = { land: MapIcon, equipment: Tractor, order: Truck, plant: Factory }
 
 function UnlockName({ unlock }: { unlock: Unlock }) {
   const Icon = unlock.kind === 'crop' ? undefined : icons[unlock.kind]
@@ -71,7 +72,10 @@ export function BuyerPath({ farm }: { farm: Farm }) {
             </li>
           ))}
         </ol>
-        <small>Fields and equipment go on sale in the shop.</small>
+        <small>
+          Buy land and equipment in the shop. Build plants in Production. Check each order for
+          required buildings.
+        </small>
         {left.length > 0 && (
           <>
             <h4>Buyers left</h4>
@@ -95,13 +99,13 @@ export function BuyerPath({ farm }: { farm: Farm }) {
 }
 
 // Lives in the field's order card so a win during playback never covers the controls.
-export function BuyerWin({ farm, open }: { farm: Farm; open: () => void }) {
+export function BuyerWin({ farm, demo, open }: { farm: Farm; demo: boolean; open: () => void }) {
   const count = farm.served.length
   const [seen, setSeen] = useState(count)
   const [won, setWon] = useState(false)
   if (count !== seen) {
     setSeen(count)
-    setWon(justCompleted(seen, count))
+    setWon(justCompleted(seen, count) || (demo && farm.served.at(-1) === 'supermarket'))
   }
   return (
     <div role="status">
@@ -114,7 +118,11 @@ export function BuyerWin({ farm, open }: { farm: Farm; open: () => void }) {
             }}
           >
             <Trophy size={16} aria-hidden="true" />
-            <span>All {count} buyers supplied</span>
+            <span>
+              {count === offers.length
+                ? 'All ' + count + ' buyers supplied'
+                : 'Demo complete · Supermarket supplied'}
+            </span>
             <ArrowRight size={15} aria-hidden="true" />
           </button>
           <button aria-label="Dismiss" title="Dismiss" onClick={() => setWon(false)}>

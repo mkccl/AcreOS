@@ -19,6 +19,8 @@ import {
   RotateCcw,
   Settings2,
   Sun,
+  Sprout,
+  CloudRain,
   Terminal,
   Trash2,
   X,
@@ -32,21 +34,28 @@ import {
   Warehouse,
   Store,
   CalendarClock,
+  Factory,
   Save as SaveIcon,
 } from 'lucide-react'
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { clockTime, initial, money, type Program } from './farm'
+import { cashChange, clockTime, initial, money, type Program } from './farm'
+import { depotCapacity, estates, siteIndex } from './logistics'
 import { activeOffer, canDeliver, capacity, deliver, stored } from './market'
 import { advise, mission, samplesFor, skipsRows } from './scripts'
 import { languages } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
 import { RunBar, ScriptIcon, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
 import { coach } from './coach'
+import { coachReport } from './coachReport'
 import { Shop } from './Shop'
 import { Contracts, Fields, Storage, type Trade } from './Business'
 import { Programs } from './Programs'
+import { Production } from './ProductionPanel'
+import { Farms } from './Farms'
+import { CropBook } from './CropBook'
+import { calendar, type Crop } from './crops'
 import { FieldView } from './FieldView'
 import { RunReportPanel } from './RunReportPanel'
 import { RunPreview } from './RunPreview'
@@ -67,7 +76,10 @@ const titles = {
   restore: 'Restore starter script?',
   advance: 'End the last day?',
   fields: 'Fields & tractors',
+  farms: 'Farms & logistics',
   contracts: 'Contracts',
+  crops: 'Crop planner',
+  production: 'Production',
   stock: 'Storage & market',
   programs: 'Scripts & schedules',
   report: 'Run report',
@@ -76,7 +88,9 @@ const titles = {
 type Modal = keyof typeof titles | null
 const departments = [
   ['contracts', Truck, 'Contracts'],
+  ['crops', Sprout, 'Crops'],
   ['stock', Warehouse, 'Storage'],
+  ['production', Factory, 'Production'],
   ['shop', Store, 'Shop'],
   ['programs', CalendarClock, 'Schedules'],
 ] as const
@@ -171,6 +185,7 @@ export default function Game(props: GameProps) {
   const shopping = panel === 'shop' || panel === 'silo'
   const modal = shopping ? null : panel
   const shopTrigger = useRef<HTMLButtonElement>(null)
+  const [selectedCrop, setSelectedCrop] = useState<Crop>()
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
   const [reference, setReference] = useState(false)
   const [assistant, setAssistant] = useState(false)
@@ -268,6 +283,7 @@ export default function Game(props: GameProps) {
     if ((modal === 'preview' || sim.preview) && running) sim.stop(true)
     // Release native dialog focus before the shop mounts its back button.
     if (next === 'shop' || next === 'silo') dialog.current?.close()
+    if (next !== 'crops') setSelectedCrop(undefined)
     setNotice(undefined)
     setPanel(next)
   }
@@ -363,6 +379,19 @@ export default function Game(props: GameProps) {
       }
     }
     const deliveries = after.deliveries - before.deliveries
+    if (days > 7) {
+      append(
+        after.day -
+          before.day +
+          ' mornings · ' +
+          deliveries +
+          ' deliveries · Cash ' +
+          cashChange(after.balance - before.balance) +
+          (after.missed > before.missed ? ' · Missed a deadline' : ''),
+        after.missed > before.missed ? 'error' : 'success',
+      )
+      return
+    }
     if (deliveries) {
       const receipt = steps.filter((s) => s.kind === 'deliver').at(-1)
       append(
@@ -373,7 +402,19 @@ export default function Game(props: GameProps) {
       append('Order missed. Your stock is safe. Choose another buyer.', 'error')
     else if (canDeliver(after))
       append('Order ready · Deliver to ' + activeOffer(after)?.name, 'success')
-    else if (stored(after) === capacity(after))
+    else if (siteIndex(source) >= 0 && after.harvests > before.harvests) {
+      const site = siteIndex(source)
+      const depot = after.depots[site]
+      append(
+        estates[site].name +
+          ' depot · ' +
+          stored(depot) +
+          ' / ' +
+          depotCapacity +
+          ' crates. Collect in Farms & logistics.',
+        'success',
+      )
+    } else if (stored(after) === capacity(after))
       append('Storage full. Deliver an order or sell surplus crates.', 'error')
     else if (after.harvests > before.harvests)
       append('Storage · ' + stored(after) + ' / ' + capacity(after) + ' crates', 'success')
@@ -465,19 +506,7 @@ export default function Game(props: GameProps) {
           question:
             prompt.trim() || 'Explain the current field, any mistakes and the best next script.',
           image: sim.capture(),
-          report: JSON.stringify({
-            field,
-            in_garage: field.last === -1,
-            day: farm.day,
-            balance: farm.balance,
-            stock: farm.stock,
-            capacity: capacity(farm),
-            served: farm.served,
-            order: offer,
-            due: farm.contract?.due,
-            error: err,
-            last: logs.slice(-3),
-          }).slice(0, 3000),
+          report: coachReport(farm, field, err, logs),
         },
       })
       if (request.current === id)
@@ -500,8 +529,13 @@ export default function Game(props: GameProps) {
     : navigation
       ? objective.title
       : (code === objective.code ? 'Run · ' : 'Load · ') + objective.title
+  const weather = calendar(farm.day)
   const business = { farm, field, busy: running, trade, open: show }
-  const manage = modal && (['fields', 'contracts', 'stock', 'programs'] as Modal[]).includes(modal)
+  const manage =
+    modal &&
+    (
+      ['fields', 'farms', 'contracts', 'stock', 'programs', 'crops', 'production'] as Modal[]
+    ).includes(modal)
   const game = (
     <main
       ref={app}
@@ -545,10 +579,15 @@ export default function Game(props: GameProps) {
         <div className="spacer" />
         <button
           className="stat clock"
-          title="Fields and tractors · Shift ends at 18:00"
+          title={
+            weather.season +
+            ' · ' +
+            (weather.rain ? 'Rain' : 'Dry') +
+            ' tonight · Shift ends at 18:00'
+          }
           onClick={() => show('fields')}
         >
-          <Sun className="yellow" size={18} />
+          {weather.rain ? <CloudRain size={18} /> : <Sun className="yellow" size={18} />}
           <span>Day {farm.day}</span>
           <time ref={sim.clock}>{clockTime(field.minutes)}</time>
         </button>
@@ -774,7 +813,11 @@ export default function Game(props: GameProps) {
       <dialog
         ref={dialog}
         aria-labelledby="modal-heading"
-        className={cn(manage && 'operations', modal === 'preview' && 'previewDialog')}
+        className={cn(
+          manage && 'operations',
+          modal === 'preview' && 'previewDialog',
+          (modal === 'crops' || modal === 'production' || modal === 'farms') && 'planner',
+        )}
         role={
           modal === 'reset' || modal === 'advance' || modal === 'restore' || modal === 'discard'
             ? 'alertdialog'
@@ -822,6 +865,30 @@ export default function Game(props: GameProps) {
             />
           )}
           {modal === 'contracts' && <Contracts {...business} />}
+          {modal === 'crops' && (
+            <CropBook {...business} initialCrop={selectedCrop} language={language} load={replace} />
+          )}
+          {modal === 'production' && (
+            <Production
+              {...business}
+              language={language}
+              load={replace}
+              grow={(crop) => {
+                setSelectedCrop(crop)
+                show('crops')
+              }}
+            />
+          )}
+          {modal === 'farms' && (
+            <Farms
+              {...business}
+              programs={programs}
+              choose={(id) => {
+                choose(id)
+                show(null)
+              }}
+            />
+          )}
           {modal === 'stock' && <Storage {...business} />}
           {modal === 'fields' && (
             <Fields
@@ -919,24 +986,61 @@ export default function Game(props: GameProps) {
                 <p>
                   Wheat takes one night, carrots two and corn three. Water corn with the sprayer
                   before its third night. Dry crops wait for water. The shop sells irrigation,
-                  sensors and wide implements.
+                  sensors and wide implements. Open Crops to see all 20 crops, a seven-night
+                  forecast and your field’s expected yield. Each season lasts seven days. Rain
+                  restores 50 moisture before growth. Seasons limit sowing, not harvest.
                 </p>
               </div>
               <div className="entry">
-                <b>5. Automate your tractors</b>
+                <b>5. Care for the soil</b>
+                <p>
+                  Rotate peas or soybeans into depleted rows. Weeds appear when you repeat a
+                  specialty crop or plant it on less suitable soil. In Crops, load a care script to
+                  weed or fertilize. Pick fruit repeatedly and sell perishable crates before their
+                  expiry morning.
+                </p>
+              </div>
+              <div className="entry">
+                <b>6. Automate your tractors</b>
                 <p>
                   Load “Daily routine”, edit the crop, then save and assign it under Schedules. Each
-                  morning the assigned tractors work their own fields. They share money and storage.
+                  morning the assigned tractors work their own fields. They share money and use their local storage.
                   Choose Preview in Schedules to check up to seven mornings before you run them.
                   Select an action to inspect the tractors and stock at that point.
+                </p>
+              </div>
+              <div className="entry">
+                <b>7. Make finished goods</b>
+                <p>
+                  Supply three buyers to open your first mill. In Production, build a plant and ship
+                  pairs of crates. Tomorrow, start processing. Watch the batch status, then sell
+                  finished goods or deliver them to a buyer. Load a plant script to automate it.
+                </p>
+              </div>
+              <div className="entry">
+                <b>8. Expand across farms</b>
+                <p>
+                  Buy all three home fields and supply six buyers to unlock Riverbend. Supply nine
+                  to unlock Highmoor. Each adds two tractors and a depot. In Storage, open Farms
+                  &amp; logistics to haul crops home or enable pickup at dawn. The warehouse holds
+                  320 crates for larger orders.
+                </p>
+              </div>
+              <div className="entry">
+                <b>9. Run a year</b>
+                <p>
+                  Compare crop margins in Crops. Buyers pay the full market price up to today’s
+                  demand, then 65%. Check cash flow under Farms &amp; logistics. Open Schedules and
+                  load Farm manager to see how to rotate annuals, run plants and sell surplus.
+                  Assign it to each field and select 28 mornings for a full year.
                 </p>
               </div>
               <p>
                 Drag to orbit, scroll to zoom, or use the map to check coverage. Press Ctrl or ⌘ +
                 Enter to run or pause, and Ctrl or ⌘ + F inside the editor (or the search button
                 above the script) to find and replace. Stop keeps completed sections. Five
-                horizontal moves count as one of the 300 commands per run. Working immediately after
-                a move is included.
+                horizontal moves count as one of the 300 commands per tractor per run. Working
+                immediately after a move is included.
               </p>
               <Button className="primary" onClick={() => show('examples')} disabled={running}>
                 <FolderOpen /> Example scripts

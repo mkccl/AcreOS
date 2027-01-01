@@ -1,3 +1,9 @@
+import { todayNet } from './cashFlow.ts'
+import { asItem, asProduct, itemInfo, processing, space, truckLeft } from './industry.ts'
+import { buildBlock, processLimit, shipLimit } from './production.ts'
+import { calendar, inSeason } from './crops.ts'
+import { haulCapacity, haulLimit, localStore, room, siteIndex, siteName } from './logistics.ts'
+import { affordableRows, cropPlan, pickBy, plantingBlock, rowYield, type Care } from './growing.ts'
 import {
   asCrop,
   forecast,
@@ -5,24 +11,38 @@ import {
   position,
   rowRoute,
   isSectionMove,
+  routeMinutes,
   SECTIONS,
   worksDuringMove,
   changeMinutes,
   IneligibleRow,
   needsWater,
   outstanding,
+  sowingNeed,
   nextPassMinutes,
   hasWide,
   tractors,
   plan,
   SHIFT_MINUTES,
+  workMinutes,
   workRows,
   type Farm,
   type Program,
   type Step,
 } from './farm.ts'
-import { canAccept, canDeliver, capacity, cropInfo, marketPrice, stored } from './market.ts'
-import { allocation, OUTLOOK_DAYS } from './storage.ts'
+import {
+  activeOffer,
+  canAccept,
+  canDeliver,
+  capacity,
+  inventory,
+  cropInfo,
+  buyer,
+  demand,
+  filled,
+  stored,
+} from './market.ts'
+import { allocation, OUTLOOK_DAYS, outlookPrice } from './storage.ts'
 import type { Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
 import { prepare, waitError } from './prepare.ts'
@@ -31,7 +51,14 @@ export type RunOptions = { language?: Language; fieldId?: number; programs?: Pro
 export type Bridge = {
   read: (what: string, key: number | string, daysAhead?: number) => string | number | boolean | null
   canWork: (index: number, crop: string, pair: boolean) => boolean
-  emit: (kind: Step['kind'], value: string, line: number, crop: string, pair: boolean) => string
+  emit: (
+    kind: Step['kind'],
+    value: string,
+    line: number,
+    crop: string,
+    pair: boolean,
+    care?: Care | '',
+  ) => string
 }
 export type Runner = (code: string, bridge: Bridge) => void
 export type Runners = Partial<Record<Language, Runner>>
@@ -51,15 +78,19 @@ export function compilePlan(
   let readError = ''
   const commandLimit = 'Script exceeds 300 commands. Shorten the script or its scheduled routines.'
   let exceeded = false
-  let budget = 300 * SECTIONS
+  // One budget per tractor for the entire plan, including all scheduled mornings.
+  const limit = 300 * SECTIONS
+  const remaining = new Map<number, number>()
   const manual = { refusal: '' }
   let morning: { program: Program; refusal: string } | undefined
   const prepared = new Map<Program, string>()
   function add(step: Step) {
     if (morning) step.program = morning.program.name
     // Five sections cost one command whether driving alone or working as we go.
+    let budget = remaining.get(fieldId) ?? limit
     if (!worksDuringMove(steps.at(-1), step))
       budget -= step.kind === 'work' || isSectionMove(step) ? 1 : SECTIONS
+    remaining.set(fieldId, budget)
     if (budget < 0) {
       exceeded = true
       return
@@ -80,7 +111,7 @@ export function compilePlan(
       if (!program) continue
       const before = state
       const start = steps.length
-      const available = budget
+      const available = remaining.get(id) ?? limit
       morning = { program, refusal: '' }
       fieldId = id
       let issue = ''
@@ -91,7 +122,7 @@ export function compilePlan(
       } catch (error) {
         issue = (error as Error).message
         steps.length = start
-        budget = available
+        remaining.set(id, available)
         state = before
       }
       const { refusal } = morning
@@ -108,6 +139,8 @@ export function compilePlan(
     read(what, key, daysAhead = 0) {
       const field = state.fields[fieldId]
       const row = field.rows[Number(key)]
+      const site = siteIndex(fieldId)
+      const depot = state.depots[site]
       try {
         switch (what) {
           case 'error':
@@ -116,8 +149,14 @@ export function compilePlan(
             return position(field)
           case 'sections':
             return SECTIONS
+          case 'work_minutes':
+            return workMinutes(field, Number(key))
+          case 'route_minutes':
+            return routeMinutes(field)
           case 'route':
             return rowRoute(field).join(',')
+          case 'care':
+            return row.progress?.care ?? ''
           case 'completed':
             return row.progress?.sections.length ?? 0
           case 'tractor_row':
@@ -126,6 +165,10 @@ export function compilePlan(
             return field.id
           case 'crates_per_row':
             return field.greenhouse ? 2 : 1
+          case 'site':
+            return siteName(fieldId)
+          case 'remote':
+            return !!depot
           case 'count':
             return field.rows.length
           case 'name':
@@ -136,13 +179,48 @@ export function compilePlan(
           case 'irrigation':
           case 'greenhouse':
             return field[what]
+          case 'season':
+          case 'rain':
+          case 'year':
+            return calendar(state.day)[what]
+          case 'season_day':
+            return calendar(state.day).seasonDay
+          case 'in_season':
+            return inSeason(asCrop(String(key)), state.day)
+          case 'affordable_rows':
+            return affordableRows(state, asCrop(String(key)))
+          case 'can_plant':
+            return !plantingBlock(state, field, asCrop(String(key)))
+          case 'expiring_tonight': {
+            const item = asItem(String(key))
+            return state.lots.reduce(
+              (sum, lot) =>
+                sum + (lot.crop === item && lot.expires === state.day + 1 ? lot.count : 0),
+              0,
+            )
+          }
+          case 'expires': {
+            const crop = asCrop(String(key))
+            return state.lots.find((l) => l.crop === crop)?.expires ?? 0
+          }
+          case 'previous':
+            return row.previous ?? ''
+          case 'crates':
+            return rowYield(row, field)
+          case 'perennial':
+            return !!row.crop && !!cropInfo[row.crop].regrow
           case 'state':
+          case 'soil':
+          case 'weeds':
+          case 'fertility':
           case 'moisture':
             return row[what]
           case 'seed':
             return row.progress?.seed ?? ''
           case 'crop':
             return row.crop ?? ''
+          case 'pick_by':
+            return pickBy(row)
           case 'ready_day':
             return row.readyDay
           case 'dry':
@@ -168,10 +246,34 @@ export function compilePlan(
           case 'day':
           case 'balance':
             return state[what]
+          case 'net_today':
+            return todayNet(state)
+          case 'farm_count':
+            return 1 + state.depots.length
+          case 'local_stock':
+            return localStore(state, fieldId).stock[asCrop(String(key))]
+          case 'local_left':
+            return room(state, fieldId)
+          case 'haul_left':
+            return depot ? haulCapacity - depot.hauled : 0
+          case 'haul_limit':
+            return haulLimit(state, site, asCrop(String(key)))
+          case 'auto_haul':
+            return !!depot?.auto
+          case 'margin':
+            return cropPlan(state, field, asCrop(String(key))).margin
+          case 'demand':
+            return demand(state, asItem(String(key)))
+          case 'sowing_need':
+            return sowingNeed(state, asCrop(String(key)))
+          case 'ready_for':
+            return filled(state, buyer(String(key)))
           case 'storage_left':
             return capacity(state) - stored(state)
           case 'buyer':
             return state.contract?.id ?? ''
+          case 'supplied':
+            return state.served.includes(buyer(String(key)).id)
           case 'can_accept':
             return canAccept(state, String(key))
           case 'can_deliver':
@@ -179,16 +281,16 @@ export function compilePlan(
           case 'due':
             return state.contract?.due ?? 0
           case 'stock':
-            return state.stock[asCrop(String(key))]
+            return inventory(state, asItem(String(key)))
           case 'surplus':
-            return allocation(state, asCrop(String(key))).surplus
+            return allocation(state, asItem(String(key))).surplus
           case 'price':
             if (!Number.isInteger(daysAhead) || daysAhead < 0 || daysAhead >= OUTLOOK_DAYS) {
               throw Error(`Days ahead must be a whole number from 0 to ${OUTLOOK_DAYS - 1}.`)
             }
-            return marketPrice(asCrop(String(key)), state.day + daysAhead)
+            return outlookPrice(asItem(String(key)), state.day + daysAhead, state)
           case 'need':
-            return outstanding(state, asCrop(String(key)))
+            return outstanding(state, asItem(String(key)))
           case 'shortage':
           case 'sow_by': {
             const projection = forecast(state, asCrop(String(key)))
@@ -197,7 +299,29 @@ export function compilePlan(
             return projection.needed ? projection.sowBy : ''
           }
           case 'unlocked':
-            return state.served.length >= cropInfo[asCrop(String(key))].unlock
+            return state.served.length >= itemInfo[asItem(String(key))].unlock
+          case 'target':
+            return activeOffer(state)?.needs[asItem(String(key))] ?? 0
+          case 'can_build':
+            return !buildBlock(state, asProduct(String(key)))
+          case 'truck_left':
+            return truckLeft(state.plants)
+          case 'ship_limit':
+            return shipLimit(state, asCrop(String(key)))
+          case 'process_limit':
+            return processLimit(state, asProduct(String(key)))
+          case 'has_plant':
+          case 'in_transit':
+          case 'inputs':
+          case 'processing':
+          case 'space': {
+            const plant = state.plants[asProduct(String(key))]
+            if (what === 'has_plant') return !!plant
+            if (!plant) return 0
+            if (what === 'space') return space(plant)
+            if (what === 'processing') return processing(plant)
+            return what === 'in_transit' ? plant.incoming : plant.inputs
+          }
           default:
             throw Error('Unknown farm property.')
         }
@@ -209,7 +333,12 @@ export function compilePlan(
     },
     canWork(i, crop, pair) {
       try {
-        workRows(state, state.fields[fieldId], i, asCrop(crop), pair)
+        // can_work checks the route ahead. An already crossed section can
+        // still be worked immediately without spending another shift minute.
+        const field = state.fields[fieldId]
+        const start =
+          field.pendingSection === undefined ? field : { ...field, pendingSection: undefined }
+        workRows(state, start, i, asCrop(crop), pair)
         return true
       } catch (e) {
         if (e instanceof IneligibleRow) return false
@@ -218,7 +347,7 @@ export function compilePlan(
         return false
       }
     },
-    emit(kind, value, line, crop, pair) {
+    emit(kind, value, line, crop, pair, care) {
       if (exceeded) return commandLimit
       try {
         if (kind === 'wait') {
@@ -227,7 +356,7 @@ export function compilePlan(
           if (outdated)
             throw Error(`Open Schedules to update “${outdated.name}” or switch to Manual.`)
         }
-        add(plan(state, kind, value, line, fieldId, crop, pair))
+        add(plan(state, kind, value, line, fieldId, crop, pair, care || undefined))
         if (kind === 'wait' && !exceeded) runMorning()
       } catch (e) {
         return (e as Error).message

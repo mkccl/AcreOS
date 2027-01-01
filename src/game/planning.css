@@ -1,0 +1,365 @@
+.app {
+  dialog.planner {
+    max-width: min(660px, 94vw);
+  }
+  .forecast .lineTitle {
+    margin-top: 0;
+    text-transform: capitalize;
+  }
+  .forecast .lineTitle small {
+    text-transform: none;
+  }
+  .outlook,
+  .varieties,
+  .metrics {
+    display: grid;
+    gap: 5px;
+    margin: 12px 0;
+  }
+  .outlook {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .outlook span {
+    display: grid;
+    place-items: center;
+    gap: 4px;
+    background: #222927;
+    color: #b7c3bb;
+    border-radius: 7px;
+    padding: 8px 0;
+    font-size: 11px;
+  }
+  .outlook span:first-child {
+    color: var(--leaf);
+    box-shadow: inset 0 0 0 1px #b2f36d66;
+  }
+  .outlook svg {
+    width: 18px;
+    height: 18px;
+    color: #ffda84;
+  }
+  .outlook [data-rain='true'] svg {
+    color: #84d4ff;
+  }
+  .varieties {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .varieties button {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    position: relative;
+    text-align: center;
+    padding: 8px 2px;
+    font-size: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #1b2121;
+    color: #cdd9d0;
+    overflow-wrap: anywhere;
+  }
+  .varieties [aria-pressed='true'] {
+    color: var(--leaf);
+    background: #263425;
+    border-color: #b2f36d88;
+  }
+  .varieties button svg {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    color: #98a6a0;
+  }
+  .varieties .cropIcon,
+  .seedCard .cropIcon {
+    width: 26px;
+    height: 26px;
+  }
+  .seedCard {
+    background: #1c2421;
+    padding: 16px;
+    border-radius: 10px;
+  }
+  .seedCard .lineTitle {
+    margin: 0 0 6px;
+  }
+  .seedCard .lineTitle b {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 17px;
+  }
+  .seedCard code {
+    font: 12px var(--mono);
+    color: var(--leaf);
+  }
+  .metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .metrics dt {
+    font-size: 12px;
+    color: #aab8b2;
+  }
+  .metrics dd {
+    font-size: 16px;
+    color: #ffda84;
+    font-weight: 600;
+  }
+  .rowList small {
+    color: #fff;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 851px) and (max-width: 1150px) {
+    .farmNav button {
+      gap: 5px;
+      padding: 0 5px;
+    }
+    .farmNav small,
+    .farmNav button svg {
+      display: none;
+    }
+    .place {
+      display: none;
+    }
+  }
+  @media (max-width: 560px) {
+    .varieties {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .varieties button {
+      font-size: 11px;
+    }
+    .varieties button svg {
+      top: 3px;
+      right: 3px;
+    }
+    .varieties .cropIcon {
+      width: 21px;
+      height: 21px;
+    }
+    .seedCard {
+      padding: 12px;
+    }
+    .metrics {
+      grid-template-columns: 1fr 1fr;
+    }
+    .farmNav button svg {
+      display: none;
+    }
+    .outlook {
+      gap: 3px;
+    }
+    .outlook span {
+      font-size: 10px;
+    }
+  }
+}
+.app .planner article :is(.forecast, .seedCard) .lineTitle {
+  margin-top: 0;
+}
+
+.app {
+  .freight,
+  .ingredients,
+  .batchCount label,
+  .dispatch {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .freight {
+    color: #ffda84;
+  }
+  .ingredients {
+    flex-wrap: wrap;
+    margin: 12px 0;
+  }
+  .ingredients [aria-pressed='true'] {
+    border-color: #b2f36d88;
+    color: var(--leaf);
+  }
+  .ingredients .cropIcon {
+    width: 20px;
+    height: 20px;
+  }
+  .pipeline div {
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #222927;
+  }
+  .pipeline div:last-child dd,
+  .factories button[aria-pressed='true'] svg {
+    color: var(--leaf);
+  }
+  .batchCount .quantity {
+    width: 65px;
+  }
+  .dispatch {
+    margin: 10px 0;
+  }
+  .dispatch button {
+    display: grid;
+    gap: 3px;
+    flex: 1;
+    color: var(--leaf);
+  }
+  .dispatch button:disabled {
+    color: #cad3ce;
+    opacity: 0.66;
+    background: transparent;
+  }
+  @media (min-width: 851px) and (max-width: 1290px) {
+    .farmNav button svg,
+    .farmNav small {
+      display: none;
+    }
+  }
+  @media (max-width: 560px) {
+    .factories {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .factories button {
+      align-content: start;
+    }
+    .dispatch {
+      gap: 4px;
+    }
+    .dispatch button {
+      font-size: 12px;
+      padding: 7px 2px;
+      white-space: normal;
+    }
+    .dispatch small {
+      font-size: 11px;
+    }
+    .lineTitle {
+      flex-wrap: wrap;
+    }
+    .pipeline {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .pipeline div {
+      padding: 7px 3px;
+      text-align: center;
+    }
+    .pipeline dt {
+      font-size: 10px;
+    }
+  }
+  @media (max-width: 420px) {
+    .farmNav {
+      gap: 0;
+    }
+    .farmNav button {
+      font-size: clamp(10px, 2.95vw, 12px);
+      padding: 0 1px;
+      gap: 2px;
+    }
+    .farmNav i {
+      width: 4px;
+      height: 4px;
+    }
+  }
+}
+
+.app {
+  .plots select {
+    max-width: min(52vw, 226px);
+    background-color: #1b2421;
+    color: var(--leaf);
+    border-radius: 6px;
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+  .farmTotals dd {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .history {
+    display: flex;
+    gap: 2px;
+    height: 74px;
+    margin-top: 16px;
+    background: linear-gradient(
+      transparent calc(50% - 0.5px),
+      #57615d 50%,
+      transparent calc(50% + 0.5px)
+    );
+  }
+  .history button {
+    position: relative;
+    flex: 1;
+    max-width: 48px;
+    border-radius: 4px;
+    min-width: 0;
+  }
+  .history button[aria-pressed='true'] {
+    background: #d3ffd31a;
+  }
+  .history span {
+    position: absolute;
+    bottom: 50%;
+    left: 10%;
+    width: 80%;
+    background: var(--leaf);
+    border-radius: 3px 3px 0 0;
+  }
+  .history span[data-loss='true'] {
+    top: 50%;
+    border-radius: 0 0 3px 3px;
+    background: #ff977e;
+  }
+  .historyKey,
+  .fleetFields button span,
+  .depot label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .historyKey {
+    margin: 3px 0 9px;
+  }
+  .fleetFields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+    gap: 7px;
+    margin: 10px 0;
+  }
+  .fleetFields button {
+    display: block;
+    min-width: 0;
+    padding: 10px;
+    border-radius: 7px;
+    background: #ffffff08;
+    border: 1px solid var(--border);
+    font-weight: 550;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .fleetFields button[aria-pressed='true'] {
+    color: var(--leaf);
+    border-color: #b2f36d77;
+  }
+  .fleetFields button small {
+    margin-top: 5px;
+    font-weight: 400;
+  }
+  .depot {
+    margin: 14px 0;
+  }
+  .depot label {
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 5px 0;
+  }
+  .depot input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--leaf);
+  }
+  .depot .lineTitle {
+    flex-wrap: wrap;
+  }
+}

@@ -6,29 +6,33 @@ import { python } from '@codemirror/lang-python'
 import { EditorState } from '@codemirror/state'
 import { farmCompletions } from '../src/game/completions.ts'
 import { gameCompletions } from '../src/game/gameCompletions.ts'
+import { samplesFor } from '../src/game/scripts.ts'
 
 test('typing part of a game value keeps its qualified completion and replaces just the prefix', () => {
-  for (const [before, typed, expected] of [
+  for (const [before, typed, ...expected] of [
     ['tractor.move(', 'Do', 'Direction.Down'],
     ['tractor.attach(', 'Se', 'Attachment.Seeder'],
     ['if row.state == ', 'So', 'RowState.Soil'],
     ['if tractor.tool != ', 'Ha', 'Attachment.Harvester'],
-    ['if row.crop == ', 'Ca', 'Crop.Carrot'],
+    ['if row.crop == ', 'Ca', 'Crop.Carrot', 'Crop.Canola'],
+    ['if row.crop == ', 'SugarB', 'Crop.SugarBeet'],
     ['if tractor.model == ', 'C', 'TractorModel.C65'],
     ['farm.buy(', 'Se', 'Gear.Sensor'],
     ['farm.shortage(', 'Wh', 'Crop.Wheat'],
-    ['farm.sow_by(', 'Ca', 'Crop.Carrot'],
-    ['farm.sowBy(', 'Co', 'Crop.Corn'],
+    ['farm.sow_by(', 'Ca', 'Crop.Carrot', 'Crop.Canola'],
+    ['farm.sowing_need(', 'Wh', 'Crop.Wheat'],
+    ['farm.sowingNeed(', 'Wh', 'Crop.Wheat'],
+    ['farm.sowBy(', 'Co', 'Crop.Corn', 'Crop.Cotton'],
     ['farm.surplus(', 'Wh', 'Crop.Wheat'],
     ['farm.sell(', 'Wh', 'Crop.Wheat'],
-    ['tractor.work_pair(field.rows[0], ', 'Ca', 'Crop.Carrot'],
+    ['tractor.work_pair(field.rows[0], ', 'Ca', 'Crop.Carrot', 'Crop.Canola'],
   ]) {
     const state = EditorState.create({ doc: before + typed, extensions: [python()] })
     const result = gameCompletions(new CompletionContext(state, state.doc.length, false))
     assert.equal(result.from, before.length)
     assert.deepEqual(
       result.options.map((option) => option.label),
-      [expected],
+      expected,
     )
   }
 })
@@ -42,6 +46,48 @@ function context(doc, language = 'python', pos = doc.length) {
   })
   return new CompletionContext(state, pos, false)
 }
+
+test('item arguments include products and crops, while recipes and rows keep their own namespaces', () => {
+  for (const language of ['python', 'typescript']) {
+    for (const call of [
+      'stock',
+      'surplus',
+      'sell',
+      'demand',
+      'need',
+      'price',
+      'target',
+      'unlocked',
+      language === 'python' ? 'expiring_tonight' : 'expiringTonight',
+    ]) {
+      const prefix = 'farm.' + call + '('
+      const result = gameCompletions(context(prefix + 'Fl', language))
+      assert.equal(result.from, prefix.length)
+      assert.deepEqual(
+        result.options.map((o) => o.label),
+        ['Product.Flour'],
+      )
+      assert.deepEqual(result.getMatch(result.options[0]), [8, 10])
+      const wheat = gameCompletions(context(prefix + 'Wh', language))
+      assert.deepEqual(
+        wheat.options.map((o) => o.label),
+        ['Crop.Wheat'],
+      )
+    }
+    for (const [prefix, ns] of [
+      ['farm.process(', 'Product'],
+      ['farm.ship(', 'Crop'],
+      ['farm.accept(', 'Buyer'],
+      ['farm.supplied(', 'Buyer'],
+      [language === 'python' ? 'farm.affordable_rows(' : 'farm.affordableRows(', 'Crop'],
+      ['row.seed == ', 'Crop'],
+    ]) {
+      const result = gameCompletions(context(prefix, language))
+      assert.ok(result.options.length > 0)
+      assert.ok(result.options.every((o) => o.label.startsWith(ns + '.')))
+    }
+  }
+})
 
 test('farm globals complete in both languages and recover a transposed name', () => {
   for (const language of ['python', 'typescript']) {
@@ -84,6 +130,19 @@ test('row suggestions follow the enclosing loop and indexed rows', () => {
       assert.ok(suggestion(doc).options.some((o) => o.label === property))
     }
     assert.equal(suggestion('strip.'), null)
+  }
+})
+
+test('row completions reach loops beyond the initial viewport of Farm manager', () => {
+  for (const [language, loop] of [
+    ['python', 'for strip in field.rows:\n    '],
+    ['typescript', 'for (const strip of field.rows) {\n  '],
+  ]) {
+    const prefix = samplesFor(language)['Farm manager'] + '\n' + loop
+    const complete = farmCompletions(language)
+    const suggest = (text) => complete(context(prefix + text, language)).options
+    assert.equal(suggest('tractor.weed(')[0].label, 'strip')
+    assert.ok(suggest('strip.').some((option) => option.label === 'fertility'))
   }
 })
 

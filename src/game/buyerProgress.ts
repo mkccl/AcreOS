@@ -1,4 +1,6 @@
-import { DRILL_BUYERS, fieldBuyers, fieldNames, gear } from './farm.ts'
+import { DRILL_BUYERS, WAREHOUSE_BUYERS, fieldBuyers, gear } from './farm.ts'
+import { estates, homeFields } from './logistics.ts'
+import { productInfo, products } from './industry.ts'
 import {
   activeOffer,
   cropInfo,
@@ -10,7 +12,11 @@ import {
   type Offer,
 } from './market.ts'
 
-export type Unlock = { name: string; kind: 'crop' | 'land' | 'equipment' | 'order'; crop?: Crop }
+export type Unlock = {
+  name: string
+  kind: 'crop' | 'land' | 'equipment' | 'plant' | 'order'
+  crop?: Crop
+}
 type Milestone = { buyers: number; unlocks: Unlock[] }
 
 // Built from the same numbers that gate seeds, shop purchases and orders.
@@ -21,8 +27,19 @@ const gates: (Unlock & { buyers: number })[] = [
     name: cropInfo[crop].name,
     crop,
   })),
-  ...fieldNames.map((name, owned) => ({ buyers: fieldBuyers(owned), kind: 'land' as const, name })),
+  ...homeFields.map((name, owned) => ({ buyers: fieldBuyers(owned), kind: 'land' as const, name })),
   { buyers: DRILL_BUYERS, kind: 'equipment', name: gear.drill.name },
+  { buyers: WAREHOUSE_BUYERS, kind: 'equipment', name: gear.warehouse.name },
+  ...estates.map(({ unlock, name }) => ({
+    buyers: unlock,
+    kind: 'land' as const,
+    name: name + ' farm',
+  })),
+  ...products.map((p) => ({
+    buyers: productInfo[p].unlock,
+    kind: 'plant' as const,
+    name: productInfo[p].plant,
+  })),
   ...offers.map(({ unlock, name }) => ({ buyers: unlock, kind: 'order' as const, name })),
 ]
 
@@ -38,7 +55,9 @@ const list = new Intl.ListFormat('en-GB')
 
 function headline(unlocks: Unlock[]) {
   const orders = unlocks.filter((u) => u.kind === 'order')
-  const names = unlocks.filter((u) => u.kind !== 'order').map((u) => u.name)
+  const seeds = unlocks.filter((u) => u.kind === 'crop')
+  const names = seeds.length > 1 ? [seeds.length + ' crops'] : seeds.map((u) => u.name)
+  for (const u of unlocks) if (u.kind !== 'crop' && u.kind !== 'order') names.push(u.name)
   if (orders.length === 1) names.push(orders[0].name)
   else if (orders.length) names.push(orders.length + ' new orders')
   return list.format(names)
@@ -60,7 +79,9 @@ export function buyerProgress(farm: Market) {
     const buyers = count ? more + ' more ' + (more === 1 ? 'buyer' : 'buyers') : 'Your first buyer'
     hint = next.unlocks.length
       ? buyers + (more === 1 ? ' unlocks ' : ' unlock ') + headline(next.unlocks)
-      : 'Supply ' + list.format(left.map((l) => l.offer.name)) + ' to finish.'
+      : left.length > 3
+        ? left.length + ' buyers left. Expand to see who needs a delivery.'
+        : 'Supply ' + list.format(left.map((l) => l.offer.name)) + ' to finish.'
   }
   return { count, total: offers.length, left, next, hint, complete: count === offers.length }
 }
