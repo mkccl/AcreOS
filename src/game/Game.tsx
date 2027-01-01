@@ -53,6 +53,7 @@ import { Shop } from './Shop'
 import { Contracts, Fields, Storage, type Trade } from './Business'
 import { Programs } from './Programs'
 import { FieldView } from './FieldView'
+import { RunReportPanel } from './RunReportPanel'
 import { RunPreview } from './RunPreview'
 import { unlocks, useSimulation, welcome, type RunResult } from './useSimulation'
 
@@ -74,6 +75,7 @@ const titles = {
   contracts: 'Contracts',
   stock: 'Storage & market',
   programs: 'Scripts & schedules',
+  report: 'Run report',
   preview: 'Script preview',
 }
 type Modal = keyof typeof titles | null
@@ -729,6 +731,11 @@ export default function Game({ slot, save, onExit }: GameProps) {
               <Star />
               Gemini
             </button>
+            {sim.report && !running && (
+              <button className="reportLink" aria-haspopup="dialog" onClick={() => show('report')}>
+                Run report
+              </button>
+            )}
             <div className="spacer" />
             <button
               className="icon"
@@ -875,6 +882,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
               {notice.text}
             </div>
           )}
+          {modal === 'report' && sim.report && <RunReportPanel report={sim.report} />}
           {modal === 'preview' && (
             <RunPreview
               farm={farm}
@@ -1096,6 +1104,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
                   sim.choose(0)
                   setPrograms([])
                   openDraft({ language, code: starter })
+                  sim.clearReport()
                   sim.setLogs(welcome)
                   sim.changeView(follow ? 'follow' : 'overview')
                 }}
