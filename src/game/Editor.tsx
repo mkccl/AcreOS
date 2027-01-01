@@ -23,38 +23,8 @@ import {
   closeBrackets,
   closeBracketsKeymap,
   completionKeymap,
-  completeFromList,
-  ifNotIn,
 } from '@codemirror/autocomplete'
-import { member, pythonValues } from './pythonValues.ts'
-
-const namespaces = completeFromList(
-  Object.keys(pythonValues).map((label) => ({ label, type: 'enum' })),
-)
-const gameCompletions = ifNotIn(['String', 'FormatString', 'Comment'], (context) => {
-  const prefix = context.matchBefore(/\b\w+\.\w*$/)
-  if (prefix) {
-    const [name] = prefix.text.split('.')
-    if (!Object.hasOwn(pythonValues, name)) return null
-    const ids = pythonValues[name as keyof typeof pythonValues]
-    return {
-      from: prefix.from + name.length + 1,
-      options: ids.map((id) => ({ label: member(id), type: 'enum' })),
-      validFor: /^\w*$/,
-    }
-  }
-  // Show the choices even if the player doesn't know the namespace yet.
-  const name = context.matchBefore(/\.state\s*(?:==|!=)\s*$/)
-    ? 'RowState'
-    : context.matchBefore(/(?:\btractor\.attach\(\s*|\btractor\.tool\s*(?:==|!=)\s*)$/)
-      ? 'Attachment'
-      : null
-  if (!name) return namespaces(context)
-  return {
-    from: context.pos,
-    options: pythonValues[name].map((id) => ({ label: name + '.' + member(id), type: 'enum' })),
-  }
-})
+import { gameCompletions } from './gameCompletions.ts'
 
 const lineFx = StateEffect.define<number>()
 const current = StateField.define({
