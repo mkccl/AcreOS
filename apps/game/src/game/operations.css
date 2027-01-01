@@ -800,9 +800,13 @@
       padding-block: 6px;
     }
   }
-  @media (max-width: 425px) {
+  @media (max-width: 440px) {
     .field:has(.tomorrow) .mission {
-      max-width: calc(100vw - 150px);
+      max-width: calc(100% - 150px);
+    }
+    /* The fallback field already has 12px of padding on each side. */
+    .field.simple:has(.tomorrow) .mission {
+      max-width: calc(100% - 126px);
     }
     .tomorrow span {
       display: none;
