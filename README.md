@@ -137,7 +137,7 @@ The local bakery has already ordered six crates of wheat for $800, due by the en
 4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
 5. Buy the **Carrot top-lifter** for $600 in **Shop → Harvesters**. Then choose the village grocer in **Contracts**. The grocer wants ten carrots in five days. With six rows, you’ll need two harvests. Plant the first batch today.
 
-The folder button opens example scripts. Search the **API** tab by name or description, filter by function, property or enum, and copy a command without replacing your draft. The **Guide** explains the farm controls. Drag to orbit, scroll to zoom, or use the map to inspect the full field. Ctrl or ⌘ + Enter runs or pauses a script.
+The folder button opens example scripts. Search the **API** tab by name or description, filter by function, property or enum, and copy a command without replacing your draft. The **Guide** explains the farm controls. Ctrl or ⌘ + Enter runs or pauses a script.
 
 **Run script** keeps the editor and console visible so you can follow the highlighted line. Pause and choose **Step** to advance one tractor action at a time. During playback, choose **Open field** to fold the editor down to the current instruction. Choose **Show script** or press Escape to bring it back. A breakpoint brings the debugger back automatically.
 

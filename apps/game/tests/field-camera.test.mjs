@@ -252,3 +252,28 @@ test('reduced motion selects the new vehicle immediately', () => {
   assert.equal(controls.orbit.target.x, 22)
   assert.equal(controls.animate(0), false)
 })
+
+test('presets frame the active harvester while a direct click can still follow the tractor', () => {
+  const { controls, tractor } = setup()
+  const harvester = new Group()
+  harvester.position.set(-13, 0, 0)
+  controls.update(1, false, true, harvester)
+  assert.equal(controls.mode, 'free')
+  assert.equal(controls.orbit.target.x, -13)
+  harvester.position.x = 8
+  controls.update(1, false, false, harvester)
+  assert.equal(controls.orbit.target.x, -13)
+  controls.view('overhead')
+  assert.equal(controls.orbit.target.x, 8)
+  controls.view('follow')
+  harvester.position.x = 16
+  controls.update(1, false, false, harvester)
+  assert.equal(controls.orbit.target.x, 16)
+  controls.select(tractor, 0)
+  controls.animate(500)
+  const parked = controls.orbit.target.clone()
+  harvester.position.x = 24
+  controls.update(1, false, false, harvester)
+  assert.deepEqual(controls.orbit.target, parked)
+  assert.ok(Math.abs(parked.x - tractor.position.x) < 2)
+})

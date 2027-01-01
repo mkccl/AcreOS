@@ -43,6 +43,7 @@ export function fieldCamera(
   orbit.maxPolarAngle = 1.22
   orbit.minPolarAngle = 0.09
   let mode: CameraMode = overview ? 'overview' : 'free'
+  let active = tractor
   let locked: T.Object3D | undefined
   let transition: { from: T.Vector3; start: number } | undefined
   let orthographic = overview
@@ -105,7 +106,7 @@ export function fieldCamera(
     if (mode === 'overview') {
       const { west, east, south } = bounds()
       orbit.target.set((west + east) / 2, 0, (south - 23) / 2)
-    } else aim(locked ?? tractor)
+    } else aim(locked ?? active)
     camera.position.copy(orbit.target).add(mode === 'overview' ? overviewOffset : followOffset)
     camera.zoom = mode === 'overview' ? fit() : 1
     camera.updateProjectionMatrix()
@@ -126,7 +127,7 @@ export function fieldCamera(
     } else if (action === 'free') {
       setMode('free')
     } else {
-      setMode(action === 'reset' ? 'free' : action, action === 'follow' ? tractor : undefined)
+      setMode(action === 'reset' ? 'free' : action, action === 'follow' ? active : undefined)
       preset()
     }
   }
@@ -174,7 +175,8 @@ export function fieldCamera(
       return progress < 1
     },
     resize,
-    update(id: number, heavyTractor: boolean, resized: boolean) {
+    update(id: number, heavyTractor: boolean, resized: boolean, machine = tractor) {
+      active = machine
       heavy = heavyTractor
       if (fieldId !== id) {
         fieldId = id

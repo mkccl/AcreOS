@@ -1033,7 +1033,7 @@ export async function makeWorld(
       }
       dustPos.needsUpdate = true
     }
-    controls.update(f.id, f.tractor === 'heavy', resized)
+    controls.update(f.id, f.tractor === 'heavy', resized, machines[0]?.body)
     light()
     renderer.shadowMap.needsUpdate = true
     render()

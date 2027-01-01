@@ -157,10 +157,10 @@ export function useTileGrid({ field, grid, changeView, pickVehicle }: ReturnType
   return {
     enabled,
     controls: {
-      onPointerMove(event: PointerEvent) {
+      onPointerMoveCapture(event: PointerEvent) {
         const start = down.current
         if (start) {
-          // Don't let a small wobble during a tap pan the map and release the lock.
+          // Intercept tap jitter before MapControls handles pointermove on document.
           if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) {
             event.stopPropagation()
             return
