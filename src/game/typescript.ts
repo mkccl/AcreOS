@@ -22,8 +22,8 @@ const library = String.raw`
   for (const [name, values] of Object.entries(${JSON.stringify(constants)})) {
     Object.defineProperty(globalThis, name, { value: Object.freeze(values) })
   }
-  function get(name, key = 0) {
-    const value = read(name, String(key))
+  function get(name, key = 0, daysAhead = 0) {
+    const value = read(name, String(key), daysAhead)
     if (value === null) throw Error(read("error", "0"))
     return value
   }
@@ -121,7 +121,8 @@ const library = String.raw`
     get canDeliver() { return get("can_deliver") },
     get due() { return get("due") || null },
     stock(crop) { return get("stock", crop) },
-    price(crop) { return get("price", crop) },
+    surplus(crop) { return get("surplus", crop) },
+    price(crop, daysAhead = 0) { return get("price", crop, typeof daysAhead === "number" ? daysAhead : -1) },
     need(crop) { return get("need", crop) },
     shortage(crop) { return get("shortage", crop) },
     sowBy(crop) {
@@ -154,8 +155,12 @@ export async function loadTypeScript(): Promise<Runner> {
       vm.runtime.setMemoryLimit(16 * 1024 * 1024)
       // Let QuickJS report recursion before the worker exhausts its WASM stack.
       vm.runtime.setMaxStackSize(128 * 1024)
-      const read = vm.newFunction('_read', (name, key) => {
-        const value = bridge.read(vm.getString(name), vm.getString(key))
+      const read = vm.newFunction('_read', (name, key, daysAhead) => {
+        const value = bridge.read(
+          vm.getString(name),
+          vm.getString(key),
+          daysAhead ? vm.getNumber(daysAhead) : 0,
+        )
         if (value === null) return vm.null
         if (typeof value === 'string') return vm.newString(value)
         if (typeof value === 'number') return vm.newNumber(value)
