@@ -1,0 +1,36 @@
+.stockLine .priceOutlook {
+  margin-top: 10px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.stockLine .priceOutlook summary {
+  cursor: pointer;
+  padding-block: 6px;
+}
+.stockLine .priceOutlook ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(2.8rem, 1fr));
+  gap: 4px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+.stockLine .priceOutlook li {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding-block: 4px;
+}
+.stockLine .priceOutlook b {
+  display: block;
+}
+.stockLine .priceOutlook [data-best='true'] {
+  border-color: currentColor;
+  font-weight: bold;
+}
+.stockLine .surplusSale {
+  margin-top: 8px;
+  white-space: normal;
+  height: auto;
+  min-height: 36px;
+}

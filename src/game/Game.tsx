@@ -47,7 +47,8 @@ import { isLanguage, languages, type Language } from './language'
 import { selectDraft, loadDraft, type EditorDrafts } from './drafts'
 import { ApiReference } from './ApiReference'
 import { coach } from './coach'
-import { Contracts, Fields, Shop, Storage, type Trade } from './Business'
+import { Shop } from './Shop'
+import { Contracts, Fields, Storage, type Trade } from './Business'
 import { Programs } from './Programs'
 import { FieldView } from './FieldView'
 import { unlocks, useSimulation, welcome, type RunResult } from './useSimulation'
@@ -69,7 +70,6 @@ const titles = {
   fields: 'Fields & tractors',
   contracts: 'Contracts',
   stock: 'Storage & market',
-  shop: 'Equipment shop',
   programs: 'Scripts & schedules',
 }
 type Modal = keyof typeof titles | null
@@ -155,9 +155,11 @@ export default function Game({ slot, save, onExit }: GameProps) {
       images.push(soil)
     }
     let cancelled = false
-    Promise.allSettled([document.fonts.ready, ...images.map((image) => image.decode())]).then(() => {
-      if (!cancelled) setReady(true)
-    })
+    Promise.allSettled([document.fonts.ready, ...images.map((image) => image.decode())]).then(
+      () => {
+        if (!cancelled) setReady(true)
+      },
+    )
     return () => {
       cancelled = true
     }
@@ -165,7 +167,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
 
   const [editor, setEditor] = useState<EditorDrafts>(() => ({
     language: progress?.language ?? 'python',
-    code: progress?.code ?? samplesFor('python').Cultivate,
+    code: progress?.code ?? samplesFor('python')['One step'],
     backup: progress?.backup,
     loadedScript: progress?.loadedScript,
     otherDrafts: progress?.otherDrafts,
@@ -175,10 +177,13 @@ export default function Game({ slot, save, onExit }: GameProps) {
   const driveCommand =
     language === 'typescript' ? 'tractor.driveToField()' : 'tractor.drive_to_field()'
   const samples = samplesFor(language)
-  const starter = samples.Cultivate
+  const starter = samples['One step']
   const [programs, setPrograms] = useState<Program[]>(progress?.programs ?? [])
   const [wide, setWide] = useState(false)
-  const [modal, setModal] = useState<Modal>(null)
+  const [panel, setPanel] = useState<Modal | 'shop' | 'silo'>(null)
+  const shopping = panel === 'shop' || panel === 'silo'
+  const modal = shopping ? null : panel
+  const shopTrigger = useRef<HTMLButtonElement>(null)
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
   const [reference, setReference] = useState(false)
   const [assistant, setAssistant] = useState(false)
@@ -258,9 +263,11 @@ export default function Game({ slot, save, onExit }: GameProps) {
     } else element.close()
   }, [modal])
 
-  function show(next: Modal) {
+  function show(next: typeof panel) {
+    // Release native dialog focus before the shop mounts its back button.
+    if (next === 'shop' || next === 'silo') dialog.current?.close()
     setNotice(undefined)
-    setModal(next)
+    setPanel(next)
   }
   function report(text: string, error = false) {
     setNotice({ text, error })
@@ -402,14 +409,21 @@ export default function Game({ slot, save, onExit }: GameProps) {
     else if (code === objective.code) run()
     else replace(objective.code)
   }
-  const keyState = useRef({ modal, run })
-  keyState.current = { modal, run }
+  useEffect(() => {
+    if (shopping) return () => shopTrigger.current?.focus()
+  }, [shopping])
+  const keyState = useRef({ shopping, modal, run })
+  keyState.current = { shopping, modal, run }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !keyState.current.modal) setWide(false)
-      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !keyState.current.modal) {
+      const { shopping, modal, run } = keyState.current
+      if (modal) return
+      if (e.key === 'Escape') {
+        if (!shopping) setWide(false)
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !shopping) {
         e.preventDefault()
-        keyState.current.run()
+        run()
       }
     }
     window.addEventListener('keydown', key)
@@ -470,10 +484,13 @@ export default function Game({ slot, save, onExit }: GameProps) {
     ? objective.title
     : (code === objective.code ? 'Run · ' : 'Load · ') + objective.title
   const business = { farm, field, busy: running, trade, open: show }
-  const manage =
-    modal && (['fields', 'contracts', 'stock', 'shop', 'programs'] as Modal[]).includes(modal)
+  const manage = modal && (['fields', 'contracts', 'stock', 'programs'] as Modal[]).includes(modal)
   const game = (
-    <main ref={app} inert={!ready} className={cn('app', wide && 'wide')}>
+    <main
+      ref={app}
+      inert={!ready || shopping}
+      className={cn('app', wide && 'wide', shopping && 'away')}
+    >
       <header className="top">
         <div className="brand">
           <Logo />
@@ -487,7 +504,13 @@ export default function Game({ slot, save, onExit }: GameProps) {
         </button>
         <nav className="farmNav" aria-label="Farm management">
           {departments.map(([key, Icon, text]) => (
-            <button key={key} onClick={() => show(key)} aria-label={text} title={text}>
+            <button
+              key={key}
+              ref={key === 'shop' ? shopTrigger : undefined}
+              onClick={() => show(key)}
+              aria-label={text}
+              title={text}
+            >
               <Icon size={16} />
               <span>{text}</span>
               {key === 'stock' && <small>{stored(farm)}</small>}
@@ -529,12 +552,6 @@ export default function Game({ slot, save, onExit }: GameProps) {
           <Settings2 />
         </button>
       </header>
-      {!saved && (
-        <div role="alert" className="save-error">
-          Progress isn’t saving. This slot changed or storage is unavailable. Copy your script
-          before leaving.
-        </div>
-      )}
       <FieldView
         sim={sim}
         wide={wide}
@@ -565,8 +582,10 @@ export default function Game({ slot, save, onExit }: GameProps) {
             disabled={running && !sim.automatic}
             onChange={(event) => {
               const next = event.target.value
-              if (isLanguage(next))
-                openDraft(selectDraft(editor, next, mission(farm, fieldId, next).code), reference)
+              if (!isLanguage(next)) return
+              const example =
+                code === starter ? samplesFor(next)['One step'] : mission(farm, fieldId, next).code
+              openDraft(selectDraft(editor, next, example), reference)
             }}
           >
             {Object.entries(languages).map(([id, option]) => (
@@ -819,7 +838,6 @@ export default function Game({ slot, save, onExit }: GameProps) {
           )}
           {modal === 'contracts' && <Contracts {...business} />}
           {modal === 'stock' && <Storage {...business} />}
-          {modal === 'shop' && <Shop {...business} />}
           {modal === 'fields' && (
             <Fields
               {...business}
@@ -869,8 +887,10 @@ export default function Game({ slot, save, onExit }: GameProps) {
               <div className="entry">
                 <b>1. Supply the bakery</b>
                 <p>
-                  Run {file} to cultivate the six rows. Use “Load next script” in the console to
-                  plant wheat, grow it overnight and harvest. Run each script after loading it.
+                  Run {file} to cultivate the first 8 m. Repeat{' '}
+                  <code>tractor.move(Direction.Right)</code> and <code>tractor.work()</code> for
+                  each section. Five sections complete a row. Use “Load next script” to finish the
+                  field with a loop, then plant, grow and harvest.
                 </p>
               </div>
               <div className="entry">
@@ -908,7 +928,8 @@ export default function Game({ slot, save, onExit }: GameProps) {
               </div>
               <p>
                 Drag to orbit, scroll to zoom, or use the map to check coverage. Press Ctrl or ⌘ +
-                Enter to run or pause. Stop keeps completed passes. Each run allows 300 commands.
+                Enter to run or pause. Stop keeps completed sections. Five section moves or work
+                calls count as one of the 300 commands per run.
               </p>
               <Button className="primary" onClick={() => show('examples')} disabled={running}>
                 <FolderOpen /> Example scripts
@@ -1034,6 +1055,22 @@ export default function Game({ slot, save, onExit }: GameProps) {
   return (
     <>
       {game}
+      {!saved && (
+        <div role="alert" className="save-error">
+          Progress isn’t saving. This slot changed or storage is unavailable. Copy your script
+          before leaving.
+        </div>
+      )}
+      {shopping && (
+        <Shop
+          {...business}
+          initialItem={panel === 'silo' ? 'silo' : undefined}
+          choose={choose}
+          back={() => show(null)}
+          notice={notice}
+          clearNotice={() => setNotice(undefined)}
+        />
+      )}
       {!ready && (
         <FarmLoading
           slot={slot}

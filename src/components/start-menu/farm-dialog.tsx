@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { PixelButton } from '@/components/ui/pixel-button'
-import { slotLabel, type Farm, type Slot } from '@/lib/saves'
+import { MAX_FARM_NAME, slotLabel, type Farm, type Slot } from '@/lib/saves'
 
 export type FarmAction =
   | { kind: 'create'; slot: Slot; farm: null }
@@ -57,7 +57,7 @@ export function FarmDialog({ action, onCancel, onConfirm, error }: DialogProps) 
               onChange={(event) => setName(event.target.value)}
               placeholder="Meadow Farm"
               required
-              maxLength={24}
+              maxLength={MAX_FARM_NAME}
               autoComplete="off"
             />
           </label>

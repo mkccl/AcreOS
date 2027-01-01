@@ -8,6 +8,7 @@ import { gameCompletions } from '../src/game/gameCompletions.ts'
 import { farmCompletions } from '../src/game/completions.ts'
 import { equipTractor, initial, purchase } from '../src/game/farm.ts'
 import { accept, canDeliver } from '../src/game/market.ts'
+import { timeline } from '../src/game/playback.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { prepare } from '../src/game/prepare.ts'
 import { pythonRunner } from '../src/game/python.ts'
@@ -29,6 +30,139 @@ const unlocked = () => ({
   contract: null,
   balance: 20000,
 })
+
+for (const language of ['python', 'typescript']) {
+  const arrived = run('tractor.driveToField()').at(-1).state
+  const execute = (code, farm = arrived) => run(code, farm, { language })
+
+  test(language + ' alternates explicit movement and work without finishing a row', () => {
+    const starter = samplesFor(language)['One step']
+    const farm = initial()
+    const first = execute(starter, farm)
+    assert.deepEqual(
+      first.map((s) => s.kind),
+      ['drive', 'move', 'work'],
+    )
+    const moved = first[1].state.fields[0]
+    const worked = first[2].state.fields[0]
+    assert.equal(moved.distance, 8)
+    assert.deepEqual(moved.rows, farm.fields[0].rows)
+    assert.equal(worked.distance, moved.distance)
+    assert.equal(worked.minutes, moved.minutes)
+    assert.equal(worked.rows[0].state, 'soil')
+    assert.deepEqual(worked.rows[0].progress.sections, [0])
+    assert.equal(worked.position, 1)
+    assert.deepEqual(
+      timeline(farm, first).map((c) => c.step.kind),
+      ['drive', 'work'],
+    )
+    assert.throws(() => execute('tractor.work()', first[2].state), /Move left or right/)
+    const again = execute(starter, first[2].state).at(-1).state
+    assert.deepEqual(again.fields[0].rows[0].progress.sections, [0, 1])
+    const finished = execute(samplesFor(language).Cultivate, again).at(-1).state
+    assert.equal(finished.fields[0].distance, 240)
+    assert.ok(finished.fields[0].rows.every((r) => r.state === 'tilled'))
+    const can = language === 'python' ? 'can_work' : 'canWork'
+    assert.match(execute('print(tractor.' + can + '(field.rows[1]))', again)[0].message, /^false$/i)
+    assert.throws(() => execute('tractor.work(field.rows[1])', again), /tractor\.move/)
+    const next = execute(
+      'tractor.move(Direction.Down)\ntractor.move(Direction.Right)\ntractor.work(tractor.row)',
+      again,
+    )
+    assert.deepEqual(
+      next.map((s) => [s.kind, s.line]),
+      [
+        ['move', 1],
+        ['move', 2],
+        ['work', 3],
+      ],
+    )
+    assert.deepEqual(next.at(-1).state.fields[0].rows[1].progress.sections, [2])
+  })
+
+  test(
+    language + ' delivers the bakery order from the one-step starter and the next scripts',
+    () => {
+      let farm = execute(samplesFor(language)['One step'], initial()).at(-1).state
+      for (let i = 0; i < 5; i++) {
+        const job = mission(farm, 0, language)
+        const steps = execute(job.code, farm)
+        const clips = timeline(farm, steps)
+        assert.ok(
+          steps.every((s) => !s.error),
+          job.title,
+        )
+        farm = clips.at(-1).step.state
+      }
+      assert.equal(farm.day, 2)
+      assert.equal(farm.deliveries, 1)
+      assert.equal(farm.balance, 1900)
+    },
+  )
+
+  test(language + ' schedules resume the starter section and deliver on day three', () => {
+    const farm = execute(samplesFor(language)['One step'], initial()).at(-1).state
+    const code = samplesFor(language)['Daily routine']
+    const programs = [{ name: 'Morning', fields: [0], language, code }]
+    const steps = run('farm.wait(2)', farm, { programs, language })
+    assert.deepEqual(
+      steps.filter((s) => s.error).map((s) => s.message),
+      [],
+    )
+    const after = timeline(farm, steps).at(-1).step.state
+    assert.deepEqual(after, steps.at(-1).state)
+    assert.equal(after.deliveries, 1)
+    assert.equal(after.missed, 0)
+  })
+
+  test(language + ' movement requires departure, including selecting row zero', () => {
+    for (const target of ['Direction.Right', 'Direction.Down', 'field.rows[0]'])
+      assert.throws(() => execute('tractor.move(' + target + ')', initial()), /drive_to_field/)
+  })
+
+  test(language + ' gaps and reversals only count each crossed section once', () => {
+    const steps = execute(
+      [
+        'tractor.move("right")',
+        'tractor.move("right")',
+        'tractor.work()',
+        'tractor.move("left")',
+        'tractor.work()',
+        'print(tractor.position, tractor.row.completed)',
+      ].join('\n'),
+    )
+    assert.equal(steps.at(-1).message, '1 1')
+    assert.deepEqual(steps.at(-1).state.fields[0].rows[0].progress.sections, [1])
+  })
+
+  test(language + ' directional moves respect edges, live position and raised tools', () => {
+    const steps = execute(
+      [
+        'tractor.move("right")',
+        'tractor.move(Direction.Down)',
+        'tractor.move(Direction.Left)',
+        'tractor.move("up")',
+        'tractor.move(field.rows[5])',
+        'tractor.move(tractor.row)',
+        'print(tractor.row.index)',
+      ].join('\n'),
+    )
+    assert.deepEqual(
+      steps.map((s) => s.state.fields[0].last),
+      [0, 1, 1, 0, 5, 5],
+    )
+    assert.equal(steps.at(-1).message, '5')
+    const after = steps.at(-1).state
+    assert.deepEqual(after.fields[0].rows, initial().fields[0].rows)
+    assert.equal(after.fields[0].fuel, 59.2)
+    assert.equal(after.fields[0].distance, 16)
+    assert.throws(() => execute('tractor.move("down")', after), /outside/)
+    assert.throws(() => execute('tractor.move(Direction.Up)'), /outside/)
+    assert.throws(() => execute('tractor.move("left")'), /left end/)
+    assert.throws(() => execute('tractor.move("right")\n'.repeat(6)), /right end/)
+    assert.throws(() => execute('tractor.move("north")'), /Direction/)
+  })
+}
 
 test('the example libraries plan the same farm actions in both languages', () => {
   const python = samplesFor('python')
@@ -85,9 +219,9 @@ test('typed functions read live rows and report original lines in playback and e
     [
       'type Row = { index: number, state: string };',
       'function seed(row: Row): void {',
-      '  tractor.driveToField(); tractor.cultivate(row);',
-      '  tractor.park(); tractor.attach(Attachment.Seeder);',
-      '  tractor.driveToField(); tractor.plant(row);',
+      '  tractor.driveToField(); for (const d of tractor.route) { tractor.move(d); tractor.cultivate(row); }',
+      '  tractor.park(); tractor.attach(Attachment.Seeder); tractor.driveToField();',
+      '  for (const d of tractor.route) { tractor.move(d); tractor.plant(row); }',
       '  console.log(row.crop, row.state, row.readyDay);',
       '}',
       'seed(field.rows[0]);',
@@ -95,7 +229,7 @@ test('typed functions read live rows and report original lines in playback and e
   )
   assert.deepEqual(
     steps.map((s) => s.line),
-    [3, 3, 4, 4, 5, 5, 6],
+    [...Array(11).fill(3), 4, 4, 4, ...Array(10).fill(5), 6],
   )
   assert.equal(steps.at(-1).message, 'wheat growing 2')
   assert.throws(
@@ -167,13 +301,13 @@ test('a failed TypeScript schedule rolls back only its own passes and cannot adv
         fields: [0],
         language: 'typescript',
         code:
-          'tractor.driveToField(); tractor.cultivate(field.rows[0]); tractor.park(); tractor.attach(Attachment.Seeder); tractor.driveToField(); tractor.plant(field.rows[0]);\n' +
+          'tractor.driveToField(); for (const d of tractor.route) {tractor.move(d); tractor.cultivate(tractor.row)} tractor.park(); tractor.attach(Attachment.Seeder); tractor.driveToField(); for (const d of tractor.route) {tractor.move(d); tractor.plant(tractor.row)}\n' +
           failure,
       },
       {
         name: 'Legacy',
         fields: [1],
-        code: 'tractor.drive_to_field()\ntractor.cultivate(field.rows[0])\ntractor.park()\ntractor.attach(Attachment.Seeder)\ntractor.drive_to_field()\ntractor.plant(field.rows[0])',
+        code: 'tractor.drive_to_field()\nfor d in tractor.route:\n    tractor.move(d)\n    tractor.cultivate(tractor.row)\ntractor.park()\ntractor.attach(Attachment.Seeder)\ntractor.drive_to_field()\nfor d in tractor.route:\n    tractor.move(d)\n    tractor.plant(tractor.row)',
       },
     ]
     const steps = run('farm.wait()', farm, { programs })
@@ -195,7 +329,7 @@ test('TypeScript hints and tutor examples stay in the selected language', async 
   assert.match(local.note, /2, 4, 6/)
   assert.deepEqual(
     run(local.code, farm)
-      .filter((s) => s.kind === 'work')
+      .filter((s) => s.kind === 'work' && s.section === 0)
       .map((s) => s.value),
     ['1', '3', '5'],
   )
@@ -237,7 +371,7 @@ test('TypeScript sees model-specific timing, refill costs and usable wide gear',
   const heavy = equipTractor(wide, 0, 'heavy')
   assert.equal(run(inspect, heavy)[0].message, 'H180 3 4 5 36 true')
   const steps = run(mission(heavy, 0, 'typescript').code, heavy)
-  assert.equal(steps.filter((s) => s.kind === 'work').length, 3)
+  assert.equal(steps.filter((s) => s.kind === 'work').length, 15)
   assert.equal(steps.at(-1).state.fields[0].fuel, 48)
 })
 
@@ -254,11 +388,11 @@ test('TypeScript supports named values and completion for strict comparisons', (
     const row = field.rows[0];
     if (tractor.model === TractorModel.A84 && row.state === RowState.Soil) {
       tractor.driveToField();
-      tractor.cultivate(row);
+      for (const d of tractor.route) { tractor.move(d); tractor.cultivate(row); }
       tractor.park();
       tractor.attach(Attachment.Seeder);
       tractor.driveToField();
-      tractor.plant(row, Crop.Wheat);
+      for (const d of tractor.route) { tractor.move(d); tractor.plant(row, Crop.Wheat); }
       console.log(tractor.tool === Attachment.Seeder, row.crop, field.sensor);
     }`)
   assert.equal(steps.at(-1).message, 'true wheat true')

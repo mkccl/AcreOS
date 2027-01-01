@@ -7,6 +7,8 @@ import {
   MAX_NAME,
   MAX_PROGRAMS,
   SHIFT_MINUTES,
+  SECTIONS,
+  position,
   stages,
   TANK_LITRES,
   tractorModels,
@@ -84,6 +86,18 @@ function validField(f: Field, id: number, day: number) {
         row.moisture > 100
       )
         return false
+      if (row.progress !== undefined) {
+        const { sections, seed } = row.progress ?? {}
+        if (
+          !Array.isArray(sections) ||
+          !sections.length ||
+          sections.length >= SECTIONS ||
+          new Set(sections).size !== sections.length ||
+          !sections.every((n) => isCount(n) && n < SECTIONS) ||
+          (row.state === 'tilled' ? !seed || !crops.includes(seed) : seed !== undefined)
+        )
+          return false
+      }
       if (row.state === 'soil' || row.state === 'tilled')
         return row.crop === null && row.readyDay === 0
       return (
@@ -102,7 +116,15 @@ function validField(f: Field, id: number, day: number) {
     (f.lastDirection === undefined || f.lastDirection === 1 || f.lastDirection === -1) &&
     (f.last === 'entrance' ||
       (Number.isInteger(f.last) && f.last >= -1 && f.last < f.rows.length)) &&
-    isCount(f.fuel) &&
+    (f.aligned === undefined || typeof f.aligned === 'boolean') &&
+    (f.position === undefined || (isCount(f.position) && f.position <= SECTIONS)) &&
+    (f.facesRight === undefined || typeof f.facesRight === 'boolean') &&
+    (f.pendingSection === undefined ||
+      (isCount(f.pendingSection) &&
+        f.pendingSection < SECTIONS &&
+        [position(f) - 1, position(f)].includes(f.pendingSection))) &&
+    typeof f.fuel === 'number' &&
+    isCount(f.fuel * 10) &&
     f.fuel <= TANK_LITRES &&
     isCount(f.distance) &&
     isCount(f.minutes) &&
@@ -197,6 +219,7 @@ function validProgress(data: Progress) {
   )
 }
 
+export const MAX_FARM_NAME = 24
 export const slots = ['sprout', 'carrot', 'wheat'] as const
 export type Slot = (typeof slots)[number]
 
@@ -233,8 +256,11 @@ function validate(farm: Farm) {
 
 export function readFarm(slot: Slot): Farm | null {
   const raw = localStorage.getItem(key(slot))
-  if (raw === null) return null
+  return raw === null ? null : parseFarm(raw)
+}
 
+// Shared by browser saves and imported backups, so both migrate and validate alike.
+export function parseFarm(raw: string): Farm {
   const farm = JSON.parse(raw)
   const field = farm?.progress?.farm
   if (field && Object.hasOwn(field, 'rows')) farm.progress.farm = migrate(field)
@@ -252,11 +278,13 @@ export function readFarm(slot: Slot): Farm | null {
   return farm
 }
 
+export function isCurrent(slot: Slot, farm: Farm | null) {
+  return JSON.stringify(readFarm(slot)) === JSON.stringify(farm)
+}
+
 // A stale tab must not overwrite a newly created farm or delete its replacement.
 export function writeFarm(slot: Slot, previous: Farm | null, next: Farm | null) {
-  if (JSON.stringify(readFarm(slot)) !== JSON.stringify(previous)) {
-    throw new Error('Save changed')
-  }
+  if (!isCurrent(slot, previous)) throw new Error('Save changed')
 
   if (next) {
     validate(next)
