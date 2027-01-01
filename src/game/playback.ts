@@ -142,6 +142,7 @@ type Playback = {
   fieldId: number
   programs: Program[]
   speed: () => number
+  fast?: boolean
   preview?: boolean
   previewMornings?: number
   ready: (clips: Clip[]) => void
@@ -218,7 +219,12 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
     compiling = false
     let clips: Clip[]
     try {
-      clips = timeline(farm, steps)
+      // Long schedules commit one complete morning at a time. Stop/pause can
+      // never leave a depot transaction or a daily program half applied.
+      clips =
+        options.fast && steps.length
+          ? [{ step: steps.at(-1)!, start: 0, end: 320 }]
+          : timeline(farm, steps)
     } catch (e) {
       return fail((e as Error).message)
     }
@@ -233,7 +239,7 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
       if (stopped || paused) return
       const delta = Math.min(110, Math.max(0, now - previous))
       previous = now
-      time += delta * options.speed()
+      time += delta * (options.fast ? 1 : options.speed())
       // Stop at the next save point, even when a fast frame covers many clips.
       // Simultaneous tractors complete together at the same instant.
       const reached = singleStep && i < clips.length && time >= clips[i].end
@@ -244,7 +250,7 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
         return
       }
       const activities: Activity[] = []
-      for (let j = i; j < clips.length; j++) {
+      for (let j = i; !options.fast && j < clips.length; j++) {
         const { start, end, step, move } = clips[j]
         if (start <= time) {
           const progress = (time - start) / (end - start)

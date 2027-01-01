@@ -40,7 +40,7 @@ import {
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { clockTime, initial, money, type Program } from './farm'
+import { cashChange, clockTime, initial, money, type Program } from './farm'
 import { activeOffer, canDeliver, capacity, deliver, stored } from './market'
 import { advise, mission, samplesFor, skipsRows } from './scripts'
 import { languages } from './language'
@@ -51,6 +51,7 @@ import { Shop } from './Shop'
 import { Contracts, Fields, Storage, type Trade } from './Business'
 import { Programs } from './Programs'
 import { Production } from './ProductionPanel'
+import { Farms } from './Farms'
 import { CropBook } from './CropBook'
 import { calendar, type Crop } from './crops'
 import { FieldView } from './FieldView'
@@ -73,6 +74,7 @@ const titles = {
   restore: 'Restore starter script?',
   advance: 'End the last day?',
   fields: 'Fields & tractors',
+  farms: 'Farms & logistics',
   contracts: 'Contracts',
   crops: 'Crop planner',
   production: 'Production',
@@ -375,6 +377,19 @@ export default function Game(props: GameProps) {
       }
     }
     const deliveries = after.deliveries - before.deliveries
+    if (days > 7) {
+      append(
+        after.day -
+          before.day +
+          ' mornings · ' +
+          deliveries +
+          ' deliveries · Cash ' +
+          cashChange(after.balance - before.balance) +
+          (after.missed > before.missed ? ' · Missed a deadline' : ''),
+        after.missed > before.missed ? 'error' : 'success',
+      )
+      return
+    }
     if (deliveries) {
       const receipt = steps.filter((s) => s.kind === 'deliver').at(-1)
       append(
@@ -519,7 +534,7 @@ export default function Game(props: GameProps) {
   const manage =
     modal &&
     (
-      ['fields', 'contracts', 'stock', 'programs', 'crops', 'production'] as Modal[]
+      ['fields', 'farms', 'contracts', 'stock', 'programs', 'crops', 'production'] as Modal[]
     ).includes(modal)
   const game = (
     <main
@@ -801,7 +816,7 @@ export default function Game(props: GameProps) {
         className={cn(
           manage && 'operations',
           modal === 'preview' && 'previewDialog',
-          (modal === 'crops' || modal === 'production') && 'planner',
+          (modal === 'crops' || modal === 'production' || modal === 'farms') && 'planner',
         )}
         role={
           modal === 'reset' || modal === 'advance' || modal === 'restore' || modal === 'discard'
@@ -861,6 +876,16 @@ export default function Game(props: GameProps) {
               grow={(crop) => {
                 setSelectedCrop(crop)
                 show('crops')
+              }}
+            />
+          )}
+          {modal === 'farms' && (
+            <Farms
+              {...business}
+              programs={programs}
+              choose={(id) => {
+                choose(id)
+                show(null)
               }}
             />
           )}
@@ -979,7 +1004,7 @@ export default function Game(props: GameProps) {
                 <b>6. Automate your tractors</b>
                 <p>
                   Load “Daily routine”, edit the crop, then save and assign it under Schedules. Each
-                  morning the assigned tractors work their own fields. They share money and storage.
+                  morning the assigned tractors work their own fields. They share money and use their local storage.
                   Choose Preview in Schedules to check up to seven mornings before you run them.
                   Select an action to inspect the tractors and stock at that point.
                 </p>
@@ -992,11 +1017,29 @@ export default function Game(props: GameProps) {
                   finished goods or deliver them to a buyer. Load a plant script to automate it.
                 </p>
               </div>
+              <div className="entry">
+                <b>8. Expand across farms</b>
+                <p>
+                  Buy all three home fields and supply six buyers to unlock Riverbend. Supply nine
+                  to unlock Highmoor. Each adds two tractors and a depot. In Storage, open Farms
+                  &amp; logistics to haul crops home or enable pickup at dawn. The warehouse holds
+                  320 crates for larger orders.
+                </p>
+              </div>
+              <div className="entry">
+                <b>9. Run a year</b>
+                <p>
+                  Compare crop margins in Crops. Buyers pay the full market price up to today’s
+                  demand, then 65%. Check cash flow under Farms &amp; logistics. Open Schedules and
+                  load Farm manager to see how to rotate annuals, run plants and sell surplus.
+                  Assign it to each field and select 28 mornings for a full year.
+                </p>
+              </div>
               <p>
                 Drag to orbit, scroll to zoom, or use the map to check coverage. Press Ctrl or ⌘ +
                 Enter to run or pause, and Ctrl or ⌘ + F inside the editor (or the search button
                 above the script) to find and replace. Stop keeps completed sections. Five
-                horizontal moves count as one of the 300 commands per run. Working immediately after
+                horizontal moves count as one of the 300 commands per tractor per run. Working immediately after
                 a move is included.
               </p>
               <Button className="primary" onClick={() => show('examples')} disabled={running}>

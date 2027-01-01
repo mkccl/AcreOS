@@ -1,5 +1,5 @@
 import { isLanguage } from '../game/language.ts'
-import { validCashFlow } from '../game/cashFlow.ts'
+import { validCashFlow, cashStatement } from '../game/cashFlow.ts'
 import type { Draft, EditorDrafts } from '../game/drafts.ts'
 import {
   fieldNames,
@@ -21,7 +21,9 @@ import {
 } from '../game/farm.ts'
 import { dailyLimit, isProduct, productInfo, products, space, truckLeft } from '../game/industry.ts'
 import { bareRow, careBlock, careTools, pickBy } from '../game/growing.ts'
-import { cropInfo, emptyStock, soils } from '../game/crops.ts'
+import { depotCapacity, estates, haulCapacity, homeFields, type Store } from '../game/logistics.ts'
+import { items, type Item } from '../game/industry.ts'
+import { cropInfo, emptyStock, soils, yearDays } from '../game/crops.ts'
 import { capacity, crops, offers, stored } from '../game/market.ts'
 
 export type Progress = EditorDrafts & {
@@ -196,15 +198,22 @@ function validDraft(data: Draft) {
   )
 }
 
-function validLots(f: FieldFarm) {
-  if (!isCount(f.spoiled) || !Array.isArray(f.lots) || f.lots.length > capacity(f)) return false
+function validStore(f: Store, day: number, limit: number) {
+  if (
+    !crops.every((c) => isCount(f.stock?.[c])) ||
+    Object.keys(f.stock).length !== crops.length ||
+    stored(f) > limit ||
+    !Array.isArray(f.lots) ||
+    f.lots.length > limit
+  )
+    return false
   const total = emptyStock()
   const last = emptyStock()
   for (const lot of f.lots) {
     if (!crops.includes(lot?.crop) || !isCount(lot.count) || !lot.count || !isCount(lot.expires))
       return false
     const life = cropInfo[lot.crop].shelfLife
-    if (!life || lot.expires <= Math.max(f.day, last[lot.crop]) || lot.expires > f.day + life)
+    if (!life || lot.expires <= Math.max(day, last[lot.crop]) || lot.expires > day + life)
       return false
     last[lot.crop] = lot.expires
     total[lot.crop] += lot.count
@@ -261,10 +270,28 @@ function validProgress(data: Progress) {
     Object.entries(f.availableFrom).every(
       ([id, day]) => offers.some((o) => o.id === id) && isCount(day),
     ) &&
-    crops.every((c) => isCount(f.stock?.[c])) &&
-    Object.keys(f.stock).length === crops.length &&
-    stored(f) <= capacity(f) &&
-    validLots(f) &&
+    isCount(f.spoiled) &&
+    validStore(f, f.day, capacity(f)) &&
+    typeof f.warehouse === 'boolean' &&
+    (!f.warehouse || (f.silo && f.served.length >= 6)) &&
+    Array.isArray(f.depots) &&
+    f.depots.length <= estates.length &&
+    f.fields.length === Math.min(f.fields.length, homeFields.length) + 2 * f.depots.length &&
+    f.depots.every(
+      (depot, i) =>
+        f.served.length >= estates[i].unlock &&
+        typeof depot?.auto === 'boolean' &&
+        isCount(depot.hauled) &&
+        depot.hauled <= haulCapacity &&
+        validStore(depot, f.day, depotCapacity),
+    ) &&
+    Array.isArray(f.net) &&
+    f.net.length <= Math.min(yearDays, f.day - 1) &&
+    f.net.every(Number.isSafeInteger) &&
+    !!f.sold &&
+    typeof f.sold === 'object' &&
+    !Array.isArray(f.sold) &&
+    Object.entries(f.sold).every(([id, n]) => items.includes(id as Item) && isCount(n)) &&
     validPlants(f) &&
     (f.contract === null ||
       (isCount(f.contract?.due) &&
@@ -273,6 +300,7 @@ function validProgress(data: Progress) {
           (offer) =>
             offer.id === f.contract?.id &&
             offer.unlock <= f.served.length &&
+            (!offer.farms || (f.warehouse && f.depots.length + 1 >= offer.farms)) &&
             products.every((p) => !offer.needs[p] || f.plants[p]),
         ))) &&
     (data.fieldId === undefined || (isCount(data.fieldId) && data.fieldId < f.fields.length)) &&
@@ -357,6 +385,17 @@ export function parseFarm(raw: string): Farm {
       field.spoiled = 0
     }
     if (!Object.hasOwn(field, 'plants')) field.plants = {}
+    if (['warehouse', 'sold', 'depots', 'net'].every((k) => !Object.hasOwn(field, k))) {
+      field.warehouse = false
+      field.sold = {}
+      field.depots = []
+      field.net =
+        validCashFlow(field) && field.cashFlow?.length && isCount(field.day)
+          ? cashStatement(field)
+              .days.slice(0, -1)
+              .map((d) => d.net)
+          : []
+    }
     if (!Object.hasOwn(field, 'ownedTractors')) field.ownedTractors = ['a84']
     for (const plot of field.fields) {
       if (!plot || typeof plot !== 'object') continue

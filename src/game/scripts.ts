@@ -1,6 +1,7 @@
 import type { Language } from './language.ts'
 import { drillHeading, tsCareScript, tsPlantScript, tsSamples, tsScriptFor } from './tsScripts.ts'
 import { items, products, productInfo } from './industry.ts'
+import { room, siteIndex, stored as localCount, haulCapacity, estates } from './logistics.ts'
 import { calendar } from './crops.ts'
 import {
   careTools,
@@ -32,7 +33,6 @@ import {
 import {
   activeOffer,
   canDeliver,
-  capacity,
   cropInfo,
   crops,
   offers,
@@ -40,6 +40,7 @@ import {
   unavailable,
   type Crop,
 } from './market.ts'
+import { tendPython, businessRoutine, cropList, productList } from './routines.ts'
 import { productionScript } from './productionScript.ts'
 import { member } from './pythonValues.ts'
 
@@ -210,44 +211,7 @@ export const daily = [
   '# Save and assign this to a tractor',
   'crop = Crop.Wheat',
   '',
-  'def tend(tool, state):',
-  '    for row in field.rows:',
-  '        if row.state != state:',
-  '            continue',
-  '        if tool == Attachment.Sprayer:',
-  '            if not row.needs_water or weather.rain_expected:',
-  '                continue',
-  '        if field.drill and state == RowState.Soil:',
-  '            # Drill bare soil. Finish cultivated rows first.',
-  '            started = row.completed and not row.seed',
-  '            if bool(started) != (tool == Attachment.Cultivator):',
-  '                continue',
-  '        seed = row.seed or crop',
-  '        if tool == Attachment.Seeder and not row.seed and not farm.can_plant(crop):',
-  '            continue',
-  '        changing = tractor.tool != tool',
-  '        travel = tractor.travel_minutes if changing or tractor.in_garage else 0',
-  '        cost = travel + (tractor.change_minutes if changing else 0)',
-  '        if not row.completed:',
-  '            cost += tractor.pass_minutes',
-  '        if farm.minutes_left < cost:',
-  '            continue',
-  '        if changing:',
-  '            tractor.park()',
-  '            tractor.attach(tool)',
-  '        if tractor.in_garage:',
-  '            tractor.drive_to_field()',
-  '        tractor.move(row)',
-  '        if field.wide and tractor.can_work(',
-  '            row, seed, pair=True',
-  '        ):',
-  '            for direction in tractor.route:',
-  '                tractor.move(direction)',
-  '                tractor.work_pair(row, seed)',
-  '        elif tractor.can_work(row, seed):',
-  '            for direction in tractor.route:',
-  '                tractor.move(direction)',
-  '                tractor.work(row, seed)',
+  tendPython,
   '',
   'tend(Attachment.Harvester, RowState.Ripe)',
   'if farm.can_deliver:',
@@ -267,7 +231,7 @@ export const samples = {
   Harvest: harvest,
   'Full season': [cultivate, plant, wait, harvest].join('\n\n'),
   'Check demand': `short = False
-for crop in [Crop.Wheat, Crop.Carrot, Crop.Corn]:
+for crop in [${cropList}]:
     missing = farm.shortage(crop)
     if missing > 0:
         short = True
@@ -276,6 +240,11 @@ for crop in [Crop.Wheat, Crop.Carrot, Crop.Corn]:
             print(crop, missing, "short, too late to plant")
         else:
             print(crop, missing, "short, plant by day", deadline)
+
+for product in [${productList}]:
+    if farm.need(product):
+        short = True
+        print(product, farm.need(product), "short, check Production")
 
 if farm.buyer is None:
     print("No active order. Choose a buyer in Contracts.")
@@ -296,6 +265,7 @@ if surplus > 0:
     '            farm.accept(buyer)',
     '            break',
   ].join('\n'),
+  'Farm manager': businessRoutine('python'),
   'Plant carrots': scriptFor('tilled', 'carrot'),
   'Plant corn': scriptFor('tilled', 'corn'),
   'Mixed planting': [
@@ -460,7 +430,7 @@ export type Mission = {
   description: string
   code: string
   stage: Stage
-  action?: 'contracts' | 'stock' | 'deliver' | 'crops' | 'production'
+  action?: 'contracts' | 'stock' | 'deliver' | 'crops' | 'production' | 'farms'
   target?: number
   count: number
   total: number
@@ -544,6 +514,17 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
       code: wait,
     }
   }
+  const pickup = farm.depots.findIndex(
+    (d) => d.hauled < haulCapacity && crops.some((c) => d.stock[c] && outstanding(farm, c)),
+  )
+  if (pickup >= 0 && room(farm, 0))
+    return {
+      ...base,
+      title: 'Collect from ' + estates[pickup].name,
+      description: 'Move the crates for this order from the depot to home storage.',
+      action: 'farms',
+      code: log(ts ? 'storageLeft' : 'storage_left'),
+    }
   const product = products.find((p) => outstanding(farm, p) > 0)
   if (product && stage !== 'ripe' && !dry && !crops.some((c) => outstanding(farm, c))) {
     const recipe = productInfo[product]
@@ -571,7 +552,7 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
           r.state === 'ripe' &&
           r.crop &&
           outstanding(farm, r.crop) > 0 &&
-          stored(farm) + rowYield(r, f) <= capacity(farm),
+          rowYield(r, f) <= room(farm, f.id),
       ),
   )
   if (readyElsewhere && (stage !== 'ripe' || !hasTime(field, 'harvester'))) {
@@ -585,8 +566,24 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
   }
   if (
     stage === 'ripe' &&
-    !rows.some((r) => r.state === 'ripe' && stored(farm) + rowYield(r, field) <= capacity(farm))
-  )
+    !rows.some((r) => r.state === 'ripe' && rowYield(r, field) <= room(farm, field.id))
+  ) {
+    const depot = farm.depots[siteIndex(fieldId)]
+    if (depot && localCount(depot) && room(farm, 0))
+      return depot.hauled < haulCapacity
+        ? {
+            ...base,
+            title: 'Make room at the depot',
+            description: 'Collect crates at home before harvesting more rows.',
+            action: 'farms',
+            code: ts ? 'farm.collect();' : 'farm.collect()',
+          }
+        : {
+            ...base,
+            title: 'Next pickup tomorrow',
+            description: 'This depot has reached its daily haul limit.',
+            code: wait,
+          }
     return {
       ...base,
       title: 'Free up storage',
@@ -594,6 +591,7 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
       action: 'stock',
       code: log(ts ? 'storageLeft' : 'storage_left'),
     }
+  }
   if (!offer && stage !== 'ripe' && !dry && !resuming) {
     if (offers.every((o) => unavailable(farm, o)))
       return {

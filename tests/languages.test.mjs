@@ -151,9 +151,27 @@ for (const language of ['python', 'typescript']) {
   test(language + ' forecasts mixed orders across fields without counting partly sown rows', () => {
     const farm = purchase(purchase(accept(unlocked(), 'bistro'), 0, 'field'), 1, 'greenhouse')
     farm.stock.wheat = 1
-    farm.fields[0].rows[0] = { state: 'ripe', crop: 'wheat', readyDay: 1, moisture: 50 }
-    farm.fields[1].rows[0] = { state: 'growing', crop: 'wheat', readyDay: 2, moisture: 50 }
-    farm.fields[1].rows[1] = { state: 'growing', crop: 'carrot', readyDay: 3, moisture: 50 }
+    farm.fields[0].rows[0] = {
+      ...farm.fields[0].rows[0],
+      state: 'ripe',
+      crop: 'wheat',
+      readyDay: 1,
+      moisture: 50,
+    }
+    farm.fields[1].rows[0] = {
+      ...farm.fields[1].rows[0],
+      state: 'growing',
+      crop: 'wheat',
+      readyDay: 2,
+      moisture: 50,
+    }
+    farm.fields[1].rows[1] = {
+      ...farm.fields[1].rows[1],
+      state: 'growing',
+      crop: 'carrot',
+      readyDay: 3,
+      moisture: 50,
+    }
     const before = structuredClone(farm)
     assert.equal(execute(inspect('Wheat'), farm)[0].message, '5 2 4 1')
     assert.equal(execute(inspect('Corn'), farm)[0].message, '0 0 ' + absent + ' 1')
@@ -173,7 +191,13 @@ for (const language of ['python', 'typescript']) {
 
   test(language + ' scheduled forecasts follow dry delays and an expired order', () => {
     const farm = purchase(purchase(accept(unlocked(), 'supermarket'), 0, 'field'), 1, 'greenhouse')
-    farm.fields[0].rows[0] = { state: 'growing', crop: 'corn', readyDay: 4, moisture: 25 }
+    farm.fields[0].rows[0] = {
+      ...farm.fields[0].rows[0],
+      state: 'growing',
+      crop: 'corn',
+      readyDay: 4,
+      moisture: 25,
+    }
     const programs = [{ name: 'Forecast', fields: [1], language, code: inspect('Corn') }]
     const steps = run('farm.wait(4)', farm, { language, programs })
     assert.deepEqual(

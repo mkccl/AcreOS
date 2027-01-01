@@ -66,6 +66,8 @@ const library = String.raw`
   }
   const field = {
     get sections() { return get("sections") },
+    get site() { return get("site") },
+    get remote() { return get("remote") },
     get index() { return get("index") },
     get name() { return get("name") },
     get rows() { return Array.from({length: get("count")}, (_, i) => row(i)) },
@@ -129,6 +131,23 @@ const library = String.raw`
     water(row) { use("sprayer", row) }
   }
   const farm = {
+    get netToday() { return get("net_today") },
+    get farmCount() { return get("farm_count") },
+    get localLeft() { return get("local_left") },
+    get haulLeft() { return get("haul_left") },
+    get autoHaul() { return get("auto_haul") },
+    demand(item) { return get("demand", item) },
+    margin(crop) { return get("margin", crop) },
+    localStock(crop) { return get("local_stock", crop) },
+    haulLimit(crop) { return get("haul_limit", crop) },
+    sowingNeed(crop) { return get("sowing_need", crop) },
+    readyFor(buyer) { return get("ready_for", buyer) },
+    setRoute(auto) {
+      if (typeof auto !== "boolean") throw Error("Use true or false to change a route.")
+      send("route", Number(auto))
+    },
+    haul(crop, count) { send("haul", count, crop) },
+    collect() { send("collect") },
     get balance() { return get("balance") },
     get day() { return get("day") },
     get minutesLeft() { return get("minutes_left") },

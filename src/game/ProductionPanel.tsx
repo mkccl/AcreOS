@@ -18,7 +18,7 @@ import {
   type Product,
 } from './industry'
 import type { Language } from './language'
-import { activeOffer, canDeliver, marketPrice, sell } from './market'
+import { activeOffer, canDeliver, demand, saleValue, sell } from './market'
 import { build, buildBlock, processBatches, processLimit, ship, shipLimit } from './production'
 import { productionScript } from './productionScript'
 import { member } from './pythonValues'
@@ -89,8 +89,8 @@ function ProductionLine({
   const [quantity, setQuantity] = useState('1')
   const count = Number(quantity)
   const valid = Number.isSafeInteger(count) && count > 0
-  const cost = batchSize * marketPrice(raw, farm.day) + freightFee + recipe.fee
-  const price = marketPrice(product, farm.day)
+  const cost = saleValue(farm, raw, batchSize) + freightFee + recipe.fee
+  const price = saleValue(farm, product, 1)
   const blocked = buildBlock(farm, product)
   const offer = activeOffer(farm)
   const ingredients = shipLimit(farm, raw)
@@ -132,6 +132,9 @@ function ProductionLine({
           {price >= cost ? money(price - cost) + ' more' : money(cost - price) + ' less'} than
           selling the raw crop after fees.
         </p>
+        <small>
+          {demand(farm, product)} {name} at full price today. Extra crates sell at 65%.
+        </small>
         {!plant && (
           <>
             <div className="actions">
@@ -250,11 +253,11 @@ function ProductionLine({
               onClick={() =>
                 trade(
                   (f) => sell(f, product, count),
-                  'Sold ' + count + ' ' + name + ' · +' + money(count * price),
+                  'Sold ' + count + ' ' + name + ' · +' + money(saleValue(farm, product, count)),
                 )
               }
             >
-              Sell{valid && count <= sellable && ' · ' + money(count * price)}
+              Sell{valid && count <= sellable && ' · ' + money(saleValue(farm, product, count))}
               <small>{sellable} available</small>
             </button>
           </div>

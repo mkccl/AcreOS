@@ -5,7 +5,14 @@ const categories = ['orders', 'sales', 'seed', 'purchases', 'operations'] as con
 type Category = (typeof categories)[number]
 export type CashDay = { day: number } & Record<Category, number>
 
-const empty = (day: number): CashDay => ({ day, orders: 0, sales: 0, seed: 0, purchases: 0, operations: 0 })
+const empty = (day: number): CashDay => ({
+  day,
+  orders: 0,
+  sales: 0,
+  seed: 0,
+  purchases: 0,
+  operations: 0,
+})
 
 // Keep the balance and its breakdown in the same immutable snapshot. A cancelled
 // preview or a rolled-back routine then discards both, including partial sowing.
@@ -37,6 +44,19 @@ export function validCashFlow(market: Market) {
   return true
 }
 
+// The year chart keeps one number per completed day. Derive it from
+// the same postings as the detailed seven-day statement.
+function dailyAmounts(entry: CashDay) {
+  const income = entry.orders + entry.sales
+  const costs = entry.seed + entry.purchases + entry.operations
+  return { income, costs, net: income - costs }
+}
+
+export function todayNet(market: Market) {
+  const entry = market.cashFlow?.at(-1)
+  return entry?.day === market.day ? dailyAmounts(entry).net : 0
+}
+
 export function cashStatement(market: Market) {
   const days = []
   const totals = empty(market.day)
@@ -48,9 +68,7 @@ export function cashStatement(market: Market) {
   for (let day = market.day; day >= first; day--) {
     const entry = cashFlow.find((item) => item.day === day) ?? empty(day)
     for (const key of categories) totals[key] += entry[key]
-    const income = entry.orders + entry.sales
-    const costs = entry.seed + entry.purchases + entry.operations
-    const net = income - costs
+    const { income, costs, net } = dailyAmounts(entry)
     days.push({ ...entry, income, costs, net, closing })
     closing -= net
   }

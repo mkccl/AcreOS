@@ -399,7 +399,7 @@ export function farmModels(rand: () => number) {
     return scenery()
   }
   function createBackdrop(index: number) {
-    backdrops[index]()
+    backdrops[index % backdrops.length]()
     return scenery()
   }
 

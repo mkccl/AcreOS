@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
-import { cashStatement, validCashFlow } from '../src/game/cashFlow.ts'
+import { cashStatement, todayNet, validCashFlow } from '../src/game/cashFlow.ts'
 import { equipTractor, initial, plan, purchase, tomorrow, tractorOrder } from '../src/game/farm.ts'
 import { deliver, marketPrice, sell, storeCrop } from '../src/game/market.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { timeline } from '../src/game/playback.ts'
 import { pythonRunner } from '../src/game/python.ts'
-import { samplesFor } from '../src/game/scripts.ts'
+import { build, processBatches, ship } from '../src/game/production.ts'
+import { careScript, samplesFor } from '../src/game/scripts.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
 import { parseFarm } from '../src/lib/saves.ts'
 
@@ -26,6 +27,43 @@ const restore = (farm) =>
   ).progress.farm
 
 for (const language of ['python', 'typescript']) {
+  test(
+    language + ' weekly and annual records agree on field care, plants, freight and sales',
+    () => {
+      const start = {
+        ...initial(),
+        balance: 8000,
+        deliveries: 3,
+        served: ['bakery', 'stand', 'grocer'],
+        contract: null,
+      }
+      const care = compilePlan(runtimes, careScript('fertilize', language), start, { language })
+      const fertilized = timeline(start, care).at(-1).step.state
+      assert.equal(todayNet(fertilized), -120)
+      const loaded = ship(build(storeCrop(fertilized, 'wheat', 16), 'flour'), 'wheat', 8)
+      const milling = processBatches(tomorrow(restore(loaded)), 'flour', 6)
+      const ready = tomorrow(restore(milling))
+      const paid = sell(ready, 'flour', 6)
+      const receipt = paid.balance - ready.balance
+      const { days, net } = cashStatement(paid)
+      assert.equal(net, paid.balance - start.balance)
+      assert.deepEqual(
+        days.map((d) => [d.operations, d.purchases, d.sales, d.closing]),
+        [
+          [200, 1800, 0, loaded.balance],
+          [180, 0, 0, milling.balance],
+          [0, 0, receipt, paid.balance],
+        ],
+      )
+      const code = language === 'python' ? 'print(farm.net_today)' : 'console.log(farm.netToday);'
+      assert.equal(compilePlan(runtimes, code, paid, { language })[0].message, String(receipt))
+      const next = restore(tomorrow(paid))
+      assert.deepEqual(next.net, [-2000, -180, receipt])
+      assert.equal(todayNet(next), 0)
+      assert.equal(start.cashFlow, undefined)
+    },
+  )
+
   test(language + ' previews reconcile with the first delivery without spending real seed', () => {
     const before = initial()
     const code = samplesFor(language)['Full season'] + '\nfarm.deliver()'
@@ -138,4 +176,38 @@ test('legacy saves start at the actual balance and malformed cash history is rej
   ]) {
     assert.throws(() => restore({ ...farm, cashFlow: bad }), /Invalid save/)
   }
+})
+
+test('three-crop saves preserve actual payments and idle days without inventing earlier history', () => {
+  const prior = {
+    ...initial(),
+    day: 18,
+    contract: null,
+    cashFlow: [
+      { day: 15, sales: 0, orders: 800, purchases: 350, seed: 0 },
+      { day: 17, sales: 300, orders: 0, purchases: 0, seed: 25 },
+      { day: 18, sales: 0, orders: 0, purchases: 0, seed: 50 },
+    ],
+    stock: { wheat: 3, carrot: 0, corn: 0 },
+  }
+  for (const key of ['lots', 'spoiled', 'sold', 'net', 'warehouse', 'depots', 'plants'])
+    delete prior[key]
+  for (const field of prior.fields) {
+    for (const key of ['lifter', 'picker', 'cutter']) delete field[key]
+    for (const row of field.rows)
+      for (const key of ['soil', 'fertility', 'previous', 'weeds']) delete row[key]
+  }
+  const upgraded = restore(prior)
+  assert.deepEqual(upgraded.net, [450, 0, 275])
+  assert.equal(todayNet(upgraded), -50)
+  assert.equal(upgraded.balance, prior.balance)
+  assert.equal(upgraded.stock.wheat, prior.stock.wheat)
+  assert.deepEqual(
+    upgraded.cashFlow,
+    prior.cashFlow.map((d) => ({ ...d, operations: 0 })),
+  )
+  assert.deepEqual(restore(tomorrow(upgraded)).net, [450, 0, 275, -50])
+  const invalid = structuredClone(upgraded)
+  delete invalid.cashFlow[0].operations
+  assert.throws(() => restore(invalid), /Invalid save/)
 })

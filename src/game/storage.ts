@@ -1,5 +1,5 @@
 import type { Item } from './industry.ts'
-import { activeOffer, inventory, marketPrice, sell, type Market } from './market.ts'
+import { activeOffer, inventory, marketPrice, saleValue, sell, type Market } from './market.ts'
 
 export function allocation(market: Market, crop: Item) {
   const total = inventory(market, crop)
@@ -22,10 +22,13 @@ export function storageSale<T extends Market>(
 
 export const OUTLOOK_DAYS = 7
 
-export function priceOutlook(crop: Item, today: number) {
+export function priceOutlook(crop: Item, today: number, market?: Market) {
   const days = Array.from({ length: OUTLOOK_DAYS }, (_, offset) => ({
     day: today + offset,
-    price: marketPrice(crop, today + offset),
+    price:
+      market && market.day === today + offset
+        ? saleValue(market, crop, 1)
+        : marketPrice(crop, today + offset),
   }))
   const best = days.reduce((a, b) => (b.price > a.price ? b : a))
   return { days, best }

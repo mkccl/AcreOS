@@ -115,7 +115,13 @@ test('daily summaries count output once when a row is harvested and replanted', 
   farm.fields[0].tool = 'harvester'
   farm.fields[0].greenhouse = true
   farm.fields[0].drill = true
-  farm.fields[0].rows[0] = { state: 'ripe', crop: 'wheat', readyDay: 1, moisture: 35 }
+  farm.fields[0].rows[0] = {
+    ...farm.fields[0].rows[0],
+    state: 'ripe',
+    crop: 'wheat',
+    readyDay: 1,
+    moisture: 35,
+  }
   const steps: Step[] = []
   function add(kind: Step['kind'], value = '') {
     const step = plan(steps.at(-1)?.state ?? farm, kind, value, 1)

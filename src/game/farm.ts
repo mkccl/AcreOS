@@ -6,8 +6,23 @@ import {
   itemInfo,
   items,
   productInfo,
+  products,
+  processing,
   type Item,
 } from './industry.ts'
+import {
+  collect,
+  estates,
+  fieldNames,
+  haul,
+  homeFields,
+  newDepot,
+  room,
+  setRoute,
+  siteIndex,
+  siteName,
+} from './logistics.ts'
+export { fieldNames } from './logistics.ts'
 import { build, processBatches, ship } from './production.ts'
 import type { Language } from './language.ts'
 import { postCash } from './cashFlow.ts'
@@ -37,7 +52,6 @@ import {
   activeOffer,
   buyerGoal,
   canDeliver,
-  capacity,
   cropInfo,
   crops,
   deliver,
@@ -45,7 +59,6 @@ import {
   inventory,
   nextMarketDay,
   sell,
-  stored,
   storeCrop,
   type Crop,
   type Market,
@@ -156,13 +169,16 @@ export type Step = {
     | 'wait'
     | 'buy'
     | 'print'
-    | 'accept'
     | 'deliver'
     | 'sell'
     | 'notice'
     | 'build'
     | 'ship'
     | 'process'
+    | 'accept'
+    | 'route'
+    | 'haul'
+    | 'collect'
   field: number
   value: string
   line: number
@@ -207,7 +223,6 @@ export function passDirection(field: Field) {
   const previous = field.lastDirection ?? (Math.floor(field.distance / 40) % 2 ? 1 : -1)
   return previous === 1 ? -1 : 1
 }
-export const fieldNames = ['North Field', 'East Field', 'South Field']
 export const hasWide = (field: Field) => field.wide && tractors[field.tractor].wide
 export const needsFuel = (field: Field) => field.fuel < tractors[field.tractor].fuel
 export const passMinutes = (field: Field) =>
@@ -222,6 +237,8 @@ export function shiftTime(field: Field, step?: Step, progress = 0) {
 export const clockTime = (minutes: number) =>
   [6 + Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, '0')).join(':')
 export const money = (dollars: number) => '$' + dollars.toLocaleString('en-US')
+export const cashChange = (amount: number) =>
+  (amount < 0 ? '−' : amount > 0 ? '+' : '') + money(Math.abs(amount))
 export const tractorName = (field: Field) => tractors[field.tractor].code + '–0' + (field.id + 1)
 
 function newField(id: number): Field {
@@ -287,7 +304,18 @@ export const gear = {
   },
   picker: { name: headerNames.picker, price: 1600, detail: 'Equip the harvester for cotton.' },
   cutter: { name: headerNames.cutter, price: 1900, detail: 'Equip the harvester for sugarcane.' },
-  silo: { name: 'Grain silo', price: 1400, detail: 'Store up to 150 crates across the farm.' },
+  silo: { name: 'Grain silo', price: 1400, detail: 'Store up to 150 raw crates at home.' },
+  warehouse: {
+    name: 'Warehouse',
+    price: 7200,
+    detail: 'Expand the home silo to 320 raw crates for large supply contracts.',
+  },
+  farm: {
+    name: 'Farm & fleet',
+    price: estates[0].price,
+    detail:
+      'Two fields, two independent A84 tractors, a 96-crate depot and a daily 36-crate truck.',
+  },
   field: {
     name: 'Field & tractor',
     price: 2400,
@@ -297,6 +325,7 @@ export const gear = {
 export type Purchase = keyof typeof gear
 
 export const DRILL_BUYERS = 2
+export const WAREHOUSE_BUYERS = 6
 // Distinct buyers needed before the next field goes on sale.
 export const fieldBuyers = (owned: number) => owned * 2
 
@@ -332,16 +361,38 @@ export function equipTractor(farm: Farm, fieldId: number, model: TractorModel): 
 
 export function quote(farm: Farm, field: Field, item: Purchase) {
   const count = farm.fields.length
+  const site = estates[farm.depots.length]
+  if (item === 'farm') {
+    const price = site?.price ?? 0
+    const name = site ? site.name + ' farm' : gear.farm.name
+    const reason = !site
+      ? 'All farms owned'
+      : count < homeFields.length
+        ? 'Buy all three home fields first'
+        : farm.served.length < site.unlock
+          ? buyerGoal(site.unlock) + ' to unlock'
+          : budgetWarning(farm, price, 12)
+    return { name, price, reason, owned: !site, detail: gear.farm.detail }
+  }
   const price = item === 'field' && count === 2 ? 4500 : gear[item].price
   const name =
-    item === 'field' && count < fieldNames.length ? fieldNames[count] + ' & A84' : gear[item].name
+    item === 'field' && count < homeFields.length ? fieldNames[count] + ' & A84' : gear[item].name
   const added = item === 'field' ? 6 : item === 'expand' ? 2 : 0
   let reason = ''
-  if (item === 'field' && count === fieldNames.length) reason = 'All fields owned'
+  if (item === 'field' && count >= homeFields.length) reason = 'All home fields owned'
   if (item === 'expand' && field.rows.length >= 12) reason = 'Maximum field size reached'
-  if (item !== 'expand' && item !== 'field' && (item === 'silo' ? farm.silo : field[item]))
+  if (
+    item !== 'expand' &&
+    item !== 'field' &&
+    (item === 'silo' || item === 'warehouse' ? farm[item] : field[item])
+  )
     reason = 'Already installed'
   const owned = Boolean(reason)
+  if (item === 'warehouse' && !owned) {
+    if (!farm.silo) reason = 'Build a grain silo first'
+    else if (farm.served.length < WAREHOUSE_BUYERS)
+      reason = buyerGoal(WAREHOUSE_BUYERS) + ' to unlock'
+  }
   if (!owned && item === 'field' && farm.served.length < fieldBuyers(count))
     reason = buyerGoal(fieldBuyers(count)) + ' to unlock'
   if (!owned && item === 'drill' && farm.served.length < DRILL_BUYERS)
@@ -382,6 +433,15 @@ export function purchase(farm: Farm, fieldId: number, item: Purchase): Farm {
   const { price, reason } = quote(farm, field, item)
   if (reason) throw Error(reason)
   const next = postCash(farm, 'purchases', price)
+  if (item === 'farm') {
+    const start = farm.fields.length
+    return {
+      ...next,
+      fields: [...farm.fields, newField(start), newField(start + 1)],
+      depots: [...farm.depots, newDepot()],
+    }
+  }
+  if (item === 'warehouse') return { ...next, warehouse: true }
   if (item === 'silo') return { ...next, silo: true }
   if (item === 'field') return { ...next, fields: [...farm.fields, newField(farm.fields.length)] }
   const upgraded = { ...field }
@@ -436,8 +496,7 @@ export function tractorOrder(
 
 export function asCrop(name: string): Crop {
   const crop = name as Crop
-  if (!crops.includes(crop))
-    throw Error('Choose Crop.Wheat or another crop from the Crops panel.')
+  if (!crops.includes(crop)) throw Error('Choose Crop.Wheat or another crop from the Crops panel.')
   return crop
 }
 
@@ -571,10 +630,13 @@ export function workRows(
     throw Error('Keep enough for wheat seed after fertilizer.')
   if (
     field.tool === 'harvester' &&
-    stored(farm) + worked.reduce((sum, i) => sum + rowYield(field.rows[i], field), 0) >
-      capacity(farm)
+    worked.reduce((sum, i) => sum + rowYield(field.rows[i], field), 0) > room(farm, field.id)
   )
-    throw Error('Storage full. Deliver an order, sell crates or buy a silo.')
+    throw Error(
+      siteIndex(field.id) >= 0
+        ? 'Depot full. Haul crates to home storage.'
+        : 'Storage full. Deliver an order, sell crates or buy a silo.',
+    )
   return worked
 }
 
@@ -742,7 +804,7 @@ function work(farm: Farm, field: Field, worked: number[], crop: Crop, care?: Car
         break
       case 'harvester': {
         const count = rowYield(row, field)
-        result = storeCrop(result, row.crop!, count)
+        result = storeCrop(result, row.crop!, count, field.id)
         result.harvests++
         if (row.crop === 'corn' || cropInfo[row.crop!].group === 'Grains')
           stubble = [...stubble, index]
@@ -836,6 +898,8 @@ export function plan(
       let state = farm
       for (let d = 0; d < days; d++) state = tomorrow(state)
       let message = 'Day ' + state.day + ' · 06:00'
+      const moved = state.depots.reduce((n, d) => n + d.hauled, 0)
+      if (moved) message += ' · ' + moved + ' hauled home'
       if (state.spoiled > farm.spoiled)
         message += ' · ' + (state.spoiled - farm.spoiled) + ' crates spoiled'
       const error = state.missed > farm.missed
@@ -855,6 +919,23 @@ export function plan(
         state,
         message: activeOffer(state)!.name + ' accepted · Due day ' + state.contract!.due,
       }
+    }
+    case 'route': {
+      if (value !== '1' && value !== '0') throw Error('Use a boolean to change a route.')
+      const auto = value === '1'
+      return {
+        ...step,
+        state: setRoute(farm, siteIndex(fieldId), auto),
+        message: siteName(fieldId) + (auto ? ' · automatic pickup on' : ' · manual pickup'),
+      }
+    }
+    case 'collect':
+    case 'haul': {
+      const site = siteIndex(fieldId)
+      const state =
+        kind === 'collect' ? collect(farm, site) : haul(farm, site, asCrop(crop), Number(value))
+      const moved = state.depots[site].hauled - farm.depots[site].hauled
+      return { ...step, state, message: siteName(fieldId) + ' → Home · ' + moved + ' crates' }
     }
     case 'deliver': {
       const state = deliver(farm)
@@ -954,8 +1035,27 @@ export function forecast(farm: Farm, crop: Crop) {
       }
     }
   }
-  const shortage = Math.max(0, needed - packed - ripe - growing)
+  const atDepots = farm.depots.reduce((n, d) => n + d.stock[crop], 0)
+  const shortage = Math.max(0, needed - packed - ripe - growing - atDepots)
   return { needed, packed, ripe, growing, dry, late, shortage, sowBy: due - cropInfo[crop].days }
+}
+// A contract can require both a raw crop and a product made from it. Count
+// each available input only once, including alternatives such as canola.
+export function sowingNeed(farm: Farm, crop: Crop) {
+  const offer = activeOffer(farm)
+  if (!offer) return 0
+  const raw = forecast(farm, crop).shortage
+  const product = products.find((p) => offer.needs[p] && productInfo[p].crops.includes(crop))
+  const plant = product && farm.plants[product]
+  if (!plant || !product) return raw
+  const batches = outstanding(farm, product) - plant.incoming - plant.inputs - processing(plant)
+  if (batches <= 0) return raw
+  const extra = productInfo[product].crops.reduce((sum, c) => {
+    const { needed, ripe, growing } = forecast(farm, c)
+    const stock = farm.stock[c] + farm.depots.reduce((n, d) => n + d.stock[c], 0)
+    return sum + Math.max(0, stock + ripe + growing - needed)
+  }, 0)
+  return raw + Math.max(0, batches * batchSize - extra)
 }
 export function orderProgress(farm: Farm) {
   const offer = activeOffer(farm)

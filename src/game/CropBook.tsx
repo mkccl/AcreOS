@@ -8,14 +8,13 @@ import {
   fertilizerCost,
   headerNames,
   plantingBlock,
-  rowYield,
+  cropPlan,
   seedFloor,
-  sown,
   waterUse,
 } from './growing'
 import type { Language } from './language'
 import { member } from './pythonValues'
-import { marketPrice } from './market'
+import { demand, saleValue } from './market'
 import { careScript, plantingScript, scriptFor } from './scripts'
 import './planning.css'
 
@@ -61,11 +60,13 @@ export function CropBook({
   const info = cropInfo[crop]
   const paid = field.rows.filter((row) => row.progress?.seed)
   const reason = plantingBlock(farm, field, crop)
-  const price = marketPrice(crop, farm.day)
-  const free = field.rows.filter((row) => !row.crop && !row.progress?.seed)
-  const yields = free.map((row) => rowYield(sown(row, crop, farm.day, field.irrigation), field))
-  const output = yields.reduce((sum, n) => sum + n, 0)
-  const cost = free.length * info.seed
+  const price = saleValue(farm, crop, 1)
+  const best = crops
+    .filter((c) => !plantingBlock(farm, field, c))
+    .map((c) => ({ id: c, ...cropPlan(farm, field, c) }))
+    .filter((p) => p.free.length && p.cost + seedFloor(p.id) <= farm.balance)
+    .sort((a, b) => b.margin - a.margin)[0]
+  const { free, output, cost, net, margin } = cropPlan(farm, field, crop)
   return (
     <>
       <WeatherStrip day={farm.day} />
@@ -89,6 +90,12 @@ export function CropBook({
             Resume paid rows
           </button>
         </aside>
+      )}
+      {best && (
+        <button className="link marginPick" onClick={() => setCrop(best.id)}>
+          Top estimate · {cropInfo[best.id].name} · {money(best.margin)}/night{' '}
+          <ArrowRight size={14} />
+        </button>
       )}
       <div className="varieties" role="group" aria-label="Select a crop">
         {crops.map((id) => {
@@ -153,8 +160,8 @@ export function CropBook({
           <p className="warning">{reason}</p>
         ) : free.length ? (
           <p>
-            {free.length} open rows · {money(cost)} seed → {output} crates. At today’s price,{' '}
-            {money(output * price - cost)} after seed if all are planted.
+            {free.length} open rows · {money(cost)} seed → {output} crates. At today’s demand (
+            {demand(farm, crop)} full price), {money(net)} after seed · {money(margin)}/night.
           </p>
         ) : (
           <p>No open rows. Harvest annual crops or clear perennial rows first.</p>
