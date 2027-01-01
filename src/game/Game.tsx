@@ -46,6 +46,7 @@ import { activeOffer, canDeliver, capacity, deliver, stored } from './market'
 import { advise, mission, samplesFor, skipsRows } from './scripts'
 import { languages } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
+import { demoProgress } from './demo'
 import { RunBar, ScriptIcon, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
 import { coach } from './coach'
 import { coachReport } from './coachReport'
@@ -59,6 +60,7 @@ import { calendar, type Crop } from './crops'
 import { FieldView } from './FieldView'
 import { RunReportPanel } from './RunReportPanel'
 import { RunPreview } from './RunPreview'
+import { GameSharedScriptDialog, useSharedScriptHash } from './SharedScriptDialog'
 import { unlocks, useSimulation, welcome, type RunResult } from './useSimulation'
 
 const graphicsLabels = {
@@ -174,10 +176,11 @@ export default function Game(props: GameProps) {
   const driveCommand =
     language === 'typescript' ? 'tractor.driveToField()' : 'tractor.drive_to_field()'
   const samples = samplesFor(language)
+  const [demoBase] = useState(() => (demo ? demoProgress() : undefined))
   const starter = demo
-    ? ((progress?.language === language
-        ? progress.code
-        : progress?.otherDrafts?.[language]?.code) ?? samples['One step'])
+    ? ((demoBase?.language === language
+        ? demoBase.code
+        : demoBase?.otherDrafts?.[language]?.code) ?? samples['One step'])
     : samples['One step']
   const [programs, setPrograms] = useState<Program[]>(progress?.programs ?? [])
   const [wide, setWide] = useState(false)
@@ -199,6 +202,7 @@ export default function Game(props: GameProps) {
   const [pendingAdvance, setPendingAdvance] = useState<number | 'step' | 'all'>(1)
   const [previewDays, setPreviewDays] = useState(0)
   const schedulePreview = modal === 'preview' && previewDays > 0
+  const shared = useSharedScriptHash()
   const logArea = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const request = useRef(0)
@@ -491,7 +495,7 @@ export default function Game(props: GameProps) {
   useEffect(() => {
     if (shopping) return () => shopTrigger.current?.focus()
   }, [shopping])
-  useRunKeys(shopping || !!modal, run, () => setWide(false))
+  useRunKeys(shopping || !!modal || (ready && !!shared.incoming), run, () => setWide(false))
   async function ask(prompt = '') {
     if (thinking || running) return
     setThinking(true)
@@ -639,6 +643,9 @@ export default function Game(props: GameProps) {
             const example =
               code === starter ? samplesFor(next)['One step'] : mission(farm, fieldId, next).code
             openDraft(selectDraft(editor, next, example), reference)
+          }}
+          share={{
+            onStatus: (text, error) => append(text, error ? 'error' : 'success'),
           }}
         >
           <button
@@ -1213,6 +1220,23 @@ export default function Game(props: GameProps) {
           )}
         </article>
       </dialog>
+      <GameSharedScriptDialog
+        incoming={ready ? shared.incoming : null}
+        programs={programs}
+        busy={running}
+        onSaveProgram={(next, message) => {
+          setPrograms(next)
+          report(message)
+        }}
+        onLoadEditor={(sharedCode, sharedLanguage) => {
+          replace(sharedCode, sharedLanguage)
+          append(
+            `Loaded shared ${languages[sharedLanguage].name} script into editor. Review and run when ready.`,
+            'success',
+          )
+        }}
+        onClose={shared.dismiss}
+      />
     </main>
   )
 

@@ -1,7 +1,9 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
 import { ButtonSound, PixelButton } from '@/components/ui/pixel-button'
+import { stageReviewedDemoScript } from '@/game/scriptShare'
+import { TitleSharedScriptDialog, useSharedScriptHash } from '@/game/SharedScriptDialog'
 import { backupFilename, createBackup, restoreBackup } from '@/lib/backups'
 import {
   readMenuSaves,
@@ -32,6 +34,7 @@ type TitleScreenProps = {
 }
 
 export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
+  const navigate = useNavigate()
   const [section, setSection] = useState<keyof typeof sections | null>(null)
   const [saves, setSaves] = useState<ReturnType<typeof readMenuSaves>>()
   const [selected, setSelected] = useState(initialSave)
@@ -39,6 +42,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
   const [backup, setBackup] = useState<Farm | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const shared = useSharedScriptHash()
   const sound = useSoundSettings()
   const playSound = useMenuSound()
 
@@ -131,9 +135,14 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
   }
 
   const latest = saves?.latest
+  const validSaves: SavedFarm[] =
+    saves?.entries.flatMap(({ slot, farm }) =>
+      farm && farm !== 'unavailable' ? [{ slot, farm }] : [],
+    ) ?? []
   const canCreate = saves?.entries.some(({ farm }) => farm === null)
   const unavailable = saves?.entries.some(({ farm }) => farm === 'unavailable')
   const home = !section && !selected
+  const sharedOpen = shared.incoming !== null && saves !== undefined
 
   return (
     <main className="title-screen">
@@ -152,7 +161,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
             <h1>
               <img className="wordmark" src="/menu/acreos.svg" alt="AcreOS" />
             </h1>
-            <MenuList className="menu-choices">
+            <MenuList className="menu-choices" dialogOpen={sharedOpen}>
               {latest && (
                 <PixelButton className="menu-choice" onClick={() => resume(latest)}>
                   Continue
@@ -197,7 +206,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
             key={selected ? 'farm' : section}
             className="game-panel menu-panel"
             onBack={back}
-            dialogOpen={action !== null || backup !== null}
+            dialogOpen={action !== null || backup !== null || sharedOpen}
           >
             {selected ? (
               <>
@@ -301,10 +310,38 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
             error={error}
           />
         )}
+        {sharedOpen && shared.incoming && (
+          <TitleSharedScriptDialog
+            incoming={shared.incoming}
+            saves={validSaves}
+            onSaved={(updated) => {
+              const latestSaves = readMenuSaves()
+              setSaves(latestSaves)
+              if (updated) {
+                setSelected((current) => (current?.slot === updated.slot ? updated : current))
+              } else {
+                setSelected((current) => {
+                  if (!current) return null
+                  const refreshed = latestSaves.entries.find((e) => e.slot === current.slot)?.farm
+                  return refreshed && refreshed !== 'unavailable'
+                    ? { slot: current.slot, farm: refreshed }
+                    : null
+                })
+              }
+            }}
+            onOpenFarm={resume}
+            onTryDemo={(script) => {
+              shared.dismiss()
+              stageReviewedDemoScript(script)
+              void navigate({ to: '/demo' })
+            }}
+            onClose={shared.dismiss}
+          />
+        )}
         <p className="sr-only" role="status">
           {notice}
         </p>
-        {!action && !backup && error && <p role="alert">{error}</p>}
+        {!action && !backup && !sharedOpen && error && <p role="alert">{error}</p>}
       </ButtonSound.Provider>
     </main>
   )
