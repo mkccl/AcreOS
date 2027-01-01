@@ -33,6 +33,7 @@ import {
   needsFuel,
   REFILL_MINUTES,
 } from './farm'
+import { calendar } from './crops'
 import { cropInfo } from './market'
 import type { useSimulation } from './useSimulation'
 
@@ -180,7 +181,9 @@ export function FieldView({
                 {r.progress
                   ? r.progress.sections.length + '/' + SECTIONS + ' sections'
                   : needsWater(r)
-                    ? 'Water now'
+                    ? calendar(farm.day).rain
+                      ? 'Rain tonight'
+                      : 'Water now'
                     : r.state}
               </span>
             </div>

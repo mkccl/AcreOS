@@ -1,6 +1,7 @@
 import variant from '@jitl/quickjs-singlefile-browser-release-sync'
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core'
 import { transform } from 'sucrase'
+import type { Care } from './growing.ts'
 import type { Step } from './farm.ts'
 import type { Runner } from './planner.ts'
 import { member, pythonValues } from './pythonValues.ts'
@@ -27,18 +28,26 @@ const library = String.raw`
     if (value === null) throw Error(read("error", "0"))
     return value
   }
-  function send(kind, value = "", crop = "wheat", pair = false) {
+  function send(kind, value = "", crop = "wheat", pair = false, care = "") {
     const line = Number(new Error().stack.match(/farm\.ts:(\d+)/)?.[1] || 0)
-    const error = emit(kind, String(value), line, String(crop), Number(!!pair))
+    const error = emit(kind, String(value), line, String(crop), Number(!!pair), care)
     if (error) throw Error(error)
   }
   function row(index) {
     return {
       index,
+      get care() { return get("care",index) || null },
       get completed() { return get("completed", index) },
       get state() { return get("state", index) },
       get seed() { return get("seed", index) || null },
       get crop() { return get("crop", index) || null },
+      get fertility() { return get("fertility", index) },
+      get soil() { return get("soil", index) },
+      get previous() { return get("previous", index) || null },
+      get weeds() { return get("weeds", index) },
+      get crates() { return get("crates", index) },
+      get perennial() { return get("perennial", index) },
+      get pickBy() { return get("pick_by", index) || null },
       get readyDay() { return get("ready_day", index) },
       get isReady() { return this.state === "ripe" },
       get isEmpty() { return this.state === "soil" || this.state === "tilled" },
@@ -48,6 +57,12 @@ const library = String.raw`
         return get("moisture", index)
       }
     }
+  }
+  const weather = {
+    get season() { return get("season") },
+    get seasonDay() { return get("season_day") },
+    get year() { return get("year") },
+    get rainExpected() { return get("rain") }
   }
   const field = {
     get sections() { return get("sections") },
@@ -65,10 +80,10 @@ const library = String.raw`
     if (!Number.isInteger(row?.index)) throw Error("Choose a row in field.rows.")
     return row.index
   }
-  function use(tool, row, crop) {
+  function use(tool, row, crop, care) {
     if (tractor.tool !== tool)
       throw Error("Call tractor.park(), tractor.attach(Attachment." + tool[0].toUpperCase() + tool.slice(1) + ") and tractor.driveToField() before working.")
-    tractor.work(row, crop)
+    send("work", indexOf(row), crop, false, care)
   }
   const tractor = {
     get position() { return get("position") },
@@ -108,6 +123,9 @@ const library = String.raw`
       use("seeder", row, crop)
     },
     harvest(row) { use("harvester", row) },
+    fertilize(row) { use("sprayer", row, undefined, "fertilize") },
+    weed(row) { use("sprayer", row, undefined, "weed") },
+    clear(row) { use("cultivator", row, undefined, "clear") },
     water(row) { use("sprayer", row) }
   }
   const farm = {
@@ -120,6 +138,9 @@ const library = String.raw`
     accept(buyer) { send("accept", buyer) },
     get canDeliver() { return get("can_deliver") },
     get due() { return get("due") || null },
+    inSeason(crop) { return get("in_season", crop) },
+    canPlant(crop) { return get("can_plant", crop) },
+    expires(crop) { return get("expires", crop) || null },
     stock(crop) { return get("stock", crop) },
     surplus(crop) { return get("surplus", crop) },
     price(crop, daysAhead = 0) { return get("price", crop, typeof daysAhead === "number" ? daysAhead : -1) },
@@ -141,7 +162,7 @@ const library = String.raw`
     }
   }
   function print(...words) { send("print", words.map(String).join(" ")) }
-  Object.assign(globalThis, {field, tractor, farm, print, console: {log: print}})
+  Object.assign(globalThis, {field, tractor, farm, weather, print, console: {log: print}})
 })(_read, _emit, _canWork)
 `
 
@@ -171,7 +192,7 @@ export async function loadTypeScript(): Promise<Runner> {
           ? vm.true
           : vm.false,
       )
-      const emit = vm.newFunction('_emit', (kind, value, line, crop, pair) =>
+      const emit = vm.newFunction('_emit', (kind, value, line, crop, pair, care) =>
         vm.newString(
           bridge.emit(
             vm.getString(kind) as Step['kind'],
@@ -179,6 +200,7 @@ export async function loadTypeScript(): Promise<Runner> {
             vm.getNumber(line),
             vm.getString(crop),
             !!vm.getNumber(pair),
+            vm.getString(care) as Care | '',
           ),
         ),
       )

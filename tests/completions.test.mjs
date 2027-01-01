@@ -8,12 +8,13 @@ import { farmCompletions } from '../src/game/completions.ts'
 import { gameCompletions } from '../src/game/gameCompletions.ts'
 
 test('typing part of a game value keeps its qualified completion and replaces just the prefix', () => {
-  for (const [before, typed, expected] of [
+  for (const [before, typed, ...expected] of [
     ['tractor.move(', 'Do', 'Direction.Down'],
     ['tractor.attach(', 'Se', 'Attachment.Seeder'],
     ['if row.state == ', 'So', 'RowState.Soil'],
     ['if tractor.tool != ', 'Ha', 'Attachment.Harvester'],
-    ['if row.crop == ', 'Ca', 'Crop.Carrot'],
+    ['if row.crop == ', 'Ca', 'Crop.Carrot', 'Crop.Canola'],
+    ['if row.crop == ', 'SugarB', 'Crop.SugarBeet'],
     ['if tractor.model == ', 'C', 'TractorModel.C65'],
     ['farm.buy(', 'Se', 'Gear.Sensor'],
     ['farm.shortage(', 'Wh', 'Crop.Wheat'],
@@ -21,14 +22,14 @@ test('typing part of a game value keeps its qualified completion and replaces ju
     ['farm.sowBy(', 'Co', 'Crop.Corn'],
     ['farm.surplus(', 'Wh', 'Crop.Wheat'],
     ['farm.sell(', 'Wh', 'Crop.Wheat'],
-    ['tractor.work_pair(field.rows[0], ', 'Ca', 'Crop.Carrot'],
+    ['tractor.work_pair(field.rows[0], ', 'Ca', 'Crop.Carrot', 'Crop.Canola'],
   ]) {
     const state = EditorState.create({ doc: before + typed, extensions: [python()] })
     const result = gameCompletions(new CompletionContext(state, state.doc.length, false))
     assert.equal(result.from, before.length)
     assert.deepEqual(
       result.options.map((option) => option.label),
-      [expected],
+      expected,
     )
   }
 })

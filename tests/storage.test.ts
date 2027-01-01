@@ -23,10 +23,10 @@ test('empty and partial orders have no surplus, and manual overrides leave scrip
 test('mixed orders reserve independently and release remaining stock after delivery', () => {
   const m = initialMarket()
   m.contract = { id: 'bistro', due: 5 }
-  m.stock = { wheat: 8, carrot: 5, corn: 3 }
+  m.stock = { ...m.stock, wheat: 8, carrot: 5, corn: 3 }
   assert.deepEqual(
     crops.map((c) => allocation(m, c).surplus),
-    [2, 1, 3],
+    [2, 1, 3, ...crops.slice(3).map(() => 0)],
   )
   assert.throws(() => storageSale(m, 'wheat', 3), /Confirm/)
   const sold = storageSale(m, 'wheat', 2)

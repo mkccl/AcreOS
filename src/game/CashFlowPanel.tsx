@@ -94,6 +94,10 @@ export function CashFlow({ farm }: { farm: Farm }) {
               <dd>{signed(-amounts.purchases)}</dd>
             </div>
             <div>
+              <dt>Operating costs</dt>
+              <dd>{signed(-amounts.operations)}</dd>
+            </div>
+            <div>
               <dt>Net change</dt>
               <dd>
                 <strong data-loss={change < 0}>{signed(change)}</strong>

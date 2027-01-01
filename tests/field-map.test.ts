@@ -15,10 +15,10 @@ import {
   tractorPlace,
 } from '../src/game/fieldReport.ts'
 
-const soil: Row = { state: 'soil', crop: null, readyDay: 0, moisture: 0 }
+const soil: Row = initial().fields[0].rows[0]
 const tilled: Row = { ...soil, state: 'tilled' }
-const growing: Row = { state: 'growing', crop: 'corn', readyDay: 4, moisture: 60 }
-const ripe: Row = { state: 'ripe', crop: 'carrot', readyDay: 1, moisture: 35 }
+const growing: Row = { ...soil, state: 'growing', crop: 'corn', readyDay: 4, moisture: 60 }
+const ripe: Row = { ...soil, state: 'ripe', crop: 'carrot', readyDay: 1, moisture: 35 }
 
 function setup(row: Row, change: Partial<Field> = {}, index = 0) {
   const farm = initial()
@@ -144,6 +144,33 @@ test('readiness is precise and watering is requested only when dry or unfinished
   assert.match(facts(ripe, { greenhouse: true }), /2 crates are stored/)
 })
 
+test('the field map previews the actual care tool, costs, yield and expiry', () => {
+  const { field, farm } = setup({
+    ...growing,
+    crop: 'tomato',
+    weeds: true,
+    fertility: 20,
+    progress: { sections: [0, 1], care: 'weed' },
+  })
+  const report = rowReport(farm, field, 0)
+  assert.equal(report.status.text, '2/5 weeded')
+  assert.match(report.facts.join(' '), /fertility 20.+weeds.+tractor.weed.+Pick by day 6/)
+  assert.equal(report.blocker, '')
+  assert.ok(report.minutes > 0)
+  assert.ok(report.commands.some((c) => c.kind === 'attach' && c.value === 'sprayer'))
+  assert.match(
+    facts({ ...ripe, crop: 'tomato', fertility: 100 }, { greenhouse: true }),
+    /10 crates are stored/,
+  )
+  const cleared = mapSections(
+    { ...ripe, crop: 'apple', progress: { sections: [1], care: 'clear' } },
+    1,
+    false,
+  )
+  assert.equal(cleared[1].state, 'soil')
+  assert.equal(cleared[2].state, 'ripe')
+})
+
 test('exact moisture is private until the field has a sensor', () => {
   for (const row of [growing, { ...growing, moisture: 17 }, ripe]) {
     const reading = new RegExp(row.moisture + '%')
@@ -173,7 +200,7 @@ test('the tractor is placed in the garage, at the entrance or at an exact stop',
 
 test('real limits are reported before the player runs a script', () => {
   const full = setup(ripe, { tool: 'harvester' })
-  full.farm.stock = { wheat: 1000, carrot: 0, corn: 0 }
+  full.farm.stock.wheat = 24
   assert.match(rowReport(full.farm, full.field, 0).blocker, /Storage full/)
   const late = setup(soil, { minutes: 715 })
   assert.match(rowReport(late.farm, late.field, 0).blocker, /Shift ends/)

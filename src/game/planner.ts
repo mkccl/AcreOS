@@ -1,3 +1,5 @@
+import { calendar, inSeason } from './crops.ts'
+import { pickBy, plantingBlock, rowYield, type Care } from './growing.ts'
 import {
   asCrop,
   forecast,
@@ -31,7 +33,14 @@ export type RunOptions = { language?: Language; fieldId?: number; programs?: Pro
 export type Bridge = {
   read: (what: string, key: number | string, daysAhead?: number) => string | number | boolean | null
   canWork: (index: number, crop: string, pair: boolean) => boolean
-  emit: (kind: Step['kind'], value: string, line: number, crop: string, pair: boolean) => string
+  emit: (
+    kind: Step['kind'],
+    value: string,
+    line: number,
+    crop: string,
+    pair: boolean,
+    care?: Care | '',
+  ) => string
 }
 export type Runner = (code: string, bridge: Bridge) => void
 export type Runners = Partial<Record<Language, Runner>>
@@ -118,6 +127,8 @@ export function compilePlan(
             return SECTIONS
           case 'route':
             return rowRoute(field).join(',')
+          case 'care':
+            return row.progress?.care ?? ''
           case 'completed':
             return row.progress?.sections.length ?? 0
           case 'tractor_row':
@@ -136,13 +147,38 @@ export function compilePlan(
           case 'irrigation':
           case 'greenhouse':
             return field[what]
+          case 'season':
+          case 'rain':
+          case 'year':
+            return calendar(state.day)[what]
+          case 'season_day':
+            return calendar(state.day).seasonDay
+          case 'in_season':
+            return inSeason(asCrop(String(key)), state.day)
+          case 'can_plant':
+            return !plantingBlock(state, field, asCrop(String(key)))
+          case 'expires': {
+            const crop = asCrop(String(key))
+            return state.lots.find((l) => l.crop === crop)?.expires ?? 0
+          }
+          case 'previous':
+            return row.previous ?? ''
+          case 'crates':
+            return rowYield(row, field)
+          case 'perennial':
+            return !!row.crop && !!cropInfo[row.crop].regrow
           case 'state':
+          case 'soil':
+          case 'weeds':
+          case 'fertility':
           case 'moisture':
             return row[what]
           case 'seed':
             return row.progress?.seed ?? ''
           case 'crop':
             return row.crop ?? ''
+          case 'pick_by':
+            return pickBy(row)
           case 'ready_day':
             return row.readyDay
           case 'dry':
@@ -218,7 +254,7 @@ export function compilePlan(
         return false
       }
     },
-    emit(kind, value, line, crop, pair) {
+    emit(kind, value, line, crop, pair, care) {
       if (exceeded) return commandLimit
       try {
         if (kind === 'wait') {
@@ -227,7 +263,7 @@ export function compilePlan(
           if (outdated)
             throw Error(`Open Schedules to update “${outdated.name}” or switch to Manual.`)
         }
-        add(plan(state, kind, value, line, fieldId, crop, pair))
+        add(plan(state, kind, value, line, fieldId, crop, pair, care || undefined))
         if (kind === 'wait' && !exceeded) runMorning()
       } catch (e) {
         return (e as Error).message

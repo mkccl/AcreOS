@@ -13,7 +13,7 @@ import { timeline } from '../src/game/playback.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { prepare } from '../src/game/prepare.ts'
 import { pythonRunner } from '../src/game/python.ts'
-import { advise, mission, samplesFor } from '../src/game/scripts.ts'
+import { advise, mission, samplesFor, scriptFor, plantingScript } from '../src/game/scripts.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
 import { parseFarm } from '../src/lib/saves.ts'
 import { getAdvice } from '../src/game/gemini.server.ts'
@@ -158,7 +158,7 @@ for (const language of ['python', 'typescript']) {
     assert.equal(execute(inspect('Wheat'), farm)[0].message, '5 2 4 1')
     assert.equal(execute(inspect('Corn'), farm)[0].message, '0 0 ' + absent + ' 1')
     const example = samplesFor(language)['Check demand']
-    const covered = { ...farm, stock: { wheat: 6, carrot: 4, corn: 0 } }
+    const covered = { ...farm, stock: { ...farm.stock, wheat: 6, carrot: 4, corn: 0 } }
     assert.match(execute(example, covered)[0].message, /Enough crops/)
     assert.match(execute(example, { ...farm, contract: null })[0].message, /No active order/)
     const steps = execute(example, farm)
@@ -276,6 +276,55 @@ for (const language of ['python', 'typescript']) {
       assert.match(execute(read, after)[0].message, /^false$/i)
     }
   })
+
+  test(language + ' drills seasonal crops in one pass and resumes paid seed on bare soil', () => {
+    const day = { ...unlocked(), day: 7, deliveries: 3, served: ['bakery', 'stand', 'grocer'] }
+    const start = purchase(day, 0, 'drill')
+    const steps = execute(plantingScript('oats', false, language, start.fields[0]), start)
+    const grown = steps.at(-1).state.fields[0]
+    assert.equal(grown.distance, 6 * 40)
+    assert.ok(grown.rows.every((row) => row.crop === 'oats'))
+    const partial = steps.find((s) => s.kind === 'work').state
+    const next = execute('farm.wait(1)', partial).at(-1).state
+    const code = scriptFor('tilled', 'wheat', false, language, true, true)
+    const resumed = execute(code, next).at(-1).state
+    assert.equal(resumed.balance, partial.balance)
+    assert.equal(resumed.fields[0].rows[0].crop, 'oats')
+    assert.ok(resumed.fields[0].rows.slice(1).every((row) => row.state === 'soil'))
+  })
+
+  test(
+    language + ' resumes only paid rows after a planting window closes and a save reloads',
+    () => {
+      const start = { ...unlocked(), day: 7, deliveries: 3, served: ['bakery', 'stand', 'grocer'] }
+      const tilled = execute(samplesFor(language).Cultivate, start).at(-1).state
+      const code = [
+        'tractor.park()',
+        'tractor.attach(Attachment.Seeder)',
+        language === 'python' ? 'tractor.drive_to_field()' : 'tractor.driveToField()',
+        'tractor.move(Direction.Right)',
+        'tractor.work(field.rows[0], Crop.Oats)',
+        'farm.wait(1)',
+      ].join('\n')
+      const partial = execute(code, tilled).at(-1).state
+      const restored = parseFarm(
+        JSON.stringify({
+          name: 'Oats',
+          createdAt: 1,
+          lastPlayedAt: 2,
+          progress: { farm: partial, code, speed: 5, follow: true },
+        }),
+      ).progress.farm
+      assert.equal(restored.day, 8)
+      const result = execute(
+        scriptFor('tilled', 'wheat', false, language, false, true),
+        restored,
+      ).at(-1).state
+      assert.equal(result.balance, partial.balance)
+      assert.equal(result.fields[0].rows[0].crop, 'oats')
+      assert.ok(result.fields[0].rows.slice(1).every((row) => row.state === 'tilled'))
+    },
+  )
 
   test(language + ' finishes a paid partial route in the last minutes without a contract', () => {
     const farm = interruptedPlanting(100)
@@ -781,7 +830,7 @@ for (const language of ['python', 'typescript']) {
       const locked = execute('print(farm.' + check + '(Buyer.Grocer))', farm)
       assert.equal(locked[0].message.toLowerCase(), 'false')
       const recurring = unlocked()
-      recurring.stock = { wheat: 0, carrot: 5, corn: 5 }
+      recurring.stock = { ...recurring.stock, carrot: 5, corn: 5 }
       const steps = execute(
         'farm.accept(Buyer.Supermarket)\n' + rotate + '\nprint(farm.buyer)',
         recurring,
@@ -839,4 +888,62 @@ test('buyer hints cover both languages and every market offer', () => {
       offers.map((o) => o.id),
     )
   }
+})
+
+test('both runtimes use the same planting rules, care passes and crop data', () => {
+  const farm = unlocked()
+  farm.served.push('bistro', 'stand', 'grain', 'cooperative')
+  farm.deliveries = 6
+  const ready = purchase(purchase(farm, 0, 'lifter'), 0, 'greenhouse')
+  const steps = run(
+    `const r = field.rows[0];
+    console.log(weather.season, weather.seasonDay, weather.year, r.soil);
+    tractor.driveToField();
+    for (const d of tractor.route) { tractor.move(d); tractor.cultivate(r); }
+    tractor.park();
+    tractor.attach(Attachment.Seeder);
+    tractor.driveToField();
+    if (farm.canPlant(Crop.SugarBeet)) for (const d of tractor.route) { tractor.move(d); tractor.plant(r, Crop.SugarBeet); }
+    tractor.park();
+    tractor.attach(Attachment.Sprayer);
+    tractor.driveToField();
+    for (const d of tractor.route) { tractor.move(d); tractor.fertilize(r); }
+    if (r.weeds) for (const d of tractor.route) { tractor.move(d); tractor.weed(r); }
+    console.log(r.crates, r.fertility);`,
+    ready,
+  )
+  const py = run(
+    `r = field.rows[0]
+print(weather.season, weather.season_day, weather.year, r.soil)
+tractor.drive_to_field()
+for d in tractor.route:
+    tractor.move(d)
+    tractor.cultivate(r)
+tractor.park()
+tractor.attach(Attachment.Seeder)
+tractor.drive_to_field()
+if farm.can_plant(Crop.SugarBeet):
+    for d in tractor.route:
+        tractor.move(d)
+        tractor.plant(r, Crop.SugarBeet)
+tractor.park()
+tractor.attach(Attachment.Sprayer)
+tractor.drive_to_field()
+for d in tractor.route:
+    tractor.move(d)
+    tractor.fertilize(r)
+if r.weeds:
+    for d in tractor.route:
+        tractor.move(d)
+        tractor.weed(r)
+print(r.crates, r.fertility)`,
+    ready,
+    { language: 'python' },
+  )
+  assert.equal(steps.at(-1).state.fields[0].rows[0].crop, 'sugar_beet')
+  assert.deepEqual(
+    steps.map((s) => s.message),
+    py.map((s) => s.message),
+  )
+  assert.deepEqual(steps.at(-1).state, py.at(-1).state)
 })

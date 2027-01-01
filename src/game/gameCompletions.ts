@@ -12,7 +12,10 @@ const contexts = [
   ['Direction', /\btractor\.move\(\s*\w*$/],
   ['Attachment', /(?:\btractor\.attach\(\s*|\btractor\.tool\s*[!=]==?\s*)\w*$/],
   ['Crop', /\.(?:crop|seed)\s*[!=]==?\s*\w*$/],
-  ['Crop', /\bfarm\.(?:stock|surplus|price|need|shortage|sow_by|sowBy|unlocked|sell)\(\s*\w*$/],
+  [
+    'Crop',
+    /\bfarm\.(?:stock|surplus|price|need|shortage|sow_by|sowBy|unlocked|sell|can_plant|canPlant|in_season|inSeason|expires)\(\s*\w*$/,
+  ],
   ['Crop', /\btractor\.(?:work|work_pair|workPair|can_work|canWork|plant)\(\s*[^,()]+,\s*\w*$/],
   ['TractorModel', /\btractor\.model\s*[!=]==?\s*\w*$/],
   ['Gear', /\bfarm\.buy\(\s*\w*$/],
@@ -53,7 +56,10 @@ export const gameCompletions = ifNotIn(
         return [start, start + typed.length]
       },
       options: pythonValues[name]
-        .filter((id) => id.toLowerCase().startsWith(typed) || name.toLowerCase().startsWith(typed))
+        .filter(
+          (id) =>
+            member(id).toLowerCase().startsWith(typed) || name.toLowerCase().startsWith(typed),
+        )
         .map((id) => ({ label: name + '.' + member(id), type: 'constant' })),
     }
   },

@@ -1,6 +1,7 @@
 import { OUTLOOK_DAYS } from './storage.ts'
 import type { Language } from './language.ts'
 import { member, pythonValues } from './pythonValues.ts'
+import { waterUse } from './growing.ts'
 import { buyerGoal, cropInfo, crops } from './market.ts'
 
 function makeApi(language: Language) {
@@ -18,11 +19,11 @@ function makeApi(language: Language) {
     ],
     [
       'RowState.Soil → RowState.Tilled → RowState.Growing → RowState.Ripe',
-      'Cultivate soil, plant a tilled row and let it grow. Harvesting a ripe row returns it to soil.',
+      'Cultivate soil, plant a tilled row and let it grow. Harvested annuals return to soil. Fruit regrows.',
     ],
     [
       'row.seed',
-      `Seed already paid for on a partly sown row, or ${ts ? 'null' : 'None'}. Finish with this crop and the seeder. Once planted, read row.crop instead.`,
+      `Seed already paid for on a partly sown row, or ${ts ? 'null' : 'None'}. Finish with this crop and the seeder, even after its planting window closes. Once planted, read row.crop instead.`,
     ],
     [
       ts ? 'row.crop · row.readyDay' : 'row.crop · row.ready_day',
@@ -34,7 +35,47 @@ function makeApi(language: Language) {
     ],
     [
       ts ? 'row.needsWater · row.moisture' : 'row.needs_water · row.moisture',
-      'Dry below 25%. A sensor unlocks the exact 0–100 reading. Each night costs 25 points. Use a sprayer on growing crops or install irrigation.',
+      'Dry when the row cannot cover its next night. Rain adds 50 before growth. Buy a sensor for the exact 0–100 reading, or install irrigation.',
+    ],
+    [
+      ts ? 'row.pickBy' : 'row.pick_by',
+      'Last harvest day for perishables. Unpicked produce spoils overnight.',
+    ],
+    [
+      ts
+        ? 'weather.season · weather.seasonDay · weather.year'
+        : 'weather.season · weather.season_day · weather.year',
+      'Spring, summer, autumn and winter, in lowercase. Seven days each. Planting windows apply only to sowing.',
+    ],
+    [
+      ts ? 'weather.rainExpected' : 'weather.rain_expected',
+      'True when rain is forecast for tonight.',
+    ],
+    [
+      'row.soil · row.previous',
+      'Soil is "sand", "loam" or "clay". Previous is the last harvested crop, or empty.',
+    ],
+    [
+      'row.fertility · row.weeds · row.crates',
+      'Fertility (0–100), weed flag and current expected yield. Peas and soybeans restore 30 fertility.',
+    ],
+    [
+      'tractor.fertilize(row) · tractor.weed(row)',
+      'Use the sprayer for +40 fertility ($20) before ripening or to remove weeds (free). Work each section with the sprayer. Effects apply on completion.',
+    ],
+    [
+      'row.perennial · tractor.clear(row)',
+      'Fruit regrows after harvest. Clear a fruit row to remove it and any remaining fruit.',
+    ],
+    [
+      ts
+        ? 'farm.inSeason(Crop.Rice) · farm.canPlant(Crop.Rice)'
+        : 'farm.in_season(Crop.Rice) · farm.can_plant(Crop.Rice)',
+      'Check the natural planting window, or check season, greenhouse, buyer and attachment requirements on this field. Check shift, cash and row eligibility separately.',
+    ],
+    [
+      'farm.expires(Crop.Lettuce)',
+      'Day when the oldest stored lot spoils at dawn, or empty. Sell or deliver before that day.',
     ],
     [
       ts ? 'tractor.driveToField() · tractor.park()' : 'tractor.drive_to_field() · tractor.park()',
@@ -67,6 +108,10 @@ function makeApi(language: Language) {
       'The current row and the tool’s position along it, from 0 at the left edge to 5 at the right edge.',
     ],
     [
+      'row.care',
+      'Unfinished care action (fertilize, weed or clear). Resume it with the same tool.',
+    ],
+    [
       'row.completed · field.sections',
       'Number of sections worked in the current stage and total per row. The stage changes after all five sections are worked.',
     ],
@@ -85,7 +130,7 @@ function makeApi(language: Language) {
       'The row must be the current one. A seeder charges once at the first section. Use the same crop for the whole row. Harvest adds crates on the final section.',
     ],
     ...crops.map((c) => {
-      const { seed, days, unlock } = cropInfo[c]
+      const { seed, days, unlock, seasons, header } = cropInfo[c]
       const tier = unlock ? ' ' + buyerGoal(unlock) + ' to unlock.' : ''
       return [
         'Crop.' + member(c),
@@ -95,7 +140,14 @@ function makeApi(language: Language) {
           days +
           (days === 1 ? ' day.' : ' days.') +
           tier +
-          (c === 'corn' ? ' Water before the third night.' : ''),
+          ' ' +
+          waterUse(c) +
+          ' moisture/night. ' +
+          (seasons.length === 4 ? 'All seasons.' : seasons.join(', ') + '.') +
+          (c === 'corn'
+            ? ' Water before the third night unless rain or irrigation covers it.'
+            : '') +
+          (header ? ' Requires farm.buy(Gear.' + member(header) + ').' : ''),
       ]
     }),
     [
@@ -129,7 +181,7 @@ function makeApi(language: Language) {
     ],
     [
       ts ? 'field.cratesPerRow' : 'field.crates_per_row',
-      'Crates per fully harvested row on this field. A greenhouse yields 2, otherwise 1.',
+      'Base crates for a starter crop on this field. A greenhouse doubles the base from 1 to 2. Read row.crates for the actual yield after soil, fertility and weeds.',
     ],
     ['field.irrigation · field.greenhouse', 'Check for automatic watering and double yield.'],
     [
@@ -168,7 +220,7 @@ function makeApi(language: Language) {
     ],
     [
       ts ? 'farm.sowBy(Crop.Wheat)' : 'farm.sow_by(Crop.Wheat)',
-      `Last day to plant for the active order assuming timely watering, even if that day has passed or demand is covered. Compare with farm.day. Returns ${ts ? 'null' : 'None'} if the crop is not ordered or there is no order.`,
+      `Last day to plant based on growth time and timely watering, even if that day has passed or demand is covered. Check the planting window separately. Returns ${ts ? 'null' : 'None'} if the crop is not ordered or there is no order.`,
     ],
     [
       ts ? 'farm.due · farm.canDeliver' : 'farm.due · farm.can_deliver',

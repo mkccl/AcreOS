@@ -1,8 +1,8 @@
 # AcreOS
 
-Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Buy equipment, schedule harvests across three fields and supply all seven buyers, including the regional distributor with its 100-crate order.
+Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Buy equipment, schedule harvests of 20 crops across four seasons and supply buyers, including the regional distributor with its 100-crate order.
 
-[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
+[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
 
 ![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
 
@@ -141,7 +141,7 @@ Update older scripts to include these trips and explicit tool changes. Helpers l
 | `Crop.Carrot` | Supply 1 buyer | $40 | 2 nights | Included at planting |
 | `Crop.Corn` | Supply 2 different buyers | $60 | 3 nights | Water before night 3 |
 
-Each row yields one crate, or two with a greenhouse. A dry row pauses growth until watered. Check `row.needs_water`, use `tractor.water(row)`, or install drip irrigation. A moisture sensor unlocks `row.moisture`. The field report shows individual rows, expected harvest days and tractor assignments.
+Starter crops yield one crate per row at normal fertility. A greenhouse doubles the harvest. A dry row pauses growth until watered. Check `row.needs_water`, use `tractor.water(row)`, or install drip irrigation. A moisture sensor unlocks `row.moisture`. The field report shows individual rows, expected harvest days and tractor assignments.
 
 - **Contracts** shows how many crates are stored, growing and ready to harvest. Expand the progress bar to see unlocks, your delivery record and the buyers still waiting for their first shipment. Supply all seven for a gold trophy in Contracts. Each buyer takes one shipment per pickup window. A late order closes and the crops stay yours. A supermarket order includes a planting day and renews every three days after the first pickup window.
 - **Storage** holds 24 crates, or 150 with a silo. Expand a crop’s seven-day price outlook to plan a sale. **Sell surplus** keeps the crates reserved for the current order. Selling those by hand requires confirmation. Scripted sales still use the quantity you specify.
@@ -153,7 +153,7 @@ Each row yields one crate, or two with a greenhouse. A dry row pauses growth unt
 
 **Example scripts → Check demand** compares every crop with your current order. `farm.need(Crop.Wheat)` counts crates still missing from storage. `farm.shortage(Crop.Wheat)` also credits ripe crops and growing rows projected to be ready on time, across every field. Thirsty crops can fall behind if you leave them dry. Incomplete planting counts only after the row is finished.
 
-Use `farm.sow_by(Crop.Wheat)` in Python or `farm.sowBy(Crop.Wheat)` in TypeScript to check the last planting day. It can be in the past. Crops outside the order return `None` or `null`. Divide the shortage by `field.crates_per_row` or `field.cratesPerRow` and round up to get the number of rows needed on this field.
+Use `farm.sow_by(Crop.Wheat)` in Python or `farm.sowBy(Crop.Wheat)` in TypeScript to check the last planting day. It can be in the past. Crops outside the order return `None` or `null`. Check the planting window separately. `field.crates_per_row` or `field.cratesPerRow` gives the base yield for starter crops. Use `row.crates` for the projected yield including soil, fertility, weeds and greenhouse effects.
 
 ### Sow in one pass
 
@@ -162,6 +162,26 @@ After supplying two different buyers, open **Shop → Field upgrades → Direct 
 Both languages expose `field.drill`. Load the **Direct drill** example for a single-row implement, or use the suggested planting script for compatible wide implements. Check `row.seed` before resuming an interrupted pass. The first section pays for the row and the fifth starts crop growth. Reload the latest **Daily routine** example to use the upgrade in an existing schedule.
 
 ![The equipment catalog showing three tractors, two farm expansions and seven field upgrades, including the direct drill](docs/screenshots/equipment-catalog.webp)
+
+## Plan a rotation
+
+**Crops** shows the next seven nights and all 20 crops. Select a crop to see the projected harvest and seed cost on the open rows of this field. **Load planting script** puts the plan in your editor. Running it takes real shift time. If you run out, resume on the next shift. You can edit the script to plant just a few rows.
+
+| Different buyers supplied | New crops |
+| ---: | --- |
+| 0–2 | Wheat, carrots, corn |
+| 3 | Soybeans, potatoes, sunflowers, barley, oats, peas |
+| 4 | Canola, sugar beets, rice, tomatoes, lettuce, onions |
+| 5 | Cotton, sugarcane, strawberries, grapes |
+| 6 | Apples |
+
+- Spring, summer, autumn and winter each last seven days. The calendar limits planting only. A greenhouse allows year-round sowing and doubles yields. The three starter crops are always in season.
+- Rain adds 50 moisture before the night’s water use. Rice needs 45 each night, sunflower and canola 20. A dry row keeps its progress. Check `weather.rain_expected` before using the sprayer.
+- Each row has loam, sand or clay. A preferred soil earns one extra crate. Fertility of at least 85 gains one, below 35 loses one. Harvest costs 10 fertility, or 20 for the same crop again. Peas and soybeans restore 30 instead. Fertilizing adds 40 for $20 before ripening.
+- A specialty crop gets weeds when it repeats or the soil is a poor match. Weeds cost one crate. The minimum harvest is one crate before the greenhouse multiplier. Inspect `row.crates` in a script or open **Fields & tractors**. Care scripts in **Crops** use time and fuel.
+- Buy the root lifter for potatoes and sugar beets, the picker for cotton or the cutter for sugarcane. These fit the field’s harvester automatically.
+- Pick lettuce and strawberries within two days of ripening, tomatoes within three, onions within six. Stored crates last the same number of days from harvest. A lot expiring on day 8 must leave by the end of day 7. Sales and deliveries take the oldest first. Planting perishables keeps $25 in reserve.
+- Strawberries, grapes and apples regrow in two, three and four nights respectively. Clearing those rows removes the plants and any remaining fruit.
 
 ## Choose a tractor
 

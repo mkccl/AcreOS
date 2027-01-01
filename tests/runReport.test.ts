@@ -178,3 +178,34 @@ test('a shared routine reports acceptance on the correct field even when names m
   assert.equal(east.fieldId, 1)
   assert.deepEqual(east.events, [])
 })
+
+test('the run report distinguishes care and credits the actual variable yield', () => {
+  const farm = initial()
+  const field = farm.fields[0]
+  field.greenhouse = true
+  field.rows[0] = { ...field.rows[0], state: 'ripe', crop: 'wheat', fertility: 90, readyDay: 1 }
+  field.tool = 'harvester'
+  const steps = [plan(farm, 'wait', '1', 1)]
+  function add(kind: Step['kind'], value = '', care?: Step['care']) {
+    steps.push(plan(steps.at(-1)!.state, kind, value, 2, 0, 'wheat', false, care))
+  }
+  add('drive')
+  for (let i = 0; i < 5; i++) {
+    add('move', 'right')
+    add('work', '0')
+  }
+  add('park')
+  add('attach', 'sprayer')
+  add('drive')
+  add('move', '1')
+  for (let i = 0; i < 5; i++) {
+    add('move', 'right')
+    add('work', '1', 'fertilize')
+  }
+  const [tractor] = replay(farm, steps).days[0].tractors
+  assert.deepEqual(tractor.work, [
+    { label: 'Harvest · Wheat', sections: 5, rows: 1, crates: 4 },
+    { label: 'Fertilize', sections: 5, rows: 1, crates: 0 },
+  ])
+  assert.equal(tractor.spent, 20)
+})

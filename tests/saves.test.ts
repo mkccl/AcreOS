@@ -167,7 +167,7 @@ test('old saves keep planted wheat, tractor progress and editor settings until t
   const { farm: game, ...settings } = loaded.progress
   assert.deepEqual(settings, editor)
   assert.deepEqual(game.contract, { id: 'bakery', due: 16 })
-  assert.deepEqual(game.stock, { wheat: 0, carrot: 0, corn: 0 })
+  assert.deepEqual(game.stock, initial().stock)
   assert.equal(game.fields.length, 1)
   const field = game.fields[0]
   assert.deepEqual(
@@ -414,4 +414,46 @@ test('parking and a fresh departure survive save and restore even after an odd n
   assert.equal(passDirection(field), -1)
   // Older saves with two uninterrupted passes finished on the opposite side.
   assert.equal(passDirection({ ...field, lastDirection: undefined }), 1)
+})
+
+test('three-crop saves gain soil history and empty specialty stock without rewriting the original', () => {
+  const game = initial()
+  game.stock.wheat = 3
+  const old = JSON.parse(
+    JSON.stringify(game, (k, v) =>
+      [
+        'lots',
+        'spoiled',
+        'previous',
+        'soil',
+        'fertility',
+        'weeds',
+        'lifter',
+        'picker',
+        'cutter',
+      ].includes(k)
+        ? undefined
+        : v,
+    ),
+  )
+  old.stock = { wheat: 3, carrot: 0, corn: 0 }
+  const key = 'acreos:save:v1:' + first
+  const raw = JSON.stringify({
+    ...farm,
+    progress: { code: 'print(1)', speed: 5, follow: true, farm: old },
+  })
+  storage.set(key, raw)
+  const loaded = readFarm(first)!
+  assert.deepEqual(loaded.progress?.farm, game)
+  assert.equal(storage.get(key), raw)
+  writeFarm(first, loaded, loaded)
+  const bad = structuredClone(loaded)
+  bad.progress!.farm.stock.lettuce = 2
+  assert.throws(() => writeFarm(first, loaded, bad), /Invalid save/)
+  bad.progress!.farm.lots = [{ crop: 'lettuce', count: 2, expires: 3 }]
+  writeFarm(first, loaded, bad)
+  assert.deepEqual(readFarm(first), bad)
+  const invalid = structuredClone(bad)
+  invalid.progress!.farm.fields[0].rows[0].fertility = 110
+  assert.throws(() => writeFarm(first, bad, invalid), /Invalid save/)
 })
