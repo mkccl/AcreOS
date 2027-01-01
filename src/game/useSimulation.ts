@@ -210,8 +210,10 @@ export function useSimulation(
     inspect = false,
   ) {
     if (job.current || !ready) return
-    // Every practice attempt uses the same field. Preserve the last visible result
-    // while reviewing a preview, including when it fails or the player cancels.
+    // Reset an actual attempt before planning so even a script that fails to
+    // compile leaves the map, clock and error on the same field. Previews only
+    // reset the visible field once the player starts playback.
+    if (practiceStart && !inspect) commit(practiceStart)
     const before = practiceStart ?? current.current
     const target = practiceStart ? 0 : selected.current
     const all: Step[] = []
@@ -246,7 +248,6 @@ export function useSimulation(
           previewMornings: inspect ? days : 0,
           ready(clips) {
             if (inspect) setPreview(clips)
-            else if (practiceStart) commit(practiceStart)
             setMode(inspect ? 'paused' : 'running')
           },
           stepped: () => setMode('paused'),

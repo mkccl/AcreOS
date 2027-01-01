@@ -434,7 +434,7 @@ export function Fields({
     <>
       <div className="ledger">
         <span>
-          Day {farm.day} · {farm.harvests} rows harvested
+          Day {farm.day} · {farm.harvests} {farm.harvests === 1 ? 'row' : 'rows'} harvested
         </span>
         <span>{money(farm.balance)}</span>
       </div>
