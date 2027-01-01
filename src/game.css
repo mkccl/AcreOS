@@ -95,190 +95,6 @@
   transform: translateY(2px);
 }
 
-.title-screen {
-  --gutter: clamp(42px, 8vw, 190px);
-  --menu-width: clamp(382px, min(35vw, 56vh), 540px);
-  --inset: clamp(20px, 3.8vw, 54px);
-  min-height: 100svh;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 64px 24px 84px var(--gutter);
-  color: var(--game-light);
-  background:
-    linear-gradient(0deg, #0d1026ab, transparent 14%),
-    linear-gradient(90deg, #090e23a8, #11132b77 26%, transparent 58%),
-    url('/menu/sunset.png') 78% 66% / cover no-repeat,
-    var(--game-ink);
-}
-
-.display-controls {
-  position: absolute;
-  top: clamp(20px, 4vh, 42px);
-  right: var(--inset);
-  display: flex;
-  gap: 10px;
-}
-
-.display-controls .pixel-button {
-  width: 52px;
-  height: 52px;
-  padding: 13px 13px 15px;
-}
-
-.display-controls svg {
-  width: 100%;
-  shape-rendering: crispEdges;
-}
-
-.save-picker, .farm-overview {
-  width: min(var(--menu-width), 100%);
-}
-
-.wordmark {
-  width: 100%;
-  margin-bottom: clamp(32px, 5.3vh, 64px);
-  filter: drop-shadow(0 5px #090a2240);
-}
-
-.slot-heading {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: 0 5px clamp(14px, 2vh, 24px);
-  color: var(--game-light);
-  text-shadow: 0 2px 2px #110c22;
-  font-size: clamp(0.9rem, 1.12vw, 1.1rem);
-  letter-spacing: 0.16em;
-}
-
-.slot-heading::after {
-  content: '';
-  height: 2px;
-  flex: 1;
-  background: linear-gradient(90deg, #fff4d481, #fff4d422);
-}
-
-.slot-list {
-  display: grid;
-  gap: clamp(8px, 1.25vh, 16px);
-}
-
-.slot-row {
-  position: relative;
-  filter: drop-shadow(0 4px 0 #090b1d44);
-}
-
-.slot {
-  width: 100%;
-  height: clamp(88px, 11.6vh, 116px);
-  gap: 5%;
-  justify-content: flex-start;
-  padding-inline: 5% 7%;
-  text-align: left;
-  --surface: #1c2039;
-  --edge: #636681;
-}
-
-.slot:disabled {
-  opacity: 1;
-  color: var(--game-muted);
-}
-
-.slot-art {
-  width: clamp(56px, 7.6vh, 76px);
-  image-rendering: pixelated;
-}
-
-.slot-info {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 3px;
-}
-
-.slot-info time {
-  margin-left: 12px;
-  padding-left: 12px;
-  border-left: 2px solid var(--game-line);
-  letter-spacing: 0.06em;
-}
-
-.slot-title {
-  font-size: clamp(2rem, 4.2vh, 2.625rem);
-  line-height: 0.95;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.slot svg {
-  color: var(--game-muted);
-}
-
-.slot-row[data-active='true']::before {
-  content: '';
-  position: absolute;
-  top: calc(50% - 13px);
-  left: -30px;
-  width: 18px;
-  height: 24px;
-  background: var(--game-gold);
-  clip-path: polygon(0 0, 25% 0, 25% 12.5%, 50% 12.5%, 50% 25%, 75% 25%, 75% 37.5%, 100% 37.5%,
-    100% 62.5%, 75% 62.5%, 75% 75%, 50% 75%, 50% 87.5%, 25% 87.5%, 25% 100%, 0 100%);
-}
-
-.slot-row[data-active='true'] .slot {
-  --edge: var(--game-gold);
-  --surface: #30304a;
-  --bevel: #212139;
-}
-
-.slot-row[data-active='true'] .slot::after {
-  inset: 6px 6px 8px;
-}
-
-.slot-row[data-active='true'] :is(.pixel-label, svg) {
-  color: var(--game-gold);
-}
-
-.menu-hints, .storage-note {
-  position: absolute;
-  bottom: clamp(24px, 5vh, 54px);
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  font: 600 0.875rem var(--font-mono);
-  text-shadow: 0 2px 2px var(--game-ink);
-}
-
-.menu-hints span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.menu-hints kbd {
-  background: #17192dda;
-  border: 1px solid #eae8f0a8;
-  border-bottom-width: 3px;
-  font-size: 0.875rem;
-  padding: 1px 6px;
-  line-height: 22px;
-  border-radius: 4px;
-}
-
-.menu-hints kbd:last-child {
-  margin-right: 4px;
-}
-
-.storage-note {
-  height: 28px;
-  right: var(--inset);
-  gap: 9px;
-}
-
 .farm-dialog {
   background: transparent;
   margin: auto;
@@ -339,132 +155,352 @@
   color: var(--game-danger);
 }
 
-@media (max-height: 720px) {
-  .title-screen {
-    padding-block: 36px 72px;
+.title-screen {
+  --gutter: clamp(40px, 8vw, 190px);
+  min-height: 100svh;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 5svh 24px 9svh var(--gutter);
+  color: var(--game-light);
+  background:
+    linear-gradient(0deg, #0d1026ab, transparent 16%),
+    linear-gradient(90deg, #090e23bb, #11132b77 26%, transparent 58%),
+    url('/menu/sunset.png') 78% 66% / cover no-repeat,
+    var(--game-ink);
+}
+
+.fireflies {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fireflies i {
+    position: absolute;
+    width: 4px;
+    height: 4px;
+    background: #ffef85;
+    box-shadow: 0 0 8px 2px #ffc342a6;
+    animation: drift 7s steps(44) infinite;
   }
 
-  .wordmark {
-    margin-bottom: 24px;
-  }
+  .fireflies i:nth-child(1) { left: 47%; top: 87%; animation-delay: -2s; }
+  .fireflies i:nth-child(2) { left: 61%; top: 67%; animation-delay: -5s; }
+  .fireflies i:nth-child(3) { left: 78%; top: 90%; animation-delay: -1s; }
+  .fireflies i:nth-child(4) { left: 90%; top: 94%; animation-delay: -4s; }
+  .fireflies i:nth-child(5) { left: 40%; top: 65%; animation-delay: -6s; }
+  .fireflies i:nth-child(6) { left: 63%; top: 96%; animation-delay: -3s; }
+  .fireflies i:nth-child(7) { left: 96%; top: 75%; }
+}
 
-  .slot {
-    height: 78px;
-  }
+@keyframes drift {
+  0%, 100% { opacity: 0; }
+  30%, 64% { opacity: 0.9; }
+  47% { opacity: 0.25; transform: translate(-12px, -24px); }
+  100% { transform: translate(10px, -64px); }
+}
 
-  .menu-hints, .storage-note {
-    bottom: 18px;
+.main-menu {
+  width: min(100%, clamp(360px, min(39vw, 65svh), 620px));
+}
+
+.wordmark {
+  width: 100%;
+  margin-bottom: clamp(24px, 5svh, 64px);
+  filter: drop-shadow(0 6px #090a2240);
+}
+
+.main-menu[inert] .menu-choices {
+  visibility: hidden;
+}
+
+.menu-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-left: 9%;
+  font: 400 clamp(2.5rem, min(4.5vw, 6.7svh), 5rem)/1 var(--font-heading);
+}
+
+.menu-choice,
+.pixel-button.menu-choice {
+  display: block;
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  background: none;
+  padding: 0.1em 0;
+  clip-path: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: var(--game-light);
+  text-shadow: 0 0.075em #161025, 0 0.09em 0.14em #110c22;
+  -webkit-text-stroke: 0.085em #151025;
+  paint-order: stroke fill;
+}
+
+.menu-choice:disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+
+.menu-choice small {
+  display: flex;
+  gap: 0.6em;
+  font: 600 clamp(0.75rem, 1.8svh, 1rem)/1.6 var(--font-mono);
+  -webkit-text-stroke: 0;
+  white-space: nowrap;
+  text-shadow: 1px 1px 1px var(--game-ink), -1px -1px 1px var(--game-ink), 0 2px 4px var(--game-ink);
+  padding: 0 0 0.35em 0.1em;
+}
+
+.menu-choice small span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-choice::before,
+.menu-choice::after {
+  display: none;
+}
+
+.menu-choices .menu-choice:focus,
+.menu-choices:not(:has(:focus)) .menu-choice:nth-child(1 of :enabled, a) {
+  color: var(--game-gold);
+  outline: none;
+}
+
+.menu-choices .menu-choice:focus::before,
+.menu-choices:not(:has(:focus)) .menu-choice:nth-child(1 of :enabled, a)::before {
+  content: '';
+  display: block;
+  position: absolute;
+  inset: 0.36em auto auto -0.75em;
+  width: 0.37em;
+  height: 0.5em;
+  background: var(--game-gold);
+  clip-path: polygon(0 0, 25% 0, 25% 12.5%, 50% 12.5%, 50% 25%, 75% 25%, 75% 37.5%, 100% 37.5%,
+    100% 62.5%, 75% 62.5%, 75% 75%, 50% 75%, 50% 87.5%, 25% 87.5%, 25% 100%, 0 100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu-choice::before {
+    animation: menu-cursor 0.65s steps(3) infinite alternate;
   }
+}
+
+@keyframes menu-cursor {
+  to { transform: translateX(0.11em); }
+}
+
+.menu-hints {
+  position: absolute;
+  bottom: 3.5svh;
+  display: flex;
+  gap: 24px;
+  font: 600 0.875rem var(--font-mono);
+  text-shadow: 0 2px 2px var(--game-ink);
+}
+
+.menu-hints span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.menu-hints kbd {
+  background: #17192dda;
+  border: 1px solid #eae8f0a8;
+  border-bottom-width: 3px;
+  padding: 1px 6px;
+  line-height: 22px;
+  border-radius: 4px;
+}
+
+.menu-panel {
+  width: min(100%, clamp(420px, 38vw, 530px));
+  gap: clamp(8px, 1.6svh, 18px);
+}
+
+.menu-panel > .pixel-button:not([data-tone]):not(:disabled):focus,
+.menu-panel:not(:has(:focus)) > .pixel-button:not([data-tone]):nth-child(1 of :enabled) {
+  --edge: var(--game-gold);
+  --surface: #30304a;
+}
+
+/* Only the keyboard selection or the last pointer move sets the highlight. */
+.menu-panel > .pixel-button:not([data-tone]):hover:not(:focus) {
+  --edge: var(--game-line);
+  --surface: var(--game-panel);
+}
+
+.menu-panel .menu-back {
+  margin-top: 6px;
+}
+
+.menu-toggle {
+  justify-content: space-between;
+  padding-inline: 24px;
+}
+
+.menu-toggle span,
+.first-delivery strong {
+  color: var(--game-gold);
+}
+
+.first-delivery, .first-delivery ol {
+  display: grid;
+  gap: 12px;
+}
+
+.first-delivery ol {
+  padding-inline-start: 1.25em;
+  list-style: decimal;
+}
+
+.first-delivery li::marker {
+  color: var(--game-gold);
+  font-weight: bold;
+}
+
+.slot {
+  height: clamp(76px, 10.5svh, 104px);
+  gap: 5%;
+  justify-content: flex-start;
+  padding-inline: 5%;
+  text-align: left;
+}
+
+.slot-art {
+  width: clamp(44px, 7svh, 68px);
+  image-rendering: pixelated;
+}
+
+.slot-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.slot-info .pixel-label {
+  font-size: clamp(0.675rem, 1.4svh, 0.8125rem);
+  letter-spacing: 0.06em;
+}
+
+.slot-title {
+  font-size: clamp(1.75rem, 4svh, 2.4rem);
+  line-height: 0.95;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 @media (max-width: 740px), (max-aspect-ratio: 4/5) {
   .title-screen {
-    padding: 76px 24px 64px;
+    padding: 5svh 6vw;
     align-items: center;
     background:
-      linear-gradient(transparent 36%, var(--game-ink) 65%),
-      url('/menu/sunset.png') 93% top / auto 65% no-repeat,
+      linear-gradient(transparent 27%, #0e102395 59%, var(--game-ink) 80%),
+      url('/menu/sunset.png') 92% top / auto 76svh no-repeat,
       var(--game-ink);
   }
 
-  .display-controls {
-    top: 16px;
-    right: 18px;
-  }
-
-  .display-controls .pixel-button {
-    width: 46px;
-    height: 46px;
-    padding: 12px;
-  }
-
-  .save-picker {
-    display: flex;
+  .main-menu {
     flex: 1;
+    display: flex;
     flex-direction: column;
-  }
-
-  .save-picker h1 {
-    margin-bottom: auto;
-  }
-
-  .menu-hints, .slot-row[data-active='true']::before {
-    display: none;
-  }
-
-  .storage-note {
-    right: auto;
-    bottom: 18px;
-  }
-
-  .slot {
-    height: clamp(72px, 10.2svh, 96px);
-  }
-
-  .slot-art {
-    width: 52px;
-  }
-
-  .slot-info time {
-    margin-left: 6px;
-    padding-left: 6px;
-    font-size: 0.6875rem;
-  }
-
-  .slot-title {
-    font-size: 1.9rem;
-  }
-}
-
-@media (max-height: 540px) and (min-aspect-ratio: 4/3) {
-  .title-screen {
-    padding: 18px 20px 18px 6vw;
-    align-items: flex-start;
-    background: linear-gradient(90deg, #090e2380, transparent 70%),
-      url('/menu/sunset.png') center / cover;
-    --menu-width: min(45vw, 352px);
-  }
-
-  .menu-hints, .storage-note {
-    display: none;
+    justify-content: space-between;
   }
 
   .wordmark {
-    width: min(82%, 57vh);
-    margin-bottom: 12px;
+    margin-bottom: 20px;
   }
 
-  .slot-heading {
-    font-size: 0.75rem;
-    margin-bottom: 8px;
+  .menu-choices {
+    padding-left: 12%;
+    font-size: clamp(2.25rem, min(11vw, 6.2svh), 3.5rem);
   }
 
-  .slot-list {
-    gap: 4px;
+  .menu-choice, .pixel-button.menu-choice {
+    min-height: 44px;
   }
 
-  .slot {
-    height: clamp(58px, 17svh, 76px);
-    padding-block: 4px;
-  }
-
-  .slot-art {
-    width: 42px;
-  }
-
-  .slot-title {
-    font-size: 1.6rem;
-  }
-
-  .slot-info {
-    gap: 0;
-  }
-
-  .slot-info time {
+  .menu-hints {
     display: none;
+  }
+
+  .menu-panel {
+    padding: 16px;
   }
 
   .slot-info .pixel-label {
     font-size: 0.625rem;
+    letter-spacing: 0;
+  }
+}
+
+@media (max-height: 580px) and (min-aspect-ratio: 4/3) {
+  .title-screen {
+    padding: 10px 24px 10px 6vw;
+    align-items: flex-start;
+    background:
+      linear-gradient(90deg, #090e23b0, transparent 70%),
+      url('/menu/sunset.png') center / cover;
+  }
+
+  .main-menu {
+    flex: none;
+    width: min(45vw, 58svh);
+  }
+
+  .wordmark {
+    margin-bottom: 3svh;
+  }
+
+  .menu-choices {
+    padding-left: 11%;
+    font-size: clamp(1.5rem, 8.3svh, 2.75rem);
+  }
+
+  .menu-choice, .pixel-button.menu-choice {
+    min-height: 0;
+  }
+
+  .menu-choice small {
+    font-size: 0.625rem;
+    line-height: 1.4;
+  }
+
+  .menu-hints {
+    display: none;
+  }
+
+  .menu-panel {
+    width: min(94%, 420px);
+    padding: 12px 18px;
+    gap: 5px;
+  }
+
+  .menu-panel h1 {
+    font-size: 2rem;
+  }
+
+  .slot {
+    height: 54px;
+    padding-block: 4px;
+  }
+
+  .slot-title {
+    font-size: 1.5rem;
+  }
+
+  .slot-art {
+    width: 38px;
   }
 }

@@ -103,7 +103,7 @@ type Point = [number, number, number]
 // the row. Partly worked rows are therefore just a smaller draw range.
 export function cropKit(light = false) {
   const cache = new Map<string, Planting>()
-  function build(crop: Crop, ripe: boolean): Planting {
+  function plantsFor(crop: Crop, ripe: boolean, sample = false) {
     const rand = random(crop.length * 97 + (ripe ? 7 : 3))
     const between = (a: number, b: number) => a + rand() * (b - a)
     const pick = (list: number[]) => new T.Color(list[Math.floor(rand() * list.length)])
@@ -278,8 +278,9 @@ export function cropKit(light = false) {
       }
     }
     const [lines, spacing] = { wheat: [26, 0.86], carrot: [7, 0.52], corn: [8, 0.75] }[crop]
-    const across = Math.floor(length / spacing)
-    for (let j = 0; j < lines; j += light ? 2 : 1)
+    const across = sample ? 3 : Math.floor(length / spacing)
+    const rows = sample ? (crop === 'wheat' ? 7 : 2) : lines
+    for (let j = 0; j < rows; j += light ? 2 : 1)
       for (let i = 0; i < across; i++) {
         const x = Math.min(length, Math.max(0, (i + 0.5 + between(-0.3, 0.3)) * spacing))
         const wobble = crop === 'wheat' ? 0.06 : 0.05
@@ -301,6 +302,10 @@ export function cropKit(light = false) {
     geometry.setAttribute('position', new T.BufferAttribute(vertices, 3))
     geometry.setAttribute('color', new T.BufferAttribute(colors, 3))
     geometry.computeVertexNormals()
+    return { geometry, xs, each, lines, rand }
+  }
+  function build(crop: Crop, ripe: boolean): Planting {
+    const { geometry, xs, each, lines, rand } = plantsFor(crop, ripe)
     const index = (x: number) => {
       let lo = 0,
         hi = xs.length
@@ -323,6 +328,9 @@ export function cropKit(light = false) {
     }
   }
   return {
+    sample(crop: Crop) {
+      return plantsFor(crop, true, true).geometry
+    },
     get(crop: Crop, ripe: boolean) {
       const key = crop + ripe
       let planting = cache.get(key)
