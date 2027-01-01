@@ -615,6 +615,9 @@ export const canSow = (field: Field, row: Row) =>
   (row.state === 'soil' && field.drill && (!row.progress || !!row.progress.seed))
 export const nextTool = (field: Field, row: Row): Tool =>
   canSow(field, row) ? 'seeder' : tools.find((tool) => required[tool] === row.state)!
+// Cultivating a finished row again costs the pass but leaves the row as it was.
+export const recultivates = (field: Field, row: Row) =>
+  field.tool === 'cultivator' && row.state === 'tilled' && !row.progress
 function fits(field: Field, row: Row) {
   if (field.tool === 'seeder') return canSow(field, row)
   return row.state === required[field.tool] && !(row.state === 'soil' && row.progress?.seed)
@@ -654,6 +657,8 @@ export function workRows(
   crop: Crop,
   pair: boolean,
   care?: Care,
+  // Scans skip cultivated rows. A direct pass may repeat them.
+  repeat = true,
 ) {
   if (!Number.isInteger(index) || !field.rows[index]) throw Error('Choose a row in field.rows.')
   requireField(field)
@@ -665,7 +670,7 @@ export function workRows(
   if (care && (!Object.hasOwn(careTools, care) || field.tool !== careTools[care] || pair))
     throw Error('Use the correct implement for one care pass.')
   const worked = pair ? [index, index + 1] : [index]
-  if (pair) {
+  if (pair && !worked.some((i) => recultivates(field, field.rows[i]))) {
     const first = field.rows[index].progress?.sections ?? []
     const second = field.rows[index + 1].progress?.sections ?? []
     if (first.length !== second.length || first.some((n) => !second.includes(n)))
@@ -683,7 +688,7 @@ export function workRows(
     if (care) {
       const reason = careBlock(row, care)
       if (reason) throw new IneligibleRow(reason)
-    } else if (!fits(field, row))
+    } else if (!fits(field, row) && !(repeat && recultivates(field, row)))
       throw new IneligibleRow('Row ' + (i + 1) + ' is ' + rowHint(field, row))
   }
   if (pair && field.tool === 'harvester') {
@@ -792,6 +797,7 @@ export function workMinutes(field: Field, index: number) {
 
 // Every manual run starts its tractor in the garage. The trip home costs the usual
 // travel time, or whatever is left of the shift, so it can never block a run.
+// A finished run sends the tractor back on the same terms.
 export function garaged(field: Field): Field {
   if (field.last === -1) return field
   return {
@@ -806,13 +812,17 @@ export function garaged(field: Field): Field {
   }
 }
 
-export function returnHome(farm: Farm, fieldId: number): Step {
+export function returnHome(
+  farm: Farm,
+  fieldId: number,
+  message = 'Returned to the garage for a new run',
+): Step {
   return {
     kind: 'park',
     field: fieldId,
     value: '',
     line: 0,
-    message: 'Returned to the garage for a new run',
+    message,
     state: updateField(farm, garaged(farm.fields[fieldId])),
   }
 }
@@ -866,6 +876,7 @@ export function sectionResult(
   if (care === 'fertilize') return { ...base, fertility: Math.min(100, row.fertility + 40) }
   if (care === 'weed') return { ...base, weeds: false }
   if (care === 'clear') return cleared(base)
+  if (row.state === 'tilled' && !progress && tool === 'cultivator') return base
   const sowing = progress ? !!progress.seed : tool === 'seeder'
   switch (row.state) {
     case 'soil':
@@ -886,10 +897,13 @@ function work(farm: Farm, field: Field, worked: number[], crop: Crop, care?: Car
   let stubble = field.stubble
   let result = farm
   const label = (worked.length === 2 ? 'Rows ' : 'Row ') + worked.map((i) => i + 1).join('–')
-  let message = label + ' · Section ' + (section + 1) + ' already worked'
+  const again = worked.every((i) => recultivates(field, rows[i]))
+  let message =
+    label + ' · Section ' + (section + 1) + (again ? ' cultivated again' : ' already worked')
   const harvested = new Map<Crop, number>()
   for (const index of worked) {
     const row = rows[index]
+    if (recultivates(field, row)) continue
     const done = row.progress?.sections ?? []
     if (done.includes(section)) continue
     const sections = [...done, section]

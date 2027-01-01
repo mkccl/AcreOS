@@ -59,15 +59,58 @@ for (const language of ['python', 'typescript']) {
       let farm = initial()
       for (let n = 0; n < 7; n++) {
         const steps = run(code, farm)
-        assert.deepEqual(kinds(steps), [...(n ? ['park'] : []), 'drive', 'move', 'work'])
+        assert.deepEqual(kinds(steps), ['drive', 'move', 'work', 'park'])
         farm = timeline(farm, steps).at(-1).step.state
-        assert.equal(farm.fields[0].position, 1)
+        assert.equal(farm.fields[0].last, -1)
         assert.deepEqual(farm.fields[0].rows[0].progress.sections, [0])
       }
       const done = run(samplesFor(language)['First row'], midRow()).at(-1).state
       assert.equal(done.fields[0].rows[0].state, 'tilled')
     },
   )
+
+  test(language + ' the starter can run again on a cultivated row and always ends parked', () => {
+    const code = samplesFor(language)['First row']
+    const once = run(code, initial()).at(-1).state
+    const steps = run(code, once)
+    assert.equal(steps.at(-1).kind, 'park')
+    assert.equal(steps.filter((s) => s.kind === 'work').length, 5)
+    assert.match(steps.findLast((s) => s.kind === 'work').message, /Section 5 cultivated again/)
+    const clips = timeline(once, steps)
+    const twice = clips.at(-1).step.state
+    assert.equal(twice.fields[0].last, -1)
+    assert.deepEqual(twice.fields[0].rows, once.fields[0].rows)
+    assert.equal(twice.balance, once.balance)
+    assert.equal(twice.fields[0].minutes, 2 * (8 + 36 + 8))
+    assert.ok(twice.fields[0].fuel < once.fields[0].fuel)
+
+    // Scans still skip the row, and a tractor left out by a stopped run recovers.
+    const scan = py ? 'print(tractor.can_work())' : 'print(tractor.canWork())'
+    const check = run(drive + '\n' + scan, once).find((s) => s.kind === 'print')
+    assert.match(check.message, /^false$/i)
+    // Paid seed is never cultivated away.
+    const sown = structuredClone(once)
+    sown.fields[0].rows[0].progress = { sections: [0], seed: 'wheat' }
+    assert.throws(() => run(code, sown), /Row 1 is tilled/)
+    const late = { ...once, fields: [{ ...once.fields[0], minutes: SHIFT_MINUTES - 20 }] }
+    assert.ok(run(drive + '\n' + scan, late).every((s) => !s.error))
+    const stopped = { ...once, fields: [{ ...once.fields[0], last: 0, position: 5 }] }
+    assert.equal(run(code, stopped).at(-1).state.fields[0].last, -1)
+  })
+
+  test(language + ' a wide pass can cover a cultivated row beside a bare one', () => {
+    const farm = run(samplesFor(language)['First row'], initial()).at(-1).state
+    farm.fields[0].wide = true
+    const pair = py
+      ? drive + '\nfor d in tractor.route:\n    tractor.move(d)\n    tractor.work_pair()'
+      : drive + '\nfor (const d of tractor.route) { tractor.move(d); tractor.workPair() }'
+    const rows = run(pair, farm).at(-1).state.fields[0].rows
+    assert.deepEqual(
+      rows.map((r) => r.state),
+      ['tilled', 'tilled', 'soil', 'soil', 'soil', 'soil'],
+    )
+    assert.ok(rows.every((r) => !r.progress))
+  })
 
   test(language + ' scripts that leave the tractor alone leave it in the field', () => {
     const farm = midRow()
@@ -115,6 +158,13 @@ for (const language of ['python', 'typescript']) {
       const steps = run('farm.wait(1)', farm, { programs })
       assert.deepEqual(kinds(steps), ['wait', 'print'])
       assert.match(steps[1].message, /^false$/i)
+
+      // A routine that drives last leaves the tractor out, even after a manual pass.
+      const routine = [{ ...programs[0], code: drive + '\ntractor.move("right")' }]
+      const manual = drive + '\ntractor.move("right")\ntractor.park()\nfarm.wait(1)'
+      const left = run(manual, farm, { programs: routine })
+      assert.equal(left.at(-1).kind, 'move')
+      assert.equal(left.at(-1).state.fields[0].last, 0)
 
       const two = { ...farm, fields: [farm.fields[0], { ...farm.fields[0], id: 1 }] }
       const after = run('tractor.park()', two, { fieldId: 1 }).at(-1).state

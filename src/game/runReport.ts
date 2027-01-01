@@ -1,4 +1,4 @@
-import { tractorName, type Farm, type Step } from './farm.ts'
+import { recultivates, tractorName, type Farm, type Step } from './farm.ts'
 import { rowYield } from './growing.ts'
 import { cropInfo } from './market.ts'
 
@@ -131,7 +131,8 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
       entry.work.push(work)
     }
     work.sections++
-    if (!after.fields[step.field].rows[index].progress) {
+    // A repeated pass finishes no row.
+    if (!recultivates(field, row) && !after.fields[step.field].rows[index].progress) {
       work.rows++
       if (field.tool === 'harvester') work.crates += rowYield(row, field)
     }
