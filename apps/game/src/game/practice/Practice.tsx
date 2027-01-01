@@ -16,12 +16,12 @@ import {
   Trophy,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react'
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { clockTime } from '../farm'
+import { GameMenu } from '../GameMenu'
 import { FieldMap } from '../FieldMap'
 import { FieldView } from '../FieldView'
 import { type Language, languages } from '../language'
@@ -167,7 +167,6 @@ function PracticeField({
   const [error, setError] = useState('')
   const [panel, show] = useState<keyof typeof titles | null>(null)
   const shared = useSharedScriptHash()
-  const dialog = useRef<HTMLDialogElement>(null)
   const pickerButton = useRef<HTMLButtonElement>(null)
   const exerciseButtons = useRef<Array<HTMLButtonElement | null>>([])
   const consoleArea = useRef<HTMLDivElement>(null)
@@ -188,18 +187,10 @@ function PracticeField({
     if (ready && focusPicker) pickerButton.current?.focus()
   }, [ready, focusPicker])
   useEffect(() => {
-    const current = dialog.current!
-    if (panel) {
-      if (!current.open) current.showModal()
-      current.scrollTop = 0
-      if (panel === 'exercises') {
-        requestAnimationFrame(() => {
-          const active = exerciseButtons.current[index]
-          active?.focus()
-          active?.scrollIntoView({ block: 'nearest' })
-        })
-      }
-    } else if (current.open) current.close()
+    if (panel !== 'exercises') return
+    const active = exerciseButtons.current[index]
+    active?.focus()
+    active?.scrollIntoView({ block: 'nearest' })
   }, [panel, index])
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
@@ -320,7 +311,6 @@ function PracticeField({
               type="button"
               ref={pickerButton}
               className="practicePicker"
-              aria-haspopup="dialog"
               aria-expanded={panel === 'exercises'}
               aria-label={`Exercise ${index + 1} of ${lessons.length}: ${lesson.topic} · ${lesson.title}${session[index].solved ? ' · Completed' : ''}. ${solved} of ${lessons.length} solved. Open exercise list`}
               disabled={running}
@@ -514,29 +504,13 @@ function PracticeField({
             )}
           </div>
         </Workspace>
-        <dialog
-          ref={dialog}
-          className={cn(
-            panel === 'preview' && 'previewDialog',
-            panel === 'map' && 'operations',
-            panel === 'exercises' && 'exercisesDialog',
-          )}
-          aria-labelledby="practice-title"
-          onCancel={(event) => {
-            event.preventDefault()
-            close()
-          }}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) close()
-          }}
-        >
-          <article>
-            <header>
-              <h2 id="practice-title">{panel && titles[panel]}</h2>
-              <button className="icon" aria-label="Close" onClick={close}>
-                <X />
-              </button>
-            </header>
+        {panel && (
+          <GameMenu
+            title={titles[panel]}
+            back={close}
+            backLabel="Back to practice"
+            className={cn('practice', panel === 'preview' && 'previewMenu')}
+          >
             {panel === 'exercises' && (
               <>
                 <div className="practiceSummary">
@@ -676,8 +650,8 @@ function PracticeField({
                 </button>
               </>
             )}
-          </article>
-        </dialog>
+          </GameMenu>
+        )}
         <PracticeSharedScriptDialog
           incoming={ready ? shared.incoming : null}
           lessonTitle={lesson.title}

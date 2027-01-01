@@ -4,7 +4,6 @@ import {
   facesRight,
   garaged,
   hasWide,
-  names,
   nextTool,
   plan,
   position,
@@ -143,64 +142,43 @@ export function rowStatus(field: Field, row: Row, farm?: Farm) {
 function route(field: Field, index: number, left: number[]) {
   const row = field.rows[index]
   const { tool } = rowJob(field, row)
-  const steps: string[] = []
   const commands: Command[] = []
   const swap = field.tool !== tool
   let start = field
   if (swap) {
     if (field.last !== -1) commands.push({ kind: 'park', value: '' })
     commands.push({ kind: 'attach', value: tool })
-    steps.push(
-      (field.last === -1 ? 'Attach the ' : 'Park in the garage and attach the ') +
-        names[tool].toLowerCase() +
-        '.',
-    )
   }
   if (swap || field.last === -1) {
     commands.push({ kind: 'drive', value: '' })
-    steps.push('Drive to the field.')
     start = { ...field, last: 'entrance', position: 0, pendingSection: undefined }
   }
   if (currentRow(start) !== index) {
     commands.push({ kind: 'move', value: String(index) })
-    steps.push('Move to row ' + (index + 1) + '.')
     start = { ...start, last: index, position: position(start), pendingSection: undefined }
   }
   const pending = start.pendingSection
   let rest = left
   if (pending !== undefined && left.includes(pending)) {
     commands.push({ kind: 'work', value: String(index) })
-    steps.push('Work section ' + (pending + 1) + ' now, before you move again.')
     rest = left.filter((n) => n !== pending)
   }
   if (rest.length) {
     const rows = [...field.rows]
     rows[index] = { ...row, progress: { sections: all.filter((n) => !rest.includes(n)) } }
-    const legs: { way: string; count: number }[] = []
     let at = position(start)
     const open = new Set(rest)
     for (const way of rowRoute({ ...start, rows })) {
-      const leg = legs.at(-1)
-      if (leg?.way === way) leg.count++
-      else legs.push({ way, count: 1 })
       commands.push({ kind: 'move', value: way })
       const next = at + (way === 'right' ? 1 : -1)
       if (open.delete(Math.min(at, next))) commands.push({ kind: 'work', value: String(index) })
       at = next
     }
-    steps.push(
-      'Move ' +
-        legs.map((leg) => leg.way + ' ×' + leg.count).join(', then ') +
-        '. Work ' +
-        sectionNames(rest) +
-        ' as you reach ' +
-        (rest.length === 1 ? 'it.' : 'them.'),
-    )
   }
-  return { steps, commands }
+  return commands
 }
 
-// Read-only directions for one row. The player still issues every move in a script.
+// Estimate one row without changing the farm.
 // On a farm the next run starts in the garage. Practice and challenge runs start as shown.
 export function rowReport(farm: Farm, field: Field, index: number, fromGarage = true) {
   const row = field.rows[index]
@@ -221,7 +199,6 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
       (row.weeds ? ' · weeds' : '') +
       '.',
   ]
-  if (care) facts.push('Resume with tractor.' + care + '(row) after each move.')
   if (pickBy(row)) facts.push('Pick by day ' + pickBy(row) + ' to avoid spoilage.')
   const days = row.readyDay - farm.day
 
@@ -263,7 +240,7 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
   }
   if (row.progress)
     facts.push(
-      sentence(sectionNames(done)) + ' ' + job.done + '. Finish ' + sectionNames(left, true) + '.',
+      sentence(sectionNames(done)) + ' ' + job.done + '. Gaps in ' + sectionNames(left, true) + '.',
     )
   if (seed)
     facts.push(
@@ -305,14 +282,10 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
   }
 
   const needed = row.state !== 'growing' || (status.dry && !coveredByRain) || !!row.progress
-  const { steps, commands } = needed
-    ? route(fromGarage ? garaged(field) : field, index, left)
-    : { steps: [] as string[], commands: [] as Command[] }
-
+  const commands = needed ? route(fromGarage ? garaged(field) : field, index, left) : []
   const returning = fromGarage && field.last !== -1 && commands.length > 0
-  if (returning) steps.unshift('Start a new run to bring the tractor back to the garage.')
 
-  // Dry-run the directions through the game rules for an honest time and any blocker.
+  // Simulate the work to include travel, tool changes and any blockers.
   let minutes = 0
   let blocker = ''
   try {
@@ -329,11 +302,10 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
     title,
     status,
     facts,
-    steps,
+    remaining: needed ? left.length : 0,
     commands,
     minutes,
     blocker,
-    goal: needed ? (row.progress ? 'Finish this row' : job.verb + ' this row') : '',
   }
 }
 

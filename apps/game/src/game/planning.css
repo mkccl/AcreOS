@@ -1,7 +1,4 @@
 .app {
-  dialog.planner {
-    max-width: min(660px, 94vw);
-  }
   .forecast .lineTitle {
     margin-top: 0;
     text-transform: capitalize;
@@ -160,7 +157,7 @@
     }
   }
 }
-.app .planner article :is(.forecast, .seedCard) .lineTitle {
+.app.operationsMenu article :is(.forecast, .seedCard) .lineTitle {
   margin-top: 0;
 }
 

@@ -27,13 +27,13 @@ import {
   CloudRain,
   Terminal,
   Trash2,
-  X,
   FolderOpen,
   ArrowRight,
   MapPin,
   RotateCw,
   Copy,
   Truck,
+  Route,
   Warehouse,
   Store,
   CalendarClock,
@@ -58,6 +58,7 @@ import { Workspace } from './Workspace'
 import { coach, coachAccess, CoachError, type CoachAccess } from './coach'
 import { GeminiAccess } from './GeminiAccess'
 import { coachReport } from './coachReport'
+import { GameMenu } from './GameMenu'
 import { Shop } from './Shop'
 import { Tutorial } from './tutorial/Tutorial'
 import type { TutorialLevel } from './tutorial/levels'
@@ -108,7 +109,7 @@ const titles = {
   preview: 'Script preview',
   newSeason: 'Start a new season',
 }
-type Modal = keyof typeof titles | null
+type Menu = keyof typeof titles | null
 const departments = [
   ['contracts', Truck, 'Contracts'],
   ['crops', Sprout, 'Crops'],
@@ -117,6 +118,12 @@ const departments = [
   ['shop', Store, 'Shop'],
   ['programs', CalendarClock, 'Schedules'],
 ] as const
+const management = [
+  ['fields', MapPin, 'Fields'],
+  ['farms', Route, 'Logistics'],
+  ...departments,
+] as const
+
 function Logo() {
   return (
     <svg viewBox="0 0 36 34" width="35" height="32" fill="none" aria-hidden="true">
@@ -240,11 +247,11 @@ export default function Game(props: GameProps) {
     : samples['First row']
   const [wide, setWide] = useState(false)
   const [level, setLevel] = useState<TutorialLevel>((!demo && props.tutorial) || 'beginner')
-  const [panel, setPanel] = useState<Modal | 'shop' | 'silo'>(
+  const [panel, setPanel] = useState<Menu | 'shop' | 'silo'>(
     !demo && props.tutorial ? 'tutorial' : null,
   )
   const shopping = panel === 'shop' || panel === 'silo'
-  const modal = shopping || !ready ? null : panel
+  const menu = shopping || !ready ? null : panel
   const shopTrigger = useRef<HTMLButtonElement>(null)
   const [selectedCrop, setSelectedCrop] = useState<Crop>()
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
@@ -261,10 +268,11 @@ export default function Game(props: GameProps) {
   const [missed, setMissed] = useState(false)
   const [pendingAdvance, setPendingAdvance] = useState<number | 'step' | 'all'>(1)
   const [previewDays, setPreviewDays] = useState(0)
-  const schedulePreview = modal === 'preview' && previewDays > 0
+  const wasSchedulePreview = useRef(false)
+  const schedulePreview = menu === 'preview' && previewDays > 0
   const shared = useSharedScriptHash()
   const logArea = useRef<HTMLDivElement>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
+  const menuContent = useRef<HTMLElement>(null)
   const request = useRef(0)
   useEffect(
     () => () => {
@@ -345,22 +353,14 @@ export default function Game(props: GameProps) {
     if (logArea.current) logArea.current.scrollTop = logArea.current.scrollHeight
   }, [logs, assistant, finished, backup])
   useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    if (modal) {
-      element.scrollTop = 0
-      if (!element.open) element.showModal()
-      else if (modal === 'programs' && previewDays)
-        element.querySelector<HTMLElement>('[aria-label="Preview schedule"]')?.focus()
-      else element.querySelector<HTMLElement>('header button')?.focus()
-    } else element.close()
-  }, [modal])
+    if (menu === 'programs' && wasSchedulePreview.current)
+      menuContent.current?.querySelector<HTMLElement>('[aria-label="Preview schedule"]')?.focus()
+    wasSchedulePreview.current = schedulePreview
+  }, [menu, schedulePreview])
 
   function show(next: typeof panel) {
     if (checking && next !== 'gemini') clearReply()
-    if ((modal === 'preview' || sim.preview) && running) sim.stop(true)
-    // Release native dialog focus before the shop mounts its back button.
-    if (next === 'shop' || next === 'silo') dialog.current?.close()
+    if ((menu === 'preview' || sim.preview) && running) sim.stop(true)
     if (next !== 'crops') setSelectedCrop(undefined)
     setNotice(undefined)
     setPanel(next)
@@ -368,7 +368,7 @@ export default function Game(props: GameProps) {
   function report(text: string, error = false) {
     setNotice({ text, error })
     append(text, error ? 'error' : 'success')
-    if (dialog.current) dialog.current.scrollTop = 0
+    if (menuContent.current) menuContent.current.scrollTop = 0
   }
   async function developerAction(action: DeveloperAction, message: string) {
     if (!player?.developer || !autosave || running || committing) return
@@ -623,7 +623,7 @@ export default function Game(props: GameProps) {
       setPanel('advance')
       return
     }
-    // Keep the worker's original plan. Dismissing the dialog discards it.
+    // Keep the worker's original plan. Leaving the preview discards it.
     setPanel(null)
     setFinished(false)
     append(
@@ -661,7 +661,7 @@ export default function Game(props: GameProps) {
   useEffect(() => {
     if (shopping) return () => shopTrigger.current?.focus()
   }, [shopping])
-  useRunKeys(!ready || shopping || !!modal || !!shared.incoming, run, () => setWide(false))
+  useRunKeys(!ready || shopping || !!menu || !!shared.incoming, run, () => setWide(false))
   function localHint() {
     return { ...advise(farm, code, err, fieldId, language), label: 'Local hint', source: code }
   }
@@ -744,22 +744,14 @@ export default function Game(props: GameProps) {
   const activeSeason = seasonNumber(farm)
   const seasonRules = activeRules(farm)
   const business = { farm, field, busy: running, trade, open: show }
-  const manage =
-    modal &&
-    (
-      [
-        'developer',
-        'fields',
-        'farms',
-        'contracts',
-        'stock',
-        'programs',
-        'newFile',
-        'crops',
-        'production',
-        'newSeason',
-      ] as Modal[]
-    ).includes(modal)
+  const managementPage = management.some(([key]) => key === menu)
+  const parentMenu = schedulePreview
+    ? 'programs'
+    : menu === 'reset' || menu === 'discard' || menu === 'developer'
+      ? 'settings'
+      : menu === 'newSeason'
+        ? 'contracts'
+        : null
   const game = (
     <main
       ref={app}
@@ -939,7 +931,7 @@ export default function Game(props: GameProps) {
         </ScriptPane>
         <RunBar
           sim={sim}
-          previewing={modal === 'preview'}
+          previewing={menu === 'preview'}
           canStep={!sim.automatic || previewDays > 0}
           run={() => run()}
           preview={() => run(0, true)}
@@ -965,7 +957,7 @@ export default function Game(props: GameProps) {
               Gemini
             </button>
             {sim.report && !running && (
-              <button className="reportLink" aria-haspopup="dialog" onClick={() => show('report')}>
+              <button className="reportLink" onClick={() => show('report')}>
                 Run report
               </button>
             )}
@@ -1085,41 +1077,43 @@ export default function Game(props: GameProps) {
           )}
         </div>
       </Workspace>
-      <dialog
-        ref={dialog}
-        aria-labelledby="modal-heading"
-        className={cn(
-          manage && 'operations',
-          modal === 'tutorial' && 'tutorialDialog',
-          modal === 'preview' && 'previewDialog',
-          (modal === 'crops' || modal === 'production' || modal === 'farms') && 'planner',
-        )}
-        role={
-          modal === 'reset' || modal === 'advance' || modal === 'restore' || modal === 'discard'
-            ? 'alertdialog'
-            : 'dialog'
-        }
-        onCancel={(event) => {
-          if (committing || schedulePreview) event.preventDefault()
-          if (!committing) show(schedulePreview ? 'programs' : null)
-        }}
-        onClick={(e) => {
-          if (!committing && e.target === dialog.current) show(null)
-        }}
-      >
-        <article inert={committing} aria-busy={committing}>
-          <header>
-            <h2 id="modal-heading">
-              {schedulePreview
-                ? 'Schedule preview'
-                : demo && modal === 'reset'
-                  ? 'Restart demo?'
-                  : modal && titles[modal]}
-            </h2>
-            <button className="icon" aria-label="Close" onClick={() => show(null)}>
-              <X />
-            </button>
-          </header>
+      {menu && (
+        <GameMenu
+          contentRef={menuContent}
+          title={
+            schedulePreview
+              ? 'Schedule preview'
+              : demo && menu === 'reset'
+                ? 'Restart demo?'
+                : titles[menu]
+          }
+          className={cn(
+            (managementPage || menu === 'developer' || menu === 'newFile' || menu === 'newSeason') &&
+              'operationsMenu',
+            menu === 'preview' && 'previewMenu',
+          )}
+          busy={committing}
+          back={() => show(parentMenu)}
+          backLabel={parentMenu ? 'Back' : 'Back to farm'}
+          context={managementPage && (
+            <span className="menuBalance">
+              <Coins size={18} /> {money(farm.balance)}
+            </span>
+          )}
+          navigation={managementPage && (
+            <nav className="menuNav" aria-label="Farm management" inert={committing}>
+              {management.map(([key, Icon, text]) => (
+                <button
+                  key={key}
+                  aria-current={key === menu ? 'page' : undefined}
+                  onClick={() => show(key)}
+                >
+                  <Icon /> {text}
+                </button>
+              ))}
+            </nav>
+          )}
+        >
           {notice && (
             <div
               role={notice.error ? 'alert' : 'status'}
@@ -1128,7 +1122,7 @@ export default function Game(props: GameProps) {
               {notice.text}
             </div>
           )}
-          {modal === 'gemini' && gate && (
+          {menu === 'gemini' && gate && (
             <GeminiAccess
               initial={gate}
               localFarm={!demo && !player}
@@ -1140,8 +1134,8 @@ export default function Game(props: GameProps) {
               onCancel={() => show(null)}
             />
           )}
-          {modal === 'report' && sim.report && <RunReportPanel report={sim.report} />}
-          {modal === 'preview' && (
+          {menu === 'report' && sim.report && <RunReportPanel report={sim.report} />}
+          {menu === 'preview' && (
             <RunPreview
               farm={farm}
               fieldId={fieldId}
@@ -1152,13 +1146,13 @@ export default function Game(props: GameProps) {
               close={() => show(schedulePreview ? 'programs' : null)}
             />
           )}
-          {modal === 'contracts' && (
+          {menu === 'contracts' && (
             <Contracts
               {...business}
               onStartSeason={!demo && !running ? () => show('newSeason') : undefined}
             />
           )}
-          {modal === 'newSeason' && props.slot !== null && autosave && (
+          {menu === 'newSeason' && props.slot !== null && autosave && (
             <NewSeasonDialog
               slot={props.slot}
               store={props.store}
@@ -1170,10 +1164,10 @@ export default function Game(props: GameProps) {
               onStart={startNewSeason}
             />
           )}
-          {modal === 'crops' && (
+          {menu === 'crops' && (
             <CropBook {...business} initialCrop={selectedCrop} language={language} load={replace} />
           )}
-          {modal === 'production' && (
+          {menu === 'production' && (
             <Production
               {...business}
               language={language}
@@ -1184,7 +1178,7 @@ export default function Game(props: GameProps) {
               }}
             />
           )}
-          {modal === 'farms' && (
+          {menu === 'farms' && (
             <Farms
               {...business}
               programs={programs}
@@ -1194,8 +1188,8 @@ export default function Game(props: GameProps) {
               }}
             />
           )}
-          {modal === 'stock' && <Storage {...business} />}
-          {modal === 'fields' && (
+          {menu === 'stock' && <Storage {...business} />}
+          {menu === 'fields' && (
             <Fields
               {...business}
               trip={
@@ -1209,7 +1203,7 @@ export default function Game(props: GameProps) {
               load={replace}
             />
           )}
-          {modal === 'newFile' && farm.workspace && (
+          {menu === 'newFile' && farm.workspace && (
             <NewScriptFile
               programs={programs}
               language={language}
@@ -1220,7 +1214,7 @@ export default function Game(props: GameProps) {
               }}
             />
           )}
-          {(modal === 'programs' || schedulePreview) && (
+          {(menu === 'programs' || schedulePreview) && (
             <div hidden={schedulePreview}>
               <Programs
                 clearMemory={() => {
@@ -1249,7 +1243,7 @@ export default function Game(props: GameProps) {
               />
             </div>
           )}
-          {modal === 'advance' && (
+          {menu === 'advance' && (
             <>
               <p>
                 {offer?.name} is due today. Advancing will miss the order and forfeit{' '}
@@ -1270,7 +1264,7 @@ export default function Game(props: GameProps) {
               </button>
             </>
           )}
-          {modal === 'tutorial' && (
+          {menu === 'tutorial' && (
             <Tutorial
               level={level}
               setLevel={setLevel}
@@ -1278,7 +1272,7 @@ export default function Game(props: GameProps) {
               close={() => show(null)}
             />
           )}
-          {modal === 'guide' && (
+          {menu === 'guide' && (
             <>
               {!demo && (
                 <button
@@ -1438,7 +1432,7 @@ export default function Game(props: GameProps) {
               </Button>
             </>
           )}
-          {modal === 'examples' && (
+          {menu === 'examples' && (
             <>
               <p>
                 Load an example into {languages[language].file}. Edit it before running or save it
@@ -1455,7 +1449,7 @@ export default function Game(props: GameProps) {
                 ))}
             </>
           )}
-          {modal === 'developer' && player?.developer && props.slot && (
+          {menu === 'developer' && player?.developer && props.slot && (
             <DeveloperTools
               slot={props.slot}
               name={save.name}
@@ -1468,7 +1462,7 @@ export default function Game(props: GameProps) {
               back={() => show('settings')}
             />
           )}
-          {modal === 'settings' && (
+          {menu === 'settings' && (
             <>
               {!saveError ? (
                 <div className="detail" role="status">
@@ -1610,7 +1604,7 @@ export default function Game(props: GameProps) {
               </p>
             </>
           )}
-          {modal === 'discard' && !demo && (
+          {menu === 'discard' && !demo && (
             <>
               <p>
                 Changes in this tab will be lost. Go back to download a recovery copy or retry
@@ -1630,7 +1624,7 @@ export default function Game(props: GameProps) {
               </button>
             </>
           )}
-          {modal === 'restore' && (
+          {menu === 'restore' && (
             <>
               <p>
                 Replace your {languages[language].file} draft with the original{' '}
@@ -1642,7 +1636,7 @@ export default function Game(props: GameProps) {
               </Button>
             </>
           )}
-          {modal === 'reset' && (
+          {menu === 'reset' && (
             <>
               <p>
                 {demo
@@ -1679,8 +1673,8 @@ export default function Game(props: GameProps) {
               </Button>
             </>
           )}
-        </article>
-      </dialog>
+        </GameMenu>
+      )}
       <GameSharedScriptDialog
         incoming={ready ? shared.incoming : null}
         programs={programs}

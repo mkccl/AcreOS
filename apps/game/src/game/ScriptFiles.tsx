@@ -1,5 +1,6 @@
 import { useState, type Ref } from 'react'
 import { FilePlus2, RotateCcw, Save } from 'lucide-react'
+import { GameMenu } from './GameMenu'
 import { MAX_NAME, type Farm, type Program } from './farm'
 import { isLanguage, languages, type Language } from './language'
 import { importProgram } from './programFiles'
@@ -29,6 +30,7 @@ export function ScriptFiles({
   update: (file: Program) => void
 }) {
   const [failure, setFailure] = useState<{ file: Program; message: string }>()
+  const [reverting, setReverting] = useState<Program>()
   const dirty = active?.draft !== undefined
   function save() {
     if (!active || active.draft === undefined) return
@@ -88,13 +90,7 @@ export function ScriptFiles({
                 disabled={busy}
                 aria-label="Discard file edits"
                 title="Revert to the last saved version"
-                onClick={() => {
-                  if (window.confirm('Discard edits to ' + active.name + '?')) {
-                    const { draft, ...saved } = active
-                    update(saved)
-                    setFailure(undefined)
-                  }
-                }}
+                onClick={() => setReverting(active)}
               >
                 <RotateCcw />
               </button>
@@ -111,6 +107,28 @@ export function ScriptFiles({
           </>
         )}
       </div>
+      {active && reverting === active && (
+        <GameMenu title="Discard file edits?" back={() => setReverting(undefined)}>
+          <p>Revert {active.name} to its last saved version? Your unsaved edits will be lost.</p>
+          <div className="actions">
+            <button className="smallButton" onClick={() => setReverting(undefined)}>
+              Keep editing
+            </button>
+            <button
+              className="smallButton danger"
+              disabled={busy}
+              onClick={() => {
+                const { draft, ...saved } = active
+                update(saved)
+                setFailure(undefined)
+                setReverting(undefined)
+              }}
+            >
+              Discard edits
+            </button>
+          </div>
+        </GameMenu>
+      )}
       {failure && failure.file === active && (
         <div role="alert" className="fileError">
           {failure.message}

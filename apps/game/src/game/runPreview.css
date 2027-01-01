@@ -11,8 +11,7 @@
     width: 16px;
     height: 16px;
   }
-  dialog.previewDialog {
-    max-width: min(515px, 94vw);
+  &.previewMenu {
     overflow-wrap: anywhere;
     font-variant-numeric: tabular-nums;
     .previewStatus,
@@ -125,7 +124,8 @@
       line-height: 1.35;
       text-align: left;
       header {
-        position: static;
+        display: flex;
+        align-items: center;
         gap: 2px;
         margin: 0;
         padding: 0;
@@ -198,9 +198,6 @@
         font-weight: 500;
       }
     }
-    article:has(.previewActions) {
-      padding-bottom: 0;
-    }
     .previewActions {
       position: sticky;
       bottom: 0;
@@ -238,10 +235,7 @@
     .runbar .inspectScript svg {
       display: none;
     }
-    dialog.previewDialog {
-      article {
-        padding-inline: 14px;
-      }
+    &.previewMenu {
       dd {
         font-size: 17px;
       }

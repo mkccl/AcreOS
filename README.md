@@ -332,7 +332,7 @@ Select any action to inspect the farm at that moment. For example, follow sunflo
 - **Run one step** commits the first action and pauses. On a new farm that takes the tractor out of the garage. Select **Step** again to move and cultivate the first 8 m. A horizontal move and its matching work call play together. Tractors finishing at the same instant also stop together.
 - **Run all** plays the exact plan you reviewed. During manual playback, pause to step through the remaining actions, **Resume** to continue, or **Stop** to keep only completed work.
 
-Open **Fields & tractors** to see all five sections of every row. Select a row to inspect gaps, remaining moves, estimated time and blockers. **Follow tractor** returns to the current row. If you interrupted planting, `row.seed` gives the crop you already paid for. Finish with that seed to avoid starting a different crop on the same row.
+Open **Fields & tractors** to see all five sections of every row. Select a row to check remaining sections, estimated time and blockers. **Follow tractor** returns to the current row. If you interrupted planting, `row.seed` gives the crop you already paid for. Finish with that seed to avoid starting a different crop on the same row.
 
 ## Plan production
 

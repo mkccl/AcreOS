@@ -157,29 +157,19 @@ export function FieldMap({
         {report.facts.map((fact) => (
           <p key={fact}>{fact}</p>
         ))}
-        {report.steps.length > 0 && (
-          <>
-            <h5>
-              {report.goal}
-              {!report.blocker && ' · ' + report.minutes + ' min'}
-            </h5>
-            <ol>
-              {report.steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
-          </>
+        {report.remaining > 0 && (
+          <p>
+            {report.remaining}/{SECTIONS} sections remaining
+            {!report.blocker && ` · Est. ${report.minutes} min`}
+          </p>
         )}
         {report.blocker && (
           <p className="warning">
             <CircleAlert /> {report.blocker}
           </p>
         )}
-        {busy && report.steps.length > 0 && (
-          <p>
-            {paused ? 'Playback is paused.' : 'A script is running.'} These directions update after
-            each completed section.
-          </p>
+        {busy && report.remaining > 0 && (
+          <p>{paused ? 'Playback is paused.' : 'A script is running.'}</p>
         )}
       </section>
     </div>

@@ -116,45 +116,40 @@
   color: var(--game-gold);
 }
 
-body:has(.model-dialog[open]) {
-  overflow: hidden;
+.gallery.modelView {
+  background: var(--game-panel);
 }
 
-.model-dialog {
-  width: min(1000px, 96vw);
-  margin: auto;
-  background: transparent;
-  color: var(--game-light);
-}
-
-.model-dialog::backdrop {
-  background: #070a1bd9;
-}
-
-.model-dialog .game-panel {
+.modelView .game-panel {
+  width: min(100%, 1440px);
+  min-height: 100%;
+  grid-template-rows: auto 1fr auto;
   padding: clamp(14px, 2.5vw, 24px);
   gap: 14px;
 }
 
-.model-dialog .model-stage {
-  height: clamp(140px, 100dvh - 230px, 620px);
+.modelView .model-stage {
+  min-height: 140px;
+  position: relative;
   cursor: grab;
 }
 
-.model-dialog .model-stage:active {
+.modelView .model-stage:active {
   cursor: grabbing;
 }
 
 .model-stage canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
 }
 
-.model-dialog .pixel-button {
+.modelView .pixel-button {
   padding-inline: 12px;
 }
 
-.model-dialog footer span {
+.modelView footer span {
   flex: 1;
   margin-left: 8px;
   color: var(--game-muted);
@@ -179,7 +174,7 @@ body:has(.model-dialog[open]) {
     font-size: 1.375rem;
   }
   .model-card svg,
-  .model-dialog footer span {
+  .modelView footer span {
     display: none;
   }
   .model-label {
@@ -189,16 +184,16 @@ body:has(.model-dialog[open]) {
   .model-label .pixel-label {
     font-size: 0.625rem;
   }
-  .model-dialog .pixel-label {
+  .modelView .pixel-label {
     font-size: 0.625rem;
   }
-  .model-dialog h2 {
+  .modelView h2 {
     font-size: 2.25rem;
   }
 }
 
 @media (max-width: 360px) {
-  .model-dialog .pixel-button {
+  .modelView .pixel-button {
     padding-inline: 8px;
   }
   .gallery header .pixel-button {
@@ -208,14 +203,14 @@ body:has(.model-dialog[open]) {
 }
 
 @media (max-height: 480px) {
-  .model-dialog .game-panel {
+  .modelView .game-panel {
     padding: 10px 14px;
     gap: 6px;
   }
-  .model-dialog h2 {
+  .modelView h2 {
     font-size: 1.875rem;
   }
-  .model-dialog .model-stage {
+  .modelView .model-stage {
     height: max(100px, 100dvh - 160px);
   }
 }

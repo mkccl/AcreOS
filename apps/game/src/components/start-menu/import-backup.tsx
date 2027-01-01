@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { SavePage } from '@/components/start-menu/save-page'
+import { useEffect, useRef, useState } from 'react'
 
 import { PixelButton } from '@/components/ui/pixel-button'
 import { money } from '@/game/farm'
@@ -90,8 +91,6 @@ export function RestoreDialog({
   onRestore,
   error,
 }: RestoreDialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
   const empty = entries.filter(({ farm }) => farm === null).map(({ slot }) => slot)
   const [choice, setChoice] = useState<Slot | undefined>(empty[0])
   const [keepSchedules, setKeepSchedules] = useState(false)
@@ -104,24 +103,8 @@ export function RestoreDialog({
   const scripts = backupScripts(backup)
   const scheduled = scripts.filter((s) => s.fields.length)
 
-  // Close before React removes the dialog so focus returns to the menu.
-  useLayoutEffect(() => {
-    const element = dialog.current!
-    element.showModal()
-    heading.current?.focus()
-    return () => element.close()
-  }, [])
-
   return (
-    <dialog
-      ref={dialog}
-      className="farm-dialog restore-dialog"
-      aria-labelledby="restore-title"
-      onCancel={(event) => {
-        event.preventDefault()
-        if (!busy) onCancel()
-      }}
-    >
+    <SavePage heading="restore-title" back={onCancel} busy={busy} className="saveReview">
       <form
         className="game-panel"
         inert={busy}
@@ -130,7 +113,7 @@ export function RestoreDialog({
           if (slot) onRestore(slot, keepSchedules)
         }}
       >
-        <h2 id="restore-title" ref={heading} tabIndex={-1}>
+        <h2 id="restore-title">
           {copyTo ? 'Copy' : 'Restore'} {backup.name}?
         </h2>
         {copyTo && (
@@ -265,6 +248,6 @@ export function RestoreDialog({
           </PixelButton>
         </div>
       </form>
-    </dialog>
+    </SavePage>
   )
 }

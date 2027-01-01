@@ -212,7 +212,7 @@ test('saves and backups keep unfinished drilled rows, and older saves start with
   }
 })
 
-test('the field map gives drill directions that finish every kind of bare row', () => {
+test('the field map estimates drill work for every kind of bare row', () => {
   const soil = initial().fields[0].rows[0]
   const progress = (seed) =>
     Array.from({ length: 30 }, (_, i) => ({

@@ -75,6 +75,27 @@ before(async () => {
 })
 after(() => server?.close())
 
+test('the row summary shows remaining work and time without walking through a route', () => {
+  const summary = (row: Row, change?: Partial<Field>) => {
+    const props = setup(row, change)
+    const html = renderToStaticMarkup(
+      createElement(FieldMap, { ...props, busy: true, paused: true }),
+    )
+    return html.slice(html.indexOf('<section class="mapReport"'))
+  }
+  const fresh = summary(soil)
+  assert.match(fresh, /Cultivate/)
+  assert.match(fresh, /5\/5 sections remaining · Est. 52 min/)
+  assert.doesNotMatch(fresh, /<ol>|Start a new run|These directions/)
+  const partial = summary({ ...soil, progress: { sections: [0, 3] } })
+  assert.match(partial, /3\/5 sections remaining/)
+  assert.match(partial, /Gaps in sections 2–3 .* and 5/)
+  const blocked = summary(soil, { minutes: 715 })
+  assert.match(blocked, /Shift ends/)
+  assert.doesNotMatch(blocked, /Est\./)
+  assert.doesNotMatch(summary(growing), /sections remaining|Est\./)
+})
+
 test('the map and fallback number tiles from one and keep worked sections in their columns', () => {
   const { field, farm } = setup({ ...soil, progress: { sections: [3, 0] } }, {}, 2)
   const map = renderToStaticMarkup(createElement(FieldMap, { farm, field, busy: false }))
@@ -126,7 +147,7 @@ test('sections keep their gaps and show the result of work already done', () => 
   assert.equal(sectionNames([4, 1, 3], true), 'sections 2 (8–16 m) and 4–5 (24–40 m)')
 })
 
-test('directions finish every possible gap from every stop, tool and place', () => {
+test('estimates account for every possible gap, starting position and tool', () => {
   const stages: [Row, Field['tool']][] = [
     [soil, 'cultivator'],
     [tilled, 'seeder'],
@@ -154,6 +175,7 @@ test('directions finish every possible gap from every stop, tool and place', () 
           for (const fromGarage of [true, false]) {
             const report = rowReport(farm, field, 2, fromGarage)
             assert.equal(report.blocker, '')
+            assert.equal(report.remaining, SECTIONS - sections.length)
             let state = fromGarage ? returnHome(farm, 0).state : farm
             for (const { kind, value } of report.commands)
               state = plan(state, kind, value, 1, 0, progress.seed ?? 'wheat').state
@@ -182,19 +204,18 @@ test('readiness is precise and watering is requested only when dry or unfinished
   const { farm, field } = setup(growing)
   const report = rowReport(farm, field, 0)
   assert.match(report.facts.join(' '), /Ripens on day 4, in 3 days/)
-  assert.deepEqual(report.steps, [])
+  assert.equal(report.remaining, 0)
   assert.equal(rowStatus(field, growing).text, 'Ripe day 4')
   const dry = setup({ ...growing, moisture: 10 })
   const water = rowReport(dry.farm, dry.field, 0)
   assert.equal(water.status.text, 'Water now')
   assert.match(water.facts.join(' '), /Each dry night adds a day/)
-  assert.match(water.steps[0], /new run to bring the tractor back to the garage/)
-  assert.equal(water.steps[1], 'Attach the sprayer.')
+  assert.equal(water.remaining, SECTIONS)
+  assert.equal(water.commands[0].value, 'sprayer')
   // Practice fields can start at the entrance, with no trip to make or pay for.
   const entrance = setup(soil, { last: 'entrance' })
   const practice = rowReport(entrance.farm, entrance.field, 0, false)
   assert.equal(practice.minutes, 36)
-  assert.match(practice.steps[0], /^Move right/)
   assert.equal(rowReport(entrance.farm, entrance.field, 0).minutes, 52)
   assert.match(facts(ripe, { greenhouse: true }), /2 crates are stored/)
 })
@@ -209,7 +230,7 @@ test('the field map previews the actual care tool, costs, yield and expiry', () 
   })
   const report = rowReport(farm, field, 0)
   assert.equal(report.status.text, '2/5 weeded')
-  assert.match(report.facts.join(' '), /fertility 20.+weeds.+tractor.weed.+Pick by day 6/)
+  assert.match(report.facts.join(' '), /fertility 20.+weeds.+Pick by day 6/)
   assert.equal(report.blocker, '')
   assert.ok(report.minutes > 0)
   assert.ok(report.commands.some((c) => c.kind === 'attach' && c.value === 'sprayer'))

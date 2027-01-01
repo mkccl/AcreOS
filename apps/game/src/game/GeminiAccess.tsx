@@ -47,7 +47,7 @@ export function GeminiAccess({
       if (next.confirmed) onReady(player.session)
       else setAccess(next)
     } catch {
-      setError('Couldn’t check your account. Close this dialog and try again.')
+      setError('Couldn’t check your account. Go back and try again.')
     } finally {
       setBusy(false)
     }

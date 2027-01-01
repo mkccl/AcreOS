@@ -85,6 +85,7 @@ export function Programs({
   const [name, setName] = useState('')
   const [days, setDays] = useState(1)
   const [error, setError] = useState('')
+  const [clearing, setClearing] = useState(false)
   const [confirm, setConfirm] = useState<{ program: Program; action: 'Update' | 'Delete' }>()
   const [expanded, setExpanded] = useState<string[]>([])
   const [edit, setEdit] = useState<LibraryEdit>()
@@ -219,7 +220,7 @@ export function Programs({
   if (confirm) {
     const { program, action } = confirm
     return (
-      <section role="alertdialog" aria-labelledby="program-confirm">
+      <section aria-labelledby="program-confirm">
         <h3 id="program-confirm">
           {action} {program.name}?
         </h3>
@@ -298,15 +299,34 @@ export function Programs({
         <div className="programCode">
           <pre tabIndex={0}>{JSON.stringify(farm.memory ?? {}, null, 2)}</pre>
         </div>
-        <button
-          className="smallButton"
-          disabled={busy || !keyCount}
-          onClick={() => {
-            if (window.confirm('Clear all stored values for every tractor?')) clearMemory()
-          }}
-        >
-          Clear memory
-        </button>
+        {clearing ? (
+          <section aria-label="Clear farm memory">
+            <p>Clear all stored values for every tractor?</p>
+            <div className="actions">
+              <button className="smallButton" onClick={() => setClearing(false)}>
+                Cancel
+              </button>
+              <button
+                className="smallButton danger"
+                disabled={busy || !keyCount}
+                onClick={() => {
+                  setClearing(false)
+                  clearMemory()
+                }}
+              >
+                Clear all values
+              </button>
+            </div>
+          </section>
+        ) : (
+          <button
+            className="smallButton"
+            disabled={busy || !keyCount}
+            onClick={() => setClearing(true)}
+          >
+            Clear memory
+          </button>
+        )}
       </details>
       <h3>Morning schedule</h3>
       {openFile && (
