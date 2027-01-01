@@ -1,67 +1,110 @@
-import { useMemo, useRef, useState } from 'react'
-import { ArrowRight, Check, ChevronLeft, Play, ScanEye, Wheat } from 'lucide-react'
-import { position, SECTIONS, type Field } from '../farm'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { ArrowRight, ChevronLeft, CodeXml, Play, ScanEye, ShieldCheck, Wheat } from 'lucide-react'
+import { GameScreen } from '@/components/ui/game-screen'
+import { PixelButton } from '@/components/ui/pixel-button'
+import driveImage from '../../../../landing/public/hero.webp'
+import workImage from '../../../../landing/public/cultivate.webp'
+import { STEP_LENGTH } from '../farm'
 import { languages, type Language } from '../language'
-import { driveLesson } from './drive'
-import { levels, type TutorialLevel } from './levels'
+import { samplesFor } from '../scripts'
+import { DriveLesson } from './DriveLesson'
 import { ShopLesson } from './ShopLesson'
 import './tutorial.css'
 
-function PracticeRow({ field }: { field: Field }) {
-  const row = field.rows[0]
-  const parked = field.last === -1
-  const completed = row.state === 'tilled' ? SECTIONS : (row.progress?.sections.length ?? 0)
-  const column = position(field)
-  const location = parked ? 'Garage' : column ? 'Tile ' + column : 'Field entrance'
+const steps = [
+  { title: 'Meet your tractor', next: 'Work your first field' },
+  { title: 'Work your first field', next: 'Visit shop' },
+  { title: 'Shop for upgrades', next: 'First delivery' },
+  { title: 'Your first delivery', next: 'Go to farm' },
+]
+
+const scenes = [
+  {
+    image: driveImage,
+    title: 'Drive to row 1',
+    detail: 'Your tractor starts in the garage with a cultivator ready to till the soil.',
+  },
+  {
+    image: workImage,
+    title: 'Work five tiles',
+    detail: `Move ${STEP_LENGTH} m and till the soil. Repeat until the whole row is ready for planting.`,
+  },
+  {
+    image: '/shop/a84.webp',
+    title: 'Park the tractor',
+    detail: 'Park to change tools. Manual runs park automatically at the end.',
+  },
+]
+
+function Storyboard() {
   return (
-    <div className="practiceRow">
+    <ol className="storyboard">
+      {scenes.map(({ image, title, detail }) => (
+        <li key={title}>
+          <img src={image} alt="" />
+          <div className="sceneCopy">
+            <h2>{title}</h2>
+            {detail}
+          </div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function CodeGuide({ language, code }: { language: Language; code: string }) {
+  return (
+    <div className="codeGuide">
+      <pre>
+        <code>{code}</code>
+      </pre>
       <div>
-        <span>{location}</span>
-        <span>
-          Row 1 · {completed}/{SECTIONS} tiles tilled
-        </span>
-      </div>
-      <div className="practiceTiles" aria-hidden="true">
-        <span>{parked ? 'Home' : 'Start'}</span>
-        {Array.from({ length: SECTIONS }, (_, i) => (
-          <span key={i} data-tilled={i < completed} data-current={i === field.pendingSection}>
-            {i < completed && <Check size={15} strokeWidth={3} />}C{i + 1}
-          </span>
-        ))}
-        <img src="/farm/tractor.png" alt="" style={{ gridColumn: column + 1 }} />
+        <h2>First row · {languages[language].name}</h2>
+        <details>
+          <summary>Explain this code</summary>
+          <ol>
+            <li>
+              <code>if</code> checks the tool. The tractor parks and switches to the cultivator if
+              needed.
+            </li>
+            <li>If the tractor is in the garage, it drives out.</li>
+            <li>
+              <code>for</code> repeats two commands for each tile on <code>tractor.route</code>.
+            </li>
+            <li>
+              <code>move</code> crosses a tile. <code>work</code> tills that tile.
+            </li>
+          </ol>
+        </details>
       </div>
     </div>
   )
 }
 
-function FirstDelivery({ level, language }: { level: TutorialLevel; language: Language }) {
+function FirstDelivery() {
   return (
     <>
-      <h3>Your first delivery</h3>
       <p>The local bakery wants six crates of wheat by day 3. Deliver them to earn $800.</p>
       <ol className="tutorialTasks">
-        {level === 'beginner' && (
-          <li>
-            <ScanEye />
-            <span>
-              A new farm comes with the first script ready. Use <b>Preview</b> to see what it will
-              do before you commit any changes.
-            </span>
-          </li>
-        )}
+        <li>
+          <ScanEye />
+          <span>
+            On a new farm, the first script is ready. Choose <b>Preview</b> to see what it will do
+            before you change your field.
+          </span>
+        </li>
         <li>
           <Play />
           <span>
-            In {languages[language].file}, the starter uses a loop to work all five tiles. Choose{' '}
-            <b>Run script</b> to cultivate row 1. Use <b>Load next script</b> in the Console and run
-            it to finish all six rows.
+            Choose <b>Run script</b> to cultivate row 1. Use <b>Load next script</b> in the Console
+            and run it to finish all six rows.
           </span>
         </li>
         <li>
           <Wheat />
           <span>
-            Load and run the planting script. Choose <b>Next day</b>, then load and run the harvest
-            script. Deliver the wheat in <b>Contracts</b>.
+            Load and run the planting script. Choose <b>Next day</b> to let the wheat ripen, then
+            load and run the harvest script. Deliver the wheat in <b>Contracts</b>.
           </span>
         </li>
       </ol>
@@ -70,88 +113,78 @@ function FirstDelivery({ level, language }: { level: TutorialLevel; language: La
   )
 }
 
-type Props = {
-  level: TutorialLevel
-  setLevel: (level: TutorialLevel) => void
-  language: Language
-  close: () => void
-}
-
-export function Tutorial({ level, setLevel, language, close }: Props) {
+export function Tutorial({ language, close }: { language: Language; close: () => void }) {
   const [step, setStep] = useState(0)
-  const frames = useMemo(() => driveLesson(language, level), [language, level])
-  const frame = frames[step]
-  const shop = step === frames.length
-  const last = step === frames.length + 1
-  const tutorial = useRef<HTMLDivElement>(null)
+  const [showCode, setShowCode] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const code = samplesFor(language)['First row']
+  const story = step === 0 && !showCode
+  const last = step === steps.length - 1
+
+  useLayoutEffect(() => {
+    const screen = heading.current?.closest('.tutorial')
+    if (screen) screen.scrollTop = 0
+    heading.current?.focus({ preventScroll: true })
+  }, [step, showCode])
+
   function go(next: number) {
+    setShowCode(false)
     setStep(next)
-    const content = tutorial.current?.closest('.menuContent')
-    if (content) content.scrollTop = 0
   }
 
   return (
-    <div className="tutorial" ref={tutorial}>
-      <div className="tutorialMeta">
-        <select
-          aria-label="Coding experience"
-          value={level}
-          onChange={(e) => {
-            setLevel(e.target.value as TutorialLevel)
-            go(0)
-          }}
-        >
-          {Object.entries(levels).map(([key, name]) => (
-            <option key={key} value={key}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <span>
-          Step {step + 1} of {frames.length + 2}
-        </span>
-      </div>
-      <progress value={step + 1} max={frames.length + 2} aria-label="Tutorial progress" />
-      <div aria-live="polite" aria-atomic={!shop}>
-        {frame ? (
-          <>
-            <h3>{frame.title}</h3>
-            <p>{frame.detail}</p>
-            <PracticeRow field={frame.field} />
-            {frame.code && (
-              <pre>
-                <span>{languages[language].name}</span>
-                <code>{frame.code}</code>
-              </pre>
+    <GameScreen className="tutorial" data-story={story} aria-label="Farm tutorial" back={close}>
+      <div className="tutorialLayout">
+        <header className="tutorialMeta">
+          <span>
+            Step {step + 1} of {steps.length}
+            {steps.map(({ title }, i) => (
+              <i key={title} data-active={i <= step} />
+            ))}
+          </span>
+          <button onClick={close}>Skip tutorial</button>
+        </header>
+        <section className="tutorialLesson">
+          {!story && <span className="lessonTag">Field guide</span>}
+          <div className="lessonHeading">
+            <h1 ref={heading} tabIndex={-1}>
+              {showCode && step !== 1 ? 'First row script' : steps[step].title}
+            </h1>
+            {!last && (
+              <span className="tutorialNote">
+                <ShieldCheck /> Practice only · No changes saved
+              </span>
             )}
-          </>
-        ) : shop ? (
-          <>
-            <h3>Shop for upgrades</h3>
-            <ShopLesson level={level} />
-          </>
-        ) : (
-          <FirstDelivery level={level} language={language} />
-        )}
+          </div>
+          {story && <Storyboard />}
+          {step === 1 && <DriveLesson language={language} code={code} />}
+          {step === 2 && (
+            <div hidden={showCode}>
+              <ShopLesson />
+            </div>
+          )}
+          {last && !showCode && <FirstDelivery />}
+          {showCode && <CodeGuide language={language} code={code} />}
+          <footer>
+            <button
+              className="viewCode"
+              aria-expanded={showCode}
+              onClick={() => setShowCode(!showCode)}
+            >
+              <CodeXml /> {showCode ? 'Hide code' : 'View code'}
+            </button>
+            {step > 0 && (
+              <button onClick={() => go(step - 1)}>
+                <ChevronLeft /> Back
+              </button>
+            )}
+            <PixelButton tone="primary" onClick={() => (last ? close() : go(step + 1))}>
+              {steps[step].next}
+              <ArrowRight />
+            </PixelButton>
+          </footer>
+        </section>
       </div>
-      {!last && <p className="tutorialNote">Practice only. Your farm and code stay unchanged.</p>}
-      <footer>
-        {!last && <button onClick={close}>Skip</button>}
-        <div className="spacer" />
-        {step > 0 && (
-          <button onClick={() => go(step - 1)}>
-            <ChevronLeft /> Back
-          </button>
-        )}
-        <button className="primary" onClick={() => (last ? close() : go(step + 1))}>
-          {last
-            ? 'Go to farm'
-            : shop
-              ? 'First delivery'
-              : (frames[step + 1]?.title ?? 'Visit shop')}
-          <ArrowRight />
-        </button>
-      </footer>
-    </div>
+    </GameScreen>
   )
 }

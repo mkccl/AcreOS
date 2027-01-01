@@ -121,13 +121,11 @@ Install once from the workspace root with `pnpm install --frozen-lockfile`. Use 
 
 ## First delivery
 
-Choose **New Game**, pick an empty slot, name your farm and choose your coding experience. You can keep the suggested [farm seed](#farm-seeds).
+Choose **New Game**, pick an empty slot, name your farm and select **Start Game**. You can keep the suggested [farm seed](#farm-seeds).
 
-- **Beginner** walks through each command with a tractor and five tiles. No typing required.
-- **Intermediate** groups commands into short examples for moving, working and looping.
-- **Expert** shows the complete row script on one screen.
+The four-step tutorial introduces the tractor, lets you run the first row script, offers a practice engine upgrade and explains the first delivery. The practice field and budget are separate from your save. Choose **View code** to see the starter in your editor’s language and **Explain this code** for a walkthrough.
 
-Select **Start Game** to try the tutorial. Practice buying an engine upgrade and see how it changes your balance and the time it takes to work a row. The tutorial uses a separate practice field and budget. You can change levels or skip ahead to your farm. To try it again, open **Guide → Replay farm tutorial**. The examples follow the language selected in your editor.
+Use **Skip tutorial** at any point to go straight to your farm. To try it again, open **Guide → Replay farm tutorial**.
 
 The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
 

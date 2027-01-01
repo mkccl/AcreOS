@@ -63,7 +63,6 @@ import { coachReport } from './coachReport'
 import { GameMenu } from './GameMenu'
 import { Shop } from './Shop'
 import { Tutorial } from './tutorial/Tutorial'
-import type { TutorialLevel } from './tutorial/levels'
 import { Contracts, Fields, Storage, type Trade } from './Business'
 import { editFile, programLanguage } from './programLibrary'
 import { NewScriptFile, ScriptFiles } from './ScriptFiles'
@@ -94,7 +93,6 @@ const graphicsLabels = {
 const titles = {
   gemini: 'Enable Gemini assistance',
   guide: 'Field guide',
-  tutorial: 'Farm tutorial',
   settings: 'Settings',
   developer: 'Developer tools',
   examples: 'Example scripts',
@@ -114,7 +112,7 @@ const titles = {
   preview: 'Script preview',
   newSeason: 'Start a new season',
 }
-type Menu = keyof typeof titles | null
+type Menu = keyof typeof titles | 'tutorial' | null
 const departments = [
   ['contracts', Truck, 'Contracts'],
   ['crops', Sprout, 'Crops'],
@@ -162,7 +160,7 @@ type GameProps =
       slot: Slot
       store: FarmStore
       save: Save
-      tutorial?: TutorialLevel
+      tutorial?: boolean
       onExit: (latest: Save | null) => void
       onSwitchSave?: (next: SavedFarm) => void
     }
@@ -259,7 +257,6 @@ export default function Game(props: GameProps) {
       setExpandPlayback(false)
     }
   }, [sim.snapshot])
-  const [level, setLevel] = useState<TutorialLevel>((!demo && props.tutorial) || 'beginner')
   const [panel, setPanel] = useState<Menu | 'shop' | 'silo' | 'advance'>(
     !demo && props.tutorial ? 'tutorial' : null,
   )
@@ -1149,7 +1146,8 @@ export default function Game(props: GameProps) {
           )}
         </div>
       </Workspace>
-      {menu && menu !== 'advance' && (
+      {menu === 'tutorial' && <Tutorial language={language} close={() => show(null)} />}
+      {menu && menu !== 'advance' && menu !== 'tutorial' && (
         <GameMenu
           contentRef={menuContent}
           title={
@@ -1318,14 +1316,6 @@ export default function Game(props: GameProps) {
                 }}
               />
             </div>
-          )}
-          {menu === 'tutorial' && (
-            <Tutorial
-              level={level}
-              setLevel={setLevel}
-              language={language}
-              close={() => show(null)}
-            />
           )}
           {menu === 'guide' && (
             <>

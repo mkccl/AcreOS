@@ -14,7 +14,6 @@ import {
 } from '@/game/seasons'
 import { stageReviewedDemoScript } from '@/game/scriptShare'
 import { TitleSharedScriptDialog, useSharedScriptHash } from '@/game/SharedScriptDialog'
-import type { TutorialLevel } from '@/game/tutorial/levels'
 import { backupFilename, createBackup, prepareRestore, restoreBackup } from '@/lib/backups'
 import type { FarmStore } from '@/lib/farmStore'
 import { readMenuSaves, slotLabel, type SavedFarm, type Slot, type Farm } from '@/lib/saves'
@@ -38,7 +37,7 @@ const sections = {
 
 type TitleScreenProps = {
   initialSave: { slot: Slot; session?: string } | null
-  onPlay: (save: SavedFarm & { store: FarmStore }, level?: TutorialLevel) => void
+  onPlay: (save: SavedFarm & { store: FarmStore }, tutorial: boolean) => void
 }
 
 export function TitleScreen(props: TitleScreenProps) {
@@ -101,7 +100,7 @@ function Menu({
     else setSection(null)
   }
 
-  async function save(slot: Slot, previous: Farm | null, next: Farm | null, level?: TutorialLevel) {
+  async function save(slot: Slot, previous: Farm | null, next: Farm | null) {
     if (busy) return
     setWriting(true)
     try {
@@ -121,7 +120,7 @@ function Menu({
     if (!menu.current) return
     changeDialog(null)
     if (next && action?.kind !== 'rename') {
-      onPlay({ slot, farm: next, store }, level)
+      onPlay({ slot, farm: next, store }, action?.kind === 'create')
     } else {
       setSaves(readMenuSaves(store.read))
       setSelected(next && { slot, farm: next })
@@ -170,13 +169,13 @@ function Menu({
     setSaves(readMenuSaves(store.read))
   }
 
-  function confirm(name: string, seed: string, events?: number, level?: TutorialLevel) {
+  function confirm(name: string, seed: string, events?: number) {
     if (!action) return
     const { slot, farm, kind } = action
     const now = Date.now()
     if (kind === 'create') {
       const farm = { name, createdAt: now, lastPlayedAt: now, seed, events }
-      save(slot, null, farm, level)
+      save(slot, null, farm)
     } else save(slot, farm, kind === 'delete' ? null : { ...farm, name })
   }
 

@@ -1,18 +1,18 @@
 import { useState } from 'react'
 import { RotateCcw, ShoppingCart } from 'lucide-react'
 import { initial, money, passMinutes, purchase, quote, seedReserve } from '../farm'
-import type { TutorialLevel } from './levels'
 
-export function ShopLesson({ level }: { level: TutorialLevel }) {
-  const [farm, setFarm] = useState(() => initial())
+export function ShopLesson() {
+  const [start] = useState(() => initial())
+  const [farm, setFarm] = useState(start)
   const field = farm.fields[0]
   const item = quote(farm, field, 'turbo')
   return (
     <>
       <p>
-        Open <b>Shop</b> at the bottom of the field or select your balance. Choose the active field, then{' '}
-        <b>Field upgrades</b> and <b>{item.name}</b>.
-        {level === 'beginner' && ' Try buying it here and watch the time it takes to work a row.'}
+        Open <b>Shop</b> below the field or select your balance. Choose your field, then{' '}
+        <b>Field upgrades</b> and <b>{item.name}</b>. Try it here to see how much faster you can
+        work a row.
       </p>
       <section className="practiceShop" aria-label="Practice shop">
         <img src="/shop/turbo-thumb.webp" alt="" />
@@ -22,7 +22,8 @@ export function ShopLesson({ level }: { level: TutorialLevel }) {
           </b>
           <p>{item.detail}</p>
           <span>
-            {field.name} · {passMinutes(field)} min per row
+            {field.name} · {item.owned && `${passMinutes(start.fields[0])} → `}
+            {passMinutes(field)} min per row
           </span>
         </div>
         <p role="status">
@@ -30,7 +31,7 @@ export function ShopLesson({ level }: { level: TutorialLevel }) {
           Balance {money(farm.balance)} · {money(seedReserve(farm))} reserved for wheat seed
         </p>
         {item.owned ? (
-          <button onClick={() => setFarm(initial())}>
+          <button onClick={() => setFarm(start)}>
             <RotateCcw /> Reset
           </button>
         ) : (
@@ -43,8 +44,8 @@ export function ShopLesson({ level }: { level: TutorialLevel }) {
         )}
       </section>
       <p>
-        Upgrades stay on the selected field. New tractor models unlock for all fields.
-        {level !== 'expert' && ' The shop keeps enough cash to plant wheat on every row.'}
+        Upgrades apply to one field. New tractors unlock for all fields. The shop sets aside enough
+        cash for wheat seed.
       </p>
     </>
   )
