@@ -43,9 +43,9 @@ import { Button } from '@/components/ui/button'
 import { useCopy } from '@/lib/useCopy'
 import { cn } from '@/lib/utils'
 import { addEvents, DEFAULT_EVENTS, EVENT_BUYERS } from './events'
-import { cashChange, clockTime, initial, money, type Program } from './farm'
+import { cashChange, clockTime, money, resetFarm, type Program } from './farm'
 import { depotCapacity, estates, siteIndex } from './logistics'
-import { activeOffer, canDeliver, capacity, deliver, stored } from './market'
+import { activeOffer, canDeliver, capacity, deliver, stored, surplusPercent } from './market'
 import { advise, mission, samplesFor, skipsRows } from './scripts'
 import { languages } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
@@ -340,10 +340,10 @@ export default function Game(props: GameProps) {
   }
   function startNewSeason(targetSlot: Slot, nextSave: Save) {
     if (slot === null || !latest.current) return
+    if (pending.current && !persist()) {
+      throw new Error('This tab could not save. Resolve the save conflict in Settings first.')
+    }
     if (targetSlot === slot) {
-      if (pending.current && !persist()) {
-        throw new Error('This tab could not save. Resolve the save conflict in Settings first.')
-      }
       writeFarm(slot, latest.current, nextSave)
     } else {
       writeFarm(targetSlot, null, nextSave)
@@ -1156,9 +1156,11 @@ export default function Game(props: GameProps) {
                 <b>9. Run a year</b>
                 <p>
                   Compare crop margins in Crops. Buyers pay the full market price up to today’s
-                  demand, then 65%. Check cash flow under Farms &amp; logistics. Open Schedules and
-                  load Farm manager and improve its wheat and carrot routine. Assign it to each
-                  field and select 28 mornings for a full year.
+                  demand, then {surplusPercent(farm)}%. Check cash flow under Farms &amp; logistics.
+                  Open Schedules and load Farm manager and improve its wheat and carrot routine.
+                  Assign it to each field and select 28 mornings for a full year.
+                  {tokenBudget &&
+                    ` Under Compact code, trim larger examples such as Farm manager to fit the ${tokenBudget.limit}-token limit.`}
                 </p>
               </div>
               <p>
@@ -1356,18 +1358,30 @@ export default function Game(props: GameProps) {
               <p>
                 {demo
                   ? 'Return to day 39 with the original scripts? This clears your demo changes.'
-                  : 'Start again with six rows, $1,250 and the bakery order? This clears your progress, purchases, saved scripts and schedules in this slot.'}
+                  : activeSeason > 1
+                    ? `Start Season ${activeSeason} again with six rows, $1,250 and the bakery order? This clears your progress, purchases, saved scripts and schedules in this slot, while keeping Season ${activeSeason} rules and past season records.`
+                    : 'Start again with six rows, $1,250 and the bakery order? This clears your progress, purchases, saved scripts and schedules in this slot.'}
               </p>
               <Button
                 className="primary"
                 onClick={() => {
                   if (props.slot === null) return props.onRestartDemo()
-                  sim.commit(initial(farm.seed, farm.events?.perSeason))
+                  sim.commit(resetFarm(farm))
                   sim.choose(0)
                   setPrograms([])
                   openDraft({ language, code: starter })
                   sim.clearReport()
-                  sim.setLogs(welcome)
+                  sim.setLogs(
+                    activeSeason > 1
+                      ? [
+                          {
+                            text: `Season ${activeSeason} · ${formatRuleList(seasonRules)}`,
+                            tone: 'success',
+                          },
+                          { text: 'Local bakery · 6 wheat by day 3 · $800' },
+                        ]
+                      : welcome,
+                  )
                   sim.changeView(follow ? 'follow' : 'overview')
                 }}
               >

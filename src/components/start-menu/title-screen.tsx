@@ -254,7 +254,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                     {selectedHistory.length}{' '}
                     {selectedHistory.length === 1 ? 'season' : 'seasons'} completed
                     {selectedMastery.mastered
-                      ? ' · ★★★★ Master Season'
+                      ? ` · ${seasonStars(selectedMastery.bestRuleCount)} Master Season`
                       : selectedMastery.bestRuleCount > 0
                         ? ` · Best ${seasonStars(selectedMastery.bestRuleCount)}`
                         : ''}

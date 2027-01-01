@@ -29,6 +29,7 @@ export { fieldNames } from './logistics.ts'
 import { build, processBatches, ship } from './production.ts'
 import type { Seed } from './seeds.ts'
 import { eventTonight, FROST_DELAY, GALE_REPAIR, type FarmEvents } from './events.ts'
+import { seasonNumber } from './seasons.ts'
 import type { Language } from './language.ts'
 import { postCash } from './cashFlow.ts'
 import {
@@ -301,6 +302,17 @@ export function initial(seed?: Seed, eventsPerSeason?: FarmEvents['perSeason']):
     ownedTractors: ['a84'],
     fields: [newField(0, seed)],
     harvests: 0,
+  }
+}
+
+export function resetFarm(farm: Farm): Farm {
+  const current = seasonNumber(farm)
+  const prior = farm.seasons?.filter((r) => r.season < current)
+  return {
+    ...initial(farm.seed, farm.events?.perSeason),
+    ...(farm.season !== undefined && { season: farm.season }),
+    ...(farm.rules !== undefined && { rules: farm.rules }),
+    ...(prior?.length && { seasons: prior }),
   }
 }
 
