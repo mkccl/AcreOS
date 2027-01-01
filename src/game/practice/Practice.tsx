@@ -26,6 +26,7 @@ import { type Language, languages } from '../language'
 import { downloadProgram } from '../programFiles'
 import { RunPreview } from '../RunPreview'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from '../ScriptPane'
+import { PracticeSharedScriptDialog, useSharedScriptHash } from '../SharedScriptDialog'
 import { useSimulation, type RunResult } from '../useSimulation'
 import { lessons, newSession, nextLesson, type Result, type Session } from './lessons'
 import '../simulation.css'
@@ -54,6 +55,19 @@ export function Practice() {
     },
     [index, language],
   )
+  const loadDraft = useCallback(
+    (code: string, targetLanguage: Language) => {
+      setLanguage(targetLanguage)
+      setSession((all) =>
+        all.map((entry, i) =>
+          i === index
+            ? { ...entry, drafts: { ...entry.drafts, [targetLanguage]: code } }
+            : entry,
+        ),
+      )
+    },
+    [index],
+  )
   return (
     <PracticeField
       key={index}
@@ -67,6 +81,7 @@ export function Practice() {
       language={language}
       setLanguage={setLanguage}
       change={change}
+      loadDraft={loadDraft}
       solve={() =>
         setSession((all) =>
           all.map((entry, i) => (i === index ? { ...entry, solved: true } : entry)),
@@ -84,6 +99,7 @@ type Props = {
   language: Language
   setLanguage: (next: Language) => void
   change: (code: string) => void
+  loadDraft: (code: string, language: Language) => void
   solve: () => void
 }
 
@@ -95,6 +111,7 @@ function PracticeField({
   language,
   setLanguage,
   change,
+  loadDraft,
   solve,
 }: Props) {
   const lesson = lessons[index]
@@ -115,6 +132,7 @@ function PracticeField({
   const [result, setResult] = useState<Result>()
   const [error, setError] = useState('')
   const [panel, show] = useState<keyof typeof titles | null>(null)
+  const shared = useSharedScriptHash()
   const dialog = useRef<HTMLDialogElement>(null)
   const consoleArea = useRef<HTMLDivElement>(null)
   const hintTab = useRef<HTMLButtonElement>(null)
@@ -126,7 +144,7 @@ function PracticeField({
   const solved = session.filter((entry) => entry.solved).length
   const nextLabel = passed ? (next === undefined ? 'View results' : 'Next exercise') : 'Show hints'
 
-  useRunKeys(!!panel, run, () => setWide(false))
+  useRunKeys(!!panel || (ready && !!shared.incoming), run, () => setWide(false))
   useEffect(() => {
     if (editorReady && sim.sceneReady) setReady(true)
   }, [editorReady, sim.sceneReady])
@@ -291,6 +309,13 @@ function PracticeField({
               sim.setLogs([])
               sim.setLine(0)
               sim.commit(setup.farm)
+            }}
+            share={{
+              name: lesson.title,
+              onStatus: (text, isError) => {
+                setHints(false)
+                sim.append(text, isError ? 'error' : 'success')
+              },
             }}
           >
             <button
@@ -475,6 +500,26 @@ function PracticeField({
             )}
           </article>
         </dialog>
+        <PracticeSharedScriptDialog
+          incoming={ready ? shared.incoming : null}
+          lessonTitle={lesson.title}
+          busy={running}
+          onLoadEditor={(sharedCode, sharedLanguage) => {
+            loadDraft(sharedCode, sharedLanguage)
+            sim.commit(setup.farm)
+            sim.setLogs([])
+            sim.setLine(0)
+            setError('')
+            setHints(false)
+            setResult(undefined)
+            setReference(false)
+            sim.append(
+              `Loaded shared ${languages[sharedLanguage].name} script into editor. Review and run when ready.`,
+              'success',
+            )
+          }}
+          onClose={shared.dismiss}
+        />
       </main>
     </>
   )

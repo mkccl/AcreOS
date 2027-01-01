@@ -1,8 +1,10 @@
 import { lazy, Suspense, useCallback, useState, useEffect, useRef, type ReactNode } from 'react'
 import {
+  Check,
   ChevronDown,
   ChevronsRight,
   Code2,
+  Link2,
   LoaderCircle,
   Pause,
   Play,
@@ -13,8 +15,11 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ApiReference } from './ApiReference'
+import { copySnippet } from './apiSearch'
 import type { EditorHandle } from './Editor'
 import { isLanguage, languages, type Language } from './language'
+import { buildScriptShareUrl } from './scriptShare'
+import { ManualCopyUrlDialog } from './SharedScriptDialog'
 import type { useSimulation } from './useSimulation'
 
 const Editor = lazy(() => import('./Editor'))
@@ -26,6 +31,7 @@ export function useRunKeys(blocked: boolean, run: () => void, leaveFullView: () 
   useEffect(() => {
     function key(event: KeyboardEvent) {
       if (event.defaultPrevented || controls.current.blocked) return
+      if (document.querySelector('dialog[open]')) return
       if (event.key === 'Escape') controls.current.leaveFullView()
       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault()
@@ -71,6 +77,7 @@ export function ScriptPane({
   reference,
   setReference,
   switchLanguage,
+  share,
   children,
 }: {
   sim: Simulation
@@ -81,11 +88,18 @@ export function ScriptPane({
   reference: boolean
   setReference: (show: boolean) => void
   switchLanguage: (next: Language) => void
+  share?: {
+    name?: string
+    onStatus?: (text: string, error?: boolean) => void
+  }
   children: ReactNode
 }) {
   const { file } = languages[language]
   const editorLocked = sim.running && !sim.automatic
   const [searchOpen, setSearchOpen] = useState(false)
+  const [copiedLink, setCopiedLink] = useState(false)
+  const [manualUrl, setManualUrl] = useState<string | null>(null)
+  const copyTimer = useRef<number | undefined>(undefined)
   const editorRef = useRef<EditorHandle>(null)
   const pendingSearch = useRef(false)
   useEffect(() => {
@@ -94,6 +108,27 @@ export function ScriptPane({
       editorRef.current?.openSearch()
     }
   }, [reference])
+  useEffect(() => () => window.clearTimeout(copyTimer.current), [])
+
+  async function copyShareLink() {
+    if (!share || !code.trim()) return
+    try {
+      const base = window.location.origin + window.location.pathname
+      const url = await buildScriptShareUrl(base, { code, language, name: share.name })
+      const method = await copySnippet(url)
+      if (method === 'manual') {
+        setManualUrl(url)
+        share.onStatus?.('Clipboard unavailable. Copy the script link from the dialog.')
+      } else {
+        setCopiedLink(true)
+        window.clearTimeout(copyTimer.current)
+        copyTimer.current = window.setTimeout(() => setCopiedLink(false), 2000)
+        share.onStatus?.('Script link copied. Opening it shows the code for review before running.')
+      }
+    } catch (error) {
+      share.onStatus?.((error as Error).message, true)
+    }
+  }
 
   return (
     <>
@@ -141,8 +176,21 @@ export function ScriptPane({
         >
           <Search />
         </button>
+        {share && (
+          <button
+            type="button"
+            className="icon"
+            title={copiedLink ? 'Script link copied' : 'Copy shareable script link'}
+            aria-label={copiedLink ? 'Script link copied' : 'Copy shareable script link'}
+            disabled={!sim.ready || !code.trim()}
+            onClick={() => void copyShareLink()}
+          >
+            {copiedLink ? <Check /> : <Link2 />}
+          </button>
+        )}
         {children}
       </nav>
+      <ManualCopyUrlDialog url={manualUrl} onClose={() => setManualUrl(null)} />
       <div className="editArea">
         <div className="editorShell" hidden={reference}>
           <Suspense fallback={null}>

@@ -2,11 +2,13 @@ import { useEffect, useId, useRef, useState } from 'react'
 import {
   ArrowRight,
   CalendarClock,
+  Check,
   ChevronDown,
   ChevronRight,
   Copy,
   Download,
   FileCode2,
+  Link2,
   Pencil,
   Play,
   ScanEye,
@@ -15,11 +17,13 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { copySnippet } from './apiSearch'
 import { MAX_NAME, MAX_PROGRAMS, tractorName, type Farm, type Field, type Program } from './farm'
 import { languages, type Language } from './language'
 import { prepare } from './prepare'
 import { downloadProgram, programFilename } from './programFiles'
 import { SavedScriptsImport } from './SavedScriptsImport'
+import { buildScriptShareUrl } from './scriptShare'
 import {
   assignProgram,
   countLines,
@@ -31,6 +35,7 @@ import {
   validateProgramName,
 } from './programLibrary'
 import './programs.css'
+import './scriptShare.css'
 import { siteName } from './logistics'
 import { samplesFor } from './scripts'
 
@@ -77,11 +82,40 @@ export function Programs({
   const [expanded, setExpanded] = useState<string[]>([])
   const [edit, setEdit] = useState<LibraryEdit>()
   const [cardError, setCardError] = useState<{ source: string; text: string }>()
+  const [copiedCard, setCopiedCard] = useState<string>()
+  const [manualLinkCard, setManualLinkCard] = useState<{ source: string; url: string }>()
+  const copyCardTimer = useRef<number | undefined>(undefined)
   const editInput = useRef<HTMLInputElement>(null)
   const returnFocus = useRef<HTMLButtonElement | null>(null)
   const assigned = (id: number) => programs.find((p) => p.fields.includes(id))
   const keyCount = Object.keys(farm.memory ?? {}).length
   const scheduled = programs.some((p) => p.fields.length > 0)
+
+  useEffect(() => () => window.clearTimeout(copyCardTimer.current), [])
+
+  async function copyProgramLink(program: Program) {
+    const lang = programLanguage(program)
+    try {
+      const base = window.location.origin + window.location.pathname
+      const url = await buildScriptShareUrl(base, {
+        code: program.code,
+        language: lang,
+        name: program.name,
+      })
+      const method = await copySnippet(url)
+      setCardError(undefined)
+      if (method === 'manual') {
+        setManualLinkCard({ source: program.name, url })
+      } else {
+        setManualLinkCard(undefined)
+        setCopiedCard(program.name)
+        window.clearTimeout(copyCardTimer.current)
+        copyCardTimer.current = window.setTimeout(() => setCopiedCard(undefined), 2000)
+      }
+    } catch (e) {
+      setCardError({ source: program.name, text: (e as Error).message })
+    }
+  }
 
   const updates = programs.flatMap((program) => {
     const replacement = program.fields.length && dailyReplacement(program)
@@ -645,23 +679,54 @@ export function Programs({
                       <span className="programCodeMeta">
                         {languages[lang].file} · {lines} {lines === 1 ? 'line' : 'lines'}
                       </span>
-                      <button
-                        type="button"
-                        className="quiet programCodeDownload"
-                        aria-label={`Download ${p.name} as ${programFilename(p)}`}
-                        onClick={() => {
-                          try {
-                            downloadProgram(p)
-                            setCardError(undefined)
-                          } catch (e) {
-                            setCardError({ source: p.name, text: (e as Error).message })
+                      <div className="programCodeActions">
+                        <button
+                          type="button"
+                          className="quiet programCodeDownload"
+                          aria-label={
+                            copiedCard === p.name
+                              ? `Link copied for ${p.name}`
+                              : `Copy shareable link for ${p.name}`
                           }
-                        }}
-                      >
-                        <Download aria-hidden="true" />
-                        Download
-                      </button>
+                          onClick={() => void copyProgramLink(p)}
+                        >
+                          {copiedCard === p.name ? (
+                            <Check aria-hidden="true" />
+                          ) : (
+                            <Link2 aria-hidden="true" />
+                          )}
+                          {copiedCard === p.name ? 'Copied' : 'Copy link'}
+                        </button>
+                        <button
+                          type="button"
+                          className="quiet programCodeDownload"
+                          aria-label={`Download ${p.name} as ${programFilename(p)}`}
+                          onClick={() => {
+                            try {
+                              downloadProgram(p)
+                              setCardError(undefined)
+                            } catch (e) {
+                              setCardError({ source: p.name, text: (e as Error).message })
+                            }
+                          }}
+                        >
+                          <Download aria-hidden="true" />
+                          Download
+                        </button>
+                      </div>
                     </div>
+                    {manualLinkCard?.source === p.name && (
+                      <div className="programCodeBar">
+                        <input
+                          className="sharedScriptUrl"
+                          type="text"
+                          readOnly
+                          aria-label={`Shareable link for ${p.name}`}
+                          value={manualLinkCard.url}
+                          onFocus={(e) => e.currentTarget.select()}
+                        />
+                      </div>
+                    )}
                     <pre tabIndex={0}>
                       <code>{p.code}</code>
                     </pre>

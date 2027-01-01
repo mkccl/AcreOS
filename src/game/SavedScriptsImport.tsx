@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Upload } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { MAX_NAME, MAX_PROGRAMS, type Program } from './farm'
-import { languages } from './language'
+import { languages, type Language } from './language'
 import { countLines } from './programLibrary'
 import {
   FULL_LIBRARY_IMPORT_ERROR,
@@ -10,6 +11,163 @@ import {
   suggestImportName,
   type ImportedProgramDraft,
 } from './programFiles'
+
+export function ScriptCodePreview({
+  code,
+  language,
+  label,
+  meta,
+  className,
+}: {
+  code: string
+  language: Language
+  label?: string
+  meta?: string
+  className?: string
+}) {
+  const lines = countLines(code)
+  return (
+    <div
+      className={cn('programCode programImportPreview', className)}
+      role="region"
+      aria-label={label ?? `${languages[language].name} code preview`}
+    >
+      <div className="programCodeBar">
+        <span className="programCodeMeta">{meta ?? `${languages[language].file} · Preview`}</span>
+        <span>
+          {lines} {lines === 1 ? 'line' : 'lines'}
+        </span>
+      </div>
+      <pre tabIndex={0}>
+        <code>{code}</code>
+      </pre>
+    </div>
+  )
+}
+
+export type ScriptImportReviewFormProps = {
+  formId: string
+  ariaLabel?: string
+  title?: string
+  subtitle?: string
+  code: string
+  language: Language
+  previewLabel?: string
+  name: string
+  onNameChange: (value: string) => void
+  nameDisabled?: boolean
+  error?: string
+  warning?: string | null
+  busy?: boolean
+  busyMessage?: string
+  hint: string
+  submitLabel?: string
+  cancelLabel?: string
+  submitDisabled?: boolean
+  extraActions?: ReactNode
+  inputRef?: RefObject<HTMLInputElement | null>
+  className?: string
+  onSubmit: () => void
+  onCancel: () => void
+}
+
+export function ScriptImportReviewForm({
+  formId,
+  ariaLabel = 'Import script',
+  title = 'Import script',
+  subtitle,
+  code,
+  language,
+  previewLabel,
+  name,
+  onNameChange,
+  nameDisabled = false,
+  error,
+  warning,
+  busy = false,
+  busyMessage = 'Finish or stop the current run before importing.',
+  hint,
+  submitLabel = 'Add script',
+  cancelLabel = 'Cancel',
+  submitDisabled = false,
+  extraActions,
+  inputRef,
+  className,
+  onSubmit,
+  onCancel,
+}: ScriptImportReviewFormProps) {
+  const inputId = `${formId}-name`
+  const hintId = `${formId}-hint`
+  const errId = `${formId}-err`
+
+  return (
+    <form
+      id={formId}
+      className={cn('programInlineForm programImportForm', className)}
+      aria-label={ariaLabel}
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSubmit()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          onCancel()
+        }
+      }}
+    >
+      {(title || subtitle) && (
+        <div className="programImportMeta">
+          {title && <b>{title}</b>}
+          {subtitle && <small>{subtitle}</small>}
+        </div>
+      )}
+      <ScriptCodePreview
+        code={code}
+        language={language}
+        label={previewLabel ?? `Imported ${languages[language].name} code preview`}
+      />
+      {warning && (
+        <p className="warning" role="status">
+          {warning}
+        </p>
+      )}
+      <label htmlFor={inputId}>Script name</label>
+      <input
+        id={inputId}
+        ref={inputRef}
+        type="text"
+        maxLength={MAX_NAME}
+        disabled={busy || nameDisabled}
+        value={name}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${hintId} ${errId}` : hintId}
+        onChange={(e) => onNameChange(e.target.value)}
+      />
+      <small id={hintId}>{hint}</small>
+      {busy && (
+        <p className="warning" role="status">
+          {busyMessage}
+        </p>
+      )}
+      {error && (
+        <p id={errId} className="warning" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="programInlineActions">
+        <button type="button" className="smallButton" onClick={onCancel}>
+          {cancelLabel}
+        </button>
+        {extraActions}
+        <button type="submit" className="smallButton" disabled={busy || submitDisabled}>
+          {submitLabel}
+        </button>
+      </div>
+    </form>
+  )
+}
 
 type PendingImport = ImportedProgramDraft & {
   id: number
@@ -134,9 +292,6 @@ export function SavedScriptsImport({
   }
 
   const formId = `${idPrefix}-import-form`
-  const inputId = `${idPrefix}-import-name`
-  const hintId = `${idPrefix}-import-hint`
-  const errId = `${idPrefix}-import-err`
   const lines = pending ? countLines(pending.code) : 0
 
   return (
@@ -181,83 +336,25 @@ export function SavedScriptsImport({
         </p>
       )}
       {pending && (
-        <form
-          id={formId}
-          className="programInlineForm programImportForm"
-          aria-label="Import script"
-          onSubmit={(e) => {
-            e.preventDefault()
-            submitImport()
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.preventDefault()
-              e.stopPropagation()
-              cancelImport()
-            }
-          }}
-        >
-          <div className="programImportMeta">
-            <b>Import script</b>
-            <small>
-              {pending.filename} · {languages[pending.language].name} · {lines}{' '}
-              {lines === 1 ? 'line' : 'lines'}
-            </small>
-          </div>
-          <div
-            className="programCode programImportPreview"
-            role="region"
-            aria-label={`Imported ${languages[pending.language].name} code preview`}
-          >
-            <div className="programCodeBar">
-              <span className="programCodeMeta">{languages[pending.language].file} · Preview</span>
-              <span>
-                {lines} {lines === 1 ? 'line' : 'lines'}
-              </span>
-            </div>
-            <pre tabIndex={0}>
-              <code>{pending.code}</code>
-            </pre>
-          </div>
-          <label htmlFor={inputId}>Script name</label>
-          <input
-            id={inputId}
-            ref={nameInput}
-            type="text"
-            maxLength={MAX_NAME}
-            disabled={busy}
-            value={pending.name}
-            aria-invalid={pending.error ? true : undefined}
-            aria-describedby={pending.error ? `${hintId} ${errId}` : hintId}
-            onChange={(e) =>
-              setPending((current) =>
-                current ? { ...current, name: e.target.value, error: '' } : current,
-              )
-            }
-          />
-          <small id={hintId}>
-            Adds an unassigned {languages[pending.language].name} script. Nothing runs, and your
-            editor stays unchanged.
-          </small>
-          {busy && (
-            <p className="warning" role="status">
-              Finish or stop the current run before importing.
-            </p>
-          )}
-          {pending.error && (
-            <p id={errId} className="warning" role="alert">
-              {pending.error}
-            </p>
-          )}
-          <div className="programInlineActions">
-            <button type="button" className="smallButton" onClick={cancelImport}>
-              Cancel
-            </button>
-            <button type="submit" className="smallButton" disabled={busy}>
-              Add script
-            </button>
-          </div>
-        </form>
+        <ScriptImportReviewForm
+          formId={formId}
+          title="Import script"
+          subtitle={`${pending.filename} · ${languages[pending.language].name} · ${lines} ${
+            lines === 1 ? 'line' : 'lines'
+          }`}
+          code={pending.code}
+          language={pending.language}
+          name={pending.name}
+          onNameChange={(value) =>
+            setPending((current) => (current ? { ...current, name: value, error: '' } : current))
+          }
+          error={pending.error}
+          busy={busy}
+          hint={`Adds an unassigned ${languages[pending.language].name} script. Nothing runs, and your editor stays unchanged.`}
+          inputRef={nameInput}
+          onSubmit={submitImport}
+          onCancel={cancelImport}
+        />
       )}
       {programs.length === 0 && !pending && (
         <p className="programLibraryEmpty">

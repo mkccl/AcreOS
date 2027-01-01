@@ -1,0 +1,86 @@
+.app dialog.sharedScriptDialog {
+  max-width: min(560px, 94vw);
+}
+
+.app .sharedScriptNotice {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #cdd8d1;
+}
+
+.app .sharedScriptEditorOption {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.app .sharedScriptEditorOption small {
+  color: #9fb0a7;
+  line-height: 1.45;
+}
+
+.app .sharedScriptActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.app .sharedScriptDialog .primary {
+  flex: none;
+  min-height: 41px;
+}
+
+.app .sharedScriptActions .primary {
+  width: auto;
+  margin-top: 0;
+}
+
+.app .sharedScriptUrl {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid #35433c;
+  background: #0e1412;
+  color: #e4ede6;
+  font: 12px/1.4 var(--mono);
+}
+
+.app .programCodeActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.shared-script-code {
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  padding: 12px;
+  background: var(--game-ink);
+  font: 400 0.8125rem/1.5 var(--font-mono);
+  white-space: pre;
+  color: var(--game-light);
+}
+
+.shared-script-code:focus-visible {
+  outline: 2px solid var(--game-gold);
+  outline-offset: -2px;
+}
+
+.shared-script-hint {
+  font-size: 0.875rem;
+  color: var(--game-muted);
+}
+
+.shared-script-status {
+  padding: 10px 12px;
+  background: var(--game-ink);
+  color: var(--game-gold);
+}
