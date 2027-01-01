@@ -141,7 +141,7 @@ export function careBlock(row: Row, care: Care) {
 // Compare open rows on the same basis as the crop planner. Prices, rain and
 // later care can change before harvest, so the estimate uses today's market.
 export function cropPlan(farm: Farm, field: Field, crop: Crop) {
-  const free = field.rows.filter((row) => !row.crop && !row.progress?.seed)
+  const free = field.rows.filter((row) => !row.crop && !row.progress?.seed && !row.progress?.care)
   const output = free.reduce(
     (n, row) => n + rowYield(sown(row, crop, farm.day, field.irrigation), field),
     0,

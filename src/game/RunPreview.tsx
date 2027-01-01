@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button'
 import { clockTime, money, position, STEP_LENGTH, type Farm } from './farm'
 import { describe, factLabels, inspectPlan, jump } from './inspectPlan'
 import { capacity, stored } from './market'
+import { depotCapacity, estates } from './logistics'
+import { products, productInfo } from './industry'
 import { scheduleStop, type Clip } from './playback'
 import './runPreview.css'
 
@@ -81,7 +83,7 @@ export function RunPreview({ farm, fieldId, clips, error, mornings = 0, play, cl
           </dd>
         </div>
         <div>
-          <dt>Crates</dt>
+          <dt>{end.depots.length ? 'Home crates' : 'Crates'}</dt>
           <dd>
             {stored(end)} / {capacity(end)}
           </dd>
@@ -92,6 +94,20 @@ export function RunPreview({ farm, fieldId, clips, error, mornings = 0, play, cl
         {end.deliveries > farm.deliveries &&
           ' · Orders delivered ' + (end.deliveries - farm.deliveries)}
       </small>
+      {end.depots.map((depot, site) => (
+        <small key={site}>
+          {estates[site].name} depot · {stored(depot)} / {depotCapacity} crates
+        </small>
+      ))}
+      {products.some((id) => end.plants[id]) && (
+        <small>
+          Finished goods ·{' '}
+          {products
+            .filter((id) => end.plants[id])
+            .map((id) => end.plants[id]!.stock + ' ' + productInfo[id].name.toLowerCase())
+            .join(', ')}
+        </small>
+      )}
       {warning && (
         <div className="previewWarning" role="alert">
           <AlertTriangle size={16} />
@@ -314,7 +330,7 @@ const PlannedAction = memo(function PlannedAction({
           {move && (
             <small>
               Move {move.value} to {position(field) * STEP_LENGTH} m
-              {spent > 0 && ' · Seed −' + money(spent)}
+              {spent > 0 && !step.care && ' · Seed −' + money(spent)}
             </small>
           )}
           {step.message}

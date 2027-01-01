@@ -161,8 +161,8 @@ ${body.replace(/^(.+)$/gm, '    $1')}`
     .join('\n\n')
 }
 
-export function careScript(care: Care, language: Language = 'python') {
-  if (language === 'typescript') return tsCareScript(care)
+export function careScript(care: Care, language: Language = 'python', resume = false) {
+  if (language === 'typescript') return tsCareScript(care, resume)
   const tests = {
     fertilize:
       'row.fertility < 85 and not row.is_ready and farm.balance >= ' +
@@ -171,11 +171,19 @@ export function careScript(care: Care, language: Language = 'python') {
     clear: 'row.perennial',
   }
   return [
-    care === 'clear'
-      ? '# Removes every fruit planting, including unpicked fruit'
-      : '# One pass per eligible row',
+    resume
+      ? '# Finish only interrupted rows'
+      : care === 'clear'
+        ? '# Removes every fruit planting, including unpicked fruit'
+        : '# One pass per eligible row',
     'for row in field.rows:',
-    '    if (not row.completed or row.care == "' + care + '") and ' + tests[care] + ':',
+    '    if (' +
+      (resume ? '' : 'not row.completed or ') +
+      'row.care == "' +
+      care +
+      '") and ' +
+      tests[care] +
+      ':',
     '        changing = tractor.tool != Attachment.' + member(careTools[care]),
     '        travel = tractor.travel_minutes if changing or tractor.in_garage else 0',
     '        cost = travel + (tractor.change_minutes if changing else 0)',
@@ -365,7 +373,7 @@ export function samplesFor(language: Language): typeof samples {
 function planting(farm: Farm, field: Field) {
   const prepared = field.rows.filter((row) => canSow(field, row))
   const seeds: Crop[] = []
-  const slots = field.rows.filter((r) => !r.crop && !r.progress?.seed)
+  const slots = field.rows.filter((r) => !r.crop && !r.progress?.seed && !r.progress?.care)
   const offer = activeOffer(farm)
   const needed = crops.filter((c) => offer?.needs[c])
   for (const crop of needed.sort((a, b) => cropInfo[b].days - cropInfo[a].days)) {
@@ -448,7 +456,7 @@ function atStage(field: Field, row: Row, stage: Stage) {
   return row.state === stage
 }
 
-function hasTime(field: Field, tool: Tool, paidOnly = false) {
+function hasTime(field: Field, tool: Tool, paidOnly = false, care?: Care) {
   const changing = field.tool !== tool
   const leaving = changing || field.last === -1
   const start =
@@ -458,7 +466,8 @@ function hasTime(field: Field, tool: Tool, paidOnly = false) {
   return field.rows.some(
     (row, last) =>
       (!paidOnly || row.progress?.seed) &&
-      nextTool(field, row) === tool &&
+      row.progress?.care === care &&
+      (care || nextTool(field, row) === tool) &&
       start +
         routeMinutes({
           ...field,
@@ -517,6 +526,28 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
       title: 'Wait for pickup',
       description: 'Your order is in storage. The next pickup opens day ' + opens + '.',
       code: wait,
+    }
+  }
+  // A paused care pass must finish with its own operation, even when the
+  // underlying row looks ready to plant or harvest. Leave untouched rows alone.
+  const interrupted = rows.find((row) => row.progress?.care)?.progress?.care
+  if (
+    interrupted &&
+    (interrupted !== 'fertilize' || farm.balance >= fertilizerCost + cropInfo.wheat.seed)
+  ) {
+    if (!hasTime(field, careTools[interrupted], false, interrupted))
+      return {
+        ...base,
+        title: 'Start the next shift',
+        description: 'Finish row care after the shift resets.',
+        code: wait,
+      }
+    const names = { fertilize: 'fertilizing', weed: 'weeding', clear: 'clearing fruit' }
+    return {
+      ...base,
+      title: 'Finish ' + names[interrupted],
+      description: 'Complete only the rows where you started this task.',
+      code: careScript(interrupted, language, true),
     }
   }
   const pickup = farm.depots.findIndex(

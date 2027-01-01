@@ -41,6 +41,7 @@ import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { cashChange, clockTime, initial, money, type Program } from './farm'
+import { depotCapacity, estates, siteIndex } from './logistics'
 import { activeOffer, canDeliver, capacity, deliver, stored } from './market'
 import { advise, mission, samplesFor, skipsRows } from './scripts'
 import { languages } from './language'
@@ -401,7 +402,19 @@ export default function Game(props: GameProps) {
       append('Order missed. Your stock is safe. Choose another buyer.', 'error')
     else if (canDeliver(after))
       append('Order ready · Deliver to ' + activeOffer(after)?.name, 'success')
-    else if (stored(after) === capacity(after))
+    else if (siteIndex(source) >= 0 && after.harvests > before.harvests) {
+      const site = siteIndex(source)
+      const depot = after.depots[site]
+      append(
+        estates[site].name +
+          ' depot · ' +
+          stored(depot) +
+          ' / ' +
+          depotCapacity +
+          ' crates. Collect in Farms & logistics.',
+        'success',
+      )
+    } else if (stored(after) === capacity(after))
       append('Storage full. Deliver an order or sell surplus crates.', 'error')
     else if (after.harvests > before.harvests)
       append('Storage · ' + stored(after) + ' / ' + capacity(after) + ' crates', 'success')
