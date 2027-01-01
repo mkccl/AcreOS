@@ -1,0 +1,163 @@
+import variant from '@jitl/quickjs-singlefile-browser-release-sync'
+import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core'
+import { transform } from 'sucrase'
+import type { Step } from './farm.ts'
+import type { Runner } from './planner.ts'
+import { member, pythonValues } from './pythonValues.ts'
+
+const constants = Object.fromEntries(
+  Object.entries(pythonValues).map(([name, ids]) => [
+    name,
+    Object.fromEntries(ids.map((id) => [member(id), id])),
+  ]),
+)
+
+// Runs inside QuickJS. Keep the host callbacks private and only pass primitive
+// values across the boundary. Getters always read the latest planned state.
+const library = String.raw`
+((read, emit, canWork) => {
+  delete globalThis._read
+  delete globalThis._emit
+  delete globalThis._canWork
+  for (const [name, values] of Object.entries(${JSON.stringify(constants)})) {
+    Object.defineProperty(globalThis, name, { value: Object.freeze(values) })
+  }
+  function get(name, key = 0) {
+    const value = read(name, String(key))
+    if (value === null) throw Error(read("error", "0"))
+    return value
+  }
+  function send(kind, value = "", crop = "wheat", pair = false) {
+    const line = Number(new Error().stack.match(/farm\.ts:(\d+)/)?.[1] || 0)
+    const error = emit(kind, String(value), line, String(crop), Number(!!pair))
+    if (error) throw Error(error)
+  }
+  function row(index) {
+    return {
+      index,
+      get state() { return get("state", index) },
+      get crop() { return get("crop", index) || null },
+      get readyDay() { return get("ready_day", index) },
+      get isReady() { return this.state === "ripe" },
+      get isEmpty() { return this.state === "soil" || this.state === "tilled" },
+      get needsWater() { return get("dry", index) },
+      get moisture() {
+        if (!get("sensor")) throw Error("Buy a moisture sensor for this field to read row.moisture.")
+        return get("moisture", index)
+      }
+    }
+  }
+  const field = {
+    get index() { return get("index") },
+    get name() { return get("name") },
+    get rows() { return Array.from({length: get("count")}, (_, i) => row(i)) },
+    get wide() { return get("wide") },
+    get sensor() { return get("sensor") },
+    get irrigation() { return get("irrigation") },
+    get greenhouse() { return get("greenhouse") }
+  }
+  function indexOf(row) {
+    if (!Number.isInteger(row?.index)) throw Error("Choose a row in field.rows.")
+    return row.index
+  }
+  function use(tool, row, crop) {
+    if (tractor.tool !== tool) tractor.attach(tool)
+    tractor.work(row, crop)
+  }
+  const tractor = {
+    get tool() { return get("tool") },
+    get model() { return get("model") },
+    get fuel() { return get("fuel") },
+    get fuelPerPass() { return get("fuel_per_pass") },
+    get attachMinutes() { return get("attach_minutes") },
+    get passMinutes() { return get("pass_minutes") },
+    attach(tool) { send("attach", tool) },
+    work(row, crop) { send("work", indexOf(row), crop) },
+    workPair(row, crop) { send("work", indexOf(row), crop, true) },
+    canWork(row, crop = "wheat", pair = false) {
+      return canWork(indexOf(row), String(crop), Number(!!pair))
+    },
+    cultivate(row) { use("cultivator", row) },
+    plant(row, crop) {
+      if (row.state === "soil") tractor.cultivate(row)
+      use("seeder", row, crop)
+    },
+    harvest(row) { use("harvester", row) },
+    water(row) { use("sprayer", row) }
+  }
+  const farm = {
+    get balance() { return get("balance") },
+    get day() { return get("day") },
+    get minutesLeft() { return get("minutes_left") },
+    get storageLeft() { return get("storage_left") },
+    get canDeliver() { return get("can_deliver") },
+    get due() { return get("due") || null },
+    stock(crop) { return get("stock", crop) },
+    price(crop) { return get("price", crop) },
+    need(crop) { return get("need", crop) },
+    unlocked(crop) { return get("unlocked", crop) },
+    sell(crop, count) { send("sell", count, crop) },
+    deliver() { send("deliver") },
+    buy(item) { send("buy", item) },
+    expand() { farm.buy("expand") },
+    upgrade() { farm.buy("turbo") },
+    wait(days = 1) {
+      if (!Number.isInteger(days) || days < 1 || days > 30) throw Error("Wait between 1 and 30 days.")
+      for (let i = 0; i < days; i++) send("wait", 1)
+    }
+  }
+  function print(...words) { send("print", words.map(String).join(" ")) }
+  Object.assign(globalThis, {field, tractor, farm, print, console: {log: print}})
+})(_read, _emit, _canWork)
+`
+
+export async function loadTypeScript(): Promise<Runner> {
+  const wasm = await newQuickJSWASMModuleFromVariant(variant)
+  return (source, bridge) => {
+    // Sucrase preserves physical lines, including multiline type annotations.
+    const { code } = transform(source, { transforms: ['typescript'], disableESTransforms: true })
+    const vm = wasm.newContext()
+    try {
+      vm.runtime.setMemoryLimit(16 * 1024 * 1024)
+      vm.runtime.setMaxStackSize(512 * 1024)
+      const read = vm.newFunction('_read', (name, key) => {
+        const value = bridge.read(vm.getString(name), vm.getString(key))
+        if (value === null) return vm.null
+        if (typeof value === 'string') return vm.newString(value)
+        if (typeof value === 'number') return vm.newNumber(value)
+        return value ? vm.true : vm.false
+      })
+      const canWork = vm.newFunction('_canWork', (row, crop, pair) =>
+        bridge.canWork(vm.getNumber(row), vm.getString(crop), !!vm.getNumber(pair))
+          ? vm.true
+          : vm.false,
+      )
+      const emit = vm.newFunction('_emit', (kind, value, line, crop, pair) =>
+        vm.newString(
+          bridge.emit(
+            vm.getString(kind) as Step['kind'],
+            vm.getString(value),
+            vm.getNumber(line),
+            vm.getString(crop),
+            !!vm.getNumber(pair),
+          ),
+        ),
+      )
+      for (const [key, fn] of Object.entries({ _read: read, _canWork: canWork, _emit: emit })) {
+        vm.setProp(vm.global, key, fn)
+        fn.dispose()
+      }
+      vm.unwrapResult(vm.evalCode(library, 'api.js')).dispose()
+      const result = vm.evalCode(code, 'farm.ts', { type: 'global', strict: true })
+      if (result.error) {
+        const error = result.error.consume((handle) => vm.dump(handle))
+        const line = String(error?.stack).match(/farm\.ts:(\d+)/)?.[1]
+        const message = String(error?.message ?? error).slice(0, 200) || 'Script failed.'
+        throw Error((line ? 'Line ' + line + ' · ' : '') + message)
+      }
+      result.value.dispose()
+    } finally {
+      vm.dispose()
+    }
+  }
+}

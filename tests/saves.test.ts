@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 
+import { loadDraft, selectDraft } from '../src/game/drafts.ts'
 import { equipTractor, initial, purchase, SHIFT_MINUTES, tomorrow } from '../src/game/farm.ts'
 import { readFarm, readMenuSaves, slots, writeFarm } from '../src/lib/saves.ts'
 
@@ -206,6 +207,51 @@ test('multi-field programs, stock and equipment round-trip within one slot', () 
   writeFarm(second, null, farm)
   assert.deepEqual(readFarm(first)?.progress, progress)
   assert.equal(readFarm(second)?.progress, undefined)
+})
+
+test('switching languages preserves drafts, backups and program languages across reloads', () => {
+  const legacyDraft = { code: 'print(42)', backup: 'print(9)' }
+  const typed = selectDraft(legacyDraft, 'typescript', 'const x = 1;')
+  const loaded = loadDraft(
+    { ...typed, code: 'console.log(42)', loadedScript: false },
+    'farm.wait()',
+  )
+  const progress = {
+    ...loaded,
+    farm: initial(),
+    speed: 5,
+    follow: true,
+    programs: [
+      { name: 'Old', fields: [], code: 'print(42)' },
+      { name: 'New', fields: [0], code: 'console.log(1)', language: 'typescript' as const },
+    ],
+  }
+  writeFarm(first, null, { ...farm, progress })
+  const restored = readFarm(first)!.progress!
+  assert.deepEqual(restored, progress)
+  assert.equal(restored.language, 'typescript')
+  assert.equal(restored.backup, 'console.log(42)')
+  const { language, code, backup, loadedScript, otherDrafts } = restored
+  const python = selectDraft({ language, code, backup, loadedScript, otherDrafts }, 'python', '')
+  assert.equal(python.code, legacyDraft.code)
+  assert.equal(python.backup, legacyDraft.backup)
+  assert.deepEqual(selectDraft(python, 'typescript', ''), loaded)
+})
+
+test('malformed editor and program languages cannot overwrite a save', () => {
+  writeFarm(first, null, farm)
+  const progress = { farm: initial(), speed: 5, follow: true, code: '' }
+  for (const invalid of [
+    { language: 'unknown' },
+    { otherDrafts: { python: { code: 'duplicate' } } },
+    { otherDrafts: { typescript: { code: 123 } } },
+    { otherDrafts: { bad: { code: '' } } },
+    { programs: [{ name: 'Test', fields: [0], code: 'print(1)', language: 'bad' }] },
+  ]) {
+    const next = JSON.parse(JSON.stringify({ ...farm, progress: { ...progress, ...invalid } }))
+    assert.throws(() => writeFarm(first, farm, next), /Invalid save/)
+    assert.deepEqual(readFarm(first), farm)
+  }
 })
 
 test('broken schedules and invalid farm states never replace a playable save', () => {

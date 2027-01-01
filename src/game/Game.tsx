@@ -1,7 +1,7 @@
 import { writeFarm, type Farm as Save, type Progress, type Slot } from '@/lib/saves'
 import './simulation.css'
 import './operations.css'
-import { lazy, Suspense, useState, useEffect, useRef } from 'react'
+import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react'
 import {
   BookOpen,
   ChevronDown,
@@ -41,8 +41,10 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { clockTime, initial, money, type Program } from './farm'
 import { activeOffer, canDeliver, capacity, deliver, stored } from './market'
-import { advise, mission, samples, starter } from './scripts'
-import { api } from './api'
+import { advise, mission, samplesFor, skipsRows } from './scripts'
+import { isLanguage, languages, type Language } from './language'
+import { selectDraft, loadDraft, type EditorDrafts } from './drafts'
+import { apiFor } from './api'
 import { coach } from './coach'
 import { Contracts, Fields, Shop, Storage, type Trade } from './Business'
 import { Programs } from './Programs'
@@ -101,7 +103,13 @@ function Star() {
     </svg>
   )
 }
-function Python() {
+function ScriptIcon({ language }: { language: Language }) {
+  if (language === 'typescript')
+    return (
+      <span aria-hidden="true" className="tsIcon">
+        TS
+      </span>
+    )
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
       <path
@@ -130,7 +138,17 @@ export default function Game({ slot, save, onExit }: GameProps) {
   const progress = save.progress
   const sim = useSimulation(progress)
   const { farm, field, fieldId, running, mode, speed, follow, logs, line, ready, append } = sim
-  const [code, setCode] = useState(progress?.code ?? starter)
+  const [editor, setEditor] = useState<EditorDrafts>(() => ({
+    language: progress?.language ?? 'python',
+    code: progress?.code ?? samplesFor('python').Cultivate,
+    backup: progress?.backup,
+    loadedScript: progress?.loadedScript,
+    otherDrafts: progress?.otherDrafts,
+  }))
+  const { language = 'python', code, backup, loadedScript } = editor
+  const { file } = languages[language]
+  const samples = samplesFor(language)
+  const starter = samples.Cultivate
   const [programs, setPrograms] = useState<Program[]>(progress?.programs ?? [])
   const [wide, setWide] = useState(false)
   const [modal, setModal] = useState<Modal>(null)
@@ -143,19 +161,16 @@ export default function Game({ slot, save, onExit }: GameProps) {
   const [err, setErr] = useState('')
   const [finished, setFinished] = useState(false)
   const [missed, setMissed] = useState(false)
-  const [backup, setBackup] = useState(progress?.backup)
-  const loaded = useRef(progress?.loadedScript ? code : undefined)
   const [saved, setSaved] = useState(true)
   const [pendingDays, setPendingDays] = useState(1)
   const logArea = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const request = useRef(0)
-  const objective = mission(farm, fieldId)
+  const objective = mission(farm, fieldId, language)
   const offer = activeOffer(farm)
   const { sound } = sim
   const pending = useRef<Progress | null>(null)
   const saveTimer = useRef<number | undefined>(undefined)
-  const loadedScript = code === loaded.current
 
   function persist() {
     window.clearTimeout(saveTimer.current)
@@ -175,13 +190,14 @@ export default function Game({ slot, save, onExit }: GameProps) {
   }
 
   useEffect(() => {
-    pending.current = { farm, fieldId, code, backup, loadedScript, programs, speed, follow }
+    pending.current = { farm, fieldId, ...editor, programs, speed, follow }
     const last = latest.current.progress
     // Keep completed passes and management actions durable. Coalesce editor keystrokes only.
     if (
       !loadedScript &&
       last?.farm === farm &&
       last.fieldId === fieldId &&
+      last.language === language &&
       last.programs === programs &&
       last.backup === backup &&
       last.speed === speed &&
@@ -190,7 +206,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
       window.clearTimeout(saveTimer.current)
       saveTimer.current = window.setTimeout(persist, 350)
     } else persist()
-  }, [slot, farm, fieldId, code, backup, loadedScript, programs, speed, follow])
+  }, [slot, farm, fieldId, editor, programs, speed, follow])
   useEffect(() => {
     function flush() {
       if (pending.current) persist()
@@ -245,16 +261,23 @@ export default function Game({ slot, save, onExit }: GameProps) {
       report((e as Error).message, true)
     }
   }
-  function replace(value: string) {
+  const edit = useCallback((value: string) => {
+    setEditor((current) =>
+      current.code === value ? current : { ...current, code: value, loadedScript: false },
+    )
+  }, [])
+  function openDraft(next: EditorDrafts) {
     invalidateHint()
-    if (code !== value && code !== loaded.current) setBackup(code)
-    loaded.current = value
-    setCode(value)
+    setEditor(next)
     setReference(false)
     setWide(false)
     show(null)
     setAssistant(false)
     setFinished(false)
+  }
+
+  function replace(value: string, target = language) {
+    openDraft(loadDraft(selectDraft(editor, target, value), value))
   }
 
   function complete({ before, after, fieldId: source, steps, days }: RunResult) {
@@ -275,17 +298,12 @@ export default function Game({ slot, save, onExit }: GameProps) {
     }
     const worked = steps.filter((s) => s.kind === 'work')
     if (worked.length && steps.every((s) => !s.program && s.kind !== 'wait' && s.kind !== 'buy')) {
-      const prior = mission(before, source).stage
+      const prior = mission(before, source, language).stage
       const rows = after.fields[source].rows
       const gaps = rows.flatMap((r, i) =>
         r.state === prior && before.fields[source].rows[i].state === prior ? [i + 1] : [],
       )
-      if (
-        gaps.length > 0 &&
-        gaps.length < rows.length &&
-        code.includes('::2') &&
-        !code.includes('work_pair')
-      ) {
+      if (gaps.length > 0 && gaps.length < rows.length && skipsRows(code, language)) {
         setMissed(true)
         sim.changeView('overview')
         append('Unfinished rows · ' + gaps.join(', '), 'error')
@@ -332,7 +350,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
     setFinished(false)
     show(null)
     if (pending.current) persist()
-    sim.run(code, programs, days, complete, setErr)
+    sim.run(code, language, programs, days, complete, setErr)
   }
   function advance(days: number) {
     if (farm.contract?.due === farm.day) {
@@ -375,10 +393,11 @@ export default function Game({ slot, save, onExit }: GameProps) {
     setThinking(true)
     setAnswer(undefined)
     const id = ++request.current
-    const local = advise(farm, code, err, fieldId)
+    const local = advise(farm, code, err, fieldId, language)
     try {
       const reply = await coach({
         data: {
+          language,
           code,
           question:
             prompt.trim() || 'Explain the current field, any mistakes and the best next script.',
@@ -503,13 +522,31 @@ export default function Game({ slot, save, onExit }: GameProps) {
       <aside className="workspace">
         <nav className="tabs">
           <button aria-pressed={!reference} onClick={() => setReference(false)}>
-            <Python />
-            farm.py
+            <ScriptIcon language={language} />
+            {file}
           </button>
           <button aria-pressed={reference} onClick={() => setReference(true)}>
             <Code2 />
             API
           </button>
+          <select
+            className="language"
+            aria-label="Script language"
+            title="Switch language · each draft is saved separately"
+            value={language}
+            disabled={running && !sim.automatic}
+            onChange={(event) => {
+              const next = event.target.value
+              if (isLanguage(next))
+                openDraft(selectDraft(editor, next, mission(farm, fieldId, next).code))
+            }}
+          >
+            {Object.entries(languages).map(([id, option]) => (
+              <option key={id} value={id}>
+                {option.name}
+              </option>
+            ))}
+          </select>
           <div className="spacer" />
           <button
             title="Save and schedule script"
@@ -542,12 +579,18 @@ export default function Game({ slot, save, onExit }: GameProps) {
         <div className="editArea">
           <div className="editorShell" hidden={reference}>
             <Suspense fallback={<pre>{code}</pre>}>
-              <Editor code={code} change={setCode} locked={running && !sim.automatic} line={line} />
+              <Editor
+                language={language}
+                code={code}
+                change={edit}
+                locked={running && !sim.automatic}
+                line={line}
+              />
             </Suspense>
           </div>
           {reference && (
             <div className="api">
-              {api.map(([key, desc]) => (
+              {apiFor(language).map(([key, desc]) => (
                 <div key={key}>
                   <code>{key}</code>
                   <p>{desc}</p>
@@ -710,9 +753,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
                 <button
                   className="link"
                   onClick={() => {
-                    replace(backup)
-                    setBackup(undefined)
-                    loaded.current = undefined
+                    openDraft({ ...editor, code: backup, backup: undefined, loadedScript: false })
                   }}
                 >
                   <RotateCcw />
@@ -760,13 +801,20 @@ export default function Game({ slot, save, onExit }: GameProps) {
           {modal === 'stock' && <Storage {...business} />}
           {modal === 'shop' && <Shop {...business} />}
           {modal === 'fields' && (
-            <Fields {...business} programs={programs} choose={choose} load={replace} />
+            <Fields
+              {...business}
+              language={language}
+              programs={programs}
+              choose={choose}
+              load={replace}
+            />
           )}
           {modal === 'programs' && (
             <Programs
               farm={farm}
               field={field}
               code={code}
+              language={language}
               programs={programs}
               busy={running}
               load={replace}
@@ -793,10 +841,15 @@ export default function Game({ slot, save, onExit }: GameProps) {
           )}
           {modal === 'guide' && (
             <>
+              <p>
+                Choose Python or TypeScript above the editor. Each language keeps its own draft. The
+                API and examples follow your selection. Type <code>tractor.</code> to see available
+                commands. TypeScript accepts type annotations without checking types.
+              </p>
               <div className="entry">
                 <b>1. Supply the bakery</b>
                 <p>
-                  Run farm.py to cultivate the six rows. Use “Load next script” in the console to
+                  Run {file} to cultivate the six rows. Use “Load next script” in the console to
                   plant wheat, grow it overnight and harvest. Run each script after loading it.
                 </p>
               </div>
@@ -844,12 +897,10 @@ export default function Game({ slot, save, onExit }: GameProps) {
           )}
           {modal === 'examples' && (
             <>
-              <p>
-                Load an example into farm.py. Edit it before running or save it under Schedules.
-              </p>
+              <p>Load an example into {file}. Edit it before running or save it under Schedules.</p>
               {Object.entries(samples).map(([k, v]) => (
                 <button key={k} className="example" disabled={running} onClick={() => replace(v)}>
-                  <Python />
+                  <ScriptIcon language={language} />
                   {k}
                   <ChevronRight />
                 </button>
@@ -946,9 +997,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
                   sim.commit(initial())
                   sim.choose(0)
                   setPrograms([])
-                  replace(starter)
-                  setBackup(undefined)
-                  loaded.current = undefined
+                  openDraft({ language, code: starter })
                   sim.setLogs(welcome)
                   sim.changeView(follow ? 'follow' : 'overview')
                 }}

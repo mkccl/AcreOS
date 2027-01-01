@@ -1,3 +1,4 @@
+import type { Language } from './language'
 import { useState } from 'react'
 import {
   ArrowRight,
@@ -530,12 +531,13 @@ export function Shop(props: BusinessProps) {
 }
 
 type FleetProps = BusinessProps & {
+  language: Language
   programs: Program[]
   choose: (id: number) => void
   load: (script: string) => void
 }
-export function Fields({ farm, field, programs, choose, open, busy, load }: FleetProps) {
-  const goal = mission(farm, field.id)
+export function Fields({ farm, field, language, programs, choose, open, busy, load }: FleetProps) {
+  const goal = mission(farm, field.id, language)
   return (
     <>
       <div className="ledger">
