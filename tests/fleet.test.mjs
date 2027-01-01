@@ -14,6 +14,7 @@ import {
 } from '../src/game/farm.ts'
 import { calendar, crops } from '../src/game/crops.ts'
 import { coachReport, reportLimit } from '../src/game/coachReport.ts'
+import { incomeStall } from '../src/game/incomeStall.ts'
 import { newPlant, products } from '../src/game/industry.ts'
 import {
   collect,
@@ -365,12 +366,55 @@ test('the two Farm manager scripts agree on the first three buyers for 28 mornin
   assert.equal(farm.missed, 0)
   assert.equal(farm.deliveries, 3)
   assert.ok(farm.balance > initial().balance)
-  assert.deepEqual([...harvests].sort(), ['carrot', 'wheat'])
+  assert.deepEqual([...harvests].sort(), ['carrot', 'corn', 'wheat'])
   assert.equal(farm.net.length, 28)
   assert.equal(
     farm.net.reduce((a, b) => a + b, 0),
     farm.balance - initial().balance - Number(run(farm, 'print(farm.net_today)')[0].message),
   )
+})
+
+test('Farm manager keeps earning after three buyers and grows an accepted order first', () => {
+  let farm = initial()
+  while (farm.day < 29) farm = starter(farm)
+  const cash = farm.balance
+  while (farm.day < 57) {
+    farm = starter(farm)
+    assert.equal(incomeStall(farm), undefined, 'Day ' + farm.day)
+  }
+  assert.ok(farm.balance > cash + 2800, '$' + farm.balance)
+  // Players take other orders themselves, even before the grocer's carrots.
+  for (const language of ['python', 'typescript']) {
+    for (const start of [farm, { ...fields(2), balance: 2000 }]) {
+      let order = accept(start, 'bistro')
+      while (order.contract) order = starter(order, language)
+      assert.ok(order.served.includes('bistro'))
+      assert.equal(order.missed, 0)
+    }
+  }
+})
+
+test('stalled income needs six weak days and a depressed price, and ignores gear', () => {
+  const week = (sales, purchases = 0) => ({
+    ...fields(3),
+    day: 29,
+    pressure: { wheat: 60 },
+    cashFlow: [23, 24, 25, 26, 27, 28].map((day) => ({
+      day,
+      orders: 0,
+      sales,
+      seed: 150,
+      purchases,
+      operations: 96,
+      aid: 0,
+    })),
+  })
+  const stalled = week(240)
+  assert.deepEqual(incomeStall(stalled), { item: 'wheat', cut: 60, net: -36 })
+  assert.equal(incomeStall(week(400, 900)), undefined)
+  assert.equal(incomeStall({ ...stalled, pressure: {} }), undefined)
+  assert.equal(incomeStall({ ...stalled, served: stalled.served.slice(1) }), undefined)
+  assert.equal(incomeStall({ ...stalled, cashFlow: stalled.cashFlow.slice(1) }), undefined)
 })
 
 test('a custom schedule funds three farms and serves all 19 buyers from scratch', () => {

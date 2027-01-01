@@ -1157,7 +1157,7 @@ export default function Game(props: GameProps) {
                 <p>
                   Compare crop margins in Crops. Buyers pay the full market price up to today’s
                   demand, then {surplusPercent(farm)}%. Check cash flow under Farms &amp; logistics.
-                  Open Schedules and load Farm manager and improve its wheat and carrot routine.
+                  Open Schedules, load Farm manager and improve its crop rotation.
                   Assign it to each field and select 28 mornings for a full year.
                   {tokenBudget &&
                     ` Under Compact code, trim larger examples such as Farm manager to fit the ${tokenBudget.limit}-token limit.`}

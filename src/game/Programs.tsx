@@ -37,6 +37,7 @@ import {
 } from './programLibrary'
 import './programs.css'
 import './scriptShare.css'
+import { IncomeStallHelp } from './IncomeStall'
 import { siteName } from './logistics'
 import { samplesFor } from './scripts'
 
@@ -269,6 +270,11 @@ export function Programs({
   }
   return (
     <>
+      <IncomeStallHelp
+        farm={farm}
+        busy={busy}
+        load={() => load(samplesFor(language)['Farm manager'], language)}
+      />
       <details className="routineUpdate">
         <summary>
           Farm memory · {keyCount} {keyCount === 1 ? 'key' : 'keys'}
@@ -432,8 +438,8 @@ export function Programs({
         </button>
       </div>
       <small>
-        Start on your home field. Farm manager targets three buyers, then repeats wheat. Try
-        rotating crops, timing sales or adding deliveries.
+        Start on your home field. Farm manager supplies three buyers, then rotates corn, carrots and
+        wheat. Try adding soybeans or peas to restore fertility, timing sales or taking more orders.
       </small>
       <h3>Save {file}</h3>
       <form
