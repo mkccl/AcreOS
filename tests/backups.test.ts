@@ -8,6 +8,7 @@ import {
   createBackup,
   MAX_BACKUP_BYTES,
   parseBackup,
+  recoveryBackup,
   readBackup,
   restoreBackup,
 } from '../src/lib/backups.ts'
@@ -74,6 +75,23 @@ test('a backup moves every draft, routine, field and progress to a fresh browser
   assert.equal(restored.createdAt, farm.createdAt)
   assert.equal(readFarm(first), null)
   assert.equal(readMenuSaves().latest?.slot, second)
+})
+
+test('a stale tab can recover live edits without overwriting the replacement farm', () => {
+  writeFarm(first, null, farm)
+  const replacement = { ...farm, name: 'Another tab', lastPlayedAt: 550 }
+  writeFarm(first, farm, replacement)
+  const edited = { ...farm, progress: { ...farm.progress!, code: 'console.log("Unsaved work")' } }
+  assert.throws(() => writeFarm(first, farm, edited), /Save changed/)
+  assert.throws(() => createBackup(first, edited), /changed in another tab/)
+  full = true
+  const recovered = parseBackup(recoveryBackup(edited))
+  assert.deepEqual(recovered, edited)
+  full = false
+  restoreBackup(second, recovered, true)
+  assert.deepEqual(readFarm(second)?.progress, edited.progress)
+  assert.deepEqual(readFarm(first), replacement)
+  assert.throws(() => recoveryBackup({ ...edited, name: '' }), /damaged/)
 })
 
 test('a farm that was never played can be backed up and restored', () => {
