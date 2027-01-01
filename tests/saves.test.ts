@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 
-import { loadDraft, selectDraft } from '../src/game/drafts.ts'
+import { editDraft, loadDraft, selectDraft } from '../src/game/drafts.ts'
+import { samplesFor } from '../src/game/scripts.ts'
 import {
   position,
   currentRow,
@@ -253,6 +254,26 @@ test('multi-field programs, stock and equipment round-trip within one slot', () 
   assert.deepEqual(readFarm(first)?.progress, progress)
   assert.equal(readFarm(second)?.progress, undefined)
 })
+
+for (const language of ['python', 'typescript'] as const) {
+  test(language + ' undoing a replacement keeps the custom draft through the next load', () => {
+    const scripts = samplesFor(language)
+    const original = { language, code: 'print("Handwritten")' }
+    const routine = scripts['Daily routine']
+    const loaded = loadDraft(original, routine)
+    const changed = editDraft(loaded, routine.replace('Crop.Wheat', 'Crop.Carrot'), routine)
+    assert.equal(changed.loadedScript, false)
+    const undone = editDraft(changed, routine, routine)
+    assert.equal(undone.loadedScript, true)
+    const harvest = loadDraft(undone, scripts.Harvest)
+    assert.equal(harvest.backup, original.code)
+    const next = { ...farm, progress: { ...harvest, farm: initial(), speed: 5, follow: true } }
+    writeFarm(first, null, next)
+    assert.equal(readFarm(first)?.progress?.backup, original.code)
+    assert.equal(loadDraft(changed, scripts.Harvest).backup, changed.code)
+    assert.equal(loadDraft(original, original.code), original)
+  })
+}
 
 test('switching languages preserves drafts, backups and program languages across reloads', () => {
   const legacyDraft = { code: 'print(42)', backup: 'print(9)' }
