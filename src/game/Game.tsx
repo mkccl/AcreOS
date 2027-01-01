@@ -1,4 +1,6 @@
 import { writeFarm, type Farm as Save, type Progress, type Slot } from '@/lib/saves'
+import { backupFilename, recoveryBackup } from '@/lib/backups'
+import { downloadBackup } from '@/components/start-menu/import-backup'
 import './simulation.css'
 import './operations.css'
 import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react'
@@ -48,7 +50,7 @@ import { clockTime, initial, money, type Program } from './farm'
 import { activeOffer, canDeliver, capacity, deliver, stored } from './market'
 import { advise, mission, samplesFor, skipsRows } from './scripts'
 import { isLanguage, languages, type Language } from './language'
-import { selectDraft, loadDraft, type EditorDrafts } from './drafts'
+import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
 import { ApiReference } from './ApiReference'
 import { coach } from './coach'
 import { Shop } from './Shop'
@@ -72,6 +74,7 @@ const titles = {
   settings: 'Settings',
   examples: 'Example scripts',
   reset: 'Reset farm?',
+  discard: 'Leave without saving?',
   restore: 'Restore starter script?',
   advance: 'End the last day?',
   fields: 'Fields & tractors',
@@ -187,6 +190,7 @@ export default function Game(props: GameProps) {
     otherDrafts: progress?.otherDrafts,
   }))
   const { language = 'python', code, backup, loadedScript } = editor
+  const loadedCode = useRef(loadedScript ? code : undefined)
   const { file } = languages[language]
   const driveCommand =
     language === 'typescript' ? 'tractor.driveToField()' : 'tractor.drive_to_field()'
@@ -230,10 +234,10 @@ export default function Game(props: GameProps) {
     window.clearTimeout(saveTimer.current)
     const update = pending.current
     if (!update) return saved
-    pending.current = null
     try {
       const next = { ...latest.current, progress: update }
       writeFarm(slot, latest.current, next)
+      pending.current = null
       latest.current = next
       setSaved(true)
       return true
@@ -267,10 +271,16 @@ export default function Game(props: GameProps) {
     function flush() {
       if (pending.current) persist()
     }
-    window.addEventListener('beforeunload', flush)
+    function beforeLeave(event: BeforeUnloadEvent) {
+      if (pending.current && !persist()) {
+        event.preventDefault()
+        event.returnValue = true
+      }
+    }
+    window.addEventListener('beforeunload', beforeLeave)
     window.addEventListener('pagehide', flush)
     return () => {
-      window.removeEventListener('beforeunload', flush)
+      window.removeEventListener('beforeunload', beforeLeave)
       window.removeEventListener('pagehide', flush)
       flush()
     }
@@ -299,6 +309,22 @@ export default function Game(props: GameProps) {
     append(text, error ? 'error' : 'success')
     if (dialog.current) dialog.current.scrollTop = 0
   }
+  function exitFarm() {
+    if (demo) return onExit()
+    if (!saved) return show('discard')
+    if (persist()) onExit(latest.current)
+    else report('This tab could not save. Your changes are still here.', true)
+  }
+  function recover() {
+    if (!latest.current || !pending.current) return
+    try {
+      const copy = { ...latest.current, progress: pending.current }
+      downloadBackup(recoveryBackup(copy), 'recovery-' + backupFilename(copy))
+      report('Recovery download started. Use Import backup to restore it to an empty slot.')
+    } catch (e) {
+      report((e as Error).message, true)
+    }
+  }
   function invalidateHint() {
     request.current++
     setThinking(false)
@@ -321,12 +347,12 @@ export default function Game(props: GameProps) {
     }
   }
   const edit = useCallback((value: string) => {
-    setEditor((current) =>
-      current.code === value ? current : { ...current, code: value, loadedScript: false },
-    )
+    const source = loadedCode.current
+    setEditor((current) => editDraft(current, value, source))
   }, [])
   function openDraft(next: EditorDrafts, showReference = false) {
     invalidateHint()
+    loadedCode.current = next.loadedScript ? next.code : undefined
     setEditor(next)
     setReference(showReference)
     setWide(false)
@@ -913,7 +939,9 @@ export default function Game(props: GameProps) {
         aria-labelledby="modal-heading"
         className={cn(manage && 'operations', modal === 'preview' && 'previewDialog')}
         role={
-          modal === 'reset' || modal === 'advance' || modal === 'restore' ? 'alertdialog' : 'dialog'
+          modal === 'reset' || modal === 'advance' || modal === 'restore' || modal === 'discard'
+            ? 'alertdialog'
+            : 'dialog'
         }
         onCancel={() => show(null)}
         onClick={(e) => {
@@ -1073,14 +1101,38 @@ export default function Game(props: GameProps) {
           )}
           {modal === 'settings' && (
             <>
-              <div className="detail">
-                <Check />
-                {demo
-                  ? 'Demo changes are temporary. Your saves stay untouched.'
-                  : saved
-                    ? 'Saved in this browser'
-                    : 'Unsaved changes · copy your script before leaving'}
-              </div>
+              {saved ? (
+                <div className="detail">
+                  <Check />
+                  {demo
+                    ? 'Demo changes are temporary. Your saves stay untouched.'
+                    : 'Saved in this browser'}
+                </div>
+              ) : (
+                <>
+                  {!notice && (
+                    <div className="receipt warning" role="alert">
+                      This tab could not save. Download a copy before leaving.
+                    </div>
+                  )}
+                  <Button className="primary" onClick={recover}>
+                    Download recovery copy
+                  </Button>
+                  <button
+                    className="example"
+                    onClick={() => {
+                      if (persist()) report('Saved in this browser.')
+                      else
+                        report(
+                          'Saving still failed. The slot may have changed in another tab.',
+                          true,
+                        )
+                    }}
+                  >
+                    <RotateCw /> Retry save <ChevronRight />
+                  </button>
+                </>
+              )}
               <div className="detail">
                 <Monitor />
                 GPU acceleration
@@ -1120,11 +1172,7 @@ export default function Game(props: GameProps) {
                 <Music />
                 Background music<span>{sound.music ? 'On' : 'Off'}</span>
               </button>
-              <button
-                className="example"
-                disabled={running}
-                onClick={() => (demo ? onExit() : onExit(persist() ? latest.current : null))}
-              >
+              <button className="example" disabled={running} onClick={exitFarm}>
                 <FolderOpen />
                 {demo ? 'Exit demo' : saved ? 'Manage save & exit' : 'Leave without saving'}
                 <ChevronRight />
@@ -1141,6 +1189,26 @@ export default function Game(props: GameProps) {
                 Asking Gemini sends your current field, editor and recent log to the server for
                 diagnosis.
               </p>
+            </>
+          )}
+          {modal === 'discard' && !demo && (
+            <>
+              <p>
+                Changes in this tab will be lost. Go back to download a recovery copy or retry
+                saving.
+              </p>
+              <Button className="primary" onClick={() => show('settings')}>
+                Go back
+              </Button>
+              <button
+                className="example"
+                onClick={() => {
+                  pending.current = null
+                  onExit(null)
+                }}
+              >
+                Leave without saving <ChevronRight />
+              </button>
             </>
           )}
           {modal === 'restore' && (
@@ -1189,8 +1257,7 @@ export default function Game(props: GameProps) {
       {game}
       {!saved && (
         <div role="alert" className="save-error">
-          Progress isn’t saving. This slot changed or storage is unavailable. Copy your script
-          before leaving.
+          Progress isn’t saving. Open Settings to download a recovery copy.
         </div>
       )}
       {shopping && (

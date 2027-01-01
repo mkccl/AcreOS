@@ -22,6 +22,14 @@ export function selectDraft(
 }
 
 export function loadDraft(current: EditorDrafts, code: string): EditorDrafts {
-  const backup = !current.loadedScript && current.code !== code ? current.code : current.backup
+  if (current.code === code) return current
+  const backup = current.loadedScript ? current.backup : current.code
   return { ...current, code, backup, loadedScript: true }
+}
+
+// Undoing an edit to a loaded example should also restore its draft status.
+// Otherwise the next example replaces the player's backup with the first one.
+export function editDraft(current: EditorDrafts, code: string, loadedCode?: string): EditorDrafts {
+  if (current.code === code) return current
+  return { ...current, code, loadedScript: code === loadedCode }
 }
