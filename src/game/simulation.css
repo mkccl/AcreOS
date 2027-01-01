@@ -696,7 +696,7 @@
     color: var(--leaf);
   }
   .example svg:last-child,
-  .example span,
+  .example span:last-child,
   .detail span {
     margin-left: auto;
     color: #99aa9f;

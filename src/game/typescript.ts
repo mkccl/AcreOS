@@ -119,7 +119,8 @@ export async function loadTypeScript(): Promise<Runner> {
     const vm = wasm.newContext()
     try {
       vm.runtime.setMemoryLimit(16 * 1024 * 1024)
-      vm.runtime.setMaxStackSize(512 * 1024)
+      // Let QuickJS report recursion before the worker exhausts its WASM stack.
+      vm.runtime.setMaxStackSize(128 * 1024)
       const read = vm.newFunction('_read', (name, key) => {
         const value = bridge.read(vm.getString(name), vm.getString(key))
         if (value === null) return vm.null
