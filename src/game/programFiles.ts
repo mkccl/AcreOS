@@ -38,7 +38,7 @@ export function detectProgramLanguage(filename: string): Language | null {
 }
 
 export function programFilename(program: Pick<Program, 'name' | 'language'>): string {
-  const lang = programLanguage({ code: '', fields: [], ...program })
+  const lang = programLanguage(program)
   const { extension } = programFileTypes[lang]
   let stem = program.name
     .normalize('NFC')
@@ -129,7 +129,7 @@ export function importProgram(
 }
 
 export function downloadProgram(program: Pick<Program, 'name' | 'code' | 'language'>): string {
-  const lang = programLanguage({ fields: [], ...program })
+  const lang = programLanguage(program)
   const filename = programFilename(program)
   const url = URL.createObjectURL(new Blob([program.code], { type: programFileTypes[lang].mime }))
   const link = document.createElement('a')
