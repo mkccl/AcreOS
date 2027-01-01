@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Cargo, CropIcon } from './Business'
+import { BuyerWin } from './BuyerPath'
 import {
   currentRow,
   SECTIONS,
@@ -146,6 +147,7 @@ export function FieldView({
             <ArrowRight />
           </button>
         )}
+        <BuyerWin farm={farm} open={() => open('contracts')} />
       </div>
       {fallback && (
         <div className="rows" role="list" aria-label="Field rows">
