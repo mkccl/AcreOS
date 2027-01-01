@@ -441,6 +441,28 @@ test('batches cannot mix two odd lots of alternative ingredients', () => {
 })
 
 for (const language of ['python', 'typescript']) {
+  test(language + ' manager postpones an excess harvest until the next depot pickup', () => {
+    const contract = accept(build(fleet(), 'flour'), 'port')
+    const farm = setRoute(storeCrop(contract, 'soybean', depotCapacity, 3), 0, true)
+    for (const field of farm.fields.slice(3, 5)) {
+      field.greenhouse = true
+      for (const row of field.rows)
+        Object.assign(row, { state: 'ripe', crop: 'soybean', soil: 'loam', readyDay: 1 })
+    }
+    const first = morning(farm, language)
+    assert.equal(first.depots[0].hauled, haulCapacity)
+    assert.equal(stored(first.depots[0]), depotCapacity)
+    assert.ok(first.fields[4].rows.every((r) => r.state === 'ripe'))
+    const second = morning(first, language)
+    assert.ok(second.fields[4].rows.every((r) => r.previous === 'soybean'))
+  })
+  test(language + ' manager releases surplus after shipments already cover the order', () => {
+    const farm = storeCrop(accept(build(fields(), 'flour'), 'baker'), 'wheat', 24)
+    const next = morning(farm, language)
+    assert.equal(next.plants.flour.incoming, 8)
+    assert.equal(next.stock.wheat, 0)
+    assert.equal(next.sold.wheat, 8)
+  })
   test(language + ' manager frees storage and retries the ripe rows in the same morning', () => {
     const farm = storeCrop({ ...initial(), contract: null }, 'wheat', 24)
     farm.fields[0].rows = farm.fields[0].rows.map((r) => ({

@@ -157,7 +157,7 @@ if (farm.buyer === null) {
   'Daily routine': `// Save and assign this to a tractor
 const crop: string = Crop.Wheat;
 
-${tendTypeScript}
+${tendTypeScript()}
 
 tend(Attachment.Harvester, RowState.Ripe);
 if (farm.canDeliver) farm.deliver();

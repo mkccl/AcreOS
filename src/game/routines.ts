@@ -4,11 +4,13 @@ import type { Language } from './language.ts'
 import { offers } from './market.ts'
 import { member } from './pythonValues.ts'
 
-export const tendPython = `def tend(tool, state):
+// The simple routine reports a full store. The manager can sell and retry,
+// or leave the crop in the field until tomorrow's pickup.
+export const tendPython = (skipFull = false) => `def tend(tool, state):
     for row in field.rows:
         if row.state != state or row.care:
             continue
-        if tool == Attachment.Sprayer:
+${skipFull ? '        if tool == Attachment.Harvester and row.crates > farm.local_left:\n            continue\n' : ''}        if tool == Attachment.Sprayer:
             if not row.needs_water or weather.rain_expected:
                 continue
         if field.drill and state == RowState.Soil:
@@ -43,10 +45,10 @@ export const tendPython = `def tend(tool, state):
                 tractor.move(direction)
                 tractor.work(row, seed)`
 
-export const tendTypeScript = `function tend(tool: string, state: string) {
+export const tendTypeScript = (skipFull = false) => `function tend(tool: string, state: string) {
   for (const row of field.rows) {
     if (row.state !== state || row.care) continue;
-    if (tool === Attachment.Sprayer && (!row.needsWater || weather.rainExpected)) continue;
+${skipFull ? '    if (tool === Attachment.Harvester && row.crates > farm.localLeft) continue;\n' : ''}    if (tool === Attachment.Sprayer && (!row.needsWater || weather.rainExpected)) continue;
     if (field.drill && state === RowState.Soil) {
       // Finish a partial cultivation before drilling.
       const started = row.completed > 0 && !row.seed;
@@ -112,7 +114,7 @@ export function businessRoutine(language: Language) {
   if (language === 'typescript')
     return `// Assign to each field. Plant fruit yourself to keep control of permanent rows.
 let crop: string = Crop.Wheat;
-${tendTypeScript}
+${tendTypeScript(true)}
 
 tend(Attachment.Harvester, RowState.Ripe);
 if (field.remote) {
@@ -134,7 +136,7 @@ for (const buyer of buyers) {
 
 // Process stock and keep the raw ingredients for outstanding orders.
 const lines = [${routes}];
-const keep = [];
+const keep = new Map<string, number>();
 for (const [raw, product] of lines) {
   if (!farm.hasPlant(product)) continue;
   const ready = farm.processLimit(product);
@@ -142,16 +144,17 @@ for (const [raw, product] of lines) {
   const extra = farm.stock(raw) - farm.target(raw);
   const batches = Math.min(farm.shipLimit(raw), Math.floor(extra / ${batchSize}));
   if (batches > 0) farm.ship(raw, batches);
-  if (farm.need(product)) keep.push(raw);
+  const pending = farm.inTransit(product) + farm.inputs(product) + farm.processing(product);
+  const missing = Math.max(0, farm.need(product) - pending);
+  keep.set(raw, missing * ${batchSize});
 }
 
 // Save ten carrots for the third buyer. Hold surplus for tomorrow's demand.
 const grocer = !farm.due && farm.unlocked(Crop.Corn) && !farm.unlocked(Crop.Soybean);
 const goods = [${goods}];
 for (const item of goods) {
-  if (keep.includes(item)) continue;
   const reserve = grocer && item === Crop.Carrot ? 10 : farm.target(item);
-  const spare = farm.stock(item) - reserve;
+  const spare = farm.stock(item) - reserve - (keep.get(item) ?? 0);
   if (spare <= 0) continue;
   const urgent = farm.storageLeft < 24 || farm.balance < 500;
   const sell = urgent ? spare : Math.min(spare, farm.demand(item));
@@ -181,7 +184,7 @@ if (field.drill) tend(Attachment.Seeder, RowState.Soil);
 tend(Attachment.Seeder, RowState.Tilled);`
   return `# Assign to each field. Plant fruit yourself to keep control of permanent rows.
 crop = Crop.Wheat
-${tendPython}
+${tendPython(true)}
 
 tend(Attachment.Harvester, RowState.Ripe)
 if field.remote:
@@ -204,7 +207,7 @@ for buyer in buyers:
 
 # Process stock and keep the raw ingredients for outstanding orders.
 lines = [${routes}]
-keep = []
+keep = {}
 for raw, product in lines:
     if not farm.has_plant(product):
         continue
@@ -215,17 +218,16 @@ for raw, product in lines:
     batches = min(farm.ship_limit(raw), extra // ${batchSize})
     if batches > 0:
         farm.ship(raw, batches)
-    if farm.need(product):
-        keep.append(raw)
+    pending = farm.in_transit(product) + farm.inputs(product) + farm.processing(product)
+    missing = max(0, farm.need(product) - pending)
+    keep[raw] = missing * ${batchSize}
 
 # Save ten carrots for the third buyer. Hold surplus for tomorrow's demand.
 grocer = not farm.due and farm.unlocked(Crop.Corn) and not farm.unlocked(Crop.Soybean)
 goods = [${goods}]
 for item in goods:
-    if item in keep:
-        continue
     reserve = 10 if grocer and item == Crop.Carrot else farm.target(item)
-    spare = farm.stock(item) - reserve
+    spare = farm.stock(item) - reserve - keep.get(item, 0)
     if spare <= 0:
         continue
     urgent = farm.storage_left < 24 or farm.balance < 500
