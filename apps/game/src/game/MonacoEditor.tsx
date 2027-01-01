@@ -139,7 +139,6 @@ export default function MonacoEditor(props: Props) {
       }
       const find = () => trigger('actions.find')
       return {
-        openSearch: find,
         toggleSearch: find,
         commands: () => trigger('editor.action.quickCommand'),
       }

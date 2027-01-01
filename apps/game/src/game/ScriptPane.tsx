@@ -128,13 +128,6 @@ export function ScriptPane({
   const [manualUrl, setManualUrl] = useState<string | null>(null)
   const copyTimer = useRef<number | undefined>(undefined)
   const editorRef = useRef<EditorHandle>(null)
-  const pendingSearch = useRef(false)
-  useEffect(() => {
-    if (!reference && pendingSearch.current) {
-      pendingSearch.current = false
-      editorRef.current?.openSearch()
-    }
-  }, [reference])
   useEffect(() => () => window.clearTimeout(copyTimer.current), [])
 
   async function copyShareLink() {
@@ -174,7 +167,7 @@ export function ScriptPane({
         >
           <PanelsTopLeft />
         </button>
-        {advanced && !reference ? (
+        {advanced ? (
           <button
             className="paletteButton"
             title="Command palette (F1)"
@@ -189,7 +182,7 @@ export function ScriptPane({
             {fileBar ? languages[language].name : file}
           </button>
         )}
-        <button aria-pressed={reference} onClick={() => setReference(true)}>
+        <button aria-haspopup="dialog" aria-expanded={reference} onClick={() => setReference(true)}>
           <Code2 />
           API
         </button>
@@ -225,17 +218,10 @@ export function ScriptPane({
         <button
           title="Find and replace (Ctrl/⌘F)"
           aria-label={editorLocked ? 'Find in script' : 'Find and replace'}
-          aria-pressed={advanced ? undefined : !reference && searchOpen}
+          aria-pressed={advanced ? undefined : searchOpen}
           disabled={!sim.ready}
           className="icon"
-          onClick={() => {
-            if (reference) {
-              pendingSearch.current = true
-              setReference(false)
-            } else {
-              editorRef.current?.toggleSearch()
-            }
-          }}
+          onClick={() => editorRef.current?.toggleSearch()}
         >
           <Search />
         </button>
@@ -255,7 +241,7 @@ export function ScriptPane({
       </nav>
       <ManualCopyUrlDialog url={manualUrl} onClose={() => setManualUrl(null)} />
       <div className="editArea">
-        <div className="editorShell" hidden={reference}>
+        <div className="editorShell">
           {fileBar}
           {advanced ? (
             <AdvancedWorkspace
@@ -350,8 +336,10 @@ export function ScriptPane({
             </section>
           )}
         </div>
-        {reference && <ApiReference language={language} />}
       </div>
+      {reference && (
+        <ApiReference language={language} field={sim.field} onClose={() => setReference(false)} />
+      )}
     </>
   )
 }

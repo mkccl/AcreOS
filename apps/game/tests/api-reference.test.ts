@@ -4,6 +4,9 @@ import { test } from 'node:test'
 import { apiFor } from '../src/game/api.ts'
 import {
   apiReferenceFor,
+  apiTopics,
+  entriesForTopic,
+  type ApiTopic,
   copySnippet,
   countByKind,
   filterApiEntries,
@@ -255,4 +258,17 @@ test('copySnippet uses navigator.clipboard, falls back to execCommand, and signa
     } as unknown as Document,
   })
   assert.equal(manual, 'manual')
+})
+
+test('topic navigation covers the full API and keeps cross-topic entries discoverable', () => {
+  for (const language of ['python', 'typescript'] as const) {
+    const entries = apiReferenceFor(language)
+    const byTopic = (topic: ApiTopic) => entriesForTopic(entries, topic)
+    const topics = Object.keys(apiTopics) as ApiTopic[]
+    assert.deepEqual(new Set(topics.flatMap(byTopic)), new Set(entries))
+    for (const topic of ['tractor', 'field'] as const) {
+      assert.ok(byTopic(topic).some((entry) => entry.snippets.includes('tractor.clear(row)')))
+    }
+    assert.ok(byTopic('weather').some((entry) => entry.heading === 'farm.events'))
+  }
 })

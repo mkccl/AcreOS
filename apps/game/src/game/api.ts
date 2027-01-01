@@ -11,9 +11,7 @@ function makeApi(language: Language) {
   return [
     [
       'field.rows',
-      ts
-        ? 'Rows on the selected field. Use field.rows[0] for the first row or for (const row of field.rows) to visit all rows.'
-        : 'Rows on the selected tractor’s field. Use field.rows[0] for the first row or field.rows[::2] for alternate rows.',
+      'The list of rows on the selected field. Counting starts at zero, so field.rows[0] means the first row. A loop visits one row at a time.',
     ],
     [
       'row.index · row.state',
@@ -77,7 +75,7 @@ function makeApi(language: Language) {
     ],
     [
       'FarmEvent.Gale',
-      'Destroys ripe rows left standing, greenhouses included. Harvest them first. Tractors left in the field start the next shift at 09:00, so call tractor.park().',
+      'Destroys ripe rows left standing, greenhouses included. Harvest them first. Tractors left in the field start the next shift at 09:00, so use tractor.park before nightfall.',
     ],
     [
       ts
@@ -125,7 +123,7 @@ function makeApi(language: Language) {
     ],
     [
       ts ? 'tractor.inGarage · tractor.inField' : 'tractor.in_garage · tractor.in_field',
-      'Check this tractor’s location. A script you run starts with it in the garage and sends it back when it ends, for the usual travel time. Scheduled scripts start where it stopped.',
+      'Check this tractor’s location. Manual runs on your farm start and end in the garage for the usual travel time. Practice and challenges have their own starting positions. Scheduled scripts start where the tractor stopped.',
     ],
     [
       ts
@@ -171,9 +169,7 @@ function makeApi(language: Language) {
     ],
     [
       'tractor.route',
-      ts
-        ? 'Directions to cover the unfinished sections. Use for (const d of tractor.route) { tractor.move(d); tractor.work(); }'
-        : 'Directions to cover the unfinished sections. Use for d in tractor.route: with tractor.move(d) and tractor.work() inside the loop.',
+      'Directions for reaching and crossing the unfinished sections of the current row. A route can include ground you already covered. Moving and using the tool are separate decisions.',
     ],
     [
       'tractor.work(row, Crop.Wheat)',
@@ -197,7 +193,7 @@ function makeApi(language: Language) {
           (c === 'corn'
             ? ' Water before the third night unless rain or irrigation covers it.'
             : '') +
-          (header ? ' Requires farm.buy(Gear.' + member(header) + ').' : ''),
+          (header ? ' Requires Gear.' + member(header) + ' from the shop.' : ''),
       ]
     }),
     [
