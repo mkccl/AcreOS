@@ -125,7 +125,7 @@ function makeApi(language: Language) {
     ],
     [
       ts ? 'tractor.inGarage · tractor.inField' : 'tractor.in_garage · tractor.in_field',
-      'Check this tractor’s location. Each run you start brings it back to the garage first, for the usual travel time. Scheduled scripts start where it stopped.',
+      'Check this tractor’s location. A script you run starts with it in the garage and sends it back when it ends, for the usual travel time. Scheduled scripts start where it stopped.',
     ],
     [
       ts
@@ -202,13 +202,13 @@ function makeApi(language: Language) {
     }),
     [
       ts ? 'tractor.canWork(row, Crop.Wheat)' : 'tractor.can_work(row, Crop.Wheat)',
-      `Returns false in the garage. Checks the attached tool, row, shift, storage, unlocks and cash before a pass. If time runs out for the full route, you can still work the last section you crossed. Add ${ts ? 'true as the third argument' : 'pair=True'} for two rows.`,
+      `Returns false in the garage. Checks the attached tool, row, shift, storage, unlocks and cash before a pass. Cultivated rows return false for the cultivator, so scans skip them. If time runs out for the full route, you can still work the last section you crossed. Add ${ts ? 'true as the third argument' : 'pair=True'} for two rows.`,
     ],
     [
       ts ? 'tractor.workPair(row, Crop.Wheat)' : 'tractor.work_pair(row, Crop.Wheat)',
       'With wide implements, work the same section of the current row and the row below. Both rows must have matching progress.',
     ],
-    ['tractor.cultivate(row)', 'Cultivate the last section crossed with the cultivator attached.'],
+    ['tractor.cultivate(row)', 'Cultivate the last section crossed with the cultivator attached. Repeating a cultivated row uses time and fuel but changes nothing.'],
     [
       'tractor.plant(row, Crop.Carrot)',
       'Plant the last section crossed on a tilled row with the seeder attached. With a Direct drill, bare soil works too.',

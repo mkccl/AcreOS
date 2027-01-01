@@ -68,7 +68,7 @@ export type RunOptions = {
   language?: Language
   fieldId?: number
   programs?: Program[]
-  // Manual farm runs bring the tractor home before the script first uses it.
+  // Manual farm runs bring the tractor home before the script first uses it and when it ends.
   fromGarage?: boolean
   onBundle?: (script: ReturnType<typeof bundle>) => void
 }
@@ -459,7 +459,7 @@ export function compilePlan(
         const field = state.fields[fieldId]
         const start =
           field.pendingSection === undefined ? field : { ...field, pendingSection: undefined }
-        workRows(state, start, i, asCrop(crop), pair)
+        workRows(state, start, i, asCrop(crop), pair, undefined, false)
         return true
       } catch (e) {
         if (e instanceof IneligibleRow) return false
@@ -534,5 +534,9 @@ export function compilePlan(
     add({ ...plan(state, 'notice', 'No passes · ' + manual.refusal, 0, primary), error: true })
   }
   if (exceeded) throw Error(commandLimit)
+  // Park a tractor this script drove. One last used by a morning routine stays put.
+  const used = steps.filter((s) => s.field === primary && tractorActions.has(s.kind)).at(-1)
+  if (options.fromGarage && used && !used.program && state.fields[primary].last !== -1)
+    steps.push(returnHome(state, primary, 'Returned to the garage'))
   return steps
 }

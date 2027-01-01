@@ -84,6 +84,8 @@ test('a section drawn during playback matches the one committed by the same tool
   const draw = (row, tool) => sectionResult(row, 'corn', 1, false, tool).state
   assert.equal(draw(soil, 'seeder'), 'growing')
   assert.equal(draw(soil, 'cultivator'), 'tilled')
+  // Cultivating a finished row again must not draw a crop on it.
+  assert.equal(draw({ ...soil, state: 'tilled' }, 'cultivator'), 'tilled')
   // Attaching the seeder never repaints sections that were only cultivated.
   const cultivated = { ...soil, progress: { sections: [0] } }
   assert.equal(draw(cultivated, 'seeder'), 'tilled')
