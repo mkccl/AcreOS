@@ -111,11 +111,12 @@ function validField(f: Field, id: number, day: number) {
     [f.turbo, f.wide, f.sensor, f.irrigation, f.greenhouse, f.lastPair].every(
       (v) => typeof v === 'boolean',
     ) &&
-    (!f.lastPair || (f.wide && f.last >= 0 && f.last + 1 < f.rows.length)) &&
+    (!f.lastPair ||
+      (f.wide && typeof f.last === 'number' && f.last >= 0 && f.last + 1 < f.rows.length)) &&
+    (f.lastDirection === undefined || f.lastDirection === 1 || f.lastDirection === -1) &&
+    (f.last === 'entrance' ||
+      (Number.isInteger(f.last) && f.last >= -1 && f.last < f.rows.length)) &&
     (f.aligned === undefined || typeof f.aligned === 'boolean') &&
-    Number.isInteger(f.last) &&
-    f.last >= -1 &&
-    f.last < f.rows.length &&
     (f.position === undefined || (isCount(f.position) && f.position <= SECTIONS)) &&
     (f.facesRight === undefined || typeof f.facesRight === 'boolean') &&
     (f.pendingSection === undefined ||

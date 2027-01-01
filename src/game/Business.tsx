@@ -400,7 +400,7 @@ function TractorShop({ farm, field, busy, trade }: BusinessProps) {
       <small>Buy once for all fields. Switch models freely and keep your upgrades.</small>
       <div className="tractorShop">
         {tractorModels.map((model) => {
-          const { code, role, hp, preview, attach, wide, fuel, pass } = tractors[model]
+          const { code, role, hp, preview, attach, travel, wide, fuel, pass } = tractors[model]
           const { price, owned, reason } = tractorQuote(farm, model)
           const active = model === field.tractor
           const action = owned ? 'Equip' : 'Buy & equip'
@@ -424,7 +424,9 @@ function TractorShop({ farm, field, busy, trade }: BusinessProps) {
                   )}{' '}
                   min/pass
                 </small>
-                <small>{attach} min/tool change</small>
+                <small>
+                  {travel} min/trip · {attach} min/hitch
+                </small>
                 <small>{wide ? 'Wide compatible' : 'Single rows only'}</small>
               </div>
               <div className="tractorAction">
@@ -580,7 +582,7 @@ export function Fields({ farm, field, language, programs, choose, open, busy, lo
       </div>
       <small>
         {field.fuel}/{TANK_LITRES} L · {tractors[field.tractor].fuel} L/pass ·{' '}
-        {tractors[field.tractor].attach} min/tool change
+        {tractors[field.tractor].travel} min/trip · {tractors[field.tractor].attach} min/hitch
       </small>
       <div className="rowList">
         {field.rows.map((row, i) => (

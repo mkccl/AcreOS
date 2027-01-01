@@ -5,10 +5,10 @@ import { Group } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { tractorRig } from '../src/game/tractorRig.ts'
 import { initial, plan } from '../src/game/farm.ts'
-import { drivePath, gap, length, route, sectionSpans, tractorPose } from '../src/game/fieldWorld.ts'
+import { drivePath, garage, entrance, fromEntrance, fromGarage, toGarage, gap, length, route, sectionSpans, tractorPose } from '../src/game/fieldWorld.ts'
 
 test('a pass stops on its row and each explicit move ends at the next saved pose', () => {
-  let farm = initial()
+  let farm = plan(initial(), 'drive', '', 1).state
   for (const [command, value] of [
     ['move', 'right'],
     ['work', '0'],
@@ -109,4 +109,31 @@ test('all bodies steer and roll on grounded axles without replacing the implemen
   }
   assert.ok(fleet.compact.wheelbase < fleet.a84.wheelbase)
   assert.ok(fleet.heavy.wheelbase > fleet.a84.wheelbase)
+})
+
+test('garage trips connect both headlands and every row without cutting through crops', () => {
+  function check(path, start, end) {
+    const finish = path.at(path.length)
+    assert.ok(Math.hypot(finish.x - end.x, finish.z - end.z) < 1e-6)
+    assert.ok(Math.cos(finish.angle - end.angle) > 1 - 1e-6)
+    let last = start
+    for (let d = 0; d < path.length; d += 0.25) {
+      const point = path.at(d)
+      assert.ok(Math.hypot(point.x - last.x, point.z - last.z) <= 0.250001)
+      assert.ok(Math.cos(point.angle - last.angle) > 0.997)
+      if (point.x > 0 && point.x < length && point.z > -gap / 2)
+        assert.ok(Math.abs(point.z - end.z) < 1e-6 && point.x <= 4)
+      last = point
+    }
+  }
+  check(fromGarage(), garage, entrance)
+  check(toGarage(entrance), entrance, garage)
+  for (let row = 0; row <= 11; row += 0.5) {
+    const z = row * gap
+    check(fromEntrance(z), entrance, { x: 4, z, angle: 0 })
+    for (const x of [-4, length + 4]) {
+      const start = { x, z, angle: x < 0 ? Math.PI : 0 }
+      check(toGarage(start), start, garage)
+    }
+  }
 })

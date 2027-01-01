@@ -20,13 +20,13 @@ export const directions = ['right', 'left', 'up', 'down'] as const
 export const ROW_LENGTH = 40
 export const SECTIONS = 5
 export const STEP_LENGTH = ROW_LENGTH / SECTIONS
-export const currentRow = (field: Field) => Math.max(0, field.last)
+export const currentRow = (field: Field) => field.last === 'entrance' ? 0 : Math.max(0, field.last)
 // Old saves parked at alternating ends of a row after each 40 m pass.
 export const position = (field: Field) =>
-  field.position ?? (Math.floor(field.distance / ROW_LENGTH) % 2 === 1 ? SECTIONS : 0)
+  field.position ?? (passDirection(field) === -1 ? SECTIONS : 0)
 export const atRight = (field: Field) => position(field) === SECTIONS
 export const facesRight = (field: Field) =>
-  field.facesRight ?? (field.last < 0 || atRight(field) !== !!field.aligned)
+  field.facesRight ?? (field.last === 'entrance' || field.last === -1 || atRight(field) !== !!field.aligned)
 
 export const stages = ['soil', 'tilled', 'growing', 'ripe'] as const
 export type Stage = (typeof stages)[number]
@@ -54,7 +54,8 @@ export const tractors = {
     price: 0,
     hp: 84,
     pass: 36,
-    attach: 12,
+    travel: 8,
+    attach: 4,
     wide: true,
     fuel: 2,
     preview: '/farm/tractor.png',
@@ -65,7 +66,8 @@ export const tractors = {
     price: 2500,
     hp: 65,
     pass: 30,
-    attach: 6,
+    travel: 4,
+    attach: 2,
     wide: false,
     fuel: 1,
     preview: '/farm/c65.png',
@@ -76,7 +78,8 @@ export const tractors = {
     price: 12000,
     hp: 180,
     pass: 24,
-    attach: 15,
+    travel: 10,
+    attach: 5,
     wide: true,
     fuel: 4,
     preview: '/farm/h180.png',
@@ -95,7 +98,8 @@ export type Field = {
   wide: boolean
   irrigation: boolean
   greenhouse: boolean
-  last: number
+  last: number | 'entrance' // -1 in the garage, otherwise the last row or the field entrance
+  lastDirection?: 1 | -1
   lastPair: boolean
   aligned?: boolean // Earlier saves recorded the heading relative to the field edge.
   position?: number
@@ -111,7 +115,8 @@ export interface Farm extends Market {
 }
 export type Program = { language?: Language; name: string; code: string; fields: number[] }
 export type Step = {
-  kind: 'move' | 'work' | 'attach' | 'wait' | 'buy' | 'print' | 'deliver' | 'sell' | 'notice'
+  kind:
+    'work' | 'move' | 'drive' | 'park' | 'attach' | 'wait' | 'buy' | 'print' | 'deliver' | 'sell' | 'notice'
   field: number
   value: string
   line: number
@@ -130,6 +135,16 @@ export const MAX_CODE = 12000
 export const SHIFT_MINUTES = 12 * 60
 export const TANK_LITRES = 60
 export const REFILL_MINUTES = 12
+export function changeMinutes(field: Field) {
+  const model = tractors[field.tractor]
+  return model.attach + (field.last === -1 ? 0 : model.travel)
+}
+// Older saves alternated ends continuously, before tractors could park between passes.
+export function passDirection(field: Field) {
+  if (field.last === 'entrance' || field.last === -1) return 1
+  const previous = field.lastDirection ?? (Math.floor(field.distance / 40) % 2 ? 1 : -1)
+  return previous === 1 ? -1 : 1
+}
 export const fieldNames = ['North Field', 'East Field', 'South Field']
 export const hasWide = (field: Field) => field.wide && tractors[field.tractor].wide
 export const needsFuel = (field: Field) => field.fuel < tractors[field.tractor].fuel
@@ -263,7 +278,9 @@ export function quote(farm: Farm, field: Field, item: Purchase) {
     const passes = (field.rows.length + added) * 3
     const refills = Math.ceil(passes / Math.floor(TANK_LITRES / model.fuel)) - 1
     const cycle = (turbo: boolean) =>
-      passes * passMinutes({ ...field, turbo }) + 3 * model.attach + refills * REFILL_MINUTES
+      passes * passMinutes({ ...field, turbo }) +
+      3 * (model.attach + 2 * model.travel) +
+      refills * REFILL_MINUTES
     if (cycle(field.turbo) > SHIFT_MINUTES)
       detail +=
         ' For a daily wheat harvest, ' +
@@ -349,6 +366,10 @@ export class IneligibleRow extends Error {}
 // Preview and execution use the same checks, including both rows of a wide pass.
 export function workRows(farm: Farm, field: Field, index: number, crop: Crop, pair: boolean) {
   if (!Number.isInteger(index) || !field.rows[index]) throw Error('Choose a row in field.rows.')
+  if (field.last === -1)
+    throw Error(
+      'Drive to the field first with tractor.drive_to_field() in Python or tractor.driveToField() in TypeScript.',
+    )
   if (pair && !tractors[field.tractor].wide)
     throw Error('The C65 cannot use wide implements. Use tractor.work(row) or switch models.')
   if (pair && !field.wide) throw Error('Buy wide implements to work two rows at once.')
@@ -432,6 +453,7 @@ function advance(field: Field, direction: 'left' | 'right'): Field {
     ...field,
     last: currentRow(field),
     position: to,
+    lastDirection: direction === "right" ? 1 : -1,
     pendingSection: Math.min(from, to),
     facesRight: facesRight(field),
     distance: field.distance + STEP_LENGTH,
@@ -447,6 +469,7 @@ export function routeMinutes(field: Field) {
 }
 
 function move(farm: Farm, field: Field, value: string) {
+  if (field.last === -1) throw Error('Drive to the field first with tractor.drive_to_field() in Python or tractor.driveToField() in TypeScript.')
   const row = currentRow(field)
   if (value === 'right' || value === 'left') {
     const after = advance(field, value)
@@ -568,17 +591,43 @@ export function plan(
   switch (kind) {
     case 'move':
       return { ...step, ...move(farm, field, value) }
+    case 'drive':
+    case 'park': {
+      const leaving = kind === 'drive'
+      if (leaving !== (field.last === -1))
+        throw Error(leaving ? 'Already in the field.' : 'Already in the garage.')
+      const cost = tractors[field.tractor].travel
+      checkTime(field, cost)
+      return {
+        ...step,
+        message: leaving ? 'Arrived at ' + field.name : 'Parked in the garage',
+        state: updateField(farm, {
+          ...field,
+          last: leaving ? 'entrance' : -1,
+          lastPair: false,
+          lastDirection: undefined,
+          position: 0,
+          pendingSection: undefined,
+          facesRight: leaving,
+          minutes: field.minutes + cost,
+        }),
+      }
+    }
     case 'attach': {
       const tool = value as Tool
       if (!tools.includes(tool))
         throw Error(
           'Choose Attachment.Cultivator, Attachment.Seeder, Attachment.Harvester or Attachment.Sprayer.',
         )
-      const cost = tool === field.tool ? 0 : tractors[field.tractor].attach
+      if (tool === field.tool)
+        return { ...step, state: farm, message: names[tool] + ' already attached' }
+      if (field.last !== -1)
+        throw Error('Call tractor.park() to return to the garage before changing tools.')
+      const cost = tractors[field.tractor].attach
       checkTime(field, cost)
       return {
         ...step,
-        message: names[tool] + ' attached',
+        message: names[tool] + ' attached in the garage',
         state: updateField(farm, { ...field, tool, minutes: field.minutes + cost }),
       }
     }

@@ -99,9 +99,43 @@ export function route(a: Pose, b: Pose, radius = gap / 2): Route {
   }
 }
 
+// Drive through the bay facing west. The north lane connects both headlands
+// without crossing planted rows. Leave straight until the implement clears the doors.
+export const garage: Pose = { x: -23, z: -12, angle: Math.PI }
+
+export const entrance: Pose = { x: -13, z: 0, angle: 0 }
+
+function through(...points: Pose[]): Route {
+  const legs = points.slice(1).map((end, i) => route(points[i], end))
+  return {
+    length: legs.reduce((sum, leg) => sum + leg.length, 0),
+    at(distance) {
+      for (const leg of legs) {
+        if (distance <= leg.length) return leg.at(distance)
+        distance -= leg.length
+      }
+      return points[points.length - 1]
+    },
+  }
+}
+
+export function toGarage(from: Pose) {
+  return through(from, { ...garage, x: from.x > 0 ? length - 1 : -12 }, garage)
+}
+
+export function fromGarage() {
+  return through(garage, { ...garage, x: -34 }, { x: -34, z: 0, angle: 0 }, entrance)
+}
+
+export function fromEntrance(rowZ: number) {
+  return through(entrance, { x: -1, z: rowZ, angle: 0 }, { x: 4, z: rowZ, angle: 0 })
+}
+
 // The implement trails the tractor by four metres. A row change ends with
 // the implement at the edge, ready to start a straight pass on the next command.
 export function tractorPose(field: Field): Pose {
+  if (field.last === -1) return garage
+  if (field.last === 'entrance') return entrance
   const forward = facesRight(field)
   return {
     x: position(field) * STEP_LENGTH + (forward ? 4 : -4),
@@ -118,9 +152,12 @@ export function drivePath(before: Field, after: Field) {
   const entry = across ? { ...end, x: end.x - dx } : end
   // Back out before changing lanes when already facing into the field.
   // This leaves enough room to steer into the target without circling other rows.
-  const back = start.angle === entry.angle && start.z !== entry.z ? 8 : 0
+  const trip = after.last === -1 ? toGarage(start)
+    : before.last === -1 ? fromGarage()
+    : before.last === 'entrance' ? fromEntrance(entry.z) : undefined
+  const back = !trip && start.angle === entry.angle && start.z !== entry.z ? 8 : 0
   const reverse = (s: number) => ({ ...start, x: start.x - Math.cos(start.angle) * s })
-  const turn = route(reverse(back), entry)
+  const turn = trip ?? route(reverse(back), entry)
   const approach = back + turn.length
   const split = across ? Math.min(0.6, approach / (approach + STEP_LENGTH)) : 1
   const travel = facesRight(after) ? dx : -dx

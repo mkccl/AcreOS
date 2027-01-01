@@ -22,11 +22,14 @@ test('named values follow live changes and work alongside saved string-based scr
   const farm = play(`row = field.rows[0]
 if row.state == "soil":
     tractor.attach("cultivator")
+    tractor.drive_to_field()
     for direction in tractor.route:
         tractor.move(direction)
         tractor.work(row)
 assert row.state == RowState.Tilled
+tractor.park()
 tractor.attach(Attachment.Seeder)
+tractor.drive_to_field()
 assert tractor.tool == Attachment.Seeder
 for direction in tractor.route:
     tractor.move(direction)
@@ -65,17 +68,17 @@ test('skipped strips can be diagnosed and worked without repeating finished rows
 test('partial planting charges once and partial harvest releases stock only at completion', () => {
   const tilled = play(samples.Cultivate)
   const part = play(
-    'tractor.attach(Attachment.Seeder)\ntractor.move(Direction.Right)\ntractor.work()',
+    'tractor.park()\ntractor.attach(Attachment.Seeder)\ntractor.drive_to_field()\ntractor.move(Direction.Right)\ntractor.work()',
     tilled,
   )
   assert.equal(part.balance, tilled.balance - 25)
-  assert.equal(part.fields[0].rows[5].state, 'tilled')
+  assert.equal(part.fields[0].rows[0].state, 'tilled')
   const finish = 'for d in tractor.route:\n    tractor.move(d)\n    tractor.work()'
   const sown = play(finish, part)
   assert.equal(sown.balance, part.balance)
-  assert.equal(sown.fields[0].rows[5].crop, 'wheat')
+  assert.equal(sown.fields[0].rows[0].crop, 'wheat')
   const cutting = play(
-    'farm.wait(1)\ntractor.attach(Attachment.Harvester)\ntractor.move(Direction.Left)\ntractor.work()',
+    'farm.wait(1)\ntractor.park()\ntractor.attach(Attachment.Harvester)\ntractor.drive_to_field()\ntractor.move(Direction.Right)\ntractor.work()',
     sown,
   )
   assert.equal(cutting.stock.wheat, 0)
@@ -83,7 +86,7 @@ test('partial planting charges once and partial harvest releases stock only at c
   const done = play(finish, cutting)
   assert.equal(done.stock.wheat, 1)
   assert.equal(done.harvests, 1)
-  assert.deepEqual(done.fields[0].stubble, [5])
+  assert.deepEqual(done.fields[0].stubble, [0])
 })
 
 test('a stopped harvest can resume from its first completed row', () => {

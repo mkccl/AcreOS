@@ -2,11 +2,13 @@ import type { Language } from './language.ts'
 import { tsPlantScript, tsSamples, tsScriptFor } from './tsScripts.ts'
 import {
   hasWide,
+  changeMinutes,
   tractors,
   forecast,
   needsWater,
   outstanding,
   routeMinutes,
+  position,
   SHIFT_MINUTES,
   type Farm,
   type Field,
@@ -46,6 +48,17 @@ const jobs = {
 } as const
 
 const wait = '# Advance to 06:00 and run the daily scripts\nfarm.wait(1)'
+function prepareTool(tool: Tool) {
+  const attachment = 'Attachment.' + member(tool)
+  return [
+    'if tractor.tool != ' + attachment + ':',
+    '    tractor.park()',
+    '    tractor.attach(' + attachment + ')',
+    'if tractor.in_garage:',
+    '    tractor.drive_to_field()',
+  ]
+}
+
 export function scriptFor(
   stage: Stage,
   crop: Crop = 'wheat',
@@ -58,7 +71,7 @@ export function scriptFor(
   const seed = stage === 'tilled' && crop !== 'wheat' ? ', Crop.' + member(crop) : ''
   return [
     '# ' + (stage === 'tilled' ? 'Plant ' + cropInfo[crop].name.toLowerCase() : title),
-    'tractor.attach(Attachment.' + member(tool) + ')',
+    ...prepareTool(tool),
     '',
     'for row in field.rows:',
     '    if row.state == RowState.' + member(stage) + ':',
@@ -78,7 +91,7 @@ export function scriptFor(
   ].join('\n')
 }
 export const starter = `# Move 8 m and cultivate just that section.
-tractor.attach(Attachment.Cultivator)
+${prepareTool('cultivator').join('\n')}
 tractor.move(Direction.Right)
 tractor.work()
 
@@ -88,7 +101,7 @@ const plant = scriptFor('tilled')
 const harvest = scriptFor('ripe')
 const water = [
   '# Corn needs a top-up before its third night',
-  'tractor.attach(Attachment.Sprayer)',
+  ...prepareTool('sprayer'),
   'for row in field.rows:',
   '    if not row.needs_water:',
   '        continue',
@@ -110,10 +123,16 @@ export const daily = [
   '        if tool == Attachment.Sprayer:',
   '            if not row.needs_water:',
   '                continue',
-  '        if tractor.tool != tool:',
-  '            if farm.minutes_left < tractor.attach_minutes:',
-  '                return',
+  '        changing = tractor.tool != tool',
+  '        travel = tractor.travel_minutes if changing or tractor.in_garage else 0',
+  '        cost = travel + (tractor.change_minutes if changing else 0)',
+  '        if farm.minutes_left < cost + tractor.pass_minutes:',
+  '            return',
+  '        if changing:',
+  '            tractor.park()',
   '            tractor.attach(tool)',
+  '        if tractor.in_garage:',
+  '            tractor.drive_to_field()',
   '        tractor.move(row)',
   '        if field.wide and tractor.can_work(',
   '            row, crop, pair=True',
@@ -146,7 +165,7 @@ export const samples = {
   'Plant corn': scriptFor('tilled', 'corn'),
   'Mixed planting': [
     '# After one delivery, alternate wheat and carrots',
-    'tractor.attach(Attachment.Seeder)',
+    ...prepareTool('seeder'),
     'for row in field.rows:',
     '    tractor.move(row)',
     '    crop = Crop.Wheat if row.index % 2 == 0 else Crop.Carrot',
@@ -162,6 +181,7 @@ export const samples = {
     '    if row.state == RowState.Growing:',
     '        print(row.index + 1, row.moisture)',
     '        if row.moisture < 30:',
+    ...prepareTool('sprayer').map((line) => '            ' + line),
     '            tractor.move(row)',
     '            for direction in tractor.route:',
     '                tractor.move(direction)',
@@ -169,7 +189,7 @@ export const samples = {
   ].join('\n'),
   'Wide passes': [
     '# Requires wide implements',
-    'tractor.attach(Attachment.Cultivator)',
+    ...prepareTool('cultivator'),
     'for row in field.rows[::2]:',
     '    tractor.move(row)',
     '    if tractor.can_work(row, pair=True):',
@@ -181,7 +201,11 @@ export const samples = {
   'Automate three seasons': [
     '# Start with six bare rows and an empty store',
     'def work(tool, state):',
-    '    tractor.attach(tool)',
+    '    if tractor.tool != tool:',
+    '        tractor.park()',
+    '        tractor.attach(tool)',
+    '    if tractor.in_garage:',
+    '        tractor.drive_to_field()',
     '    for row in field.rows:',
     '        if row.state != state:',
     '            continue',
@@ -231,7 +255,7 @@ function plantScript(seeds: Crop[], wide: boolean, language: Language) {
   return [
     '# Split the prepared rows between crops',
     'crops = ' + counts.join(' + '),
-    'tractor.attach(Attachment.Seeder)',
+    ...prepareTool('seeder'),
     'rows = [r for r in field.rows if r.state == RowState.Tilled]',
     ...(wide
       ? [
@@ -270,10 +294,13 @@ export type Mission = {
 }
 
 function hasTime(field: Field, tool: Tool) {
-  const start = field.minutes + (field.tool === tool ? 0 : tractors[field.tractor].attach)
+  const changing = field.tool !== tool
+  const leaving = changing || field.last === -1
+  const start = field.minutes + (changing ? changeMinutes(field) : 0) +
+    (leaving ? tractors[field.tractor].travel : 0)
   return field.rows.some(
     (row, last) =>
-      jobs[row.state].tool === tool && start + routeMinutes({ ...field, last }) <= SHIFT_MINUTES,
+      jobs[row.state].tool === tool && start + routeMinutes({ ...field, last, position: leaving ? 0 : position(field) }) <= SHIFT_MINUTES,
   )
 }
 

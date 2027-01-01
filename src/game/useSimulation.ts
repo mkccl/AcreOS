@@ -74,13 +74,11 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
   const sound = useFarmAudio(
     !ready || mode === 'paused'
       ? 'off'
-      : active?.kind === 'move'
+      : active?.kind === 'move' || active?.kind === 'drive' || active?.kind === 'park' || (active?.kind === 'work' && driving)
         ? 'drive'
-        : active?.kind !== 'work'
-          ? 'idle'
-          : driving
-            ? 'drive'
-            : farm.fields[fieldId].tool,
+        : active?.kind === 'work'
+          ? farm.fields[fieldId].tool
+          : 'idle',
   )
 
   function sceneField() {
@@ -229,7 +227,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
             if (
               dirty ||
               actions.some(
-                (a) => a.step.field === selected.current && ['work', 'move'].includes(a.step.kind),
+                (a) => a.step.field === selected.current && ['work', 'move', 'drive', 'park'].includes(a.step.kind),
               )
             ) {
               draw()
@@ -251,7 +249,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
             setFarm(f)
             if (
               (step.field === selected.current &&
-                ['work', 'move', 'attach', 'buy'].includes(step.kind)) ||
+                ['work', 'move', 'drive', 'park', 'attach', 'buy'].includes(step.kind)) ||
               step.kind === 'wait' ||
               prior.silo !== f.silo
             )
