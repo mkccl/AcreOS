@@ -3,7 +3,7 @@ import type { Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
 import { samplesFor } from './scripts.ts'
 
-export function programLanguage(program: Program): Language {
+export function programLanguage(program: Pick<Program, 'language'>): Language {
   return program.language ?? 'python'
 }
 
