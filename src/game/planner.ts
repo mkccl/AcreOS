@@ -4,7 +4,9 @@ import {
   currentRow,
   position,
   rowRoute,
+  isSectionMove,
   SECTIONS,
+  worksDuringMove,
   changeMinutes,
   IneligibleRow,
   needsWater,
@@ -45,22 +47,21 @@ export function compilePlan(
   if (!state.fields[primary]) throw Error('Choose an owned field.')
   let fieldId = primary
   let readError = ''
-  const commandLimit = 'Script exceeds 300 commands. Run fewer days at once.'
+  const commandLimit = 'Script exceeds 300 commands. Shorten the script or its scheduled routines.'
   let exceeded = false
   let budget = 300 * SECTIONS
   const manual = { refusal: '' }
   let morning: { program: Program; refusal: string } | undefined
   const prepared = new Map<Program, string>()
   function add(step: Step) {
-    // Five section commands take the budget of one former full-row command.
-    const short =
-      step.kind === 'work' || (step.kind === 'move' && ['left', 'right'].includes(step.value))
-    budget -= short ? 1 : SECTIONS
+    if (morning) step.program = morning.program.name
+    // Five sections cost one command whether driving alone or working as we go.
+    if (!worksDuringMove(steps.at(-1), step))
+      budget -= step.kind === 'work' || isSectionMove(step) ? 1 : SECTIONS
     if (budget < 0) {
       exceeded = true
       return
     }
-    if (morning) step.program = morning.program.name
     steps.push(step)
     state = step.state
   }

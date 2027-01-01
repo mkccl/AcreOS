@@ -238,7 +238,7 @@ TanStack Start, React, TypeScript, Tailwind and shadcn/ui provide the game scree
 
 CodeMirror edits both languages. A reusable worker loads the runtimes needed by the draft and assigned routines. MicroPython runs Python. Sucrase strips TypeScript annotations and QuickJS runs the resulting JavaScript in WebAssembly. Both runtimes read and update the same private simulation snapshot through a shared planner. Each scheduled routine gets a fresh scope. An uncaught routine error rolls back its own planned work and leaves the other tractors available. Shared resources are reserved in field order. The main thread animates independent passes together and synchronizes transactions before saving each completed step.
 
-The editor accepts up to 12,000 characters per runnable script. The planner limits each run to 300 commands and 2.2 seconds, including any morning routines triggered by that run. Five horizontal moves or five work calls count as one command toward this limit. Hitting a limit cancels the plan before playback. The multi-morning control plans one day at a time. Imports and system operations are restricted. Only run code you trust.
+The editor accepts up to 12,000 characters per runnable script. The planner limits each run to 300 commands and 2.2 seconds, including any morning routines triggered by that run. Each horizontal move counts as one fifth of a command, including an immediately following work call. Standalone work calls also cost one fifth. Hitting a limit cancels the plan before playback. The multi-morning control plans one day at a time. Imports and system operations are restricted. Only run code you trust.
 
 ```sh
 pnpm test

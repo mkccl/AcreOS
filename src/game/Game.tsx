@@ -1050,8 +1050,9 @@ export default function Game(props: GameProps) {
               <p>
                 Drag to orbit, scroll to zoom, or use the map to check coverage. Press Ctrl or ⌘ +
                 Enter to run or pause, and Ctrl or ⌘ + F inside the editor (or the search button
-                above the script) to find and replace. Stop keeps completed sections. Five section
-                moves or work calls count as one of the 300 commands per run.
+                above the script) to find and replace. Stop keeps completed sections. Five
+                horizontal moves count as one of the 300 commands per run. Working immediately after
+                a move is included.
               </p>
               <Button className="primary" onClick={() => show('examples')} disabled={running}>
                 <FolderOpen /> Example scripts
