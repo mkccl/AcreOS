@@ -1,14 +1,16 @@
 import { PixelButton } from '@/components/ui/pixel-button'
 import { money } from '@/game/farm'
 import { slotLabel, type readMenuSaves, type Slot, type Farm } from '@/lib/saves'
+import { ImportBackup } from './import-backup'
 
 type SavePickerProps = {
   creating: boolean
   entries: ReturnType<typeof readMenuSaves>['entries']
   onSelect: (slot: Slot, farm: Farm | null) => void
+  onImport: (backup: Farm) => void
 }
 
-export function SavePicker({ creating, entries, onSelect }: SavePickerProps) {
+export function SavePicker({ creating, entries, onSelect, onImport }: SavePickerProps) {
   return (
     <>
       <p className="pixel-label">{creating ? 'Choose an empty slot' : 'Choose a farm'}</p>
@@ -39,6 +41,7 @@ export function SavePicker({ creating, entries, onSelect }: SavePickerProps) {
           </PixelButton>
         )
       })}
+      <ImportBackup full={!entries.some(({ farm }) => farm === null)} onImport={onImport} />
     </>
   )
 }
