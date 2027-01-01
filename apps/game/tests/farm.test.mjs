@@ -162,7 +162,6 @@ test('coach sends the snapshot and script, then returns an editable proposal', a
   const input = {
     code: samples['Debug skipped rows'],
     image: 'c25hcHNob3Q=',
-    question: 'Why gaps?',
     report: 'Rows 2, 4 and 6',
   }
   const expected = { code: samples.Cultivate, note: 'Remove the slice.' }

@@ -715,7 +715,7 @@ test('TypeScript hints and tutor examples stay in the selected language', async 
       .map((s) => s.value),
     ['1', '3', '5'],
   )
-  const input = { code, language: 'typescript', image: '', question: 'Why gaps?', report: '' }
+  const input = { code, language: 'typescript', image: '', report: '' }
   await getAdvice(input, 'test', 'example', async (_, options) => {
     const prompt = JSON.parse(options.body).systemInstruction.parts[0].text
     assert.match(prompt, /TypeScript/)

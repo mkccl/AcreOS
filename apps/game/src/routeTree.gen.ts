@@ -15,6 +15,7 @@ import { Route as DemoRouteImport } from './routes/demo'
 import { Route as ModelsRouteImport } from './routes/models'
 import { Route as PracticeRouteImport } from './routes/practice'
 import { Route as ApiAccountRouteImport } from './routes/api.account'
+import { Route as ApiCoachRouteImport } from './routes/api.coach'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +47,11 @@ const ApiAccountRoute = ApiAccountRouteImport.update({
   path: '/api/account',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCoachRoute = ApiCoachRouteImport.update({
+  id: '/api/coach',
+  path: '/api/coach',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,6 +60,7 @@ export interface FileRoutesByFullPath {
   '/models': typeof ModelsRoute
   '/practice': typeof PracticeRoute
   '/api/account': typeof ApiAccountRoute
+  '/api/coach': typeof ApiCoachRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +69,7 @@ export interface FileRoutesByTo {
   '/models': typeof ModelsRoute
   '/practice': typeof PracticeRoute
   '/api/account': typeof ApiAccountRoute
+  '/api/coach': typeof ApiCoachRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,13 +79,27 @@ export interface FileRoutesById {
   '/models': typeof ModelsRoute
   '/practice': typeof PracticeRoute
   '/api/account': typeof ApiAccountRoute
+  '/api/coach': typeof ApiCoachRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/challenges' | '/demo' | '/models' | '/practice' | '/api/account'
+    | '/'
+    | '/challenges'
+    | '/demo'
+    | '/models'
+    | '/practice'
+    | '/api/account'
+    | '/api/coach'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/challenges' | '/demo' | '/models' | '/practice' | '/api/account'
+  to:
+    | '/'
+    | '/challenges'
+    | '/demo'
+    | '/models'
+    | '/practice'
+    | '/api/account'
+    | '/api/coach'
   id:
     | '__root__'
     | '/'
@@ -86,6 +108,7 @@ export interface FileRouteTypes {
     | '/models'
     | '/practice'
     | '/api/account'
+    | '/api/coach'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -95,6 +118,7 @@ export interface RootRouteChildren {
   ModelsRoute: typeof ModelsRoute
   PracticeRoute: typeof PracticeRoute
   ApiAccountRoute: typeof ApiAccountRoute
+  ApiCoachRoute: typeof ApiCoachRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -141,6 +165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/coach': {
+      id: '/api/coach'
+      path: '/api/coach'
+      fullPath: '/api/coach'
+      preLoaderRoute: typeof ApiCoachRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -151,6 +182,7 @@ const rootRouteChildren: RootRouteChildren = {
   ModelsRoute: ModelsRoute,
   PracticeRoute: PracticeRoute,
   ApiAccountRoute: ApiAccountRoute,
+  ApiCoachRoute: ApiCoachRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
