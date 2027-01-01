@@ -78,7 +78,7 @@ export function useSimulation(
     if (kind === 'practice') return []
     if (kind === 'demo')
       return [
-        { text: 'Automation demo · One buyer left', tone: 'success' },
+        { text: 'Automation demo · Supply the supermarket', tone: 'success' },
         { text: 'Preview the delivery, then choose Run all. Watch South Field harvest the corn.' },
         { text: 'Demo changes are temporary. Your saves stay untouched.', tone: 'sub' },
       ]
@@ -390,6 +390,7 @@ export function useSimulation(
   }
 
   return {
+    demo: kind === 'demo',
     farm,
     fieldId,
     field: farm.fields[fieldId],

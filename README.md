@@ -22,7 +22,7 @@ Each run starts on the original field. **Preview** lets you inspect the plan and
 
 Open [Clover Steps on day 39](https://acreos.hivedale.com/demo) or choose **How to Play → Try automation demo**. This farm has three tractors, six buyers supplied and one morning left to fill the supermarket order. Two corn crates are in storage. South Field has eight more ripening overnight.
 
-Choose **Preview delivery**, review the plan and select **Run all**. Switch fields to follow the tractors, then open **Run report** to see how the Python and TypeScript routines worked together. The supermarket pays $2,500 and the next planting costs $780, leaving $28,093. **Settings → Restart demo** puts you back on day 39.
+Choose **Preview delivery**, review the plan and select **Run all**. Switch fields to follow the tractors, then open **Run report** to see how the Python and TypeScript routines worked together. The supermarket pays $2,500 and the next planting costs $780, leaving $28,093. This completes the demo with seven buyers supplied. Twelve more buyers remain in the full campaign. **Settings → Restart demo** puts you back on day 39.
 
 The demo runs in memory, even with all three slots occupied. You can edit and test its scripts without changing any saved farm. Reloading or leaving resets the demo.
 

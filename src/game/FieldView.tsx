@@ -154,7 +154,7 @@ export function FieldView({
             <ArrowRight />
           </button>
         )}
-        {!mission && <BuyerWin farm={farm} open={() => open('contracts')} />}
+        {!mission && <BuyerWin farm={farm} demo={sim.demo} open={() => open('contracts')} />}
       </div>
       {fallback && (
         <div className="rows" role="list" aria-label="Field rows">

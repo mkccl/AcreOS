@@ -6,6 +6,7 @@ import { cashStatement } from '../src/game/cashFlow.ts'
 import { demoProgress } from '../src/game/demo.ts'
 import { selectDraft } from '../src/game/drafts.ts'
 import { compilePlan } from '../src/game/planner.ts'
+import { emptyStock } from '../src/game/crops.ts'
 import { timeline } from '../src/game/playback.ts'
 import { pythonRunner } from '../src/game/python.ts'
 import { newReport, recordCommit, reportTotals } from '../src/game/runReport.ts'
@@ -22,9 +23,15 @@ for (const language of ['python', 'typescript']) {
     const progress = demoProgress()
     const { farm, programs, fieldId } = progress
     const { code } = selectDraft(progress, language, '')
+    const opening = buyerProgress(farm)
+    assert.equal(opening.count, 6)
+    assert.equal(opening.left.length, 13)
+    assert.ok(opening.left.some(({ offer }) => offer.id === 'supermarket'))
     assert.deepEqual(
-      buyerProgress(farm).left.map(({ offer }) => offer.id),
-      ['supermarket'],
+      farm.net,
+      cashStatement(farm)
+        .days.slice(0, -1)
+        .map((d) => d.net),
     )
     const steps = compilePlan(runners, code, farm, { programs, language, fieldId })
     const clips = timeline(farm, steps)
@@ -46,9 +53,13 @@ for (const language of ['python', 'typescript']) {
     assert.equal(playing.missed, 0)
     assert.equal(playing.deliveries, 9)
     assert.equal(playing.balance, 28093)
-    assert.equal(buyerProgress(playing).complete, true)
+    const finished = buyerProgress(playing)
+    assert.equal(finished.complete, false)
+    assert.equal(finished.count, 7)
+    assert.equal(finished.left.length, 12)
+    assert.deepEqual(playing.served, [...farm.served, 'supermarket'])
     assert.deepEqual(playing.contract, { id: 'supermarket', due: 43 })
-    assert.deepEqual(playing.stock, { wheat: 36, carrot: 9, corn: 5 })
+    assert.deepEqual(playing.stock, { ...emptyStock(), wheat: 36, carrot: 9, corn: 5 })
     assert.deepEqual(reportTotals(report.days), { crates: 20, deliveries: 1, net: 1720 })
     assert.equal(cashStatement(playing).days.at(-1).seed, 780)
     assert.equal(playing.fields[2].minutes, 636)
