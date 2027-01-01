@@ -1,5 +1,5 @@
 import { languages, type Language } from './language'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Progress } from '@/lib/saves'
 import {
   cashChange,
@@ -91,6 +91,7 @@ export function useSimulation(
   const fallback = acceleration === 'unavailable'
   const canvas = useRef<HTMLCanvasElement>(null)
   const world = useRef<World | null>(null)
+  const grid = useCallback<World['grid']>((project) => world.current?.grid(project), [])
   const [player] = useState(createPlayer)
   const job = useRef<ReturnType<typeof player.play> | null>(null)
   const clock = useRef<HTMLTimeElement>(null)
@@ -416,6 +417,7 @@ export function useSimulation(
     fallback,
     acceleration,
     canvas,
+    grid,
     sound,
     clock,
     changeView,

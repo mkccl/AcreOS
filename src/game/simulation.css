@@ -803,21 +803,32 @@
     color: #99aa9f;
   }
   .rows {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 5px;
     font: 11px var(--mono);
     text-align: center;
-    margin-top: 12px;
   }
-  .rows {
-    position: absolute;
-    top: 16%;
-    right: 10%;
-    width: 80%;
+  .rows table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 3px;
+  }
+  .rows th {
+    background: var(--panel);
+    color: #d7e1da;
+    padding: 5px 0;
+  }
+  .rows thead {
+    position: sticky;
+    top: 0;
+    background: var(--panel);
+  }
+  .rows td:last-child {
+    width: 90px;
+  }
+  .rows svg {
+    margin: auto;
   }
   [data-stage] {
-    padding: 6px 8px;
+    width: 12%;
     border-radius: 5px;
     background: #815133;
   }

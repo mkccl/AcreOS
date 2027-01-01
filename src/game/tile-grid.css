@@ -1,0 +1,198 @@
+.app .field {
+  .viewbar .gridToggle {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 10px;
+    line-height: 1;
+    height: 42px;
+  }
+  .gridToggle[aria-pressed='true'] {
+    background: #b2f36d1f;
+  }
+  canvas:focus-visible {
+    outline: 2px solid var(--leaf);
+    outline-offset: -2px;
+  }
+  .tileGrid,
+  .tileReadout {
+    pointer-events: none;
+    user-select: none;
+  }
+  .tileGrid {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: #111716ed;
+    text-anchor: middle;
+    font: 600 12px var(--mono);
+  }
+  .tileGrid path,
+  .tileFocus {
+    vector-effect: non-scaling-stroke;
+    fill: none;
+    stroke: #fffde6ad;
+    stroke-width: 1.25;
+  }
+  .tileGrid .tileEdge {
+    stroke: #15170866;
+    stroke-width: 3;
+  }
+  .tileFocus {
+    fill: #b2f36d40;
+    stroke: var(--leaf);
+    stroke-width: 2.5;
+  }
+  .tileNames,
+  .closeGrid .rowLabel,
+  .closeGrid .colLabel {
+    display: none;
+  }
+  .closeGrid .tileNames {
+    display: block;
+  }
+  .tileNames text {
+    transform: var(--upright);
+    paint-order: stroke;
+    stroke: #101812dd;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+  .rowLabel {
+    transform: translateX(var(--row-offset)) var(--upright);
+  }
+  .colLabel {
+    transform: translateY(var(--col-offset)) var(--upright);
+  }
+  .compactLabels text {
+    font-size: 14px;
+  }
+  .compactLabels rect:not(.tileFocus) {
+    y: -8px;
+    height: 16px;
+  }
+  .compactLabels .rowLabel rect {
+    x: -14px;
+    width: 28px;
+  }
+  .compactLabels .colLabel rect {
+    x: -10px;
+    width: 20px;
+  }
+  .tileGrid text {
+    fill: #f1f5ef;
+  }
+  .tileGrid [data-active='true'] {
+    fill: var(--leaf);
+  }
+  .tileGrid [data-active='true'] text {
+    fill: #111716;
+  }
+  .tileReadout {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    top: 74px;
+    right: 22px;
+    padding: 8px 12px;
+    border-radius: 9px;
+    font-size: 13px;
+    color: #d7e1da;
+  }
+  .tileReadout b {
+    color: var(--leaf);
+    font-weight: 600;
+  }
+  .tileReadout b + span {
+    font: 12px var(--mono);
+  }
+  &.withTiles {
+    container: tileView / size;
+  }
+  /* Long orders can reach the first rows. Keep progress and the link to the full order. */
+  @container tileView (max-height: 900px) or (max-width: 900px) {
+    &.overview .orderSummary:has(.cargo > span:nth-child(3)) {
+      display: none;
+    }
+  }
+  @container tileView (max-width: 700px) or (max-height: 600px) {
+    &.overview .orderButton:not(.practiceGoal) {
+      padding: 8px 10px;
+      gap: 4px;
+    }
+    &.overview .jobLink {
+      padding: 6px 8px;
+      gap: 4px;
+      font-size: 11px;
+    }
+  }
+  @container tileView (max-width: 700px) {
+    .tileReadout {
+      padding: 3px 7px;
+      font-size: 12px;
+      line-height: 1.25;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .tileReadout b + span {
+      line-height: 1.1;
+    }
+    &.withTiles .mission.glass {
+      width: min(204px, calc(100% - 130px));
+    }
+  }
+  @container tileView (max-width: 850px) {
+    &.overview .practiceGoal.orderButton {
+      gap: 2px;
+      padding: 4px 10px;
+      font-size: 12px;
+      line-height: 1.2;
+      .eyebrow,
+      b + span {
+        display: none;
+      }
+      b {
+        display: block;
+        font-size: 14px;
+      }
+    }
+  }
+  @container tileView (max-height: 600px) {
+    &.overview .orderButton:not(.practiceGoal) > :not(.eyebrow) {
+      display: none;
+    }
+  }
+  @container tileView (max-height: 510px) or (max-width: 700px) {
+    &.overview .machine {
+      padding: 8px 12px;
+      img,
+      .muted {
+        display: none;
+      }
+    }
+  }
+  @container tileView (max-height: 510px) {
+    &.overview .mission {
+      top: 12px;
+    }
+  }
+  @media (max-width: 850px) {
+    .tileReadout {
+      top: 52px;
+      right: 12px;
+    }
+    .viewbar .gridToggle {
+      font-size: 9px;
+      height: 34px;
+    }
+  }
+  @media (min-width: 851px) and (max-height: 480px) {
+    .tileReadout {
+      top: 69px;
+      flex-direction: row;
+    }
+    .tileReadout span {
+      display: none;
+    }
+  }
+}

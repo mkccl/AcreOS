@@ -104,6 +104,12 @@ tractor.work()
 
 This covers 16 m. A 40 m row has five sections. The stage changes when you finish all five. Read `tractor.position` for the position from 0 to 5, and `tractor.row.completed` for the number of sections worked in the current stage. The seeder charges once when planting begins. Growth and harvest rewards start only when the row is complete.
 
+Select **Grid** below the camera controls to see each 8 m section as a tile. Rows start at **R1** on the garage side. Columns start at **C1** by the entrance. For example, **R2 C3** is the 16–24 m section of `field.rows[1]`. The tractor stops on the lines between tiles.
+
+Point at a tile to see its coordinates, or click or tap to keep it highlighted. With **Grid** or the field focused, use the arrow keys to move the highlight, Home and End to jump across the row, and Escape to clear it. Select **Grid** again to hide the overlay.
+
+![The field grid highlights row 2, column 3 and shows its 16–24 m range](docs/screenshots/tile-grid.webp)
+
 Both languages accept `Direction.Right`, `Direction.Left`, `Direction.Up`, `Direction.Down` and lowercase strings such as `"right"`. Up and down change rows at the same position. Use `tractor.move(row)` to select a specific row. To resume an incomplete row, loop over `tractor.route`, a list of directions that covers the remaining sections.
 
 ```ts
@@ -366,7 +372,7 @@ The gallery discovers `.glb` and `.gltf` files under `public/models` at build ti
 
 ## Graphics settings
 
-If 3D rendering fails, the game switches to a simplified row display.
+If 3D rendering fails, the game shows a table of numbered rows and columns. Check marks show completed tiles in partly worked rows.
 
 With a farm open, go to **Settings → GPU acceleration** to see what the active WebGL renderer reports. “Likely enabled” means the browser identified a GPU. “Unknown” means the renderer is hidden or unrecognized. The game cannot read the browser’s acceleration switch directly. The renderer name stays local.
 

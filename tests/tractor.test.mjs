@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
-import { Group } from 'three'
+import { Group, Matrix4, OrthographicCamera, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { tractorRig } from '../src/game/tractorRig.ts'
-import { initial, plan } from '../src/game/farm.ts'
+import { initial, plan, SECTIONS, STEP_LENGTH } from '../src/game/farm.ts'
 import {
   drivePath,
   garage,
@@ -17,6 +17,7 @@ import {
   length,
   route,
   sectionSpans,
+  tileTransform,
   tractorPose,
 } from '../src/game/fieldWorld.ts'
 
@@ -33,6 +34,34 @@ test('the idle harvester uses the current crop and keeps its header just after p
   assert.equal(harvestHeader(field), 'picker')
   field.last = -1
   assert.equal(harvestHeader(field), undefined)
+})
+
+test('tile corners follow the field through zoom, rotation and a change of aspect ratio', () => {
+  for (const [width, height, zoom, eye] of [
+    [375, 345, 0.14, [9, 95, 42]],
+    [910, 834, 1, [-22, 55, 59]],
+    [1280, 620, 0.6, [42, 18, -16]],
+  ]) {
+    const half = (10 * width) / height
+    const camera = new OrthographicCamera(-half, half, 10, -10, 0.1, 350)
+    camera.position.set(...eye)
+    camera.lookAt(9, 0, 33)
+    camera.zoom = zoom
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    const projection = new Matrix4().multiplyMatrices(
+      camera.projectionMatrix,
+      camera.matrixWorldInverse,
+    )
+    const [a, b, c, d, x, y] = tileTransform(projection, width, height)
+    for (const row of [0, 1, 6, 12]) {
+      for (const col of [0, 1, SECTIONS]) {
+        const corner = new Vector3(col * STEP_LENGTH, 0, (row - 0.5) * gap).project(camera)
+        assert.ok(Math.abs(x + a * col + c * row - ((1 + corner.x) * width) / 2) < 1e-6)
+        assert.ok(Math.abs(y + b * col + d * row - ((1 - corner.y) * height) / 2) < 1e-6)
+      }
+    }
+  }
 })
 
 test('a pass stops on its row and each explicit move ends at the next saved pose', () => {

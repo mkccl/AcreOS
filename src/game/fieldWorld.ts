@@ -1,3 +1,4 @@
+import type { Matrix4 } from 'three'
 import { cropInfo } from './crops.ts'
 import {
   facesRight,
@@ -19,6 +20,23 @@ export function harvestHeader(field: Field, working?: number) {
 
 export const gap = 7.3,
   length = ROW_LENGTH
+
+// With an orthographic camera the whole ground plane has one affine transform.
+// One grid unit spans one section across or one row down. Row 1 is centred on z = 0.
+export function tileTransform(projection: Matrix4, width: number, height: number) {
+  // The X and Z columns give the projected axes. SVG's Y points down.
+  const m = projection.elements
+  const dx = (m[8] * gap * width) / 2
+  const dy = (-m[9] * gap * height) / 2
+  return [
+    (m[0] * STEP_LENGTH * width) / 2,
+    (-m[1] * STEP_LENGTH * height) / 2,
+    dx,
+    dy,
+    ((1 + m[12]) * width - dx) / 2,
+    ((1 - m[13]) * height - dy) / 2,
+  ]
+}
 
 const tau = Math.PI * 2
 export function random(seed: number) {

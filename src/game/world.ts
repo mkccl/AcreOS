@@ -26,6 +26,7 @@ import {
   drivePath,
   tractorPose,
   sectionSpans,
+  tileTransform,
 } from './fieldWorld'
 import { cropKit, headroom, produceColor, type Planting } from './cropVisuals'
 
@@ -49,6 +50,7 @@ export interface World {
   // True while driving to a row with the implement raised.
   draw: (field: SceneField, step?: Step, t?: number) => boolean
   view: (mode: View) => void
+  grid: (project?: (transform: number[]) => void) => void
   capture: () => string
   dispose: () => void
 }
@@ -564,6 +566,10 @@ export async function makeWorld(
   let path: ReturnType<typeof drivePath> | undefined
   const frustum = new T.Frustum()
   const projection = new T.Matrix4()
+  let projectGrid: ((transform: number[]) => void) | undefined
+  function alignGrid() {
+    projectGrid?.(tileTransform(projection, widthPx, heightPx))
+  }
   let pending = 0
   const render = () => {
     if (pending) cancelAnimationFrame(pending)
@@ -587,6 +593,7 @@ export async function makeWorld(
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
+    alignGrid()
     for (const pass of passes) {
       pass.row.visible = pass.strips[0].base.visible && frustum.intersectsBox(pass.bounds)
       // Canopy textures carry the crop at map scale.
@@ -904,6 +911,10 @@ export async function makeWorld(
     acceleration: status,
     draw,
     view,
+    grid(project) {
+      projectGrid = project
+      alignGrid()
+    },
     capture() {
       render()
       const out = document.createElement('canvas')
