@@ -242,7 +242,7 @@ test('the preview opens on the end forecast with every action selectable', () =>
   assert.equal(html.match(/type="radio"/g).length, clips.length)
   assert.doesNotMatch(html, /checked|previewInspect/)
   assert.match(html, /Day 40/)
-  assert.match(html, /\$28,093/)
+  assert.match(html, /\$27,677/)
   for (const label of ['Edit', 'Run one step', 'Run all']) assert.match(html, new RegExp(label))
 })
 
@@ -258,7 +258,7 @@ test('a schedule preview explains why it ends early and identifies the failing f
   const normal = preview(programs)
   assert.match(normal, /1 of 7 mornings · Order delivered/)
   assert.match(normal, />Back<\/button>/)
-  assert.match(normal, /\$28,093/)
+  assert.match(normal, /\$27,677/)
   const failed = preview([
     { fields: [1], name: 'East sale', language: 'typescript', code: 'farm.sell(Crop.Corn, 8)' },
   ])

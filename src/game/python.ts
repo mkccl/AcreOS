@@ -139,6 +139,9 @@ class _Tractor:
     def clear(self, row):
         self._use(Attachment.Cultivator, row, care="clear")
 class _Farm:
+    upkeep = property(lambda self: _get("upkeep"))
+    def discount(self, item):
+        return _get("discount", str(item))
     net_today = property(lambda self: _get("net_today"))
     farm_count = property(lambda self: _get("farm_count"))
     local_left = property(lambda self: _get("local_left"))

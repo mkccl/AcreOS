@@ -69,7 +69,7 @@ test('all seven raw inputs make the correct goods after shipping and processing 
       const finished = steps.at(-3).state
       assert.equal(inventory(finished, product), 2)
       assert.equal(finished.day, 2 + recipe.days)
-      assert.equal(finished.balance, built.balance - 20 - 2 * recipe.fee)
+      assert.equal(finished.balance, built.balance - 20 - 2 * recipe.fee - 96 * (1 + recipe.days))
       assert.equal(steps.at(-1).message, '1 23')
       assert.equal(
         steps.at(-1).state.balance,
@@ -158,7 +158,7 @@ test('a failed scheduled shipment rolls back that tractor and releases truck spa
   const end = steps.at(-1).state
   assert.equal(end.stock.wheat, 4)
   assert.equal(end.plants.flour.incoming, 8)
-  assert.equal(end.balance, farm.balance - 80)
+  assert.equal(end.balance, farm.balance - 80 - 192)
   assert.deepEqual(timeline(farm, steps).at(-1).step.state, end)
 })
 
