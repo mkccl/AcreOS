@@ -790,6 +790,33 @@ export function workMinutes(field: Field, index: number) {
   return setup + routeMinutes({ ...field, last: index, position: leaving ? 0 : position(field) })
 }
 
+// Every manual run starts its tractor in the garage. The trip home costs the usual
+// travel time, or whatever is left of the shift, so it can never block a run.
+export function garaged(field: Field): Field {
+  if (field.last === -1) return field
+  return {
+    ...field,
+    last: -1,
+    lastPair: false,
+    lastDirection: undefined,
+    position: 0,
+    pendingSection: undefined,
+    facesRight: false,
+    minutes: Math.min(SHIFT_MINUTES, field.minutes + tractors[field.tractor].travel),
+  }
+}
+
+export function returnHome(farm: Farm, fieldId: number): Step {
+  return {
+    kind: 'park',
+    field: fieldId,
+    value: '',
+    line: 0,
+    message: 'Returned to the garage for a new run',
+    state: updateField(farm, garaged(farm.fields[fieldId])),
+  }
+}
+
 function move(farm: Farm, field: Field, value: string) {
   requireField(field)
   const row = currentRow(field)

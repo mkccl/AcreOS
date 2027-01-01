@@ -36,6 +36,7 @@ import {
   hasWide,
   tractors,
   plan,
+  returnHome,
   SHIFT_MINUTES,
   workMinutes,
   workRows,
@@ -67,8 +68,23 @@ export type RunOptions = {
   language?: Language
   fieldId?: number
   programs?: Program[]
+  // Manual farm runs bring the tractor home before the script first uses it.
+  fromGarage?: boolean
   onBundle?: (script: ReturnType<typeof bundle>) => void
 }
+// Reads that depend on where the tractor is or how much of its shift is left.
+const tractorReads = new Set([
+  'position',
+  'tractor_row',
+  'route',
+  'route_minutes',
+  'work_minutes',
+  'in_garage',
+  'change_minutes',
+  'minutes_left',
+])
+const tractorActions = new Set<Step['kind']>(['move', 'drive', 'park', 'attach', 'work', 'shuttle'])
+
 export type Bridge = {
   trace?: (line: number, fn: string, values: string) => boolean
   read: (what: string, key: number | string, daysAhead?: number) => string | number | boolean | null
@@ -120,6 +136,17 @@ export function compilePlan(
       exceeded = true
       return
     }
+    steps.push(step)
+    state = step.state
+  }
+  // Wait for the first use. A script that only sells or advances the day must not
+  // spend shift time or bring a tractor in from a gale.
+  let returning = !!options.fromGarage
+  function bringHome() {
+    if (!returning || morning) return
+    returning = false
+    if (state.fields[primary].last === -1) return
+    const step = returnHome(state, primary)
     steps.push(step)
     state = step.state
   }
@@ -190,6 +217,7 @@ export function compilePlan(
   }
   const bridge: Bridge = {
     read(what, key, daysAhead = 0) {
+      if (tractorReads.has(what)) bringHome()
       const field = state.fields[fieldId]
       const row = field.rows[Number(key)]
       const site = siteIndex(fieldId)
@@ -424,6 +452,7 @@ export function compilePlan(
       }
     },
     canWork(i, crop, pair) {
+      bringHome()
       try {
         // can_work checks the route ahead. An already crossed section can
         // still be worked immediately without spending another shift minute.
@@ -441,6 +470,7 @@ export function compilePlan(
     },
     emit(kind, value, line, crop, pair, care) {
       if (exceeded) return commandLimit
+      if (tractorActions.has(kind)) bringHome()
       try {
         if (kind === 'wait') {
           if (morning) throw Error(waitError)

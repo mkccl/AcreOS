@@ -125,7 +125,7 @@ function makeApi(language: Language) {
     ],
     [
       ts ? 'tractor.inGarage · tractor.inField' : 'tractor.in_garage · tractor.in_field',
-      'Check this tractor’s location. It stays there between runs and overnight.',
+      'Check this tractor’s location. Each run you start brings it back to the garage first, for the usual travel time. Scheduled scripts start where it stopped.',
     ],
     [
       ts

@@ -15,6 +15,7 @@ import {
 } from './growing.ts'
 import {
   canSow,
+  garaged,
   hasWide,
   forecast,
   nextTool,
@@ -191,12 +192,11 @@ export function careScript(care: Care, language: Language = 'python', resume = f
     '            tractor.' + care + '(row)',
   ].join('\n')
 }
-export const starter = `# Move 8 m and cultivate just that section.
+export const starter = `# Cultivate row 1, one 8 m section at a time.
 ${prepareTool('cultivator').join('\n')}
-tractor.move(Direction.Right)
-tractor.work()
-
-# Repeat the last two lines to continue.`
+for direction in tractor.route:
+    tractor.move(direction)
+    tractor.work()`
 const cultivate = scriptFor('soil')
 const plant = scriptFor('tilled')
 const harvest = scriptFor('ripe')
@@ -230,7 +230,7 @@ export const daily = [
 ].join('\n')
 
 export const samples = {
-  'One step': starter,
+  'First row': starter,
   Cultivate: cultivate,
   'Plant wheat': plant,
   Grow: wait,
@@ -474,12 +474,14 @@ function atStage(field: Field, row: Row, stage: Stage) {
 }
 
 function hasTime(field: Field, tool: Tool, paidOnly = false, care?: Care) {
+  // The suggested script is a new run, so include the trip from the garage.
+  const start = garaged(field)
   return field.rows.some(
     (row, index) =>
       (!paidOnly || row.progress?.seed) &&
       row.progress?.care === care &&
       (care || nextTool(field, row) === tool) &&
-      field.minutes + workMinutes(field, index) <= SHIFT_MINUTES,
+      start.minutes + workMinutes(start, index) <= SHIFT_MINUTES,
   )
 }
 

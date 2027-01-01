@@ -19,19 +19,21 @@ export function FieldMap({
   busy,
   paused,
   trip,
+  fromGarage,
 }: {
   farm: Farm
   field: Field
   busy: boolean
   paused?: boolean
   trip?: string
+  fromGarage?: boolean
 }) {
   const name = useId()
   // Show the tractor's row until the player picks one, including while a script runs.
   const [picked, setPicked] = useState<number>()
   const { index: selected, following } = mapSelection(field, picked)
   const spot = tractorPlace(field)
-  const report = rowReport(farm, field, selected)
+  const report = rowReport(farm, field, selected, fromGarage)
   const marker = (
     <span className="mapTractor" data-left={spot.place === 'row' && !spot.right}>
       <Tractor />
