@@ -35,7 +35,7 @@ export function unlocks(before: Farm, after: Farm) {
   }
 }
 
-export function useSimulation(progress: Progress | undefined) {
+export function useSimulation(progress: Progress | undefined, ready: boolean) {
   const [farm, setFarm] = useState(() => progress?.farm ?? initial())
   const [fieldId, setFieldId] = useState(progress?.fieldId ?? 0)
   const [mode, setMode] = useState<Mode>('idle')
@@ -57,7 +57,7 @@ export function useSimulation(progress: Progress | undefined) {
   const [overview, setOverview] = useState(progress?.follow === false)
   const [follow, setFollow] = useState(progress?.follow ?? true)
   const [acceleration, setAcceleration] = useState<Acceleration | 'unavailable'>()
-  const ready = acceleration !== undefined
+  const sceneReady = acceleration !== undefined
   const fallback = acceleration === 'unavailable'
   const canvas = useRef<HTMLCanvasElement>(null)
   const world = useRef<World | null>(null)
@@ -72,7 +72,7 @@ export function useSimulation(progress: Progress | undefined) {
   const autoFollow = useRef(follow)
   const active = activities.find((a) => a.step.field === fieldId)?.step
   const sound = useFarmAudio(
-    mode === 'paused'
+    !ready || mode === 'paused'
       ? 'off'
       : active?.kind !== 'work'
         ? 'idle'
@@ -313,6 +313,7 @@ export function useSimulation(progress: Progress | undefined) {
     overview,
     follow,
     ready,
+    sceneReady,
     fallback,
     acceleration,
     canvas,

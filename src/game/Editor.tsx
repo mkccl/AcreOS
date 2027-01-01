@@ -54,12 +54,14 @@ export default memo(function Editor({
   change,
   locked,
   line,
+  onReady,
 }: {
   language: Language
   code: string
   change: (v: string) => void
   locked: boolean
   line: number
+  onReady: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const editor = useRef<EditorView | null>(null)
@@ -111,6 +113,7 @@ export default memo(function Editor({
       ],
     })
     editor.current = v
+    onReady()
     return () => {
       v.destroy()
       editor.current = null

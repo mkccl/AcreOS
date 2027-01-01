@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { lazy, Suspense, useState } from 'react'
 
+import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { TitleScreen } from '@/components/start-menu/title-screen'
 import type { SavedFarm } from '@/lib/saves'
 
@@ -15,7 +16,7 @@ function Home() {
   if (!playing) return <TitleScreen initialSave={manage} onPlay={setPlaying} />
 
   return (
-    <Suspense fallback={<main className="title-screen">Loading farm…</main>}>
+    <Suspense fallback={<FarmLoading slot={playing.slot} name={playing.farm.name} />}>
       <Game
         slot={playing.slot}
         save={playing.farm}
