@@ -1,8 +1,8 @@
 import { useId, useState, type CSSProperties } from 'react'
 import { Check, CircleAlert, Crosshair, Tractor } from 'lucide-react'
-import { currentRow, SECTIONS, tractorName, type Farm, type Field } from './farm'
+import { SECTIONS, tractorName, type Farm, type Field } from './farm'
 import { cropInfo } from './market'
-import { mapSections, rowLabel, rowReport, rowStatus, tractorPlace } from './fieldReport'
+import { mapSections, mapSelection, rowLabel, rowReport, rowStatus, tractorPlace } from './fieldReport'
 import './field-map.css'
 
 const columns = Array.from({ length: SECTIONS }, (_, i) => i + 1)
@@ -27,7 +27,7 @@ export function FieldMap({
   const name = useId()
   // Show the tractor's row until the player picks one, including while a script runs.
   const [picked, setPicked] = useState<number>()
-  const selected = picked ?? currentRow(field)
+  const { index: selected, following } = mapSelection(field, picked)
   const spot = tractorPlace(field)
   const report = rowReport(farm, field, selected)
   const marker = (
@@ -43,8 +43,8 @@ export function FieldMap({
         </small>
         <button
           className="quiet"
-          aria-pressed={picked === undefined}
-          onClick={() => setPicked(picked === undefined ? selected : undefined)}
+          aria-pressed={following}
+          onClick={() => setPicked(following ? selected : undefined)}
         >
           <Crosshair /> Follow tractor
         </button>

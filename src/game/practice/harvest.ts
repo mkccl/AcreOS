@@ -64,7 +64,7 @@ function check(farm: Farm, steps: readonly Step[] = []) {
 export const harvest = {
   id: 'harvest',
   title: 'Beat the clock',
-  goal: 'Harvest all six rows and deliver to the bistro before 18:00.',
+  goal: 'Harvest all six rows and deliver to the bistro by 18:00.',
   start,
   starter: {
     python: `# Harvest one row per pass.
