@@ -1,12 +1,20 @@
-# AcreOS
+# <img src="apps/landing/public/acreos.svg" alt="AcreOS" width="270" height="84">
+
+Built for the [Gemini New Year Virtual Hackathon](https://cerebralvalley.ai/e/gemini-new-year-hackathon), hosted by [Google DeepMind](https://deepmind.google/) and [Cerebral Valley](https://cerebralvalley.ai/). [See the development history](#hackathon-development-history).
 
 Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and schedule seven tractors across three farms. Supply 19 buyers, from the local bakery to the national retailers with their 320-crate order.
 
-I’m entering AcreOS in the [Gemini New Year Virtual Hackathon](https://cerebralvalley.ai/e/gemini-new-year-hackathon), hosted by Google DeepMind and Cerebral Valley. If your tractor skips a row, try **Diagnose with Gemini** in the console to see what went wrong and review a suggested fix.
+If your tractor skips a row, try **Diagnose with Gemini** in the console to see what went wrong and review a suggested fix.
 
 [Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Challenges](https://acreos.hivedale.com/challenges) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [Google sign-in](#google-sign-in-and-cloud-saves) · [First delivery](#first-delivery) · [Events](#farm-events) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
 
 ![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
+
+## Hackathon development history
+
+I built AcreOS from scratch during the hackathon. The build window opened on December 31, 2026 at 17:00 UTC. [GitHub records the repository’s creation](https://api.github.com/repos/mkccl/AcreOS) at 21:55 UTC that day, just under five hours later.
+
+The [first commit](https://github.com/mkccl/AcreOS/commit/2397ee44c32a71b7a9054bd8598c2025b6a49514) set up TanStack Start and shadcn/ui. The home page displayed only “AcreOS”. The first two pull requests added the [start menu and three save slots](https://github.com/mkccl/AcreOS/pull/1) and the [first playable 3D farm controlled with Python](https://github.com/mkccl/AcreOS/pull/2). The [commit history](https://github.com/mkccl/AcreOS/commits/main/) tracks the game’s development from there.
 
 ## Practice on a fresh field
 
