@@ -171,11 +171,7 @@
     margin-left: 0;
   }
   .tomorrow {
-    top: 23px;
-    right: 72px;
-    height: 40px;
     padding: 0 14px;
-    border-radius: 10px;
     font-size: 13px;
   }
   .tomorrow svg {
@@ -618,6 +614,9 @@
   }
   @media (min-width: 851px) {
     @container (max-width: 525px) {
+      .field:has(.tomorrow) .mission {
+        max-width: 240px;
+      }
       .tomorrow span {
         display: none;
       }
@@ -697,9 +696,6 @@
       font-size: 11px;
     }
     .tomorrow {
-      top: 12px;
-      right: 54px;
-      height: 34px;
       padding: 0 10px;
       gap: 6px;
       font-size: 12px;
@@ -804,15 +800,22 @@
       padding-block: 6px;
     }
   }
-  @media (max-width: 385px) {
-    .top .brand svg,
-    .exitDemo svg,
+  @media (max-width: 425px) {
+    .field:has(.tomorrow) .mission {
+      max-width: calc(100vw - 150px);
+    }
     .tomorrow span {
       display: none;
     }
     .tomorrow {
       padding: 0;
       width: 34px;
+    }
+  }
+  @media (max-width: 385px) {
+    .top .brand svg,
+    .exitDemo svg {
+      display: none;
     }
     .top {
       gap: 0 7px;

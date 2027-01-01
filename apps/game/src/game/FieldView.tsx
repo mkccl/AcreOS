@@ -16,6 +16,8 @@ import {
   Sprout,
   Sunrise,
   Truck,
+  Volume2,
+  VolumeX,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Cargo } from './Business'
@@ -66,7 +68,9 @@ export function FieldView({
   mission,
   open,
 }: Props) {
-  const { field, farm, activities, running, mode, ready, fallback, changeView } = sim
+  const { field, farm, activities, running, mode, ready, fallback, changeView, sound } = sim
+  const muted = ready && sound.muted
+  const soundLabel = muted ? 'Unmute game' : 'Mute game'
   const tiles = useTileGrid(sim)
   const model = tractors[field.tractor]
   const working = activities.find((a) => a.step.field === field.id)
@@ -171,26 +175,38 @@ export function FieldView({
         {!mission && <BuyerWin farm={farm} demo={sim.demo} open={() => open('contracts')} />}
       </div>
       {fallback && <FieldTable field={field} farm={farm} task={task} />}
-      {advance && (
+      <div className="fieldActions">
+        {advance && (
+          <>
+            <button
+              className="glass icon"
+              aria-label={soundLabel}
+              title={soundLabel}
+              onClick={() => sound.toggle('muted')}
+            >
+              {muted ? <VolumeX /> : <Volume2 />}
+            </button>
+            <button
+              className="glass tomorrow"
+              aria-label="Next day"
+              title="Next day"
+              disabled={!ready || running}
+              onClick={advance}
+            >
+              <Sunrise size={17} />
+              <span>Next day</span>
+            </button>
+          </>
+        )}
         <button
-          className="glass tomorrow"
-          aria-label="Next day"
-          title="Next day"
-          disabled={!ready || running}
-          onClick={advance}
+          title={wide ? 'Exit full view' : 'Full view'}
+          aria-label={wide ? 'Exit full view' : 'Full view'}
+          className="glass icon"
+          onClick={() => setWide(!wide)}
         >
-          <Sunrise size={17} />
-          <span>Next day</span>
+          {wide ? <Minimize2 /> : <Maximize2 />}
         </button>
-      )}
-      <button
-        title={wide ? 'Exit full view' : 'Full view'}
-        aria-label={wide ? 'Exit full view' : 'Full view'}
-        className="glass icon expand"
-        onClick={() => setWide(!wide)}
-      >
-        {wide ? <Minimize2 /> : <Maximize2 />}
-      </button>
+      </div>
       {!fallback && (
         <div className="viewbar glass">
           <button aria-label="Zoom in" title="Zoom in" onClick={() => changeView('in')}>
