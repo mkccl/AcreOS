@@ -15,6 +15,8 @@ import {
   Play,
   Square,
   Pause,
+  ScanEye,
+  StepForward,
   Crosshair,
   RotateCcw,
   Settings2,
@@ -51,6 +53,7 @@ import { Shop } from './Shop'
 import { Contracts, Fields, Storage, type Trade } from './Business'
 import { Programs } from './Programs'
 import { FieldView } from './FieldView'
+import { RunPreview } from './RunPreview'
 import { unlocks, useSimulation, welcome, type RunResult } from './useSimulation'
 
 const Editor = lazy(() => import('./Editor'))
@@ -71,6 +74,7 @@ const titles = {
   contracts: 'Contracts',
   stock: 'Storage & market',
   programs: 'Scripts & schedules',
+  preview: 'Script preview',
 }
 type Modal = keyof typeof titles | null
 const departments = [
@@ -264,6 +268,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
   }, [modal])
 
   function show(next: typeof panel) {
+    if (modal === 'preview' && running) sim.stop(true)
     // Release native dialog focus before the shop mounts its back button.
     if (next === 'shop' || next === 'silo') dialog.current?.close()
     setNotice(undefined)
@@ -368,23 +373,32 @@ export default function Game({ slot, save, onExit }: GameProps) {
       )
     else append('Script finished.', 'success')
   }
-  function run(days = 0) {
+  function run(days = 0, inspect = false) {
     if (mode === 'loading' || !ready) return
     if (running) {
       sim.pause()
       return
     }
-    if (!days && code === samples.Grow && farm.contract?.due === farm.day) {
+    if (!inspect && !days && code === samples.Grow && farm.contract?.due === farm.day) {
       advance(1)
       return
     }
     invalidateHint()
     setAssistant(false)
     if (!days) setReference(false)
-    setFinished(false)
-    show(null)
+    if (!inspect) setFinished(false)
+    show(inspect ? 'preview' : null)
     if (pending.current) persist()
-    sim.run(code, language, programs, days, complete, setErr)
+    sim.run(code, language, programs, days, complete, setErr, inspect)
+  }
+  function playPreview(single: boolean) {
+    if (!sim.preview?.length) return
+    // Keep the worker's original plan. Dismissing the dialog discards it.
+    setPanel(null)
+    setFinished(false)
+    append('Running ' + file + '…', 'success')
+    if (single) sim.step()
+    else sim.pause()
   }
   function advance(days: number) {
     if (farm.contract?.due === farm.day) {
@@ -655,15 +669,40 @@ export default function Game({ slot, save, onExit }: GameProps) {
               </kbd>
             )}
           </Button>
-          <button
-            className="square"
-            aria-label="Stop script"
-            title="Stop script"
-            disabled={!running}
-            onClick={() => sim.stop()}
-          >
-            <Square fill="currentColor" />
-          </button>
+          {!running || modal === 'preview' ? (
+            <button
+              className="square inspectScript"
+              aria-label="Preview script"
+              title="Preview without changing the farm"
+              disabled={!ready || running}
+              onClick={() => run(0, true)}
+            >
+              <ScanEye />
+              Preview
+            </button>
+          ) : (
+            <>
+              {mode === 'paused' && !sim.automatic && (
+                <button
+                  className="square inspectScript"
+                  aria-label="Run one step"
+                  title="Run one step"
+                  onClick={sim.step}
+                >
+                  <StepForward />
+                  Step
+                </button>
+              )}
+              <button
+                className="square"
+                aria-label="Stop script"
+                title="Stop script"
+                onClick={() => sim.stop()}
+              >
+                <Square fill="currentColor" />
+              </button>
+            </>
+          )}
           <div className="speed">
             <ChevronsRight size={17} />
             {speed}×<ChevronDown size={13} />
@@ -812,7 +851,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
       <dialog
         ref={dialog}
         aria-labelledby="modal-heading"
-        className={cn(manage && 'operations')}
+        className={cn(manage && 'operations', modal === 'preview' && 'previewDialog')}
         role={
           modal === 'reset' || modal === 'advance' || modal === 'restore' ? 'alertdialog' : 'dialog'
         }
@@ -835,6 +874,16 @@ export default function Game({ slot, save, onExit }: GameProps) {
             >
               {notice.text}
             </div>
+          )}
+          {modal === 'preview' && (
+            <RunPreview
+              farm={farm}
+              fieldId={fieldId}
+              clips={sim.preview}
+              error={err}
+              play={playPreview}
+              close={() => show(null)}
+            />
           )}
           {modal === 'contracts' && <Contracts {...business} />}
           {modal === 'stock' && <Storage {...business} />}
@@ -884,6 +933,14 @@ export default function Game({ slot, save, onExit }: GameProps) {
                 API and examples follow your selection. Type <code>tractor.</code> to see available
                 commands. TypeScript accepts type annotations without checking types.
               </p>
+              <div className="entry">
+                <b>Preview and step through a script</b>
+                <p>
+                  Preview checks your draft and any scheduled work it triggers without changing the
+                  farm. Run one step to commit the next action and pause. Use Step to continue one
+                  action at a time, Resume to finish, or Stop to keep only completed work.
+                </p>
+              </div>
               <div className="entry">
                 <b>1. Supply the bakery</b>
                 <p>
