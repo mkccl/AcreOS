@@ -156,6 +156,11 @@ tend(Attachment.Sprayer, RowState.Growing);
 tend(Attachment.Cultivator, RowState.Soil);
 if (field.drill) tend(Attachment.Seeder, RowState.Soil);
 tend(Attachment.Seeder, RowState.Tilled);`,
+  'Sell surplus': `const surplus = farm.surplus(Crop.Wheat);
+console.log("Surplus", surplus);
+if (surplus > 0) {
+  farm.sell(Crop.Wheat, surplus);
+}`,
   'Rotate wheat buyers': `// Schedule daily. Ship first, then check today’s pickup windows.
 if (farm.canDeliver) farm.deliver();
 if (farm.buyer === null) {

@@ -8,6 +8,7 @@ import { gameCompletions } from '../src/game/gameCompletions.ts'
 import { farmCompletions } from '../src/game/completions.ts'
 import { equipTractor, initial, purchase, routeMinutes, SHIFT_MINUTES } from '../src/game/farm.ts'
 import { accept, canDeliver, offers } from '../src/game/market.ts'
+import { priceOutlook } from '../src/game/storage.ts'
 import { timeline } from '../src/game/playback.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { prepare } from '../src/game/prepare.ts'
@@ -622,6 +623,75 @@ for (const language of ['python', 'typescript']) {
   const check = ts ? 'canAccept' : 'can_accept'
   const rotate = samplesFor(language)['Rotate wheat buyers']
   const execute = (code, farm) => run(code, farm, { language })
+
+  test(language + ' tracks shared reservations after accepting, selling and renewing', () => {
+    const farm = unlocked()
+    farm.stock.wheat = 9
+    const before = structuredClone(farm)
+    const inspect = 'print(farm.surplus(Crop.Wheat))'
+    const steps = execute(
+      [inspect, 'farm.accept(Buyer.Bakery)', inspect, 'farm.sell(Crop.Wheat, 4)', inspect].join(
+        '\n',
+      ),
+      farm,
+    )
+    assert.deepEqual(
+      steps.filter((s) => s.kind === 'print').map((s) => s.message),
+      ['9', '3', '0'],
+    )
+    assert.equal(steps.at(-1).state.stock.wheat, 5)
+    assert.deepEqual(farm, before)
+    const recurring = accept(unlocked(), 'supermarket')
+    recurring.stock = { wheat: 0, carrot: 12, corn: 5 }
+    const renewed = execute('farm.deliver()\nprint(farm.surplus(Crop.Carrot))', recurring)
+    assert.equal(renewed.at(-1).message, '2')
+  })
+
+  test(language + ' matches Storage prices and rejects invalid offsets and crops', () => {
+    const farm = initial()
+    const before = structuredClone(farm)
+    const { days } = priceOutlook('wheat', farm.day)
+    const code = [
+      'print(farm.price(Crop.Wheat))',
+      ...days.map((_, i) => `print(farm.price(Crop.Wheat, ${i}))`),
+    ].join('\n')
+    assert.deepEqual(
+      execute(code, farm).map((s) => Number(s.message)),
+      [days[0].price, ...days.map((d) => d.price)],
+    )
+    for (const arg of ['-1', '7', '1.5', '"1"', ts ? 'true' : 'True', ts ? 'null' : 'None']) {
+      assert.throws(
+        () => execute(`farm.price(Crop.Wheat, ${arg})`, farm),
+        /whole number from 0 to 6/,
+      )
+    }
+    for (const method of ['price', 'surplus']) {
+      assert.throws(() => execute(`farm.${method}("rye")`, farm), /Choose Crop/)
+    }
+    assert.deepEqual(farm, before)
+  })
+
+  test(
+    language + ' scheduled surplus example sells once across fields at the morning price',
+    () => {
+      const farm = purchase(accept(unlocked(), 'bakery'), 0, 'field')
+      farm.stock.wheat = 10
+      const before = structuredClone(farm)
+      const code = samplesFor(language)['Sell surplus']
+      const programs = [{ name: 'Sell', fields: [0, 1], language, code }]
+      const steps = run('farm.wait(1)', farm, { language, programs })
+      assert.ok(steps.every((s) => !s.error))
+      assert.equal(steps.filter((s) => s.kind === 'sell').length, 1)
+      assert.deepEqual(
+        steps.filter((s) => s.kind === 'print').map((s) => s.message),
+        ['Surplus 4', 'Surplus 0'],
+      )
+      const after = steps.at(-1).state
+      assert.equal(after.stock.wheat, 6)
+      assert.equal(after.balance, farm.balance + 4 * priceOutlook('wheat', farm.day).days[1].price)
+      assert.deepEqual(farm, before)
+    },
+  )
 
   test(language + ' rotates scheduled buyers only when their pickup windows reopen', () => {
     const farm = initial()

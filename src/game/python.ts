@@ -22,8 +22,8 @@ ${namespaces
   )
   .join('\n')}
 _line = 0
-def _get(what, key=0):
-    value = _read(what, key)
+def _get(what, key=0, days_ahead=0):
+    value = _read(what, key, days_ahead)
     if value is None:
         raise ValueError(_read("error", 0))
     return value
@@ -127,8 +127,10 @@ class _Farm:
     due = property(lambda self: _get("due") or None)
     def stock(self, crop):
         return _get("stock", str(crop))
-    def price(self, crop):
-        return _get("price", str(crop))
+    def surplus(self, crop):
+        return _get("surplus", str(crop))
+    def price(self, crop, days_ahead=0):
+        return _get("price", str(crop), days_ahead if type(days_ahead) in (int, float) else -1)
     def need(self, crop):
         return _get("need", str(crop))
     def shortage(self, crop):
