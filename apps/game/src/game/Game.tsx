@@ -637,6 +637,7 @@ export default function Game(props: GameProps) {
     invalidateHint()
     setFinished(false)
     show(null)
+    setShowScript(false)
     sim.changeView('follow')
     setDispatching(true)
     sim.run(source, language, [], 0, complete, setErr, false, 'Harvester dispatch', developerLimits)

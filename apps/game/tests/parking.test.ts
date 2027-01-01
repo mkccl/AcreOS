@@ -4,6 +4,7 @@ import { Box3, Group } from 'three'
 import { dispatchHarvester, initial, SECTIONS, type Field } from '../src/game/farm.ts'
 import {
   drivePath,
+  awayMachines,
   entrance,
   fieldMachine,
   gap,
@@ -129,4 +130,20 @@ test('dedicated jobs use their own bay and cutting line while the tractor stays 
     close(tractorPose(step.state.fields[0]), garage)
   }
   close(previous, parkingBay('carrot'))
+})
+
+test('the idle yard tracks another field from departure through parking', () => {
+  const farm = initial()
+  const east = structuredClone(farm.fields[0])
+  east.id = 1
+  farm.fields.push(east)
+  Object.assign(east.rows[0], { state: 'ripe', crop: 'wheat', readyDay: 1 })
+  const trip = dispatchHarvester(farm, 1, 'grain')
+  for (const step of trip) {
+    assert.deepEqual(awayMachines(farm, 0, [{ step }]), ['grain'])
+    assert.deepEqual(awayMachines(farm, 1, [{ step }]), [])
+  }
+  assert.deepEqual(awayMachines(farm, 0, []), [])
+  east.tool = 'harvester'
+  assert.deepEqual(awayMachines(farm, 0, [{ step: { ...trip[0], vehicle: undefined } }]), ['grain'])
 })

@@ -1,8 +1,10 @@
+import { newReport, recordCommit } from '../src/game/runReport.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import {
   assignHarvester,
+  withRunLimits,
   buyHarvester,
   dispatchHarvester,
   gear,
@@ -147,4 +149,50 @@ test('retired upgrades migrate to farm-wide ownership without extra cost', () =>
   after.served = ['bakery', 'stand', 'grocer', 'bistro', 'grain']
   for (const c of ['potato', 'sugar_beet', 'cotton', 'sugarcane'])
     assert.equal(plantingBlock(after, after.fields[0], c), '')
+})
+
+test('a later partial row can finish when the first row exceeds the remaining shift', () => {
+  const farm = ready()
+  farm.fields[0].rows[1].progress = { sections: [0, 1, 2, 3] }
+  farm.fleet = { carrot: { metres: 32, fuel: 60.8, minutes: 702, cost: 0 } }
+  const route = dispatchHarvester(farm, 0, 'carrot')
+  const after = route.at(-1).state
+  assert.equal(after.stock.carrot, 1)
+  assert.equal(after.fleet.carrot.minutes, 720)
+  assert.equal(after.fields[0].rows[0].state, 'ripe')
+  assert.equal(after.fields[0].rows[1].state, 'soil')
+  assert.match(route.at(-1).message, /Shift full/)
+})
+
+test('the morning report keeps a storage warning with the harvester that filled the store', () => {
+  const farm = assignHarvester(ready(), 'carrot', 0)
+  farm.stock.wheat = 23
+  const report = newReport()
+  const steps = compilePlan(runners, 'farm.wait()', farm)
+  let before = farm
+  for (const { step } of timeline(farm, steps)) {
+    recordCommit(report, before, step)
+    before = step.state
+  }
+  const entries = report.days[0].tractors
+  assert.equal(entries.length, 1)
+  assert.equal(entries[0].model, 'Carrot top-lifter')
+  assert.equal(entries[0].work[0].crates, 1)
+  assert.match(entries[0].errors[0], /storage/)
+})
+
+test('developer overrides replenish existing machines without resetting wear or assignments', () => {
+  const farm = assignHarvester(ready(), 'carrot', 0)
+  Object.assign(farm.fleet.carrot, { fuel: 0, minutes: 700, metres: 640, cost: 12 })
+  const unlimited = withRunLimits(farm, { fuel: true, shift: true })
+  assert.deepEqual(unlimited.fleet.carrot, {
+    fuel: 64,
+    minutes: 0,
+    metres: 640,
+    cost: 12,
+    morning: 0,
+  })
+  assert.equal(farm.fleet.carrot.fuel, 0)
+  const steps = dispatchHarvester(unlimited, 0, 'carrot')
+  assert.ok(steps.every((s) => !s.message.includes('Refueled') && s.vehicle.to.minutes === 0))
 })

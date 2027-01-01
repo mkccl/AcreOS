@@ -540,8 +540,19 @@ export function quote(farm: Farm, field: Field, item: Purchase) {
 
 export function withRunLimits(farm: Farm, limits?: RunLimits): Farm {
   if (!limits?.shift && !limits?.fuel) return farm
+  const fleet = { ...farm.fleet }
+  for (const kind of farm.ownedHarvesters) {
+    const log = fleet[kind]
+    if (log)
+      fleet[kind] = {
+        ...log,
+        ...(limits.shift && { minutes: 0 }),
+        ...(limits.fuel && { fuel: machineSpecs[kind].tank }),
+      }
+  }
   return {
     ...farm,
+    ...(farm.fleet && { fleet }),
     runLimits: limits,
     fields: farm.fields.map((field) => ({
       ...field,
@@ -1167,7 +1178,7 @@ export function dispatchHarvester(start: Farm, id: number, kind: Harvester, line
     const travel = steps.length || start.runLimits?.shift ? 0 : bayTravel * 2
     if (!canDispatch(state, row, !steps.length)) {
       blocked = 'Shift full. Try again tomorrow.'
-      break
+      continue
     }
     if (!steps.length) {
       state = {
@@ -1224,6 +1235,7 @@ export function dispatchHarvester(start: Farm, id: number, kind: Harvester, line
     steps.push({
       ...plan(state, 'notice', name + ' · ' + (blocked || 'No matching ripe rows'), line, id),
       error: !!blocked,
+      ...(blocked && { vehicle: { from: pose, to: pose } }),
     })
   return steps
 }

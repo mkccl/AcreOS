@@ -17,6 +17,8 @@ import {
   STEP_LENGTH,
   SECTIONS,
   type Field,
+  type Farm,
+  type Step,
   type Row,
 } from './farm.ts'
 
@@ -273,6 +275,18 @@ export function fieldMachine(
   // A parked field can still have the legacy harvester tool selected after a run.
   if (field.last === -1 && away?.includes(kind)) return undefined
   return kind
+}
+
+export function awayMachines(farm: Farm, selected: number, actions: readonly { step: Step }[]) {
+  return actions.flatMap(({ step }) => {
+    if (step.field === selected || !['work', 'move', 'drive', 'park'].includes(step.kind)) return []
+    const field = step.vehicle?.from ?? farm.fields[step.field]
+    const first = fieldMachine(field, step.worked?.[0], farm.ownedHarvesters)
+    if (!first) return []
+    if (step.worked?.length === 2)
+      return [first, harvestMachine(field, step.worked[1], farm.ownedHarvesters)]
+    return [first]
+  })
 }
 
 // A tractor tows its implement four metres behind it. Harvesters cut in

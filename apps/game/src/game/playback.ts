@@ -28,7 +28,7 @@ export function scheduleStop(before: Farm, after: Farm, error: boolean) {
 }
 
 function duration(step: Step, before: Farm) {
-  if (step.vehicle)
+  if (step.vehicle && step.kind !== 'notice')
     return step.kind === 'work'
       ? Math.max(300, (step.vehicle.to.minutes - step.vehicle.from.minutes) * 100)
       : step.kind === 'move'
