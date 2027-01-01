@@ -211,9 +211,6 @@
     justify-content: flex-start;
     margin: 6px 0;
   }
-  .api code {
-    overflow-wrap: anywhere;
-  }
 
   dialog {
     overscroll-behavior: contain;
@@ -440,14 +437,6 @@
   .operations input:focus-visible {
     outline: 2px solid var(--leaf);
     outline-offset: -2px;
-  }
-  .operations .rowList span {
-    display: grid;
-    gap: 2px;
-    padding: 8px 4px;
-  }
-  .operations .rowList b {
-    font-weight: 600;
   }
   .operations .lineTitle:not(.currentOrder *) {
     margin-top: 20px;
@@ -686,9 +675,6 @@
     .top .brand svg {
       width: 22px;
       margin-right: 5px;
-    }
-    .operations .rowList {
-      grid-template-columns: repeat(2, 1fr);
     }
     .assignment select {
       max-width: 43%;

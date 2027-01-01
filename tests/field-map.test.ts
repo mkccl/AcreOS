@@ -1,0 +1,184 @@
+import { after, before, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createElement, type ComponentType } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer, type ViteDevServer } from 'vite'
+import { fileURLToPath } from 'node:url'
+import { initial, plan, SECTIONS, type Farm, type Field, type Row } from '../src/game/farm.ts'
+import {
+  mapSections,
+  rowLabel,
+  rowReport,
+  rowStatus,
+  sectionNames,
+  tractorPlace,
+} from '../src/game/fieldReport.ts'
+
+const soil: Row = { state: 'soil', crop: null, readyDay: 0, moisture: 0 }
+const tilled: Row = { ...soil, state: 'tilled' }
+const growing: Row = { state: 'growing', crop: 'corn', readyDay: 4, moisture: 60 }
+const ripe: Row = { state: 'ripe', crop: 'carrot', readyDay: 1, moisture: 35 }
+
+function setup(row: Row, change: Partial<Field> = {}, index = 0) {
+  const farm = initial()
+  const rows = [...farm.fields[0].rows]
+  rows[index] = row
+  const field: Field = {
+    ...farm.fields[0],
+    last: 0,
+    position: 0,
+    facesRight: true,
+    rows,
+    ...change,
+  }
+  return { farm: { ...farm, fields: [field] } as Farm, field }
+}
+const facts = (row: Row, change?: Partial<Field>) => {
+  const { farm, field } = setup(row, change)
+  return rowReport(farm, field, 0).facts.join(' ')
+}
+
+let server: ViteDevServer
+let FieldMap: ComponentType<{ farm: Farm; field: Field; busy: boolean }>
+before(async () => {
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  server = await createServer({
+    root,
+    configFile: false,
+    logLevel: 'error',
+    appType: 'custom',
+    server: { middlewareMode: true, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  FieldMap = (await server.ssrLoadModule('/src/game/FieldMap.tsx')).FieldMap
+})
+after(() => server?.close())
+
+test('sections keep their gaps and show the result of work already done', () => {
+  const sections = mapSections(
+    { ...tilled, progress: { sections: [3, 0], seed: 'corn' } },
+    1,
+    false,
+  )
+  assert.deepEqual(
+    sections.map((s) => [s.state, s.gap]),
+    [
+      ['growing', false],
+      ['tilled', true],
+      ['tilled', true],
+      ['growing', false],
+      ['tilled', true],
+    ],
+  )
+  assert.ok(mapSections(tilled, 1, false).every((s) => !s.worked && !s.gap))
+  assert.equal(sectionNames([4, 1, 3], true), 'sections 2 (8–16 m) and 4–5 (24–40 m)')
+})
+
+test('directions finish every possible gap from every stop, tool and place', () => {
+  const stages: [Row, Field['tool']][] = [
+    [soil, 'cultivator'],
+    [tilled, 'seeder'],
+    [growing, 'sprayer'],
+    [ripe, 'harvester'],
+  ]
+  const places: Partial<Field>[] = [{ last: -1 }, { last: 'entrance' }]
+  for (let position = 0; position <= SECTIONS; position++) {
+    for (const last of [0, 2]) places.push({ last, position })
+    for (const pendingSection of [position - 1, position])
+      if (pendingSection >= 0 && pendingSection < SECTIONS)
+        places.push({ last: 2, position, pendingSection })
+  }
+  for (const [row, right] of stages)
+    for (let mask = 1; mask < 31; mask++)
+      for (const place of places)
+        for (const tool of [right, right === 'seeder' ? 'sprayer' : 'seeder'] as const) {
+          const sections = [0, 1, 2, 3, 4].filter((n) => mask & (1 << n))
+          const progress =
+            row.state === 'tilled' ? { sections, seed: 'corn' as const } : { sections }
+          const { farm, field } = setup({ ...row, progress }, { ...place, tool }, 2)
+          // Locked corn is normally unlocked by the time it can be planted.
+          farm.served = ['bakery', 'market']
+          const original = structuredClone(farm)
+          const report = rowReport(farm, field, 2)
+          assert.equal(report.blocker, '')
+          let state = farm
+          for (const { kind, value } of report.commands)
+            state = plan(state, kind, value, 1, 0, progress.seed ?? 'wheat').state
+          const after = state.fields[0]
+          assert.equal(after.rows[2].progress, undefined, JSON.stringify({ place, sections, tool }))
+          assert.notDeepEqual(after.rows[2], row)
+          assert.equal(after.minutes - field.minutes, report.minutes)
+          assert.deepEqual(farm, original, 'reading the map never changes the farm')
+        }
+})
+
+test('a planted gap names its locked seed and a new row stays open', () => {
+  assert.match(
+    facts({ ...tilled, progress: { sections: [0], seed: 'carrot' } }),
+    /locked to carrots and paid for/,
+  )
+  assert.match(facts(tilled), /Choose any unlocked seed/)
+})
+
+test('readiness is precise and watering is requested only when dry or unfinished', () => {
+  const { farm, field } = setup(growing)
+  const report = rowReport(farm, field, 0)
+  assert.match(report.facts.join(' '), /Ripens on day 4, in 3 days/)
+  assert.deepEqual(report.steps, [])
+  assert.equal(rowStatus(field, growing).text, 'Ripe day 4')
+  const dry = setup({ ...growing, moisture: 10 })
+  const water = rowReport(dry.farm, dry.field, 0)
+  assert.equal(water.status.text, 'Water now')
+  assert.match(water.facts.join(' '), /Each dry night adds a day/)
+  assert.match(water.steps[0], /Park in the garage and attach the sprayer/)
+  assert.match(facts(ripe, { greenhouse: true }), /2 crates are stored/)
+})
+
+test('exact moisture is private until the field has a sensor', () => {
+  for (const row of [growing, { ...growing, moisture: 17 }, ripe]) {
+    const reading = new RegExp(row.moisture + '%')
+    const plain = setup(row)
+    const text = JSON.stringify(rowReport(plain.farm, plain.field, 0)) + rowLabel(plain.field, 0)
+    assert.doesNotMatch(text, reading)
+    const html = renderToStaticMarkup(createElement(FieldMap, { ...plain, busy: false }))
+    assert.doesNotMatch(html, reading)
+    const sensed = setup(row, { sensor: true })
+    assert.match(facts(row, { sensor: true }), reading)
+    assert.match(rowLabel(sensed.field, 0), reading)
+  }
+})
+
+test('the tractor is placed in the garage, at the entrance or at an exact stop', () => {
+  const at = (change: Partial<Field>) => tractorPlace(setup(soil, change).field)
+  assert.equal(at({ last: -1 }).place, 'garage')
+  assert.equal(at({ last: 'entrance' }).place, 'entrance')
+  assert.match(at({ last: 2, position: 2 }).text, /Row 3 · 16 m, between sections 2 and 3/)
+  assert.match(at({ last: 1, position: 5, lastPair: true }).text, /Rows 2–3 · 40 m, right end/)
+  const { field } = setup(soil, { last: 1, lastPair: true })
+  assert.deepEqual(
+    [0, 1, 2].map((i) => rowLabel(field, i).includes('tractor here')),
+    [false, true, true],
+  )
+})
+
+test('real limits are reported before the player runs a script', () => {
+  const full = setup(ripe, { tool: 'harvester' })
+  full.farm.stock = { wheat: 1000, carrot: 0, corn: 0 }
+  assert.match(rowReport(full.farm, full.field, 0).blocker, /Storage full/)
+  const late = setup(soil, { minutes: 715 })
+  assert.match(rowReport(late.farm, late.field, 0).blocker, /Shift ends/)
+})
+
+test('every row of 6 to 12 row fields is one labelled choice, also during playback', () => {
+  for (const count of [6, 8, 10, 12]) {
+    const { farm, field } = setup(soil, { rows: Array(count).fill(soil), last: 3, position: 2 })
+    const html = renderToStaticMarkup(createElement(FieldMap, { farm, field, busy: true }))
+    const inputs = html.match(/<input[^>]*>/g)!
+    assert.equal(inputs.length, count)
+    assert.ok(inputs.every((input) => /aria-label="Row \d+, /.test(input)))
+    assert.ok(!html.includes('disabled'))
+    assert.match(inputs[3], /checked/)
+    assert.match(html, /--row:3;--at:0.4/)
+    assert.match(html, /A script is running/)
+  }
+})

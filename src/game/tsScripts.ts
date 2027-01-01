@@ -120,6 +120,16 @@ if (farm.canDeliver) farm.deliver();
 tend(Attachment.Sprayer, RowState.Growing);
 tend(Attachment.Cultivator, RowState.Soil);
 tend(Attachment.Seeder, RowState.Tilled);`,
+  'Rotate wheat buyers': `// Schedule daily. Ship first, then check today’s pickup windows.
+if (farm.canDeliver) farm.deliver();
+if (farm.buyer === null) {
+  for (const buyer of [Buyer.Bakery, Buyer.Stand]) {
+    if (farm.canAccept(buyer)) {
+      farm.accept(buyer);
+      break;
+    }
+  }
+}`,
   'Plant carrots': tsScriptFor('tilled', 'carrot', false),
   'Plant corn': tsScriptFor('tilled', 'corn', false),
   'Mixed planting': `// After one delivery, alternate wheat and carrots

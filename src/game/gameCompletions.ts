@@ -6,6 +6,8 @@ const namespaces = completeFromList(
   Object.keys(pythonValues).map((label) => ({ label, type: 'enum', detail: 'enum', boost: 10 })),
 )
 const contexts = [
+  ['Buyer', /\bfarm\.(?:accept|can_accept|canAccept)\(\s*\w*$/],
+  ['Buyer', /\bfarm\.buyer\s*[!=]==?\s*\w*$/],
   ['RowState', /\.state\s*[!=]==?\s*\w*$/],
   ['Direction', /\btractor\.move\(\s*\w*$/],
   ['Attachment', /(?:\btractor\.attach\(\s*|\btractor\.tool\s*[!=]==?\s*)\w*$/],

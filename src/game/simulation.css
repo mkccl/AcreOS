@@ -586,8 +586,7 @@
     min-height: 0;
   }
   .logs,
-  .reply,
-  .api {
+  .reply {
     overflow: auto;
     padding: 17px 19px;
     overscroll-behavior: contain;
@@ -638,8 +637,7 @@
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
   }
-  .reply,
-  .api {
+  .reply {
     font-size: 13px;
     color: #b6c3be;
   }
@@ -690,18 +688,9 @@
     color: inherit;
     transform: none;
   }
-  .api {
-    height: 100%;
-  }
-  .api > div,
   .entry {
     margin-bottom: 17px;
   }
-  .api code {
-    color: #ace1f7;
-    font: 13px var(--mono);
-  }
-  .api p,
   .entry p {
     margin-top: 5px;
   }
@@ -784,8 +773,7 @@
     margin-left: auto;
     color: #99aa9f;
   }
-  .rows,
-  .rowList {
+  .rows {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 5px;

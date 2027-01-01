@@ -2,7 +2,7 @@
 
 Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Buy equipment, schedule harvests across three fields and supply all seven buyers, including the regional distributor with its 100-crate order.
 
-[Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Production](#plan-production) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
+[Play AcreOS](https://acreos.hivedale.com/) · [Run locally](#run-locally) · [First delivery](#first-delivery) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Automation](#automate-the-mornings) · [Debugging](#visual-debugging-demo) · [Development](#implementation-and-checks)
 
 ![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
 
@@ -27,7 +27,7 @@ Choose **New Game**, pick an empty slot, name your farm and select **Start Game*
 4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
 5. Choose another buyer in **Contracts**. The village grocer wants ten carrots in five days. With six rows, you’ll need two harvests. Plant the first batch today.
 
-The folder button opens example scripts. The **API** tab lists commands for the selected language and the **Guide** explains the farm controls. Drag to orbit, scroll to zoom, or use the map to inspect the full field. Ctrl or ⌘ + Enter runs or pauses a script.
+The folder button opens example scripts. Search the **API** tab by name or description, filter by function, property or enum, and copy a command without replacing your draft. The **Guide** explains the farm controls. Drag to orbit, scroll to zoom, or use the map to inspect the full field. Ctrl or ⌘ + Enter runs or pauses a script.
 
 ## Choose a language
 
@@ -77,6 +77,16 @@ for row in field.rows:
 
 Check the planted crop with `row.crop == Crop.Wheat`, the current tool with `tractor.tool == Attachment.Seeder` and the model with `tractor.model == TractorModel.C65`. Use `Gear` for shop purchases such as `farm.buy(Gear.Sensor)`.
 
+## Preview a script
+
+Choose **Preview** beside **Run script**. The game checks the draft against your current farm, including any morning routines triggered by `farm.wait()`. You can see the planned actions, shift time, fuel, balance, storage and missed orders before spending anything.
+
+- **Edit** or Escape discards the plan. If the script fails, go back to the editor and check the highlighted line.
+- **Run one step** commits the first action and pauses. On a new farm that takes the tractor out of the garage. Select **Step** again to move and cultivate the first 8 m. A horizontal move and its matching work call play together. Tractors finishing at the same instant also stop together.
+- **Run all** plays the exact plan you reviewed. During manual playback, pause to step through the remaining actions, **Resume** to continue, or **Stop** to keep only completed work.
+
+Open **Fields & tractors** to see all five sections of every row. Select a row to inspect gaps, remaining moves, estimated time and blockers. **Follow tractor** returns to the current row. If you interrupted planting, `row.seed` gives the crop you already paid for. Finish with that seed to avoid starting a different crop on the same row.
+
 ## Plan production
 
 The clock shows the selected tractor’s shift, from 06:00 to 18:00. An A84 takes 36 minutes per 40 m pass. Each tractor has its own shift. All fields share the day, money, storage and active order. Editing and changing playback speed cost no game time.
@@ -111,7 +121,7 @@ Update older scripts to include these trips and explicit tool changes. Helpers l
 Each row yields one crate, or two with a greenhouse. A dry row pauses growth until watered. Check `row.needs_water`, use `tractor.water(row)`, or install drip irrigation. A moisture sensor unlocks `row.moisture`. The field report shows individual rows, expected harvest days and tractor assignments.
 
 - **Contracts** shows how many crates are stored, growing and ready to harvest. Each buyer takes one shipment per pickup window. A late order closes and the crops stay yours. A supermarket order includes a planting day and renews every three days after the first pickup window.
-- **Storage** holds 24 crates. Sell surplus at the daily market price or buy a silo for 150 crates. A sale can use crops needed for an order.
+- **Storage** holds 24 crates, or 150 with a silo. Expand a crop’s seven-day price outlook to plan a sale. **Sell surplus** keeps the crates reserved for the current order. Selling those by hand requires confirmation. Scripted sales still use the quantity you specify.
 - **Shop** sells tractors, two-row expansions, equipment and new fields. Purchases leave enough cash for a full planting of wheat.
 - **Fields & tractors** opens from the tractor panel. East Field unlocks after supplying two different buyers, South Field after four. Each includes its own tractor. Switch fields during playback to follow another tractor.
 
@@ -137,7 +147,11 @@ Manual and scheduled Python can check `field.wide`, `tractor.model`, `tractor.fu
 
 The schedule runs when you advance game time. Closing the tab pauses the farm. Each morning resets shifts and grows crops before running assigned scripts. The multi-morning control stops for deliveries, deadlines, full storage and script errors. A manual `farm.wait(n)` advances the number of days you specify, including any scheduled work, so check the deadline first. Keep `farm.wait()` out of a daily routine.
 
-For example, add this to a wheat routine to keep 30 crates for the grain supplier and sell the excess.
+To take orders automatically, open **Example scripts → Rotate wheat buyers**. Add the example to the end of a wheat routine to ship a ready order and choose between the bakery and roadside stand. The example alone only handles orders.
+
+`farm.buyer` identifies the current buyer. If the farm is free, check `farm.can_accept(Buyer.Bakery)` in Python or `farm.canAccept(Buyer.Bakery)` in TypeScript before calling `farm.accept(Buyer.Bakery)`. Both languages respect unlocks and pickup windows. The supermarket keeps its contract after delivery.
+
+Add this to a wheat routine to keep 30 crates for the grain supplier and sell the excess.
 
 ```python
 surplus = farm.stock(Crop.Wheat) - 30
@@ -169,7 +183,9 @@ Analysis sends the current field image (when WebGL is available), script, questi
 | --- | --- |
 | ![AcreOS main menu with Continue selected for the Clover Creek save](docs/screenshots/main-menu.webp) | ![Model gallery showing the A84, C65 and H180 tractors alongside their implements](docs/screenshots/model-gallery.webp) |
 
-**Continue** returns to the farm you last played. **Load Game** opens the save picker to resume, rename or delete a farm. Both appear once you have a save. **New Game** uses an empty slot and never overwrites an existing farm.
+**Continue** returns to the farm you last played. **Load Game** opens the save picker to resume, rename, back up or delete a farm. **New Game** uses an empty slot and never overwrites an existing farm.
+
+To move a farm between browsers, open **Load Game**, select the farm and choose **Download backup**. On the other browser choose **Load Game → Import backup**. Review the progress and scripts, choose an empty slot and select **Restore farm**. The JSON file can be up to 5 MB. Restoring keeps the scripts in your library and clears their assignments by default. Keep schedules on only for scripts you trust. Nothing runs during import.
 
 Use the arrow keys and Enter to choose an option, or click or tap it. Escape goes back. **Settings** controls sound, in-game music and fullscreen on supported browsers.
 
