@@ -1,4 +1,4 @@
-import { DRILL_BUYERS, WAREHOUSE_BUYERS, fieldBuyers, gear } from './farm.ts'
+import { DRILL_BUYERS, WAREHOUSE_BUYERS, WORKSPACE_BUYERS, fieldBuyers, gear } from './farm.ts'
 import { estates, homeFields } from './logistics.ts'
 import { productInfo, products } from './industry.ts'
 import {
@@ -30,6 +30,7 @@ const gates: (Unlock & { buyers: number })[] = [
   })),
   ...homeFields.map((name, owned) => ({ buyers: fieldBuyers(owned), kind: 'land' as const, name })),
   { buyers: DRILL_BUYERS, kind: 'equipment', name: gear.drill.name },
+  { buyers: WORKSPACE_BUYERS, kind: 'equipment', name: gear.workspace.name },
   { buyers: WAREHOUSE_BUYERS, kind: 'equipment', name: gear.warehouse.name },
   ...estates.map(({ unlock, name }) => ({
     buyers: unlock,

@@ -1,0 +1,207 @@
+import { useState } from 'react'
+import { FilePlus2, RotateCcw, Save } from 'lucide-react'
+import { MAX_NAME, type Farm, type Program } from './farm'
+import { isLanguage, languages, type Language } from './language'
+import { importProgram } from './programFiles'
+import { programLanguage, saveFile } from './programLibrary'
+
+export function ScriptFiles({
+  farm,
+  programs,
+  active,
+  language,
+  locked,
+  busy,
+  open,
+  newFile,
+  update,
+}: {
+  farm: Farm
+  programs: Program[]
+  active?: Program
+  language: Language
+  locked: boolean
+  busy: boolean
+  open: (name?: string, scratch?: Language) => void
+  newFile: () => void
+  update: (file: Program) => void
+}) {
+  const [failure, setFailure] = useState<{ file: Program; message: string }>()
+  const dirty = active?.draft !== undefined
+  function save() {
+    if (!active || active.draft === undefined) return
+    try {
+      update(saveFile(active, active.draft, language))
+      setFailure(undefined)
+    } catch (e) {
+      setFailure({ file: active, message: (e as Error).message })
+    }
+  }
+  return (
+    <>
+      <div className="scriptFiles">
+        <select
+          aria-label="Open script file"
+          title={active?.name ?? languages[language].file}
+          value={active ? 'file:' + active.name : language}
+          disabled={locked}
+          onChange={(e) => {
+            const value = e.target.value
+            if (isLanguage(value)) open(undefined, value)
+            else open(value.slice(5))
+          }}
+        >
+          <optgroup label="Editor drafts">
+            {Object.entries(languages).map(([id, option]) => (
+              <option key={id} value={id}>
+                {option.file}
+              </option>
+            ))}
+          </optgroup>
+          {!!programs.length && (
+            <optgroup label="Script files">
+              {programs.map((p) => (
+                <option key={p.name} value={'file:' + p.name}>
+                  {p.draft !== undefined ? '● ' : ''}
+                  {p.name} · {languages[programLanguage(p)].name}
+                  {p.helper && ' · Helper'}
+                  {p.fields.map((id) => ' · ' + farm.fields[id].name)}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+        <button
+          disabled={busy}
+          onClick={newFile}
+          aria-label="New script file"
+          title="New script file"
+        >
+          <FilePlus2 /> New
+        </button>
+        {active && (
+          <>
+            {dirty && (
+              <button
+                disabled={busy}
+                aria-label="Discard file edits"
+                title="Revert to the last saved version"
+                onClick={() => {
+                  if (window.confirm('Discard edits to ' + active.name + '?')) {
+                    const { draft, ...saved } = active
+                    update(saved)
+                    setFailure(undefined)
+                  }
+                }}
+              >
+                <RotateCcw />
+              </button>
+            )}
+            <button
+              disabled={busy || !dirty}
+              title="Save changes for schedules and use()"
+              onClick={save}
+            >
+              <Save />
+              {dirty ? 'Save' : 'Saved'}
+            </button>
+          </>
+        )}
+      </div>
+      {failure && failure.file === active && (
+        <div role="alert" className="fileError">
+          {failure.message}
+        </div>
+      )}
+    </>
+  )
+}
+
+export function NewScriptFile({
+  programs,
+  language,
+  code,
+  create,
+}: {
+  programs: Program[]
+  language: Language
+  code: string
+  create: (next: Program[], name: string) => void
+}) {
+  const [name, setName] = useState('')
+  const [lang, setLang] = useState(language)
+  const [copy, setCopy] = useState(false)
+  const [error, setError] = useState('')
+  return (
+    <form
+      className="programInlineForm newScriptFile"
+      onSubmit={(e) => {
+        e.preventDefault()
+        try {
+          const starter = lang === 'python' ? 'print(field.name)' : 'console.log(field.name);'
+          const result = importProgram(
+            programs,
+            { code: copy ? code : starter, language: lang },
+            name,
+          )
+          create(result.programs, result.program.name)
+        } catch (e) {
+          setError((e as Error).message)
+        }
+      }}
+    >
+      <label htmlFor="fileName">File name</label>
+      <input
+        id="fileName"
+        autoFocus
+        maxLength={MAX_NAME}
+        value={name}
+        placeholder="North harvest"
+        onChange={(e) => {
+          setName(e.target.value)
+          setError('')
+        }}
+      />
+      <label htmlFor="fileLanguage">Language</label>
+      <select
+        id="fileLanguage"
+        value={lang}
+        onChange={(e) => {
+          if (isLanguage(e.target.value)) setLang(e.target.value)
+          setCopy(false)
+          setError('')
+        }}
+      >
+        {Object.entries(languages).map(([id, option]) => (
+          <option key={id} value={id}>
+            {option.name}
+          </option>
+        ))}
+      </select>
+      <label htmlFor="fileStart">Start with</label>
+      <select
+        id="fileStart"
+        value={copy ? 'copy' : 'starter'}
+        onChange={(e) => {
+          setCopy(e.target.value === 'copy')
+          setError('')
+        }}
+      >
+        <option value="starter">Print the field name</option>
+        {language === lang && <option value="copy">Copy the current editor</option>}
+      </select>
+      <small>
+        Each file keeps its draft. Choose Preview to check your edits or Run to work the selected
+        field. Save updates the version used by schedules and helpers.
+      </small>
+      {error && (
+        <p className="warning" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="smallButton" type="submit">
+        Create file
+      </button>
+    </form>
+  )
+}

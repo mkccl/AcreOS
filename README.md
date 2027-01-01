@@ -202,6 +202,18 @@ for row in field.rows:
 
 Check the planted crop with `row.crop == Crop.Wheat`, the current tool with `tractor.tool == Attachment.Seeder` and the model with `tractor.model == TractorModel.C65`. Use `Gear` for shop purchases such as `farm.buy(Gear.Sensor)`.
 
+### Work with multiple files
+
+After supplying two different buyers, open **Shop → Farm → Script workspace** ($600). The upgrade covers every tractor and farm in this save. You can also buy it with `farm.buy(Gear.Workspace)`.
+
+Use **New** to start a Python or TypeScript file or copy the current editor. The picker includes all 24 library slots and the two original drafts, `farm.py` and `farm.ts`. Examples and shared links open in those original drafts. Switching files keeps unfinished edits, even after reloading.
+
+- **Run script** and **Preview** use the open draft on the selected field.
+- **Save** applies the changes to the file. Scheduled tractors and other scripts keep using the last saved version until then. Use the curved arrow beside Save to discard edits.
+- In **Schedules**, assign different files to each tractor or mark a file as **Helper**. Type `use(` in another file to see helpers in the same language.
+
+The workspace carries over to a new season with your scripts. Resetting the farm clears it. You can still save scripts, schedule tractors and use helpers before buying the upgrade.
+
 ### Remember values and share functions
 
 Open **Examples → Remember visits** in either language. Run it twice, then switch languages and run the other version. The count reaches three. **Schedules → Farm memory** shows the stored values and lets you clear them.

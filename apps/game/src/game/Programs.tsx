@@ -32,12 +32,13 @@ import {
   duplicateProgram,
   programLanguage,
   renameProgram,
+  saveFile,
   suggestCopyName,
   validateProgramName,
 } from './programLibrary'
 import './programs.css'
 import './scriptShare.css'
-import { IncomeStallHelp } from './IncomeStall'
+import { IncomeStallHelp } from './IncomeStall.tsx'
 import { siteName } from './logistics'
 import { samplesFor } from './scripts'
 
@@ -47,7 +48,9 @@ type Props = {
   language: Language
   code: string
   programs: Program[]
-  save: (programs: Program[], message: string) => void
+  save: (programs: Program[], message: string, renamed?: string) => void
+  activeFile?: string
+  openFile?: (name: string) => void
   load: (code: string, language: Language) => void
   advance: (days: number) => void
   preview: (days: number) => void
@@ -69,13 +72,15 @@ export function Programs({
   code,
   programs,
   save,
+  activeFile,
+  openFile,
   load,
   advance,
   preview,
   clearMemory,
   busy,
 }: Props) {
-  const { file } = languages[language]
+  const file = activeFile ?? languages[language].file
   const idPrefix = useId()
   const [name, setName] = useState('')
   const [days, setDays] = useState(1)
@@ -201,7 +206,11 @@ export function Programs({
       }
       setEdit(undefined)
       setCardError(undefined)
-      save(result.programs, result.message)
+      save(
+        result.programs,
+        result.message,
+        edit.mode === 'rename' ? result.program.name : undefined,
+      )
     } catch (e) {
       setEdit((current) => (current ? { ...current, error: (e as Error).message } : current))
     }
@@ -217,7 +226,9 @@ export function Programs({
         <p>
           {action === 'Update'
             ? `Replace this saved ${languages[programLanguage(program)].name} script with ${file}? Assigned tractors will use the new code tomorrow.`
-            : 'Remove this saved script and its assignments. Your current editor stays as it is.'}
+            : program.draft !== undefined
+              ? 'Remove this saved script, its draft and its assignments.'
+              : 'Remove this saved script and its assignments.'}
         </p>
         <div className="actions">
           <button
@@ -237,13 +248,14 @@ export function Programs({
             onClick={() => {
               if (busy) return
               if (action === 'Update') {
+                let updated: Program
                 try {
-                  prepare(code, program.fields.length > 0, language)
+                  updated = saveFile(program, code, language)
                 } catch (e) {
                   return setError((e as Error).message)
                 }
                 save(
-                  programs.map((p) => (p === program ? { ...p, code, language } : p)),
+                  programs.map((p) => (p === program ? updated : p)),
                   program.name + ' updated',
                 )
               } else {
@@ -297,6 +309,11 @@ export function Programs({
         </button>
       </details>
       <h3>Morning schedule</h3>
+      {openFile && (
+        <p>
+          Tractors and helpers use the saved code. Open a file and choose Save to apply its draft.
+        </p>
+      )}
       <p>
         Each tractor can run one saved script at 06:00. Advance the day to start. Leave farm.wait()
         out of daily scripts.
@@ -441,7 +458,10 @@ export function Programs({
         Start on your home field. Farm manager supplies three buyers, then rotates corn, carrots and
         wheat. Try adding soybeans or peas to restore fertility, timing sales or taking more orders.
       </small>
-      <h3>Save {file}</h3>
+      <h3>
+        {activeFile ? 'Save a copy of ' : 'Save '}
+        {file}
+      </h3>
       <form
         className="saveScript"
         onSubmit={(e) => {
@@ -518,6 +538,7 @@ export function Programs({
                     <small>
                       {languages[lang].name} · {assignedFields || 'Unassigned'} · {lines}{' '}
                       {lines === 1 ? 'line' : 'lines'}
+                      {p.draft !== undefined && ' · Draft edits'}
                       {limit !== null && tokens !== null && (
                         <span className={tokens > limit ? 'warning' : undefined}>
                           {' · '}
@@ -530,10 +551,10 @@ export function Programs({
                     type="button"
                     className="smallButton"
                     disabled={busy}
-                    aria-label={'Load ' + p.name}
-                    onClick={() => load(p.code, lang)}
+                    aria-label={(openFile ? 'Open ' : 'Load ') + p.name}
+                    onClick={() => (openFile ? openFile(p.name) : load(p.code, lang))}
                   >
-                    Load
+                    {openFile ? 'Open' : 'Load'}
                   </button>
                 </div>
                 <div className="programCardActions">
@@ -572,7 +593,16 @@ export function Programs({
                   <button
                     type="button"
                     className="quiet"
-                    disabled={busy || (code === p.code && language === lang)}
+                    disabled={
+                      busy ||
+                      (code === p.code && language === lang) ||
+                      (p.draft !== undefined && p.name !== activeFile)
+                    }
+                    title={
+                      p.draft !== undefined && p.name !== activeFile
+                        ? 'Open this file to save or discard its draft first.'
+                        : undefined
+                    }
                     aria-label={'Update ' + p.name}
                     onClick={() => {
                       setEdit(undefined)
@@ -667,6 +697,10 @@ export function Programs({
                           ? `Keeps schedule on ${assignedFields}. Editor stays unchanged.`
                           : `Updates the saved ${languages[lang].name} routine name. Editor stays unchanged.`
                         : `Creates an unassigned ${languages[lang].name} copy. Editor stays unchanged.`}
+                      {isRenaming &&
+                        p.helper &&
+                        ' Update use() in every file that calls this helper.'}
+                      {isDuplicating && p.draft !== undefined && ' Only saved code is copied.'}
                     </small>
                     {edit.error && (
                       <p id={errId} className="warning" role="alert">

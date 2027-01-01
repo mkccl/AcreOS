@@ -131,7 +131,7 @@ export function NewSeasonDialog({
 
         <div className="seasonCarry">
           <p>
-            <b>Carries over:</b> all saved scripts (unscheduled), editor drafts, and your season
+            <b>Carries over:</b> all saved scripts (unscheduled), editor drafts, the Script workspace if owned, and your season
             record ({history.length} completed {history.length === 1 ? 'season' : 'seasons'}).
           </p>
           <p>
@@ -183,7 +183,7 @@ export function NewSeasonDialog({
 
       <div className="seasonCarry">
         <p>
-          <b>Carries over:</b> saved scripts (unscheduled), editor drafts, and completed season
+          <b>Carries over:</b> saved scripts (unscheduled), editor drafts, the Script workspace if owned, and completed season
           history.
         </p>
         <p>

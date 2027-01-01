@@ -150,3 +150,30 @@ export function farmCompletions(language: Language): CompletionSource {
     },
   )
 }
+
+// Replace paired quotes as well as a partially typed helper name.
+export function helperCompletions(context: CompletionContext, names?: string[]) {
+  if (!names?.length) return null
+  const { state, pos } = context
+  const line = state.doc.lineAt(pos)
+  const prefix = state.sliceDoc(line.from, pos)
+  const call = /^\s*use\(\s*("?)((?:[^"\\]|\\.)*)$/.exec(prefix)
+  if (!call) return null
+  const typed = call[2].toLowerCase()
+  const suffix = state.sliceDoc(pos, line.to)
+  return {
+    from: pos - call[2].length,
+    // CodeMirror's default matcher includes the closing quote in the search.
+    filter: false,
+    options: names
+      .filter((name) => JSON.stringify(name).slice(1, -1).toLowerCase().includes(typed))
+      .map((name) => ({
+        label: name,
+        type: 'file',
+        apply:
+          (call[1] ? JSON.stringify(name).slice(1) : JSON.stringify(name)) +
+          (/^"?\s*\)/.test(suffix) ? '' : ')'),
+      })),
+    to: pos + (suffix.startsWith('"') ? 1 : 0),
+  }
+}

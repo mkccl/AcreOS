@@ -42,6 +42,7 @@ export type Progress = EditorDrafts & {
   follow: boolean
   fieldId?: number
   programs?: Program[]
+  activeFile?: string
 }
 
 type LegacyFarm = Pick<FieldFarm, 'day' | 'balance' | 'harvests'> &
@@ -176,13 +177,14 @@ function validField(f: Field, id: number, day: number, buyers: number) {
   )
 }
 
-function validPrograms(programs: Program[], fieldCount: number) {
+function validPrograms(programs: Program[], farm: FieldFarm) {
   if (!Array.isArray(programs) || programs.length > MAX_PROGRAMS) return false
   const names = new Set<string>()
   const assigned = new Set<number>()
   for (const p of programs) {
     if (
       typeof p?.name !== 'string' ||
+      (p.draft !== undefined && (!farm.workspace || typeof p.draft !== 'string')) ||
       (p.helper !== undefined && typeof p.helper !== 'boolean') ||
       !p.name ||
       p.name !== p.name.trim() ||
@@ -197,7 +199,7 @@ function validPrograms(programs: Program[], fieldCount: number) {
       return false
     names.add(p.name)
     for (const id of p.fields) {
-      if (!isCount(id) || id >= fieldCount || assigned.has(id)) return false
+      if (!isCount(id) || id >= farm.fields.length || assigned.has(id)) return false
       assigned.add(id)
     }
   }
@@ -329,7 +331,10 @@ function validProgress(data: Progress) {
             products.every((p) => !offer.needs[p] || f.plants[p]),
         ))) &&
     (data.fieldId === undefined || (isCount(data.fieldId) && data.fieldId < f.fields.length)) &&
-    (data.programs === undefined || validPrograms(data.programs, f.fields.length)) &&
+    (f.workspace === undefined || typeof f.workspace === 'boolean') &&
+    (data.programs === undefined || validPrograms(data.programs, f)) &&
+    (data.activeFile === undefined ||
+      (f.workspace && data.programs?.some((p) => p.name === data.activeFile))) &&
     validDraft(data) &&
     (data.language === undefined || isLanguage(data.language)) &&
     (data.otherDrafts === undefined ||
@@ -483,6 +488,7 @@ export function createNewSeasonSave(
       : undefined
   const nextFarm: FieldFarm = {
     ...initial(options.seed, nextEvents),
+    ...(progress.farm.workspace && { workspace: true }),
     season: seasonNumber(progress.farm) + 1,
     rules,
     seasons: history,
@@ -491,6 +497,7 @@ export function createNewSeasonSave(
     farm: nextFarm,
     fieldId: 0,
     language: progress.language,
+    ...(progress.activeFile && { activeFile: progress.activeFile }),
     code: progress.code,
     ...(progress.backup !== undefined && { backup: progress.backup }),
     ...(progress.loadedScript !== undefined && { loadedScript: progress.loadedScript }),
