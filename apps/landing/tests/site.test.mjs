@@ -11,9 +11,11 @@ afterEach(() => {
 
 const gamePaths = ['/', '/practice', '/challenges', '/demo', '/models']
 
-function checkGameLinks(html, origin) {
+function checkLinks(html, origin) {
   const links = [...html.matchAll(/href="(https?:[^"]+)"/g)].map((match) => match[1])
-  assert.deepEqual(new Set(links), new Set(gamePaths.map((path) => origin + path)))
+  const expected = new Set(gamePaths.map((path) => origin + path))
+  expected.add('https://cerebralvalley.ai/e/gemini-new-year-hackathon')
+  assert.deepEqual(new Set(links), expected)
   assert.ok(html.includes('content="' + origin + '/og-preview.jpg"'))
 }
 
@@ -26,7 +28,7 @@ test('the development page points to the local game', async (t) => {
   })
   t.after(() => server.close())
   const html = await server.transformIndexHtml('/', await readFile('index.html', 'utf8'))
-  checkGameLinks(html, 'http://localhost:3100')
+  checkLinks(html, 'http://localhost:3100')
 })
 
 test('the static build ships media, in-page destinations, and configurable game links', async () => {
@@ -34,7 +36,7 @@ test('the static build ships media, in-page destinations, and configurable game 
     process.env.VITE_GAME_URL = url
     const result = await build({ logLevel: 'silent', build: { write: false } })
     const html = result.output.find((file) => file.fileName === 'index.html').source
-    checkGameLinks(html, url ? new URL(url).origin : 'https://acreos.hivedale.com')
+    checkLinks(html, url ? new URL(url).origin : 'https://acreos.hivedale.com')
     assert.doesNotMatch(html, /%VITE_/)
     // The opening frame must be discoverable before the playback script runs.
     const still = html.match(/<img\b[^>]*class="landscape"[^>]*>/)?.[0]
