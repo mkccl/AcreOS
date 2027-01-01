@@ -1,0 +1,40 @@
+.app .runReport {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.app .runReport details {
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+}
+.app .runReport summary {
+  cursor: pointer;
+  padding: 12px 0 6px;
+  color: var(--leaf);
+  font-weight: 600;
+}
+.app .runReport summary span {
+  float: right;
+  font-size: 13px;
+  font-weight: 450;
+  color: #b7c5bd;
+}
+.app .runReport summary:focus-visible {
+  outline: 2px solid var(--leaf);
+}
+.app .runReport h4 {
+  margin: 8px 0 2px;
+}
+.app .runReport p {
+  margin: 2px 0;
+  color: #c2cecc;
+}
+.app .runReport .reportError {
+  color: #ffb49f;
+}
+.consoleTabs.tabs button.reportLink:not(.icon) {
+  color: #b6e783;
+  white-space: nowrap;
+  padding-inline: 6px;
+}

@@ -110,7 +110,7 @@ for row in field.rows:
             tractor.plant(row)
 ```
 
-Update older scripts to include these trips and explicit tool changes. Helpers like `tractor.plant(row)` require the matching tool and a prepared row. Check `tractor.in_field` or `tractor.in_garage` in manual and scheduled runs. Each trip is a separate save point. Repeating a trip at its destination costs nothing. Budget `tractor.change_minutes` for the return and hitch, then `tractor.travel_minutes` to drive back out. Only horizontal steps consume fuel.
+Update older scripts to include these trips and explicit tool changes. Helpers like `tractor.plant(row)` require the matching tool. A standard seeder needs a cultivated row. Check `tractor.in_field` or `tractor.in_garage` in manual and scheduled runs. Each trip is a separate save point. Repeating a trip at its destination costs nothing. Budget `tractor.change_minutes` for the return and hitch, then `tractor.travel_minutes` to drive back out. Only horizontal steps consume fuel.
 
 | Crop | Unlock | Seed per row | Growth | Water |
 | --- | --- | ---: | --- | --- |
@@ -125,6 +125,12 @@ Each row yields one crate, or two with a greenhouse. A dry row pauses growth unt
 - **Storage → Cash flow** shows the last seven game days of deliveries, market sales, seed costs and purchases. Select a day to see its closing balance. Older farms start recording with the next transaction. The upgrade budget leaves enough cash to plant wheat across all owned rows.
 - **Shop** sells tractors, two-row expansions, equipment and new fields. Purchases leave enough cash for a full planting of wheat.
 - **Fields & tractors** opens from the tractor panel. East Field unlocks after supplying two different buyers, South Field after four. Each includes its own tractor. Switch fields during playback to follow another tractor.
+
+### Sow in one pass
+
+After supplying two different buyers, open **Shop → Field upgrades → Direct drill**. The $2,100 upgrade fits the selected field’s seeder. With it, each horizontal move and work call prepares and plants one 8 m section of bare ground. A row you already started cultivating still needs the cultivator to finish that job.
+
+Both languages expose `field.drill`. Load the **Direct drill** example for a single-row implement, or use the suggested planting script for compatible wide implements. Check `row.seed` before resuming an interrupted pass. The first section pays for the row and the fifth starts crop growth. Reload the latest **Daily routine** example to use the upgrade in an existing schedule.
 
 ## Choose a tractor
 
@@ -145,6 +151,8 @@ Manual and scheduled Python can check `field.wide`, `tractor.model`, `tractor.fu
 1. Open **Schedules → Load daily routine example**. The example harvests, delivers a ready order, waters dry rows and replants. Change `Crop.Wheat` to another unlocked crop to specialize a field.
 2. Open **Schedules**, name the script and choose **Save & schedule**. Use **Save** for a library copy without an assignment. A saved program can serve multiple tractors. Each tractor runs at most one program per morning. Saved programs remember their language. A Python tractor and a TypeScript tractor can work together.
 3. Advance the day or choose **Run schedule** for up to seven mornings. You can edit the current draft while the saved routines play. Use **Update** to publish an edit to assigned tractors or choose **Manual** to suspend an assignment.
+
+After scheduled work finishes or stops, choose **Run report** beside the Console. Expand any recorded morning to see each tractor’s script, completed sections and rows, harvests, transactions and errors. The report keeps up to 30 mornings from the last run in this session. It excludes actions you stopped before they finished.
 
 In **Saved scripts**, expand **Code** to read a routine without changing the editor. **Rename** keeps its tractor assignments. **Duplicate** creates an unassigned copy in the same language, so you can test changes before publishing them.
 

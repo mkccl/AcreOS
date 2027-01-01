@@ -4,6 +4,7 @@ import type { Progress } from '@/lib/saves'
 import { clockTime, initial, names, shiftTime, type Farm, type Program, type Step } from './farm'
 import { canDeliver, capacity, offers, stored } from './market'
 import { createPlayer, type Activity, type Clip } from './playback'
+import { newReport, recordCommit, type Report } from './runReport'
 import { useFarmAudio } from './useFarmAudio'
 import type { Acceleration } from './graphics'
 import type { World, View } from './world'
@@ -27,7 +28,7 @@ export function unlocks(before: Farm, after: Farm) {
     case 1:
       return 'Carrots and two new orders unlocked.'
     case 2:
-      return 'Corn, East Field and recurring orders unlocked.'
+      return 'Corn, Direct drill, East Field and recurring orders unlocked.'
     case 4:
       return 'South Field and the regional distributor unlocked.'
     default:
@@ -41,6 +42,8 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
   const [mode, setMode] = useState<Mode>('idle')
   const [preview, setPreview] = useState<Clip[] | null>(null)
   const [activities, setActivities] = useState<Activity[]>([])
+  const [report, setReport] = useState<Report>()
+  const recording = useRef<Report | null>(null)
   const [automatic, setAutomatic] = useState(false)
   const [speed, setSpeed] = useState(progress?.speed ?? 5)
   const [logs, setLogs] = useState<Log[]>(
@@ -126,6 +129,11 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
   }
 
   function stop(silent = false) {
+    if (recording.current?.days.length) {
+      recording.current.stopped = !silent
+      setReport(recording.current)
+    }
+    recording.current = null
     const scheduled = automatic || frame.current.some((a) => !!a.step.program)
     job.current?.stop()
     job.current = null
@@ -198,6 +206,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
     const before = current.current
     const target = selected.current
     const all: Step[] = []
+    recording.current = programs.some((p) => p.fields.length) ? newReport() : null
     setAutomatic(days > 0)
     setLine(0)
     if (!inspect)
@@ -258,6 +267,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
           },
           commit(step) {
             const prior = current.current
+            if (recording.current) recordCommit(recording.current, prior, step)
             const f = step.state
             current.current = f
             setFarm(f)
@@ -325,6 +335,8 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
     line,
     setLine,
     speed,
+    report,
+    clearReport: () => setReport(undefined),
     logs,
     setLogs,
     append,
