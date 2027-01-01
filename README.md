@@ -44,6 +44,8 @@ Open **Medals** below the editor to see the limits for bronze, silver and gold. 
 
 Your browser keeps a personal best and its script for each challenge and language. A better medal always wins. With the same medal, time decides first, then fuel, then code size. After each scored run you see the change against your best. Use the restore button in the editor to load your best script again. Challenges use no save slots and never change a farm.
 
+To share a challenge attempt, use **Copy link** or **Copy result** in **Medals** (or the link button in the editor toolbar). The link opens that specific challenge with the script stored in `#`, and **Copy result** copies a short medal and score summary. Opening a challenge link shows the code for review first without running it, and recomputes the medal and score only when you run the script—any score placed in a URL is ignored.
+
 ## Try the automation demo
 
 Open [Clover Steps on day 39](https://acreos.hivedale.com/demo) or choose **How to Play → Try automation demo**. This farm has three tractors, six buyers supplied and one morning left to fill the supermarket order. Two corn crates are in storage. South Field has eight more ripening overnight.
