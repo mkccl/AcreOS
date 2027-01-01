@@ -125,7 +125,7 @@
   font: 400 3rem/0.95 var(--font-heading);
 }
 
-.game-panel input {
+.game-panel input:not([type='radio']) {
   display: block;
   background: var(--game-ink);
   padding: 10px;
@@ -136,6 +136,102 @@
 
 .game-panel input:focus {
   outline: 2px solid var(--game-gold);
+}
+
+.restore-dialog {
+  width: min(560px, 94vw);
+}
+
+.restore-dialog h2:focus {
+  outline: none;
+}
+
+.restore-dialog :is(h3, legend) {
+  font: 400 1.65rem/1 var(--font-heading);
+  color: var(--game-gold);
+}
+
+.backup-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.backup-summary dt {
+  font-size: 0.875rem;
+  color: var(--game-muted);
+}
+
+.backup-summary dd {
+  font: 600 1rem/1.4 var(--font-mono);
+}
+
+.backup-scripts,
+.restore-dialog fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.restore-dialog legend {
+  margin-bottom: 8px;
+}
+
+.restore-dialog .schedule-warning {
+  padding: 10px 12px;
+  background: var(--game-ink);
+  color: var(--game-danger);
+}
+
+.restore-dialog .backup-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+.restore-dialog fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.restore-dialog input[type='radio'] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--game-gold);
+}
+
+.backup-scripts details {
+  min-width: 0;
+  background: var(--game-ink);
+}
+
+.backup-scripts summary {
+  min-height: 44px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.backup-scripts summary small {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--game-muted);
+}
+
+.backup-scripts pre {
+  max-height: 240px;
+  overflow: auto;
+  padding: 12px;
+  font: 400 0.8125rem/1.5 var(--font-mono);
+  overflow-wrap: normal;
+}
+
+.backup-scripts :is(summary, pre):focus-visible {
+  outline: 2px solid var(--game-gold);
+  outline-offset: -2px;
 }
 
 .panel-actions {

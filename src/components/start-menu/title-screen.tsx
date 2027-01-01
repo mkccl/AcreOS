@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
 import { ButtonSound, PixelButton } from '@/components/ui/pixel-button'
+import { backupFilename, createBackup, restoreBackup } from '@/lib/backups'
 import {
   readMenuSaves,
   slotLabel,
@@ -12,6 +13,7 @@ import {
 } from '@/lib/saves'
 import { useSoundSettings } from '@/lib/useSoundSettings'
 import { FarmDialog, type FarmAction } from './farm-dialog'
+import { downloadBackup, RestoreDialog } from './import-backup'
 import { MenuList } from './menu-list'
 import { SavePicker } from './save-picker'
 import { Settings } from './settings'
@@ -34,6 +36,8 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
   const [saves, setSaves] = useState<ReturnType<typeof readMenuSaves>>()
   const [selected, setSelected] = useState(initialSave)
   const [action, setAction] = useState<FarmAction | null>(null)
+  const [backup, setBackup] = useState<Farm | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const sound = useSoundSettings()
   const playSound = useMenuSound()
@@ -45,18 +49,23 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
     return () => window.removeEventListener('storage', refresh)
   }, [])
 
-  function openSection(next: keyof typeof sections) {
+  function clearMessages() {
     setError(null)
+    setNotice(null)
+  }
+
+  function openSection(next: keyof typeof sections) {
+    clearMessages()
     setSection(next)
   }
 
   function changeDialog(next: FarmAction | null) {
-    setError(null)
+    clearMessages()
     setAction(next)
   }
 
   function back() {
-    setError(null)
+    clearMessages()
     if (selected) setSelected(null)
     else setSection(null)
   }
@@ -80,6 +89,37 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
 
   function resume({ slot, farm }: SavedFarm) {
     save(slot, farm, { ...farm, lastPlayedAt: Date.now() })
+  }
+
+  function exportFarm({ slot, farm }: SavedFarm) {
+    clearMessages()
+    try {
+      const filename = backupFilename(farm)
+      downloadBackup(createBackup(slot, farm), filename)
+      setNotice(`Download started: ${filename}`)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  function restore(slot: Slot, keepSchedules: boolean) {
+    if (!backup) return
+    clearMessages()
+    try {
+      const farm = restoreBackup(slot, backup, keepSchedules)
+      const scheduled = farm.progress?.programs?.some((p) => p.fields.length)
+      setBackup(null)
+      // Stop at the farm panel. Only the player opens the farm.
+      setSelected({ slot, farm })
+      setNotice(
+        scheduled
+          ? 'Farm restored with schedules on. Scheduled scripts run when the next day starts.'
+          : 'Farm restored. No scripts are scheduled.',
+      )
+    } catch (e) {
+      setError((e as Error).message)
+    }
+    setSaves(readMenuSaves())
   }
 
   function confirm(name: string) {
@@ -131,11 +171,9 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                   <small>All slots full</small>
                 )}
               </PixelButton>
-              {latest && (
-                <PixelButton className="menu-choice" onClick={() => openSection('load')}>
-                  Load Game
-                </PixelButton>
-              )}
+              <PixelButton className="menu-choice" onClick={() => openSection('load')}>
+                Load Game
+              </PixelButton>
               <PixelButton className="menu-choice" onClick={() => openSection('guide')}>
                 How to Play
               </PixelButton>
@@ -159,7 +197,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
             key={selected ? 'farm' : section}
             className="game-panel menu-panel"
             onBack={back}
-            dialogOpen={action !== null}
+            dialogOpen={action !== null || backup !== null}
           >
             {selected ? (
               <>
@@ -168,12 +206,14 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                 </span>
                 <h1>{selected.farm.name}</h1>
                 <p>Created {new Date(selected.farm.createdAt).toLocaleDateString()}</p>
+                {notice && <p>{notice}</p>}
                 <PixelButton tone="primary" onClick={() => resume(selected)}>
                   Resume game
                 </PixelButton>
                 <PixelButton onClick={() => changeDialog({ kind: 'rename', ...selected })}>
                   Rename
                 </PixelButton>
+                <PixelButton onClick={() => exportFarm(selected)}>Download backup</PixelButton>
                 <PixelButton onClick={() => changeDialog({ kind: 'delete', ...selected })}>
                   Delete save
                 </PixelButton>
@@ -187,8 +227,13 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                       creating={section === 'new'}
                       entries={saves.entries}
                       onSelect={(slot, farm) => {
+                        clearMessages()
                         if (farm) setSelected({ slot, farm })
                         else changeDialog({ kind: 'create', slot, farm })
+                      }}
+                      onImport={(farm) => {
+                        clearMessages()
+                        setBackup(farm)
                       }}
                     />
                   )}
@@ -226,7 +271,22 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
             error={error}
           />
         )}
-        {!action && error && <p role="alert">{error}</p>}
+        {backup && saves && (
+          <RestoreDialog
+            backup={backup}
+            entries={saves.entries}
+            onCancel={() => {
+              clearMessages()
+              setBackup(null)
+            }}
+            onRestore={restore}
+            error={error}
+          />
+        )}
+        <p className="sr-only" role="status">
+          {notice}
+        </p>
+        {!action && !backup && error && <p role="alert">{error}</p>}
       </ButtonSound.Provider>
     </main>
   )
@@ -255,7 +315,7 @@ function Guide() {
       </ol>
       <p>
         Choose your next buyer in <strong>Contracts</strong>. Your farm saves automatically in this
-        browser.
+        browser. To move it, download a backup from <strong>Load Game</strong>.
       </p>
     </div>
   )
