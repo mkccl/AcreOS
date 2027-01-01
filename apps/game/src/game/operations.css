@@ -612,19 +612,22 @@
     .farmNav button {
       font-size: 12px;
     }
-    .farmNav small,
-    .tomorrow span {
+    .farmNav small {
       display: none;
     }
-    .tomorrow {
-      width: 40px;
-      padding: 0;
-    }
-    .machine {
-      gap: 6px;
-    }
-    .machine img {
-      width: 58px;
+  }
+  @media (min-width: 851px) {
+    @container (max-width: 525px) {
+      .tomorrow span {
+        display: none;
+      }
+      .tomorrow {
+        width: 40px;
+        padding: 0;
+      }
+      .machine {
+        gap: 6px;
+      }
     }
   }
   @media (max-width: 850px) {
@@ -756,19 +759,21 @@
       max-width: calc(100% - 120px);
     }
   }
-  @media (max-width: 440px), (min-width: 851px) and (max-width: 1020px) {
-    .machine .divide,
-    .machineState {
-      display: none;
-    }
-    .machine b {
-      font-size: 12px;
-    }
-    .compactLocation {
-      display: inline;
-    }
-    .machine img {
-      width: 43px;
+  @media (max-width: 440px), (min-width: 851px) {
+    @container (max-width: 604px) {
+      .machine .divide,
+      .machineState {
+        display: none;
+      }
+      .machine b {
+        font-size: 12px;
+      }
+      .compactLocation {
+        display: inline;
+      }
+      .machine img {
+        width: 43px;
+      }
     }
   }
   @media (max-height: 640px) {

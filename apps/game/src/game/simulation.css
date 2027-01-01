@@ -85,7 +85,7 @@
   & {
     height: 100dvh;
     display: grid;
-    grid-template-columns: 1fr clamp(416px, 35vw, 640px);
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: 66px minmax(0, 1fr);
     overflow: hidden;
   }
@@ -153,6 +153,7 @@
   }
   .field {
     position: relative;
+    container-type: inline-size;
     isolation: isolate;
     overflow: hidden;
     background: #624928;
@@ -344,12 +345,49 @@
     animation: farm-pulse 1.3s infinite;
   }
   .workspace {
+    position: relative;
+    container-type: inline-size;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 51px minmax(0, 1fr) 76px clamp(200px, 30vh, 420px);
     background: #121718;
     border-left: 1px solid var(--border);
     min-height: 0;
     min-width: 0;
+  }
+  .workspaceDivider {
+    position: absolute;
+    inset: 0 auto 0 -7px;
+    z-index: 1;
+    width: 13px;
+    display: grid;
+    place-items: center;
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+    outline: none;
+  }
+  .workspaceDivider::before,
+  .workspaceDivider::after {
+    content: '';
+    grid-area: 1 / 1;
+    border-radius: 4px;
+  }
+  .workspaceDivider::before {
+    width: 2px;
+    height: 100%;
+  }
+  .workspaceDivider::after {
+    width: 4px;
+    height: 36px;
+    background: var(--faint);
+    box-shadow: 0 0 0 2px #121718;
+  }
+  .workspaceDivider:is(:hover, :focus-visible, :active) {
+    &::before,
+    &::after {
+      background: var(--leaf);
+    }
   }
   .tabs {
     display: flex;
@@ -861,12 +899,20 @@
       padding-top: 12px;
     }
   }
-  @media (min-width: 851px) and (max-width: 1280px) {
-    .tabs button:not(.icon) {
-      padding-inline: 8px;
-    }
-    .runbar {
-      padding-inline: 10px;
+  @media (min-width: 851px) {
+    @container (max-width: 460px) {
+      .tabs button:not(.icon) {
+        padding-inline: 8px;
+      }
+      .tabs:has(.tokenBudget) button:not(.icon) :is(svg, .tsIcon) {
+        display: none;
+      }
+      .runbar {
+        padding-inline: 10px;
+      }
+      .run kbd {
+        display: none;
+      }
     }
   }
   @media (max-width: 850px) {
@@ -908,6 +954,9 @@
     .workspace {
       grid-template-rows: 43px minmax(238px, 1fr) 62px 207px;
       border: 0;
+    }
+    .workspaceDivider {
+      display: none;
     }
     .mission {
       top: 12px;

@@ -53,6 +53,7 @@ import { languages, type Language } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
 import { demoProgress } from './demo'
 import { RunBar, ScriptIcon, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
+import { Workspace } from './Workspace'
 import { coach } from './coach'
 import { coachReport } from './coachReport'
 import { Shop } from './Shop'
@@ -754,7 +755,7 @@ export default function Game(props: GameProps) {
         advance={() => advance(1)}
         open={show}
       />
-      <aside className="workspace">
+      <Workspace>
         <ScriptPane
           sim={sim}
           language={language}
@@ -970,7 +971,7 @@ export default function Game(props: GameProps) {
             </div>
           )}
         </div>
-      </aside>
+      </Workspace>
       <dialog
         ref={dialog}
         aria-labelledby="modal-heading"
