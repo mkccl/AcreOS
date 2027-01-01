@@ -1,3 +1,5 @@
+import { DAYS_SHOWN, postCash, type CashDay } from './cashFlow.ts'
+
 export const crops = ['wheat', 'carrot', 'corn'] as const
 export type Crop = (typeof crops)[number]
 
@@ -15,6 +17,7 @@ export type Stock = Record<Crop, number>
 export interface Market {
   day: number
   balance: number
+  cashFlow?: CashDay[]
   stock: Stock
   silo: boolean
   deliveries: number
@@ -250,8 +253,7 @@ export function deliver<T extends Market>(m: T): T {
   const nextContract = offer.recurring ? { id: offer.id, due: m.contract.due + offer.days } : null
 
   return {
-    ...m,
-    balance: m.balance + offer.reward,
+    ...postCash(m, 'orders', offer.reward),
     stock: nextStock,
     deliveries: m.deliveries + 1,
     served: m.served.includes(offer.id) ? m.served : [...m.served, offer.id],
@@ -271,8 +273,7 @@ export function sell<T extends Market>(m: T, crop: Crop, count: number): T {
   }
   const revenue = marketPrice(crop, m.day) * count
   return {
-    ...m,
-    balance: m.balance + revenue,
+    ...postCash(m, 'sales', revenue),
     stock: {
       ...m.stock,
       [crop]: m.stock[crop] - count,
@@ -304,6 +305,8 @@ export function storeCrop<T extends Market>(m: T, crop: Crop, count: number): T 
 export function nextMarketDay<T extends Market>(m: T): T {
   assertPositiveInt(m.day, 'Day')
   const day = m.day + 1
+  if (m.cashFlow?.length && m.cashFlow[0].day <= day - DAYS_SHOWN)
+    m = { ...m, cashFlow: m.cashFlow.filter((item) => item.day > day - DAYS_SHOWN) }
   if (m.contract !== null && day > m.contract.due) {
     return {
       ...m,
