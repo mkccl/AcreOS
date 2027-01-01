@@ -12,6 +12,8 @@ import {
   assignProgram,
   countLines,
   duplicateProgram,
+  editFile,
+  saveFile,
   programLanguage,
   renameProgram,
   suggestCopyName,
@@ -214,4 +216,25 @@ test('countLines reports physical line counts accurately for code previews', () 
   assert.equal(countLines('print(farm.day)'), 1)
   assert.equal(countLines('a = 1\nb = 2\nc = 3'), 3)
   assert.equal(countLines('a = 1\r\nb = 2'), 2)
+})
+
+test('file edits stay separate from saved code, assignments and other files until saved', () => {
+  const originals = samplePrograms()
+  const a = editFile(originals, 'Wheat morning', '')
+  const b = editFile(a, 'Carrot pass', 'console.log(field.name);')
+  assert.equal(b[0].draft, '')
+  assert.equal(b[1].draft, 'console.log(field.name);')
+  assert.equal(b[1].code, originals[1].code)
+  assert.equal(b[2], originals[2])
+  assert.throws(() => saveFile(b[0], b[0].draft!, 'python'), /Write a script/)
+  assert.throws(() => saveFile(b[0], 'farm.wait()', 'python'), /Daily scripts/)
+  const saved = saveFile(b[1], b[1].draft!, 'typescript')
+  assert.deepEqual(saved, { ...originals[1], code: 'console.log(field.name);' })
+  assert.deepEqual(editFile(a, 'Wheat morning', originals[0].code), originals)
+  const renamed = renameProgram(b, 'Wheat morning', 'North')
+  assert.equal(renamed.program.draft, '')
+  assert.deepEqual(renamed.program.fields, [0])
+  const copy = duplicateProgram(renamed.programs, 'North', 'South')
+  assert.equal(copy.program.draft, undefined)
+  assert.equal(copy.program.code, originals[0].code)
 })

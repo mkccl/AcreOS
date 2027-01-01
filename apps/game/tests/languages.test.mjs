@@ -12,6 +12,7 @@ import { priceOutlook } from '../src/game/storage.ts'
 import { timeline } from '../src/game/playback.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { prepare } from '../src/game/prepare.ts'
+import { saveFile } from '../src/game/programLibrary.ts'
 import { pythonRunner } from '../src/game/python.ts'
 import {
   advise,
@@ -1236,3 +1237,22 @@ test('Python rejects non-finite memory values before JSON encoding', () => {
       /Line 1 · ValueError: Memory needs finite numbers/,
     )
 })
+
+for (const language of ['python', 'typescript']) {
+  test(language + ' workspace uses saved helper and routine versions across two tractors', () => {
+    const farm = run('farm.buy(Gear.Workspace)', purchase(unlocked(), 0, 'field'), { language }).at(-1).state
+    assert.equal(farm.workspace, true)
+    const programs = [
+      { language, name: 'Tools', helper: true, fields: [], code: 'print(field.name)', draft: 'missing()' },
+      { language, name: 'North', fields: [0], code: 'use("Tools")', draft: 'print(42)' },
+      { language, name: 'East', fields: [1], code: 'use("Tools")', draft: '' },
+    ]
+    const play = (code) => run(code, farm, { programs, language }).filter((s) => s.kind === 'print')
+    assert.equal(play(programs[1].draft)[0].value, '42')
+    const morning = () => play('farm.wait(1)').map((s) => [s.program, s.value])
+    assert.deepEqual(morning(), [['North', 'North Field'], ['East', 'East Field']])
+    programs[0] = saveFile(programs[0], 'print(123)', language)
+    programs[1] = saveFile(programs[1], programs[1].draft, language)
+    assert.deepEqual(morning(), [['North', '42'], ['East', '123']])
+  })
+}

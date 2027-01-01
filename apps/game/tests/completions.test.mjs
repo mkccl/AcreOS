@@ -4,7 +4,7 @@ import { closeBrackets, CompletionContext, insertBracket } from '@codemirror/aut
 import { javascript } from '@codemirror/lang-javascript'
 import { python } from '@codemirror/lang-python'
 import { EditorState } from '@codemirror/state'
-import { farmCompletions } from '../src/game/completions.ts'
+import { farmCompletions, helperCompletions } from '../src/game/completions.ts'
 import { gameCompletions } from '../src/game/gameCompletions.ts'
 import { samplesFor } from '../src/game/scripts.ts'
 
@@ -186,5 +186,28 @@ test('movement overloads appear once and the current row suggests progress', () 
     assert.ok(
       complete(context('tractor.row.', language)).options.some((o) => o.label === 'completed'),
     )
+  }
+})
+
+test('workspace helper completions handle paired quotes and exact script names', () => {
+  const name = 'North "early"'
+  for (const language of ['python', 'typescript']) {
+    for (const [before, after] of [
+      ['use(', ')'],
+      ['use(No', ')'],
+      ['use("', '")'],
+      ['use("No', '")'],
+      ['use(', ''],
+    ]) {
+      const doc = before + after
+      const result = helperCompletions(context(doc, language, before.length), [name])
+      assert.equal(result.filter, false)
+      const completed = doc.slice(0, result.from) + result.options[0].apply + doc.slice(result.to)
+      assert.equal(completed, 'use(' + JSON.stringify(name) + ')')
+    }
+    assert.equal(helperCompletions(context('farm.use(', language), [name]), null)
+    assert.equal(helperCompletions(context('use(', language)), null)
+    const partial = helperCompletions(context('use("No")', language, 7), [name, 'East'])
+    assert.deepEqual(partial.options.map((o) => o.label), [name])
   }
 })

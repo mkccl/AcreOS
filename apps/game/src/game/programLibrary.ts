@@ -1,6 +1,7 @@
 import { MAX_CODE, MAX_NAME, MAX_PROGRAMS, type Program } from './farm.ts'
 import type { Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
+import { prepare } from './prepare.ts'
 import { samplesFor } from './scripts.ts'
 
 export function programLanguage(program: Pick<Program, 'language'>): Language {
@@ -9,6 +10,20 @@ export function programLanguage(program: Pick<Program, 'language'>): Language {
 
 export function countLines(code: string): number {
   return code ? code.split(/\r?\n/).length : 0
+}
+
+export function editFile(programs: Program[], name: string, code: string): Program[] {
+  return programs.map((p) => {
+    if (p.name !== name) return p
+    const { draft, ...saved } = p
+    return code === p.code ? saved : { ...saved, draft: code }
+  })
+}
+
+export function saveFile(program: Program, code: string, language: Language): Program {
+  prepare(code, program.fields.length > 0, language)
+  const { draft, ...saved } = program
+  return { ...saved, code, language }
 }
 
 export function assignProgram(programs: Program[], fieldId: number, name: string): Program[] {
@@ -94,7 +109,8 @@ export function duplicateProgram(
   if (!source.code.trim()) throw new Error('Write a script or open an example first.')
   if (source.code.length > MAX_CODE) throw new Error('Keep your script under 12,000 characters.')
   const title = validateProgramName(programs, nextName)
-  const copy: Program = { ...source, name: title, fields: [] }
+  const { draft, ...saved } = source
+  const copy: Program = { ...saved, name: title, fields: [] }
   const next = [...programs.slice(0, index + 1), copy, ...programs.slice(index + 1)]
   return {
     programs: next,

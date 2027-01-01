@@ -1,5 +1,5 @@
 import type { Snapshot } from './debug'
-import { languages, type Language } from './language'
+import { languages, scriptKey, type Language } from './language'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Progress } from '@/lib/saves'
 import {
@@ -32,7 +32,7 @@ export const welcome: Log[] = [
 
 const milestones: Record<number, string> = {
   1: 'Carrots and two new orders unlocked.',
-  2: 'Corn, Direct drill, East Field and recurring orders unlocked.',
+  2: 'Corn, Direct drill, East Field, Script workspace and recurring orders unlocked.',
   3: 'Six crops, the flour mill and oil press unlocked. Open Production to build.',
   4: 'South Field, six crops, the sugar factory and regional distributor unlocked.',
   5: 'Cotton, sugarcane, strawberries, grapes, the winery and textile mill unlocked.',
@@ -264,6 +264,7 @@ export function useSimulation(
     finish: (result: RunResult) => void,
     onFailure: (message: string) => void,
     inspect = false,
+    filename?: string,
   ) {
     if (job.current || !ready) return
     // Reset an actual attempt before planning so even a script that fails to
@@ -281,12 +282,13 @@ export function useSimulation(
       append(
         days
           ? 'Advancing to day ' + (before.day + days) + '…'
-          : 'Running ' + languages[language].file + '…',
+          : 'Running ' + (filename ?? languages[language].file) + '…',
         'success',
       )
     const helpers = programs.filter((p) => p.helper && (p.language ?? 'python') === language)
-    const lines = (code: string) => breakpoints.get(language + '\n' + code)
-    const debugHelpers = helpers.filter((p) => lines(p.code)).map((p) => p.name)
+    const lines = (code: string, name = filename) =>
+      breakpoints.get(scriptKey(language, code, before.workspace ? name : undefined))
+    const debugHelpers = helpers.filter((p) => lines(p.code, p.name)).map((p) => p.name)
     const debugging = !days && (lines(source) || debugHelpers.length)
     const script = (s: Snapshot) =>
       s.script ? helpers.find((p) => p.name === s.script)?.code : source
@@ -311,14 +313,16 @@ export function useSimulation(
           code: days ? 'farm.wait(1)' : source,
           farm: start,
           fieldId: target,
-          programs: programs.filter((p) => p.fields.length || p.helper),
+          programs: programs.filter((p) => p.fields.length || p.helper).map(({ draft, ...p }) => p),
           speed: () => rate.current,
           fast,
           preview: inspect,
           manual: !days,
           fromGarage: !days && !practiceStart,
           debugHelpers: !days && !lines(source) ? debugHelpers : [],
-          breakpoint: debugging ? (s) => !!lines(script(s) ?? '')?.includes(s.line) : undefined,
+          breakpoint: debugging
+            ? (s) => !!lines(script(s) ?? '', s.script)?.includes(s.line)
+            : undefined,
           inspectLine(s) {
             if (selected.current !== target) choose(target)
             inspectLine(s)

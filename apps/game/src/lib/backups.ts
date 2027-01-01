@@ -147,6 +147,18 @@ export function backupScripts({ progress }: Farm) {
       code: p.code,
       fields: p.fields.map((id) => farm.fields[id].name),
     })),
+    ...programs.flatMap((p) =>
+      p.draft === undefined
+        ? []
+        : [
+            {
+              title: `Draft · ${p.name}`,
+              language: languages[p.language ?? 'python'].name,
+              code: p.draft,
+              fields: [],
+            },
+          ],
+    ),
     ...drafts.flatMap(({ language, draft }) => {
       const { name, file } = languages[language]
       return [

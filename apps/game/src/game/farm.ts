@@ -172,11 +172,14 @@ export type Field = {
 }
 export interface Farm extends Market {
   memory?: Memory
+  workspace?: boolean
   ownedTractors: TractorModel[]
   fields: Field[]
   harvests: number
 }
 export type Program = {
+  // Only the last explicitly saved code runs as a helper or morning routine.
+  draft?: string
   helper?: boolean
   language?: Language
   name: string
@@ -352,6 +355,12 @@ export const gear = {
   picker: { name: headerNames.picker, price: 1600, detail: 'Equip the harvester for cotton.' },
   cutter: { name: headerNames.cutter, price: 1900, detail: 'Equip the harvester for sugarcane.' },
   silo: { name: 'Grain silo', price: 1400, detail: 'Store up to 150 raw crates at home.' },
+  workspace: {
+    name: 'Script workspace',
+    price: 600,
+    detail:
+      'Open saved scripts as separate files. Switch between tractors’ routines without losing edits. Save a file to update its schedules and helpers.',
+  },
   warehouse: {
     name: 'Warehouse',
     price: 7200,
@@ -372,6 +381,7 @@ export const gear = {
 export type Purchase = keyof typeof gear
 
 export const DRILL_BUYERS = 2
+export const WORKSPACE_BUYERS = 2
 export const WAREHOUSE_BUYERS = 6
 // Distinct buyers needed before the next field goes on sale.
 export const fieldBuyers = (owned: number) => owned * 2
@@ -431,7 +441,7 @@ export function quote(farm: Farm, field: Field, item: Purchase) {
   if (
     item !== 'expand' &&
     item !== 'field' &&
-    (item === 'silo' || item === 'warehouse' ? farm[item] : field[item])
+    (item === 'silo' || item === 'warehouse' || item === 'workspace' ? farm[item] : field[item])
   )
     reason = 'Already installed'
   const owned = Boolean(reason)
@@ -444,6 +454,8 @@ export function quote(farm: Farm, field: Field, item: Purchase) {
     reason = buyerGoal(fieldBuyers(count)) + ' to unlock'
   if (!owned && item === 'drill' && farm.served.length < DRILL_BUYERS)
     reason = buyerGoal(DRILL_BUYERS) + ' to unlock'
+  if (!owned && item === 'workspace' && farm.served.length < WORKSPACE_BUYERS)
+    reason = buyerGoal(WORKSPACE_BUYERS) + ' to unlock'
   if (item === 'wide' && !owned && !tractors[field.tractor].wide)
     reason = 'Equip the A84 or H180 to install wide implements.'
   if (!reason) reason = budgetWarning(farm, price, added)
@@ -489,6 +501,7 @@ export function purchase(farm: Farm, fieldId: number, item: Purchase): Farm {
     }
   }
   if (item === 'warehouse') return { ...next, warehouse: true }
+  if (item === 'workspace') return { ...next, workspace: true }
   if (item === 'silo') return { ...next, silo: true }
   if (item === 'field')
     return { ...next, fields: [...farm.fields, newField(farm.fields.length, farm.seed)] }

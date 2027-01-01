@@ -77,6 +77,9 @@ export function ScriptPane({
   reference,
   setReference,
   switchLanguage,
+  filename,
+  fileBar,
+  helpers,
   share,
   tokenBudget,
   children,
@@ -89,6 +92,9 @@ export function ScriptPane({
   reference: boolean
   setReference: (show: boolean) => void
   switchLanguage: (next: Language) => void
+  filename?: string
+  fileBar?: ReactNode
+  helpers?: string[]
   share?: {
     name?: string
     baseUrl?: string
@@ -97,7 +103,7 @@ export function ScriptPane({
   tokenBudget?: { used: number; limit: number }
   children: ReactNode
 }) {
-  const { file } = languages[language]
+  const file = filename ?? languages[language].file
   const debug = sim.snapshot
   useEffect(() => {
     if (debug) setReference(false)
@@ -142,29 +148,31 @@ export function ScriptPane({
       <nav className="tabs">
         <button aria-pressed={!reference} onClick={() => setReference(false)}>
           <ScriptIcon language={language} />
-          {file}
+          {fileBar ? languages[language].name : file}
         </button>
         <button aria-pressed={reference} onClick={() => setReference(true)}>
           <Code2 />
           API
         </button>
-        <select
-          className="language"
-          aria-label="Script language"
-          title="Switch language · each draft is kept separately"
-          value={language}
-          disabled={editorLocked}
-          onChange={(event) => {
-            const next = event.target.value
-            if (isLanguage(next)) switchLanguage(next)
-          }}
-        >
-          {Object.entries(languages).map(([id, option]) => (
-            <option key={id} value={id}>
-              {option.name}
-            </option>
-          ))}
-        </select>
+        {!fileBar && (
+          <select
+            className="language"
+            aria-label="Script language"
+            title="Switch language · each draft is kept separately"
+            value={language}
+            disabled={editorLocked}
+            onChange={(event) => {
+              const next = event.target.value
+              if (isLanguage(next)) switchLanguage(next)
+            }}
+          >
+            {Object.entries(languages).map(([id, option]) => (
+              <option key={id} value={id}>
+                {option.name}
+              </option>
+            ))}
+          </select>
+        )}
         <div className="spacer" />
         {tokenBudget && (
           <span
@@ -209,8 +217,12 @@ export function ScriptPane({
       <ManualCopyUrlDialog url={manualUrl} onClose={() => setManualUrl(null)} />
       <div className="editArea">
         <div className="editorShell" hidden={reference}>
+          {fileBar}
           <Suspense fallback={null}>
             <Editor
+              key={filename ?? ''}
+              filename={filename}
+              helpers={helpers}
               ref={editorRef}
               language={language}
               code={code}
