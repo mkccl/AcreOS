@@ -126,6 +126,10 @@ function makeApi(language: Language) {
       'field.drill',
       'Check for a Direct drill. The seeder then turns RowState.Soil straight into RowState.Growing, one move and one work call per section. Finish partly cultivated rows (row.completed without row.seed) with the cultivator first.',
     ],
+    [
+      ts ? 'field.cratesPerRow' : 'field.crates_per_row',
+      'Crates per fully harvested row on this field. A greenhouse yields 2, otherwise 1.',
+    ],
     ['field.irrigation · field.greenhouse', 'Check for automatic watering and double yield.'],
     [
       ts ? 'farm.day · farm.minutesLeft' : 'farm.day · farm.minutes_left',
@@ -155,7 +159,15 @@ function makeApi(language: Language) {
     ],
     [
       'farm.stock(Crop.Wheat) · farm.need(Crop.Wheat)',
-      'Crates stored and additional crates needed for the active order.',
+      'Crates stored and additional crates needed for the active order based on stock alone.',
+    ],
+    [
+      'farm.shortage(Crop.Wheat)',
+      'Crates still missing after stock and all fields’ ripe and on-time growing rows. Greenhouses count double. Thirsty rows count until delayed past the deadline. Partly sown rows do not count. Returns 0 for crops outside the active order or when there is no order.',
+    ],
+    [
+      ts ? 'farm.sowBy(Crop.Wheat)' : 'farm.sow_by(Crop.Wheat)',
+      `Last day to plant for the active order assuming timely watering, even if that day has passed or demand is covered. Compare with farm.day. Returns ${ts ? 'null' : 'None'} if the crop is not ordered or there is no order.`,
     ],
     [
       ts ? 'farm.due · farm.canDeliver' : 'farm.due · farm.can_deliver',
