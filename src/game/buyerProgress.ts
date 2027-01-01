@@ -1,4 +1,4 @@
-import { DRILL_BUYERS, fieldBuyers, fieldNames } from './farm.ts'
+import { DRILL_BUYERS, fieldBuyers, fieldNames, gear } from './farm.ts'
 import {
   activeOffer,
   cropInfo,
@@ -22,7 +22,7 @@ const gates: (Unlock & { buyers: number })[] = [
     crop,
   })),
   ...fieldNames.map((name, owned) => ({ buyers: fieldBuyers(owned), kind: 'land' as const, name })),
-  { buyers: DRILL_BUYERS, kind: 'equipment', name: 'Direct drill' },
+  { buyers: DRILL_BUYERS, kind: 'equipment', name: gear.drill.name },
   ...offers.map(({ unlock, name }) => ({ buyers: unlock, kind: 'order' as const, name })),
 ]
 
@@ -60,7 +60,7 @@ export function buyerProgress(farm: Market) {
     const buyers = count ? more + ' more ' + (more === 1 ? 'buyer' : 'buyers') : 'Your first buyer'
     hint = next.unlocks.length
       ? buyers + (more === 1 ? ' unlocks ' : ' unlock ') + headline(next.unlocks)
-      : 'Still to supply: ' + list.format(left.map((l) => l.offer.name))
+      : 'Supply ' + list.format(left.map((l) => l.offer.name)) + ' to finish.'
   }
   return { count, total: offers.length, left, next, hint, complete: count === offers.length }
 }

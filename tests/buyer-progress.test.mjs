@@ -44,8 +44,8 @@ for (const [count, next, hint] of [
   [0, 1, 'Your first buyer unlocks Carrots and 2 new orders'],
   [1, 2, '1 more buyer unlocks Corn, East Field, Direct drill and 2 new orders'],
   [2, 4, '2 more buyers unlock South Field and Regional distributor'],
-  [4, 7, 'Still to supply: Grain supplier, Supermarket and Regional distributor'],
-  [6, 7, 'Still to supply: Regional distributor'],
+  [4, 7, 'Supply Grain supplier, Supermarket and Regional distributor to finish.'],
+  [6, 7, 'Supply Regional distributor to finish.'],
   [7, undefined, 'Every crop, field and order is unlocked. Keep growing and supplying buyers.'],
 ]) {
   test(count + ' buyers show the next unlock and who is left', () => {
