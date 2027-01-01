@@ -23,6 +23,23 @@ const vite = await createServer({
 })
 after(() => vite.close())
 const { RunPreview } = await vite.ssrLoadModule('/src/game/RunPreview.tsx')
+const { RunBar } = await vite.ssrLoadModule('/src/game/ScriptPane.tsx')
+
+test('Step stays in the tab order until its animation finishes', () => {
+  const controls = (mode, stepping = false, canStep = true) => {
+    const sim = { mode, stepping, speed: 5, ready: true, running: mode !== 'idle' }
+    return renderToStaticMarkup(createElement(RunBar, { sim, canStep }))
+  }
+  const step = /<button[^>]*aria-label="Run one step"[^>]*>/
+  const paused = controls('paused').match(step)[0]
+  const playing = controls('running', true).match(step)[0]
+  assert.match(paused, /aria-disabled="false"/)
+  assert.match(playing, /aria-disabled="true"/)
+  assert.doesNotMatch(playing, / disabled|tabindex="-1"/)
+  assert.doesNotMatch(controls('running'), step)
+  assert.doesNotMatch(controls('paused', false, false), step)
+  assert.match(controls('idle'), /aria-label="Preview script"/)
+})
 
 const runners = {
   python: pythonRunner(await loadMicroPython()),

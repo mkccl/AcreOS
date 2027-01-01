@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useRef, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useState, useEffect, useRef, type ReactNode } from 'react'
 import {
   ChevronDown,
   ChevronsRight,
@@ -187,10 +187,22 @@ export function RunBar({
   run: () => void
   preview: () => void
 }) {
-  const { mode, speed, running, ready } = sim
+  const { mode, speed, running, ready, stepping } = sim
   const action = runLabel(mode)
   const bar = useRef<HTMLDivElement>(null)
   const wasOpen = useRef(false)
+  // Step and Stop go away on completion. Only replace focus when one of
+  // those buttons actually owned it, never while the player is editing.
+  const playbackControl = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return
+    return () => {
+      if (document.activeElement !== button) return
+      queueMicrotask(() => {
+        if (document.activeElement === document.body)
+          bar.current?.querySelector<HTMLButtonElement>('.run')?.focus({ preventScroll: true })
+      })
+    }
+  }, [])
   useEffect(() => {
     // The preview trigger disappears on Play, leaving the browser no focus
     // target. Wait for the native dialog to close and respect other controls.
@@ -206,7 +218,12 @@ export function RunBar({
   }, [previewing, running])
   return (
     <div className="runbar" ref={bar}>
-      <Button className="run" disabled={!ready || mode === 'loading'} onClick={run}>
+      <Button
+        className="run"
+        disabled={!ready || mode === 'loading'}
+        focusableWhenDisabled
+        onClick={run}
+      >
         {mode === 'loading' ? (
           <LoaderCircle className="spin" />
         ) : mode === 'running' ? (
@@ -234,10 +251,12 @@ export function RunBar({
         </button>
       ) : (
         <>
-          {mode === 'paused' && canStep && (
+          {(mode === 'paused' || stepping) && canStep && (
             <button
+              ref={playbackControl}
               className="square inspectScript"
               aria-label="Run one step"
+              aria-disabled={stepping}
               title="Run one step"
               onClick={sim.step}
             >
@@ -246,6 +265,7 @@ export function RunBar({
             </button>
           )}
           <button
+            ref={playbackControl}
             className="square"
             aria-label="Stop script"
             title="Stop script"

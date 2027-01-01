@@ -279,7 +279,8 @@ export function FieldView({
           aria-label={action}
           title={action}
           onClick={run}
-          disabled={!ready || mode === 'loading'}
+          disabled={!ready}
+          aria-disabled={mode === 'loading'}
         >
           {mode === 'running' ? <Pause /> : <Play />}
           <span>{action}</span>

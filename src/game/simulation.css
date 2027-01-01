@@ -64,7 +64,9 @@
     color: white;
     background: #ffffff0b;
   }
-  button:disabled {
+  button:disabled,
+  .runbar button[aria-disabled='true'],
+  .wideRun[aria-disabled='true'] {
     opacity: 0.42;
     cursor: default;
   }
