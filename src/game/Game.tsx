@@ -172,6 +172,8 @@ export default function Game({ slot, save, onExit }: GameProps) {
   }))
   const { language = 'python', code, backup, loadedScript } = editor
   const { file } = languages[language]
+  const driveCommand =
+    language === 'typescript' ? 'tractor.driveToField()' : 'tractor.drive_to_field()'
   const samples = samplesFor(language)
   const starter = samples.Cultivate
   const [programs, setPrograms] = useState<Program[]>(progress?.programs ?? [])
@@ -429,6 +431,7 @@ export default function Game({ slot, save, onExit }: GameProps) {
           image: sim.capture(),
           report: JSON.stringify({
             field,
+            in_garage: field.last === -1,
             day: farm.day,
             balance: farm.balance,
             stock: farm.stock,
@@ -890,10 +893,10 @@ export default function Game({ slot, save, onExit }: GameProps) {
               <div className="entry">
                 <b>3. Plan the shift</b>
                 <p>
-                  Each field starts at 06:00 with 60 L of fuel. The A84 takes 36 minutes per pass
-                  and 12 per tool change. Compare models in the shop. If fuel runs low, the next
-                  pass includes a 12-minute refill. Shifts end at 18:00. Use Next day or
-                  farm.wait(1) to advance.
+                  Start with {driveCommand}. To change tools, call tractor.park(),
+                  tractor.attach(Attachment.Seeder) and {driveCommand} in that order. The A84 needs
+                  8 minutes each way, 4 to hitch and 36 per pass. Each tractor starts at 06:00 with
+                  60 L. Refills take 12 minutes. Shifts end at 18:00.
                 </p>
               </div>
               <div className="entry">

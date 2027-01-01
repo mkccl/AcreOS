@@ -4,9 +4,22 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { farmModels } from './farmModels'
 import { acceleration, graphicsQuality, type Acceleration } from './graphics'
 import { tractorRig } from './tractorRig'
-import { hasWide, SHIFT_MINUTES, shiftTime, type Field, type Row, type Step } from './farm'
+import {
+  hasWide,
+  passDirection,
+  SHIFT_MINUTES,
+  shiftTime,
+  type Field,
+  type Row,
+  type Step,
+} from './farm'
 import {
   cropKit,
+  garage,
+  entrance,
+  fromEntrance,
+  fromGarage,
+  toGarage,
   gap,
   length,
   random,
@@ -16,7 +29,6 @@ import {
   type Route,
 } from './fieldWorld'
 
-const startX = 13
 const sat = (x: number) => Math.min(1, Math.max(0, x))
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const mid = (rows: number[]) => (rows.reduce((a, b) => a + b, 0) / rows.length) * gap
@@ -104,12 +116,15 @@ export async function makeWorld(
   rim.position.set(-5, 5, -4)
   scene.add(rim)
   const rand = random(501)
-  const { box, boxGeo, tank, boom, createYard, createBackdrop } = farmModels(rand)
+  const { box, boxGeo, tank, boom, createYard, createBackdrop, createGarage } = farmModels(rand)
   const drill = equipment.scene.getObjectByName('Seeder')!
   const header = equipment.scene.getObjectByName('Harvester')!
   const reel = equipment.scene.getObjectByName('Reel')!
   header.add(reel)
   rig.add(drill, header)
+  // Keep the tree lines outside the new service lanes and moisture probes.
+  farmyard.scene.scale.setScalar(1.07)
+  farmyard.scene.position.set(((1 - farmyard.scene.scale.x) * length) / 2, 0, -15)
   scene.add(farmyard.scene)
   farmyard.scene.traverse((m) => {
     if (m instanceof T.Mesh) m.castShadow = m.receiveShadow = true
@@ -231,7 +246,26 @@ export async function makeWorld(
   meadow.colorSpace = T.SRGBColorSpace
   ground.material.map = meadow
   ground.material.color.setHex(0xffffff)
-  const lane = tile(60, 3.86, 20, -5.55, -0.03, soil, 0xe6d6c6)
+  // Pale compacted gravel makes the service lanes distinct from unworked rows.
+  const gravelCanvas = document.createElement('canvas')
+  gravelCanvas.width = gravelCanvas.height = 256
+  const road = gravelCanvas.getContext('2d')!
+  road.fillStyle = '#c9b797'
+  road.fillRect(0, 0, 256, 256)
+  const stone = random(17)
+  for (let i = 0; i < 9000; i++) {
+    road.fillStyle = i % 2 ? '#f5e5bd' : '#735c47'
+    road.globalAlpha = stone() * 0.45
+    road.fillRect(stone() * 256, stone() * 256, 1 + stone() * 4, 1 + stone() * 3)
+  }
+  const gravel = new T.CanvasTexture(gravelCanvas)
+  gravel.wrapS = gravel.wrapT = T.RepeatWrapping
+  gravel.colorSpace = T.SRGBColorSpace
+  const lanes = [
+    tile(90, 9, 5, garage.z, -0.03, gravel, 0xe6d6c6),
+    tile(30, 12, -25, 0, -0.035, gravel, 0xe6d6c6),
+    tile(12, 12, -34, garage.z / 2, -0.033, gravel, 0xe6d6c6),
+  ]
   const foliage = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   // Crops bow under the tractor instead of growing through its hood.
   const press = { value: new T.Vector4(0, 0, 1, 0) }
@@ -254,7 +288,7 @@ export async function makeWorld(
         transformed.y *= 1.0 - 0.9 * under;`,
       )
   }
-  const headlands = [-5, 45].map((x) => tile(10.24, 100, x, 40, -0.023, soil, 0xc4b698))
+  const headlands = [-5, 45].map((x) => tile(10.24, 115, x, 40, -0.023, gravel, 0xc4b698))
   const passes = Array.from({ length: 12 }, (_, i) => {
     const plane = (y: number) => tile(length, gap, length / 2, i * gap, y, soil, 0xffffff)
     const cover = () => {
@@ -284,6 +318,9 @@ export async function makeWorld(
     return { row, bounds, base, patch, old, fresh, plants, hasPlants: false }
   })
   const colors = [0xf1dfc7, 0xfcebd9, 0xede3ce, 0xffe8c9]
+  const bay = createGarage()
+  bay.position.set(garage.x - 0.4, 0, garage.z)
+  scene.add(bay)
   const built = new Map<number, T.Object3D>()
   function backdrop(id: number) {
     farmyard.scene.visible = id === 0
@@ -291,15 +328,15 @@ export async function makeWorld(
     if (!built.has(key)) {
       const m = createBackdrop(key)
       scene.add(m)
-      m.position.z = -3.76
+      m.position.z = -14
       built.set(key, m)
     }
     built.forEach((m, k) => (m.visible = k === key))
     const theme = themes[key]
     ground.material.color.setHex(theme.meadow).multiplyScalar(theme.light)
     grass.material.color.setHex(theme.grass).multiplyScalar(theme.light)
-    lane.material.color.setHex(theme.lane)
-    headlands.forEach((h) => h.material.color.setHex(0xc4b698).multiply(tint.setHex(theme.soil)))
+    lanes.forEach((lane) => lane.material.color.setHex(theme.lane))
+    headlands.forEach((h) => h.material.color.setHex(theme.lane))
     // The creek takes the back half of the meadow strip.
     grass.scale.z = key === 1 ? 0.3 : 1
     return theme
@@ -326,7 +363,8 @@ export async function makeWorld(
   const ledGeo = new T.SphereGeometry(0.27, 16, 10)
   const probes = Array.from({ length: 12 }, (_, i) => {
     const g = new T.Group()
-    g.position.set(-10.7, 0, i * gap)
+    // Clear the west driveway and the full swing of an unfolded implement on east turns.
+    g.position.set(length + 18, 0, i * gap)
     box(g, 0xf4f3ec, 0, 0.55, 0, 0.17, 1.1, 0.17)
     const led = new T.Mesh(ledGeo, new T.MeshBasicMaterial())
     led.position.y = 1.25
@@ -390,7 +428,7 @@ export async function makeWorld(
     blades(status === 'software' ? 900 : 5000, 65, 6),
     new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
   )
-  grass.position.set(-11, -0.032, -7.25)
+  grass.position.set(-11, -0.032, -16.6)
   scene.add(grass)
   const crops = cropKit(status === 'software')
   const dustGeo = new T.BufferGeometry()
@@ -458,74 +496,55 @@ export async function makeWorld(
     anim: Step | undefined,
     progress = 0,
     odometer = 0
-  // Each completed pass changes ends, independent of which row was chosen.
-  type Rest = { last: number; rows: number[]; dir: number; open: number }
   type Job = {
     step: Step
-    field: number
-    distance: number
     index: number
     rows: number[]
     dir: number
     open: number
-    from: Rest
-    path?: Route
+    path: Route
     split: number
   }
   let job: Job | undefined
-  function restFor(f: Field): Rest {
-    if (f.last >= 0)
-      return {
-        last: f.last,
-        rows: f.lastPair ? [f.last, f.last + 1] : [f.last],
-        dir: Math.floor(f.distance / length) % 2 === 1 ? 1 : -1,
-        open: Number(f.lastPair && hasWide(f)),
-      }
-    return { last: -1, rows: hasWide(f) ? [0, 1] : [0], dir: 1, open: hasWide(f) ? 1 : 0 }
-  }
-  function restPose(r: Rest): Pose {
+  function restPose(f: Field): Pose {
+    if (f.last === -1) return garage
+    if (f.last === 'entrance') return entrance
+    const east = passDirection(f) === -1
     return {
-      x: r.last < 0 ? startX : r.dir === 1 ? length + 4 : -4,
-      z: mid(r.rows),
-      angle: r.dir === 1 ? 0 : Math.PI,
+      x: east ? length + 4 : -4,
+      z: (f.last + (f.lastPair ? 0.5 : 0)) * gap,
+      angle: east ? 0 : Math.PI,
     }
   }
-  // Remember a finished pass once its result shows up in the field.
   function settle(f: Field) {
-    if (!job || job.field !== f.id || f.distance === job.distance || !job.rows.includes(f.last))
-      return
-    odometer += (job.path?.length ?? 0) + length
+    if (!job || job.step.field !== f.id) return
+    const end = job.step.state.fields[f.id]
+    if (f.last !== end.last || f.distance !== end.distance) return
+    odometer += job.path.length + (job.step.kind === 'work' ? length : 0)
     job = undefined
   }
   function plan(f: Field, step: Step): Job {
     if (job?.step === step) return job
-    const index = Number(step.value)
-    const rows = step.worked?.length ? step.worked : [index]
-    const from = restFor(f)
-    const resume = from.last < 0 && rows.join() === from.rows.join()
-    // Work back from whichever end the tractor is standing at.
-    const dir = from.last < 0 ? 1 : -from.dir
-    const path = resume
-      ? undefined
-      : route(restPose(from), {
-          x: dir === 1 ? 4 : length - 4,
-          z: mid(rows),
-          angle: dir === 1 ? 0 : Math.PI,
-        })
-    // Drive the turn and the row at one speed unless the turn is very long.
-    const split = path ? Math.min(0.6, path.length / (path.length + length)) : 0
-    const open = rows.length > 1 ? 1 : 0
+    const rows = step.worked ?? []
+    const dir = passDirection(f)
+    let path: Route
+    if (step.kind === 'drive') path = fromGarage()
+    else if (step.kind === 'park') path = toGarage(restPose(f))
+    else if (f.last === 'entrance') path = fromEntrance(mid(rows))
+    else
+      path = route(restPose(f), {
+        x: dir === 1 ? 4 : length - 4,
+        z: mid(rows),
+        angle: dir === 1 ? 0 : Math.PI,
+      })
     return (job = {
       step,
-      field: f.id,
-      distance: f.distance,
-      index,
+      index: rows[0],
       rows,
       dir,
-      open,
-      from,
+      open: Number(rows.length > 1),
       path,
-      split,
+      split: step.kind !== 'work' ? 1 : Math.min(0.6, path.length / (path.length + length)),
     })
   }
   const frustum = new T.Frustum()
@@ -592,15 +611,17 @@ export async function makeWorld(
     // Leave room for the objective, tractor and the equipment yard.
     const height = Math.max(0.6, 1 - 245 / Math.max(1, canvas.clientHeight))
     return Math.min(
-      (camera.right * 2) / 72,
-      (camera.top * 2 * height) / (field.rows.length * gap + 9),
+      (camera.right * 2) / 104,
+      (camera.top * 2 * height) / (field.rows.length * gap + 27),
     )
   }
   function aim() {
     center.set(
-      overview ? 20 : rig.position.x - (field.tractor === 'heavy' ? 0.4 : 1.42),
+      overview
+        ? 9
+        : rig.position.x - (field.tractor === 'heavy' ? 0.4 : 1.42) * Math.cos(rig.rotation.y),
       overview ? 0 : 1,
-      overview ? (field.rows.length - 1) * gap * 0.5 : rig.position.z - 0.42,
+      overview ? ((field.rows.length - 1) * gap - 15) * 0.5 : rig.position.z - 0.42,
     )
     delta.subVectors(center, orbit.target)
     orbit.target.copy(center)
@@ -672,7 +693,7 @@ export async function makeWorld(
   const produce = { wheat: 0xe5b23a, carrot: 0xf47a1c, corn: 0xffd23f }
   function draw(f: SceneField, step?: Step, t = 0) {
     settle(f)
-    const samePass = step?.kind === 'work' && anim === step && field.rows === f.rows
+    const samePass = !!step && anim === step && field.rows === f.rows
     const resized = field.rows.length !== f.rows.length || field.id !== f.id
     field = f
     anim = step
@@ -682,39 +703,44 @@ export async function makeWorld(
       camera.updateProjectionMatrix()
     }
     const theme = samePass ? themes[f.id] : backdrop(f.id)
-    const work = step?.kind === 'work' ? plan(f, step) : undefined
-    if (quality.sample(work ? performance.now() : 0)) {
+    const trip =
+      step?.kind === 'work' || step?.kind === 'drive' || step?.kind === 'park'
+        ? plan(f, step)
+        : undefined
+    const work = step?.kind === 'work' ? trip : undefined
+    if (quality.sample(trip ? performance.now() : 0)) {
       sun.castShadow = renderer.shadowMap.enabled = quality.shadows
       updateBufferSize()
     }
-    const rest = work?.from ?? restFor(f)
-    let pose = restPose(rest),
+    let pose = restPose(f),
       u = 0,
       lift = 0,
       curvature = 0,
-      open = rest.open,
+      open = Number(f.lastPair && hasWide(f)),
       driven = 0
-    if (work) {
-      const { path, split, dir } = work
-      if (path && t < split) {
+    if (trip) {
+      const { path, split, dir } = trip
+      if (!work || t < split) {
         const s = (t / split) * path.length
         pose = path.at(s)
         driven = s
         lift = smooth(sat(Math.min(s, path.length - s) / 3.5))
-        open += (work.open - open) * smooth(t / split)
-        // Average the curve around the axle so the front wheels turn gradually.
+        // Fold leaving the row and keep the wings tucked through the garage doors.
+        const unfold = !work ? s / 5 : f.last === 'entrance' ? 1 - (path.length - s) / 6 : t / split
+        open += (trip.open - open) * smooth(sat(unfold))
         const a = Math.max(0, s - 1.1),
           b = Math.min(path.length, s + 1.1)
-        curvature = (path.at(b).angle - path.at(a).angle) / (b - a)
+        const turn = path.at(b).angle - path.at(a).angle
+        curvature = Math.atan2(Math.sin(turn), Math.cos(turn)) / (b - a)
       } else {
-        u = path ? sat((t - split) / (1 - split)) : 0.225 + t * 0.775
+        u = sat((t - split) / (1 - split))
         open = work.open
         pose = {
           x: dir === 1 ? 4 + u * length : length - 4 - u * length,
           z: mid(work.rows),
           angle: dir === 1 ? 0 : Math.PI,
         }
-        driven = (path?.length ?? 0) + (u - (path ? 0 : 0.225)) * length
+        driven = path.length + u * length
       }
     }
     rig.position.set(pose.x, 0, pose.z)
@@ -761,8 +787,8 @@ export async function makeWorld(
       feed.position.set(10, 0.07, near + 0.55)
     }
     headlands.forEach((s) => {
-      s.scale.z = (f.rows.length * gap) / 100
-      s.position.z = ((f.rows.length - 1) * gap) / 2
+      s.scale.z = (f.rows.length * gap - garage.z) / 115
+      s.position.z = ((f.rows.length - 1) * gap + garage.z) / 2
     })
     for (let i = 0; i < passes.length; i++) {
       const { base, patch, old, fresh, plants } = passes[i]
@@ -774,20 +800,13 @@ export async function makeWorld(
       patch.visible = old.visible = fresh.visible = passes[i].hasPlants = false
       probes[i].group.visible = !!before && f.sensor
       if (!before || !after) continue
-      const parked = !work && f.last < 0 && before.state === 'soil' && rest.rows.includes(i)
-      const done = (parked ? 0.225 : current ? u : 0) * length
+      const done = current ? u * length : 0
       const back = !!work && work.dir === -1
       const worked: [number, number] = back ? [length - done, length] : [0, done]
       const left: [number, number] = back ? [0, length - done] : [done, length]
       earth(base, before, i, theme, f.stubble.includes(i))
       if (done) {
-        earth(
-          patch,
-          parked ? { ...after, state: 'tilled' } : after,
-          i,
-          theme,
-          step?.state.fields[f.id].stubble.includes(i) ?? false,
-        )
+        earth(patch, after, i, theme, step?.state.fields[f.id].stubble.includes(i) ?? false)
         span(patch, ...worked, 12)
       }
       probes[i].light.color.lerpColors(
@@ -841,7 +860,7 @@ export async function makeWorld(
     aim()
     renderer.shadowMap.needsUpdate = true
     render()
-    return !!work && u === 0
+    return !!trip && u === 0
   }
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)

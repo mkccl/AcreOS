@@ -61,7 +61,8 @@ const library = String.raw`
     return row.index
   }
   function use(tool, row, crop) {
-    if (tractor.tool !== tool) tractor.attach(tool)
+    if (tractor.tool !== tool)
+      throw Error("Call tractor.park(), tractor.attach(Attachment." + tool[0].toUpperCase() + tool.slice(1) + ") and tractor.driveToField() before working.")
     tractor.work(row, crop)
   }
   const tractor = {
@@ -71,6 +72,12 @@ const library = String.raw`
     get fuelPerPass() { return get("fuel_per_pass") },
     get attachMinutes() { return get("attach_minutes") },
     get passMinutes() { return get("pass_minutes") },
+    get inGarage() { return get("in_garage") },
+    get inField() { return !get("in_garage") },
+    get travelMinutes() { return get("travel_minutes") },
+    get changeMinutes() { return get("change_minutes") },
+    driveToField() { if (tractor.inGarage) send("drive") },
+    park() { if (tractor.inField) send("park") },
     attach(tool) { send("attach", tool) },
     work(row, crop) { send("work", indexOf(row), crop) },
     workPair(row, crop) { send("work", indexOf(row), crop, true) },
@@ -79,7 +86,7 @@ const library = String.raw`
     },
     cultivate(row) { use("cultivator", row) },
     plant(row, crop) {
-      if (row.state === "soil") tractor.cultivate(row)
+      if (row.state === "soil") throw Error("Cultivate the row first, then park, attach the seeder and drive back.")
       use("seeder", row, crop)
     },
     harvest(row) { use("harvester", row) },

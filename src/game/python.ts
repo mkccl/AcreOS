@@ -65,6 +65,16 @@ class _Tractor:
     fuel_per_pass = property(lambda self: _get("fuel_per_pass"))
     attach_minutes = property(lambda self: _get("attach_minutes"))
     pass_minutes = property(lambda self: _get("pass_minutes"))
+    in_garage = property(lambda self: _get("in_garage"))
+    change_minutes = property(lambda self: _get("change_minutes"))
+    in_field = property(lambda self: not self.in_garage)
+    travel_minutes = property(lambda self: _get("travel_minutes"))
+    def drive_to_field(self):
+        if self.in_garage:
+            _send("drive")
+    def park(self):
+        if not self.in_garage:
+            _send("park")
     def attach(self, tool):
         _send("attach", tool)
     def work(self, row, crop=Crop.Wheat):
@@ -75,13 +85,13 @@ class _Tractor:
         return _can_work(row.index, str(crop), pair)
     def _use(self, tool, row, crop=Crop.Wheat):
         if self.tool != tool:
-            self.attach(tool)
+            raise ValueError("Call tractor.park(), tractor.attach(Attachment." + tool[0].upper() + tool[1:] + ") and tractor.drive_to_field() before working.")
         self.work(row, crop)
     def cultivate(self, row):
         self._use(Attachment.Cultivator, row)
     def plant(self, row, crop=Crop.Wheat):
         if row.state == RowState.Soil:
-            self.cultivate(row)
+            raise ValueError("Cultivate the row first, then park, attach the seeder and drive back.")
         self._use(Attachment.Seeder, row, crop)
     def harvest(self, row):
         self._use(Attachment.Harvester, row)

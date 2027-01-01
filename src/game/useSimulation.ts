@@ -74,11 +74,11 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
   const sound = useFarmAudio(
     !ready || mode === 'paused'
       ? 'off'
-      : active?.kind !== 'work'
-        ? 'idle'
-        : driving
-          ? 'drive'
-          : farm.fields[fieldId].tool,
+      : active?.kind === 'drive' || active?.kind === 'park' || (active?.kind === 'work' && driving)
+        ? 'drive'
+        : active?.kind === 'work'
+          ? farm.fields[fieldId].tool
+          : 'idle',
   )
 
   function sceneField() {
@@ -226,7 +226,11 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
             // Several steps can commit in one tick. Only paint its final visible state.
             if (
               dirty ||
-              actions.some((a) => a.step.field === selected.current && a.step.kind === 'work')
+              actions.some(
+                (a) =>
+                  a.step.field === selected.current &&
+                  (a.step.kind === 'work' || a.step.kind === 'drive' || a.step.kind === 'park'),
+              )
             ) {
               draw()
               dirty = false
@@ -246,7 +250,8 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
             current.current = f
             setFarm(f)
             if (
-              (step.field === selected.current && ['work', 'attach', 'buy'].includes(step.kind)) ||
+              (step.field === selected.current &&
+                ['work', 'drive', 'park', 'attach', 'buy'].includes(step.kind)) ||
               step.kind === 'wait' ||
               prior.silo !== f.silo
             )

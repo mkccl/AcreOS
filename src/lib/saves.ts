@@ -97,10 +97,11 @@ function validField(f: Field, id: number, day: number) {
     [f.turbo, f.wide, f.sensor, f.irrigation, f.greenhouse, f.lastPair].every(
       (v) => typeof v === 'boolean',
     ) &&
-    (!f.lastPair || (f.wide && f.last >= 0 && f.last + 1 < f.rows.length)) &&
-    Number.isInteger(f.last) &&
-    f.last >= -1 &&
-    f.last < f.rows.length &&
+    (!f.lastPair ||
+      (f.wide && typeof f.last === 'number' && f.last >= 0 && f.last + 1 < f.rows.length)) &&
+    (f.lastDirection === undefined || f.lastDirection === 1 || f.lastDirection === -1) &&
+    (f.last === 'entrance' ||
+      (Number.isInteger(f.last) && f.last >= -1 && f.last < f.rows.length)) &&
     isCount(f.fuel) &&
     f.fuel <= TANK_LITRES &&
     isCount(f.distance) &&

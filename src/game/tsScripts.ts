@@ -5,6 +5,14 @@ import type { Crop } from './market.ts'
 const wait = `// Advance to 06:00 and run the daily scripts
 farm.wait(1);`
 
+function prepareTool(tool: string) {
+  return `if (tractor.tool !== Attachment.${member(tool)}) {
+  tractor.park();
+  tractor.attach(Attachment.${member(tool)});
+}
+if (tractor.inGarage) tractor.driveToField();`
+}
+
 export function tsScriptFor(stage: Stage, crop: Crop, wide: boolean) {
   if (stage === 'growing') return wait
   const tool = { soil: 'cultivator', tilled: 'seeder', ripe: 'harvester' }[stage]
@@ -14,7 +22,7 @@ export function tsScriptFor(stage: Stage, crop: Crop, wide: boolean) {
     tractor.workPair(row${seed});
   } else `
     : ''
-  return `tractor.attach(Attachment.${member(tool)});
+  return `${prepareTool(tool)}
 
 for (const row of field.rows) {
   if (row.state !== RowState.${member(stage)}) continue;
@@ -32,7 +40,7 @@ export function tsPlantScript(seeds: Crop[], wide: boolean) {
     : ''
   return `// Split the prepared rows between crops
 const crops = [${seeds.map((c) => 'Crop.' + member(c)).join(', ')}];
-tractor.attach(Attachment.Seeder);
+${prepareTool('seeder')}
 const rows = field.rows.filter(row => row.state === RowState.Tilled);
 for (let i = 0; i < crops.length && i < rows.length; i++) {
   const row = rows[i];
@@ -61,10 +69,15 @@ function tend(tool: string, state: string) {
   for (const row of field.rows) {
     if (row.state !== state) continue;
     if (tool === Attachment.Sprayer && !row.needsWater) continue;
-    if (tractor.tool !== tool) {
-      if (farm.minutesLeft < tractor.attachMinutes) return;
+    const changing = tractor.tool !== tool;
+    const travel = changing || tractor.inGarage ? tractor.travelMinutes : 0;
+    const cost = travel + (changing ? tractor.changeMinutes : 0);
+    if (farm.minutesLeft < cost + tractor.passMinutes) return;
+    if (changing) {
+      tractor.park();
       tractor.attach(tool);
     }
+    if (tractor.inGarage) tractor.driveToField();
     if (field.wide && tractor.canWork(row, crop, true)) {
       tractor.workPair(row, crop);
     } else if (tractor.canWork(row, crop)) {
@@ -81,13 +94,13 @@ tend(Attachment.Seeder, RowState.Tilled);`,
   'Plant carrots': tsScriptFor('tilled', 'carrot', false),
   'Plant corn': tsScriptFor('tilled', 'corn', false),
   'Mixed planting': `// After one delivery, alternate wheat and carrots
-tractor.attach(Attachment.Seeder);
+${prepareTool('seeder')}
 for (const row of field.rows) {
   const crop = row.index % 2 === 0 ? Crop.Wheat : Crop.Carrot;
   if (tractor.canWork(row, crop)) tractor.work(row, crop);
 }`,
   'Water corn': `// Corn needs a top-up before its third night
-tractor.attach(Attachment.Sprayer);
+${prepareTool('sprayer')}
 for (const row of field.rows) {
   if (row.needsWater && tractor.canWork(row)) tractor.work(row);
 }`,
@@ -95,11 +108,14 @@ for (const row of field.rows) {
 for (const row of field.rows) {
   if (row.state === RowState.Growing) {
     console.log(row.index + 1, row.moisture);
-    if (row.moisture < 30) tractor.water(row);
+    if (row.moisture < 30) {
+      ${prepareTool('sprayer').replaceAll('\n', '\n      ')}
+      tractor.water(row);
+    }
   }
 }`,
   'Wide passes': `// Requires wide implements
-tractor.attach(Attachment.Cultivator);
+${prepareTool('cultivator')}
 for (const row of field.rows) {
   if (row.index % 2 === 0 && tractor.canWork(row, Crop.Wheat, true)) {
     tractor.workPair(row);
@@ -111,7 +127,11 @@ for (const row of field.rows) {
   ),
   'Automate three seasons': `// Start with six bare rows and an empty store
 function work(tool: string, state: string) {
-  tractor.attach(tool);
+  if (tractor.tool !== tool) {
+    tractor.park();
+    tractor.attach(tool);
+  }
+  if (tractor.inGarage) tractor.driveToField();
   for (const row of field.rows) {
     if (row.state === state && tractor.canWork(row)) tractor.work(row);
   }
