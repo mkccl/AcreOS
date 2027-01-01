@@ -1,6 +1,7 @@
 import variant from '@jitl/quickjs-singlefile-browser-release-sync'
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core'
 import { transform } from 'sucrase'
+import type { Care } from './growing.ts'
 import type { Step } from './farm.ts'
 import type { Runner } from './planner.ts'
 import { member, pythonValues } from './pythonValues.ts'
@@ -27,18 +28,27 @@ const library = String.raw`
     if (value === null) throw Error(read("error", "0"))
     return value
   }
-  function send(kind, value = "", crop = "wheat", pair = false) {
+  function send(kind, value = "", crop = "wheat", pair = false, care = "") {
     const line = Number(new Error().stack.match(/farm\.ts:(\d+)/)?.[1] || 0)
-    const error = emit(kind, String(value), line, String(crop), Number(!!pair))
+    const error = emit(kind, String(value), line, String(crop), Number(!!pair), care)
     if (error) throw Error(error)
   }
   function row(index) {
     return {
       index,
+      get care() { return get("care",index) || null },
+      get workMinutes() { return get("work_minutes", index) },
       get completed() { return get("completed", index) },
       get state() { return get("state", index) },
       get seed() { return get("seed", index) || null },
       get crop() { return get("crop", index) || null },
+      get fertility() { return get("fertility", index) },
+      get soil() { return get("soil", index) },
+      get previous() { return get("previous", index) || null },
+      get weeds() { return get("weeds", index) },
+      get crates() { return get("crates", index) },
+      get perennial() { return get("perennial", index) },
+      get pickBy() { return get("pick_by", index) || null },
       get readyDay() { return get("ready_day", index) },
       get isReady() { return this.state === "ripe" },
       get isEmpty() { return this.state === "soil" || this.state === "tilled" },
@@ -49,8 +59,16 @@ const library = String.raw`
       }
     }
   }
+  const weather = {
+    get season() { return get("season") },
+    get seasonDay() { return get("season_day") },
+    get year() { return get("year") },
+    get rainExpected() { return get("rain") }
+  }
   const field = {
     get sections() { return get("sections") },
+    get site() { return get("site") },
+    get remote() { return get("remote") },
     get index() { return get("index") },
     get name() { return get("name") },
     get rows() { return Array.from({length: get("count")}, (_, i) => row(i)) },
@@ -65,13 +83,14 @@ const library = String.raw`
     if (!Number.isInteger(row?.index)) throw Error("Choose a row in field.rows.")
     return row.index
   }
-  function use(tool, row, crop) {
+  function use(tool, row, crop, care) {
     if (tractor.tool !== tool)
       throw Error("Call tractor.park(), tractor.attach(Attachment." + tool[0].toUpperCase() + tool.slice(1) + ") and tractor.driveToField() before working.")
-    tractor.work(row, crop)
+    send("work", indexOf(row), crop, false, care)
   }
   const tractor = {
     get position() { return get("position") },
+    get routeMinutes() { return get("route_minutes") },
     get route() { return get("route").split(",") },
     get row() { return row(get("tractor_row")) },
     move(target) {
@@ -108,18 +127,44 @@ const library = String.raw`
       use("seeder", row, crop)
     },
     harvest(row) { use("harvester", row) },
+    fertilize(row) { use("sprayer", row, undefined, "fertilize") },
+    weed(row) { use("sprayer", row, undefined, "weed") },
+    clear(row) { use("cultivator", row, undefined, "clear") },
     water(row) { use("sprayer", row) }
   }
   const farm = {
+    get netToday() { return get("net_today") },
+    get farmCount() { return get("farm_count") },
+    get localLeft() { return get("local_left") },
+    get haulLeft() { return get("haul_left") },
+    get autoHaul() { return get("auto_haul") },
+    demand(item) { return get("demand", item) },
+    margin(crop) { return get("margin", crop) },
+    localStock(crop) { return get("local_stock", crop) },
+    haulLimit(crop) { return get("haul_limit", crop) },
+    sowingNeed(crop) { return get("sowing_need", crop) },
+    readyFor(buyer) { return get("ready_for", buyer) },
+    setRoute(auto) {
+      if (typeof auto !== "boolean") throw Error("Use true or false to change a route.")
+      send("route", Number(auto))
+    },
+    haul(crop, count) { send("haul", count, crop) },
+    collect() { send("collect") },
     get balance() { return get("balance") },
     get day() { return get("day") },
     get minutesLeft() { return get("minutes_left") },
     get storageLeft() { return get("storage_left") },
     get buyer() { return get("buyer") || null },
+    supplied(buyer) { return get("supplied", buyer) },
     canAccept(buyer) { return get("can_accept", buyer) },
     accept(buyer) { send("accept", buyer) },
     get canDeliver() { return get("can_deliver") },
     get due() { return get("due") || null },
+    inSeason(crop) { return get("in_season", crop) },
+    affordableRows(crop) { return get("affordable_rows", crop) },
+    canPlant(crop) { return get("can_plant", crop) },
+    expiringTonight(item) { return get("expiring_tonight", item) },
+    expires(crop) { return get("expires", crop) || null },
     stock(crop) { return get("stock", crop) },
     surplus(crop) { return get("surplus", crop) },
     price(crop, daysAhead = 0) { return get("price", crop, typeof daysAhead === "number" ? daysAhead : -1) },
@@ -130,6 +175,19 @@ const library = String.raw`
       return day === "" ? null : day
     },
     unlocked(crop) { return get("unlocked", crop) },
+    get truckLeft() { return get("truck_left") },
+    target(item) { return get("target", item) },
+    hasPlant(product) { return get("has_plant", product) },
+    canBuild(product) { return get("can_build", product) },
+    build(product) { send("build", product) },
+    shipLimit(crop) { return get("ship_limit", crop) },
+    ship(crop, batches) { send("ship", batches, crop) },
+    inTransit(product) { return get("in_transit", product) },
+    inputs(product) { return get("inputs", product) },
+    processing(product) { return get("processing", product) },
+    space(product) { return get("space", product) },
+    processLimit(product) { return get("process_limit", product) },
+    process(product, batches) { send("process", batches, product) },
     sell(crop, count) { send("sell", count, crop) },
     deliver() { send("deliver") },
     buy(item) { send("buy", item) },
@@ -141,7 +199,7 @@ const library = String.raw`
     }
   }
   function print(...words) { send("print", words.map(String).join(" ")) }
-  Object.assign(globalThis, {field, tractor, farm, print, console: {log: print}})
+  Object.assign(globalThis, {field, tractor, farm, weather, print, console: {log: print}})
 })(_read, _emit, _canWork)
 `
 
@@ -171,7 +229,7 @@ export async function loadTypeScript(): Promise<Runner> {
           ? vm.true
           : vm.false,
       )
-      const emit = vm.newFunction('_emit', (kind, value, line, crop, pair) =>
+      const emit = vm.newFunction('_emit', (kind, value, line, crop, pair, care) =>
         vm.newString(
           bridge.emit(
             vm.getString(kind) as Step['kind'],
@@ -179,6 +237,7 @@ export async function loadTypeScript(): Promise<Runner> {
             vm.getNumber(line),
             vm.getString(crop),
             !!vm.getNumber(pair),
+            vm.getString(care) as Care | '',
           ),
         ),
       )

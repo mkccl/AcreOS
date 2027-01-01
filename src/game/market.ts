@@ -1,24 +1,37 @@
-import { DAYS_SHOWN, postCash, type CashDay } from './cashFlow.ts'
+import { DAYS_SHOWN, postCash, todayNet, type CashDay } from './cashFlow.ts'
+import {
+  advancePlants,
+  isProduct,
+  itemInfo,
+  items,
+  products,
+  productInfo,
+  type Item,
+  type Plants,
+} from './industry.ts'
+import { calendar, emptyStock, yearDays } from './crops.ts'
+import {
+  assertCrop,
+  assertPositiveInt,
+  estates,
+  startRoutes,
+  takeCrop,
+  type Depot,
+  type Store,
+} from './logistics.ts'
+export { capacity, stored, storeCrop, takeCrop, type Lot } from './logistics.ts'
+export { cropInfo, crops, emptyStock, type Crop, type Stock } from './crops.ts'
 
-export const crops = ['wheat', 'carrot', 'corn'] as const
-export type Crop = (typeof crops)[number]
-
-export const cropInfo: Record<
-  Crop,
-  { name: string; seed: number; days: number; price: number; unlock: number }
-> = {
-  wheat: { name: 'Wheat', seed: 25, days: 1, price: 100, unlock: 0 },
-  carrot: { name: 'Carrots', seed: 40, days: 2, price: 150, unlock: 1 },
-  corn: { name: 'Corn', seed: 60, days: 3, price: 195, unlock: 2 },
-}
-
-export type Stock = Record<Crop, number>
-
-export interface Market {
+export interface Market extends Store {
+  depots: Depot[]
+  warehouse: boolean
+  sold: Partial<Record<Item, number>>
+  net: number[]
   day: number
   balance: number
   cashFlow?: CashDay[]
-  stock: Stock
+  plants: Plants
+  spoiled: number
   silo: boolean
   deliveries: number
   missed: number
@@ -31,11 +44,12 @@ export interface Market {
 export type Offer = {
   id: string
   name: string
-  needs: Partial<Stock>
+  needs: Partial<Record<Item, number>>
   days: number
   reward: number
   unlock: number
   recurring: boolean
+  farms?: number
 }
 
 export const offers: Offer[] = [
@@ -102,31 +116,130 @@ export const offers: Offer[] = [
     unlock: 4,
     recurring: false,
   },
+  {
+    id: 'cooperative',
+    name: 'Growers’ co-op',
+    needs: { soybean: 6, sunflower: 6 },
+    days: 9,
+    reward: 2100,
+    unlock: 3,
+    recurring: false,
+  },
+  {
+    id: 'maltster',
+    name: 'Malt house',
+    needs: { barley: 10, oats: 8 },
+    days: 12,
+    reward: 2450,
+    unlock: 3,
+    recurring: false,
+  },
+  {
+    id: 'kitchen',
+    name: 'School kitchen',
+    needs: { potato: 12, pea: 8 },
+    days: 14,
+    reward: 3100,
+    unlock: 3,
+    recurring: false,
+  },
+  {
+    id: 'salad',
+    name: 'Salad bar',
+    needs: { tomato: 6, lettuce: 6, onion: 4 },
+    days: 9,
+    reward: 2750,
+    unlock: 4,
+    recurring: false,
+  },
+  {
+    id: 'paddy',
+    name: 'Rice merchant',
+    needs: { rice: 24 },
+    days: 9,
+    reward: 5100,
+    unlock: 4,
+    recurring: false,
+  },
+  {
+    id: 'orchard',
+    name: 'Fruit market',
+    needs: { strawberry: 6, apple: 12 },
+    days: 12,
+    reward: 5700,
+    unlock: 6,
+    recurring: false,
+  },
+
+  {
+    id: 'baker',
+    name: 'Artisan bakery',
+    needs: { flour: 6 },
+    days: 7,
+    reward: 2400,
+    unlock: 3,
+    recurring: false,
+  },
+  {
+    id: 'pantry',
+    name: 'Pantry supplier',
+    needs: { oil: 8, sugar: 6 },
+    days: 14,
+    reward: 8300,
+    unlock: 4,
+    recurring: false,
+  },
+  {
+    id: 'hotel',
+    name: 'Vineyard hotel',
+    needs: { wine: 6, flour: 4 },
+    days: 16,
+    reward: 7200,
+    unlock: 5,
+    recurring: false,
+  },
+  {
+    id: 'tailor',
+    name: 'Tailor’s workshop',
+    needs: { fabric: 10 },
+    days: 14,
+    reward: 8400,
+    unlock: 5,
+    recurring: false,
+  },
+
+  {
+    id: 'port',
+    name: 'Port authority',
+    farms: 2,
+    needs: { wheat: 120, carrot: 60, corn: 40, flour: 12 },
+    days: 21,
+    reward: 45500,
+    unlock: 6,
+    recurring: false,
+  },
+  {
+    id: 'network',
+    name: 'National retailers',
+    farms: 3,
+    needs: { wheat: 100, barley: 100, oats: 80, oil: 16, sugar: 12, fabric: 12 },
+    days: 28,
+    reward: 63000,
+    unlock: 9,
+    recurring: false,
+  },
 ]
 
-const priceWave: Record<Crop, { period: number; offset: number }> = {
+export function buyer(id: string) {
+  const offer = offers.find((o) => o.id === id)
+  if (!offer) throw Error('Choose a buyer such as Buyer.Bakery.')
+  return offer
+}
+
+const priceWave: Partial<Record<Item, { period: number; offset: number }>> = {
   wheat: { period: 7, offset: 0 },
   carrot: { period: 9, offset: 2 },
   corn: { period: 11, offset: 5 },
-}
-
-const BASE_CAPACITY = 24
-const SILO_CAPACITY = 150
-
-function isCrop(value: unknown): value is Crop {
-  return typeof value === 'string' && crops.includes(value as Crop)
-}
-
-function assertCrop(crop: Crop): void {
-  if (!isCrop(crop)) {
-    throw new Error(`Unknown crop "${String(crop)}". Expected one of: ${crops.join(', ')}.`)
-  }
-}
-
-function assertPositiveInt(value: number, label: string): void {
-  if (!Number.isSafeInteger(value) || value <= 0) {
-    throw new Error(`${label} must be a positive whole number.`)
-  }
 }
 
 export function dueDay(day: number, offer: Offer): number {
@@ -141,6 +254,11 @@ export function buyerGoal(count: number) {
 export function unavailable(m: Market, offer: Offer) {
   if (m.served.length < offer.unlock) return buyerGoal(offer.unlock) + ' to unlock'
   if (m.day < m.availableFrom[offer.id]) return 'Returns on day ' + m.availableFrom[offer.id]
+  if (offer.farms && m.depots.length + 1 < offer.farms)
+    return 'Buy ' + estates[offer.farms - 2].name + ' first'
+  if (offer.farms && !m.warehouse) return 'Build the warehouse first'
+  const missing = products.find((p) => offer.needs[p] && !m.plants[p])
+  if (missing) return 'Build the ' + productInfo[missing].plant.toLowerCase() + ' in Production'
   return ''
 }
 
@@ -148,7 +266,14 @@ export function initialMarket(): Market {
   return {
     day: 1,
     balance: 1250,
-    stock: { wheat: 0, carrot: 0, corn: 0 },
+    stock: emptyStock(),
+    warehouse: false,
+    depots: [],
+    sold: {},
+    net: [],
+    plants: {},
+    lots: [],
+    spoiled: 0,
     silo: false,
     deliveries: 0,
     missed: 0,
@@ -158,21 +283,37 @@ export function initialMarket(): Market {
   }
 }
 
-export function marketPrice(crop: Crop, day: number): number {
-  assertCrop(crop)
+export function inventory(m: Market, item: Item) {
+  return isProduct(item) ? (m.plants[item]?.stock ?? 0) : m.stock[item]
+}
+
+export function marketPrice(crop: Item, day: number): number {
+  if (!isProduct(crop)) assertCrop(crop)
   assertPositiveInt(day, 'Day')
-  const { price } = cropInfo[crop]
-  const { period, offset } = priceWave[crop]
+  const { price } = itemInfo[crop]
+  const index = items.indexOf(crop)
+  const { period, offset } = priceWave[crop] ?? { period: 7 + (index % 6), offset: index }
   const swing = Math.sin((2 * Math.PI * (day - 1 + offset)) / period)
   return Math.round(price * (1 + 0.1 * swing))
 }
 
-export function capacity(m: Market): number {
-  return m.silo ? SILO_CAPACITY : BASE_CAPACITY
+// Spot buyers pay today's full price for a limited quantity. Selling in smaller
+// lots cannot reset the tier. Contracts have separate negotiated rates.
+export function demand(m: Market, item: Item) {
+  const index = items.indexOf(item)
+  const { seasonDay, year } = calendar(m.day)
+  const daily = (index * 5 + seasonDay * 3 + year * 7 + Math.floor((m.day - 1) / 7) * 4) % 11
+  const quota = isProduct(item) ? 4 + Math.floor(daily / 2) : 12 + daily
+  return Math.max(0, quota - (m.sold[item] ?? 0))
+}
+export function saleValue(m: Market, item: Item, count: number) {
+  const price = marketPrice(item, m.day)
+  const full = Math.min(demand(m, item), count)
+  return price * full + Math.round(price * 0.65) * (count - full)
 }
 
-export function stored(m: Market): number {
-  return crops.reduce((sum, crop) => sum + m.stock[crop], 0)
+export function filled(m: Market, offer: Offer) {
+  return items.every((item) => inventory(m, item) >= (offer.needs[item] ?? 0))
 }
 
 export function activeOffer(m: Market): Offer | undefined {
@@ -186,7 +327,7 @@ export function canDeliver(m: Market): boolean {
   if (!offer) return false
   if (m.day > m.contract.due) return false
   if (m.day < m.availableFrom[offer.id]) return false
-  return crops.every((crop) => m.stock[crop] >= (offer.needs[crop] ?? 0))
+  return filled(m, offer)
 }
 
 export function canAccept(m: Market, id: string): boolean {
@@ -238,13 +379,13 @@ export function deliver<T extends Market>(m: T): T {
   }
 
   const missing: string[] = []
-  const nextStock: Stock = { ...m.stock }
-  for (const crop of crops) {
-    const need = offer.needs[crop] ?? 0
-    if (need > 0 && m.stock[crop] < need) {
-      missing.push(`${need - m.stock[crop]} more ${cropInfo[crop].name}`)
-    }
-    nextStock[crop] = m.stock[crop] - need
+  let result = m
+  for (const item of items) {
+    const need = offer.needs[item] ?? 0
+    if (!need) continue
+    const available = inventory(m, item)
+    if (available < need) missing.push(`${need - available} more ${itemInfo[item].name}`)
+    else result = takeItem(result, item, need)
   }
   if (missing.length > 0) {
     throw new Error(`Not enough stock for "${offer.name}": need ${missing.join(', ')}.`)
@@ -253,8 +394,7 @@ export function deliver<T extends Market>(m: T): T {
   const nextContract = offer.recurring ? { id: offer.id, due: m.contract.due + offer.days } : null
 
   return {
-    ...postCash(m, 'orders', offer.reward),
-    stock: nextStock,
+    ...postCash(result, 'orders', offer.reward),
     deliveries: m.deliveries + 1,
     served: m.served.includes(offer.id) ? m.served : [...m.served, offer.id],
     contract: nextContract,
@@ -262,44 +402,25 @@ export function deliver<T extends Market>(m: T): T {
   }
 }
 
-export function sell<T extends Market>(m: T, crop: Crop, count: number): T {
-  assertCrop(crop)
-  assertPositiveInt(count, 'Sell count')
-  assertPositiveInt(m.day, 'Day')
-  if (m.stock[crop] < count) {
-    throw new Error(
-      `Not enough ${cropInfo[crop].name} to sell: requested ${count}, have ${m.stock[crop]}.`,
-    )
-  }
-  const revenue = marketPrice(crop, m.day) * count
-  return {
-    ...postCash(m, 'sales', revenue),
-    stock: {
-      ...m.stock,
-      [crop]: m.stock[crop] - count,
-    },
-  }
+// Both sales and orders take finished goods from the plant and raw crates from the store.
+function takeItem<T extends Market>(m: T, item: Item, count: number): T {
+  if (!isProduct(item)) return takeCrop(m, item, count)
+  const plant = m.plants[item]!
+  return { ...m, plants: { ...m.plants, [item]: { ...plant, stock: plant.stock - count } } }
 }
 
-export function storeCrop<T extends Market>(m: T, crop: Crop, count: number): T {
-  assertCrop(crop)
-  assertPositiveInt(count, 'Store count')
-  const max = capacity(m)
-  const used = stored(m)
-  const free = max - used
-  if (used + count > max) {
-    const hint = m.silo ? '' : ' (build a silo for 150 capacity)'
+export function sell<T extends Market>(m: T, item: Item, count: number): T {
+  if (!isProduct(item)) assertCrop(item)
+  assertPositiveInt(count, 'Sell count')
+  const available = inventory(m, item)
+  if (available < count) {
     throw new Error(
-      `Not enough storage space for ${count} ${cropInfo[crop].name}: ${Math.max(0, free)} of ${max} slots free${hint}.`,
+      `Not enough ${itemInfo[item].name} to sell: requested ${count}, have ${available}.`,
     )
   }
-  return {
-    ...m,
-    stock: {
-      ...m.stock,
-      [crop]: m.stock[crop] + count,
-    },
-  }
+  const revenue = saleValue(m, item, count)
+  const sold = { ...m.sold, [item]: (m.sold[item] ?? 0) + count }
+  return { ...postCash(takeItem(m, item, count), 'sales', revenue), sold }
 }
 
 export function nextMarketDay<T extends Market>(m: T): T {
@@ -307,6 +428,12 @@ export function nextMarketDay<T extends Market>(m: T): T {
   const day = m.day + 1
   if (m.cashFlow?.length && m.cashFlow[0].day <= day - DAYS_SHOWN)
     m = { ...m, cashFlow: m.cashFlow.filter((item) => item.day > day - DAYS_SHOWN) }
+  m = {
+    ...startRoutes(m, day),
+    plants: advancePlants(m.plants),
+    sold: {},
+    net: [...m.net, todayNet(m)].slice(-yearDays),
+  }
   if (m.contract !== null && day > m.contract.due) {
     return {
       ...m,

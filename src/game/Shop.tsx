@@ -54,11 +54,22 @@ const tractorTip = 'Models unlock for all fields. Upgrades stay with the selecte
 const all = { title: 'All equipment', icon: LayoutGrid }
 const categories = [
   { title: 'Tractors', icon: Tractor, items: tractorModels },
-  { title: 'Farm', icon: Warehouse, items: ['field', 'silo'] },
+  { title: 'Farm', icon: Warehouse, items: ['field', 'silo', 'farm', 'warehouse'] },
   {
     title: 'Field upgrades',
     icon: Wrench,
-    items: ['expand', 'turbo', 'wide', 'drill', 'sensor', 'irrigation', 'greenhouse'],
+    items: [
+      'expand',
+      'turbo',
+      'wide',
+      'drill',
+      'sensor',
+      'irrigation',
+      'greenhouse',
+      'lifter',
+      'picker',
+      'cutter',
+    ],
   },
 ] as const
 const filters = [all, ...categories]
@@ -95,7 +106,7 @@ function listing(farm: Farm, field: Field, item: Item) {
       : item === 'expand'
         ? 'Max rows'
         : item === 'field'
-          ? 'All fields owned'
+          ? 'All home fields owned'
           : 'Owned',
     action: owned ? '' : 'Buy',
     change: (f: Farm) => purchase(f, field.id, item),
@@ -191,7 +202,7 @@ function Workshop({
     ? 'Finish or stop the script to make changes.'
     : (order?.reason ?? entry.reason)
   const group = categoryOf(item)
-  const farmWide = item === 'field' || item === 'silo'
+  const farmWide = item === 'field' || item === 'silo' || item === 'farm' || item === 'warehouse'
   function buy() {
     if (order) {
       trade(order.change, entry.name + ' on ' + field.name + (total ? ' · −' + money(total) : ''))

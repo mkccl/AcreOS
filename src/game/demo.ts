@@ -1,3 +1,5 @@
+import { cashStatement } from './cashFlow.ts'
+import { bareRow } from './growing.ts'
 import { fieldNames, initial, type Field } from './farm.ts'
 import type { Crop } from './market.ts'
 import { samplesFor } from './scripts.ts'
@@ -46,7 +48,8 @@ export function demoProgress(): Progress {
       position: 0,
       facesRight: false,
       stubble: [],
-      rows: Array.from({ length: count }, () => ({
+      rows: Array.from({ length: count }, (_, index) => ({
+        ...bareRow(id, index),
         state: 'growing',
         crop,
         readyDay,
@@ -55,6 +58,15 @@ export function demoProgress(): Progress {
     }
   }
   const daily = samplesFor('python')['Daily routine']
+  const cashFlow = [
+    { day: 33, orders: 0, sales: 1152, seed: 540, purchases: 0 },
+    { day: 34, orders: 0, sales: 1080, seed: 780, purchases: 0 },
+    { day: 35, orders: 0, sales: 1104, seed: 540, purchases: 0 },
+    { day: 36, orders: 0, sales: 1200, seed: 300, purchases: 0 },
+    { day: 37, orders: 19500, sales: 1296, seed: 1020, purchases: 0 },
+    { day: 38, orders: 0, sales: 0, seed: 300, purchases: 0 },
+    { day: 39, orders: 0, sales: 0, seed: 540, purchases: 0 },
+  ].map((entry) => ({ ...entry, operations: 0 }))
   return {
     farm: {
       ...farm,
@@ -66,16 +78,11 @@ export function demoProgress(): Progress {
       served: ['bakery', 'bistro', 'grocer', 'stand', 'grain', 'distributor'],
       availableFrom: { bakery: 4, bistro: 7, grocer: 10, stand: 11, grain: 31, distributor: 38 },
       contract: { id: 'supermarket', due: 40 },
-      stock: { wheat: 24, carrot: 14, corn: 2 },
-      cashFlow: [
-        { day: 33, orders: 0, sales: 1152, seed: 540, purchases: 0 },
-        { day: 34, orders: 0, sales: 1080, seed: 780, purchases: 0 },
-        { day: 35, orders: 0, sales: 1104, seed: 540, purchases: 0 },
-        { day: 36, orders: 0, sales: 1200, seed: 300, purchases: 0 },
-        { day: 37, orders: 19500, sales: 1296, seed: 1020, purchases: 0 },
-        { day: 38, orders: 0, sales: 0, seed: 300, purchases: 0 },
-        { day: 39, orders: 0, sales: 0, seed: 540, purchases: 0 },
-      ],
+      stock: { ...farm.stock, wheat: 24, carrot: 14, corn: 2 },
+      cashFlow,
+      net: cashStatement({ ...farm, day: 39, cashFlow })
+        .days.slice(0, -1)
+        .map((d) => d.net),
       fields: [
         plot(0, 12, 'wheat', 40, {
           minutes: 472,

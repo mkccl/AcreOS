@@ -1,6 +1,9 @@
+import { tendTypeScript, businessRoutine, cropList, productList } from './routines.ts'
+import { productionScript } from './productionScript.ts'
 import { member } from './pythonValues.ts'
+import { careTools, fertilizerCost, type Care } from './growing.ts'
 import type { Stage } from './farm.ts'
-import { cropInfo, type Crop } from './market.ts'
+import { cropInfo, type Crop } from './crops.ts'
 
 export const drillHeading = (stage: Stage, crop: string) =>
   stage === 'soil'
@@ -18,7 +21,13 @@ function prepareTool(tool: string) {
 if (tractor.inGarage) tractor.driveToField();`
 }
 
-export function tsScriptFor(stage: Stage, crop: Crop, wide: boolean, drill = false) {
+export function tsScriptFor(
+  stage: Stage,
+  crop: Crop,
+  wide: boolean,
+  drill = false,
+  paidOnly = false,
+) {
   if (stage === 'growing') return wait
   const tool = { soil: 'cultivator', tilled: 'seeder', ripe: 'harvester' }[stage]
   const seed = stage === 'tilled' ? ', seed' : ''
@@ -39,7 +48,7 @@ export function tsScriptFor(stage: Stage, crop: Crop, wide: boolean, drill = fal
   return `${heading}${prepareTool(tool)}
 
 for (const row of field.rows) {
-  if (${skip}) continue;${seed ? '\n  const seed = row.seed ?? Crop.' + member(crop) + ';' : ''}
+  if (${skip}${paidOnly ? ' || !row.seed' : ''}) continue;${seed ? '\n  const seed = row.seed ?? Crop.' + member(crop) + ';' : ''}
   tractor.move(row);
   ${pair}if (tractor.canWork(row${seed})) {
     for (const direction of tractor.route) {
@@ -62,7 +71,7 @@ export function tsPlantScript(seeds: (Crop | null)[], wide: boolean, drill = fal
   return `// ${drill ? 'Sow bare and cultivated rows in one pass' : 'Split the prepared rows between crops'}
 const crops = [${seeds.map((c) => (c ? 'Crop.' + member(c) : 'null')).join(', ')}];
 ${prepareTool('seeder')}
-const rows = field.rows.filter(row => ${drill ? 'row.isEmpty && (row.seed || !row.completed)' : 'row.state === RowState.Tilled'});
+const rows = field.rows.filter(row => ${drill ? 'row.isEmpty && (row.seed || !row.completed)' : 'row.state === RowState.Tilled && !row.care'});
 for (let i = 0; i < crops.length && i < rows.length; i++) {
   const row = rows[i];
   if (${drill ? '!row.isEmpty' : 'row.state !== RowState.Tilled'} || !crops[i]) continue;
@@ -72,6 +81,33 @@ for (let i = 0; i < crops.length && i < rows.length; i++) {
     for (const direction of tractor.route) {
       tractor.move(direction);
       tractor.work(row, crop);
+    }
+  }
+}`
+}
+
+export function tsCareScript(care: Care, resume = false) {
+  const tests = {
+    fertilize:
+      'row.fertility < 85 && !row.isReady && farm.balance >= ' +
+      (fertilizerCost + cropInfo.wheat.seed),
+    weed: 'row.weeds',
+    clear: 'row.perennial',
+  }
+  return `// ${resume ? 'Finish only interrupted rows' : care === 'clear' ? 'Remove every fruit planting, including unpicked fruit' : 'One pass per eligible row'}
+for (const row of field.rows) {
+  if ((${resume ? '' : '!row.completed || '}row.care === "${care}") && ${tests[care]}) {
+    const changing = tractor.tool !== Attachment.${member(careTools[care])};
+    const travel = changing || tractor.inGarage ? tractor.travelMinutes : 0;
+    const cost = travel + (changing ? tractor.changeMinutes : 0);
+    const minutes = row.completed ? row.workMinutes : cost + tractor.passMinutes;
+    if (farm.minutesLeft < minutes) continue;
+${prepareTool(careTools[care]).replace(/^/gm, '    ')}
+    tractor.move(row);
+    if (farm.minutesLeft < tractor.routeMinutes) continue;
+    for (const direction of tractor.route) {
+      tractor.move(direction);
+      tractor.${care}(row);
     }
   }
 }`
@@ -94,7 +130,7 @@ tractor.work();
   Harvest: harvest,
   'Full season': [cultivate, plant, wait, harvest].join('\n\n'),
   'Check demand': `let short = false;
-for (const crop of [Crop.Wheat, Crop.Carrot, Crop.Corn]) {
+for (const crop of [${cropList}]) {
   const missing = farm.shortage(crop);
   if (missing > 0) {
     short = true;
@@ -107,6 +143,13 @@ for (const crop of [Crop.Wheat, Crop.Carrot, Crop.Corn]) {
   }
 }
 
+for (const product of [${productList}]) {
+  if (farm.need(product)) {
+    short = true;
+    console.log(product, farm.need(product), "short, check Production");
+  }
+}
+
 if (farm.buyer === null) {
   console.log("No active order. Choose a buyer in Contracts.");
 } else if (!short) {
@@ -115,40 +158,7 @@ if (farm.buyer === null) {
   'Daily routine': `// Save and assign this to a tractor
 const crop: string = Crop.Wheat;
 
-function tend(tool: string, state: string) {
-  for (const row of field.rows) {
-    if (row.state !== state) continue;
-    if (tool === Attachment.Sprayer && !row.needsWater) continue;
-    if (field.drill && state === RowState.Soil) {
-      // Drill bare soil. Finish cultivated rows first.
-      const started = row.completed > 0 && !row.seed;
-      if (started !== (tool === Attachment.Cultivator)) continue;
-    }
-    const seed = row.seed ?? crop;
-    const changing = tractor.tool !== tool;
-    const travel = changing || tractor.inGarage ? tractor.travelMinutes : 0;
-    let cost = travel + (changing ? tractor.changeMinutes : 0);
-    if (!row.completed) cost += tractor.passMinutes;
-    if (farm.minutesLeft < cost) continue;
-    if (changing) {
-      tractor.park();
-      tractor.attach(tool);
-    }
-    if (tractor.inGarage) tractor.driveToField();
-    tractor.move(row);
-    if (field.wide && tractor.canWork(row, seed, true)) {
-      for (const direction of tractor.route) {
-        tractor.move(direction);
-        tractor.workPair(row, seed);
-      }
-    } else if (tractor.canWork(row, seed)) {
-      for (const direction of tractor.route) {
-        tractor.move(direction);
-        tractor.work(row, seed);
-      }
-    }
-  }
-}
+${tendTypeScript()}
 
 tend(Attachment.Harvester, RowState.Ripe);
 if (farm.canDeliver) farm.deliver();
@@ -171,6 +181,7 @@ if (farm.buyer === null) {
     }
   }
 }`,
+  'Farm manager': businessRoutine('typescript'),
   'Plant carrots': tsScriptFor('tilled', 'carrot', false),
   'Plant corn': tsScriptFor('tilled', 'corn', false),
   'Mixed planting': `// After one delivery, alternate wheat and carrots
@@ -197,6 +208,35 @@ for (const row of field.rows) {
     }
   }
 }`,
+  'Crop rotation': `// Use rain, soil history and fertility to plan a planting
+console.log(weather.season, "rain tonight", weather.rainExpected ? "True" : "False");
+${cultivate}
+${prepareTool('seeder')}
+for (const row of field.rows) {
+  if (row.state !== RowState.Tilled) continue;
+  let crop = Crop.Wheat;
+  if (row.fertility < 40) {
+    for (const legume of [Crop.Soybean, Crop.Pea]) {
+      if (farm.canPlant(legume)) {
+        crop = legume;
+        break;
+      }
+    }
+  } else if (weather.rainExpected && farm.canPlant(Crop.Corn)) {
+    crop = Crop.Corn;
+  }
+  crop = row.seed ?? crop;
+  tractor.move(row);
+  if (tractor.canWork(row, crop)) {
+    for (const direction of tractor.route) {
+      tractor.move(direction);
+      tractor.plant(row, crop);
+    }
+  }
+}`,
+  'Run flour mill': productionScript('flour', 'wheat', 'typescript'),
+  'Remove weeds': tsCareScript('weed'),
+  Fertilize: tsCareScript('fertilize'),
   'Sensor check': `// Requires the moisture sensor
 for (const row of field.rows) {
   if (row.state === RowState.Growing) {

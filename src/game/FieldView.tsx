@@ -33,6 +33,8 @@ import {
   needsFuel,
   REFILL_MINUTES,
 } from './farm'
+import { siteName } from './logistics'
+import { calendar } from './crops'
 import { cropInfo } from './market'
 import type { useSimulation } from './useSimulation'
 
@@ -152,7 +154,7 @@ export function FieldView({
             <ArrowRight />
           </button>
         )}
-        {!mission && <BuyerWin farm={farm} open={() => open('contracts')} />}
+        {!mission && <BuyerWin farm={farm} demo={sim.demo} open={() => open('contracts')} />}
       </div>
       {fallback && (
         <div className="rows" role="list" aria-label="Field rows">
@@ -180,7 +182,9 @@ export function FieldView({
                 {r.progress
                   ? r.progress.sections.length + '/' + SECTIONS + ' sections'
                   : needsWater(r)
-                    ? 'Water now'
+                    ? calendar(farm.day).rain
+                      ? 'Rain tonight'
+                      : 'Water now'
                     : r.state}
               </span>
             </div>
@@ -235,12 +239,26 @@ export function FieldView({
       <div className="machineControls">
         {farm.fields.length > 1 && (
           <div className="plots glass" role="group" aria-label="Switch fields">
-            {farm.fields.map((f) => (
-              <button key={f.id} onClick={() => choose(f.id)} aria-pressed={f.id === field.id}>
-                {activities.some((a) => a.step.field === f.id) && <i />}
-                {f.name.split(' ')[0]}
-              </button>
-            ))}
+            {farm.fields.length > 3 ? (
+              <select
+                aria-label="Select field"
+                value={field.id}
+                onChange={(e) => choose(Number(e.target.value))}
+              >
+                {farm.fields.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {siteName(f.id)} · {f.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              farm.fields.map((f) => (
+                <button key={f.id} onClick={() => choose(f.id)} aria-pressed={f.id === field.id}>
+                  {activities.some((a) => a.step.field === f.id) && <i />}
+                  {f.name.split(' ')[0]}
+                </button>
+              ))
+            )}
           </div>
         )}
         <button className="machine glass" onClick={() => open('fields')}>

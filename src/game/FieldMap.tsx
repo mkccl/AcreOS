@@ -72,7 +72,7 @@ export function FieldMap({
       <fieldset>
         <legend className="sr-only">{field.name} rows</legend>
         {field.rows.map((row, i) => {
-          const status = rowStatus(field, row)
+          const status = rowStatus(field, row, farm.day)
           // A partly planted row already has its seed locked in.
           const crop = row.crop ?? row.progress?.seed
           return (
@@ -81,7 +81,7 @@ export function FieldMap({
                 type="radio"
                 name={name}
                 checked={selected === i}
-                aria-label={rowLabel(field, i)}
+                aria-label={rowLabel(field, i, farm.day)}
                 onChange={() => setPicked(i)}
                 // Pin the tractor's row too, although it is already checked.
                 onClick={() => setPicked(i)}

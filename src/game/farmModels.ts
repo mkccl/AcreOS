@@ -1,3 +1,4 @@
+import type { Header } from './crops.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -156,6 +157,76 @@ export function farmModels(rand: () => number) {
         c,
       ),
     )
+  // These modules replace the reel on the same folding, seven-metre header.
+  function createHeader(kind: Header) {
+    const steel = 0xc3cdd0,
+      rubber = 0x24292c
+    const paintwork = { lifter: 0x2d90ae, picker: 0x40934a, cutter: 0xe9aa20 }[kind]
+    block(-3.85, 0.94, 0, 0.62, 0.26, 7.16, paintwork)
+    for (const side of [-1, 1]) {
+      block(-3.65, 0.75, side * 3.48, 1.15, 0.57, 0.16, paintwork)
+      block(-3.58, 1.08, side * 3.48, 0.7, 0.06, 0.17, steel)
+    }
+    if (kind === 'lifter') {
+      // Open slatted web to drop soil between the lifted roots.
+      for (let i = 0; i < 10; i++) {
+        const x = -3.95 + i * 0.13
+        block(x, 1.07 - i * 0.068, 0, 0.062, 0.065, 6.85, i % 2 ? rubber : steel)
+      }
+      for (let i = -10; i <= 10; i++) {
+        const z = i * 0.32
+        parts.push(
+          paint(
+            new T.BoxGeometry(1.48, 0.09, 0.12)
+              .toNonIndexed()
+              .rotateZ(-0.49)
+              .translate(-3.14, 0.425, z),
+            paintwork,
+          ),
+        )
+      }
+    } else if (kind === 'picker') {
+      // Upright spindle housings with a narrow mouth for each cotton row.
+      for (let i = 0; i < 9; i++) {
+        const z = (i - 4) * 0.79
+        block(-3.52, 1.17, z, 0.8, 1.08, 0.53, paintwork)
+        block(-3.52, 1.72, z, 0.79, 0.09, 0.54, 0xfff3cf)
+        for (const side of [-1, 1]) {
+          parts.push(
+            paint(
+              new T.CylinderGeometry(0.13, 0.11, 0.9, 8)
+                .toNonIndexed()
+                .translate(-3.05, 0.84, z + side * 0.16),
+              rubber,
+            ),
+          )
+        }
+      }
+    } else {
+      // A set of crop dividers leads tall cane into the cutting discs.
+      for (let i = -4; i <= 4; i++) {
+        const z = i * 0.8
+        parts.push(
+          paint(
+            new T.ConeGeometry(0.22, 1.75, 8)
+              .toNonIndexed()
+              .rotateZ(-2.3)
+              .translate(-3.38, 0.95, z),
+            paintwork,
+          ),
+        )
+        parts.push(
+          paint(
+            new T.CylinderGeometry(0.39, 0.39, 0.1, 12).toNonIndexed().translate(-2.9, 0.18, z),
+            steel,
+          ),
+        )
+      }
+    }
+    const module = scenery()
+    module.name = kind
+    return module
+  }
   function tree(x: number, z: number, r: number, leaves: number[], trunk: number) {
     block(x, 1.18, z, 0.37, 2.78, 0.38, trunk)
     for (let k = 0; k < 12; k++)
@@ -328,7 +399,7 @@ export function farmModels(rand: () => number) {
     return scenery()
   }
   function createBackdrop(index: number) {
-    backdrops[index]()
+    backdrops[index % backdrops.length]()
     return scenery()
   }
 
@@ -430,5 +501,15 @@ export function farmModels(rand: () => number) {
     return { house, silo, station, pump, glass }
   }
 
-  return { box, boxGeo, tank, boom, createOpeners, createYard, createBackdrop, createGarage }
+  return {
+    box,
+    boxGeo,
+    tank,
+    boom,
+    createOpeners,
+    createYard,
+    createBackdrop,
+    createGarage,
+    createHeader,
+  }
 }

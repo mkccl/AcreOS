@@ -14,6 +14,7 @@ import {
 } from '../src/game/farm.ts'
 import {
   accept,
+  emptyStock,
   canDeliver,
   capacity,
   deliver,
@@ -165,7 +166,7 @@ test('Python can route stock to the market and read a live deadline and outstand
   assert.equal(farm.balance, 1100 + 2 * marketPrice('wheat', 2))
   assert.throws(() => play(farm, 'farm.deliver()'), /need 2 more/i)
   assert.throws(() => play(farm, 'farm.sell(Crop.Wheat, -1)'), /positive/)
-  assert.throws(() => play(farm, 'print(farm.price("pea"))'), /Crop\.Carrot/)
+  assert.throws(() => play(farm, 'print(farm.price("unknown"))'), /Crop\.Carrot/)
   assert.equal(compile(mp, 'print(farm.stock(Crop.Wheat))', farm)[0].message, '4')
 })
 test('each morning runs assigned code once in field order without changing the caller’s scope', () => {
@@ -252,7 +253,7 @@ test('parallel replay saves only completed passes and matches the reserved budge
   )
 })
 
-test('a farm funded by playing can meet the 100-crate deadline and supply all seven buyers', () => {
+test('a farm funded by playing can meet the 100-crate deadline and supply the seven original buyers', () => {
   let farm = initial()
   const programs = ['Wheat', 'Carrot', 'Corn'].map((crop, i) =>
     schedule(daily.replace('crop = Crop.Wheat', 'crop = Crop.' + crop), i),
@@ -306,7 +307,7 @@ test('a farm funded by playing can meet the 100-crate deadline and supply all se
   assert.equal(farm.contract, null)
   assert.equal(farm.deliveries, 8)
   assert.equal(farm.balance, 29322)
-  assert.deepEqual(farm.stock, { wheat: 0, carrot: 6, corn: 2 })
+  assert.deepEqual(farm.stock, { ...emptyStock(), carrot: 6, corn: 2 })
 
   // The new fleet can also sustain an automatic pickup every three days.
   farm = accept(farm, 'supermarket')
@@ -752,7 +753,7 @@ test('wide and single harvest messages agree with actual yields and stubble', ()
     const last = clips.at(-1).step
     assert.equal(last.message, message)
     assert.deepEqual(last.state, steps.at(-1).state)
-    assert.deepEqual(last.state.stock, { wheat, carrot, corn })
+    assert.deepEqual(last.state.stock, { ...emptyStock(), wheat, carrot, corn })
     assert.equal(last.state.harvests, pair ? 2 : 1)
     assert.equal(last.state.balance, farm.balance)
     assert.deepEqual(last.state.fields[0].stubble, stubble)
@@ -780,7 +781,7 @@ test('mixed wide harvest preserves counts across retraced sections, mid-pair rel
     ['Rows 1–2 · 1/5 sections', 'Rows 1–2 · 2/5 sections', 'Rows 1–2 · Section 2 already worked'],
   )
   const mid = partialClips.at(-1).step.state
-  assert.deepEqual(mid.stock, { wheat: 0, carrot: 0, corn: 0 })
+  assert.deepEqual(mid.stock, emptyStock())
   assert.equal(mid.harvests, 0)
 
   // Save and reload mid-pair, then retrace once more before finishing the route.
@@ -813,12 +814,12 @@ test('mixed wide harvest preserves counts across retraced sections, mid-pair rel
     ],
   )
   for (const clip of resumeClips.slice(0, -1)) {
-    assert.deepEqual(clip.step.state.stock, { wheat: 0, carrot: 0, corn: 0 })
+    assert.deepEqual(clip.step.state.stock, emptyStock())
     assert.equal(clip.step.state.harvests, 0)
   }
   const done = resumeClips.at(-1).step.state
   assert.deepEqual(done, resumeSteps.at(-1).state)
-  assert.deepEqual(done.stock, { wheat: 2, carrot: 2, corn: 0 })
+  assert.deepEqual(done.stock, { ...emptyStock(), wheat: 2, carrot: 2 })
   assert.equal(done.harvests, 2)
   assert.equal(done.balance, ripe.balance)
   assert.deepEqual(done.fields[0].stubble, [0])
@@ -860,5 +861,5 @@ test('mixed wide harvest preserves counts across retraced sections, mid-pair rel
   )
   assert.equal(harvestClip?.step.message, 'Rows 1–2 · +1 Wheat, +1 Carrots')
   assert.deepEqual(scheduledClips.at(-1).step.state, scheduledSteps.at(-1).state)
-  assert.deepEqual(scheduledClips.at(-1).step.state.stock, { wheat: 1, carrot: 1, corn: 0 })
+  assert.deepEqual(scheduledClips.at(-1).step.state.stock, { ...emptyStock(), wheat: 1, carrot: 1 })
 })

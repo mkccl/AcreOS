@@ -30,11 +30,13 @@ def _get(what, key=0, days_ahead=0):
 def _mark(n):
     global _line
     _line = n
-def _send(kind, value="", crop=Crop.Wheat, pair=False):
-    error = _emit(kind, str(value), _line, str(crop), pair)
+def _send(kind, value="", crop=Crop.Wheat, pair=False, care=""):
+    error = _emit(kind, str(value), _line, str(crop), pair, care)
     if error:
         raise ValueError(error)
 class _Row:
+    care = property(lambda self: _get("care", self.index) or None)
+    work_minutes = property(lambda self: _get("work_minutes", self.index))
     completed = property(lambda self: _get("completed", self.index))
     def __init__(self, i):
         self.index = i
@@ -42,16 +44,30 @@ class _Row:
     seed = property(lambda self: _get("seed", self.index) or None)
     crop = property(lambda self: _get("crop", self.index) or None)
     ready_day = property(lambda self: _get("ready_day", self.index))
+    pick_by = property(lambda self: _get("pick_by", self.index) or None)
     is_ready = property(lambda self: self.state == RowState.Ripe)
     is_empty = property(lambda self: self.state in (RowState.Soil, RowState.Tilled))
     needs_water = property(lambda self: _get("dry", self.index))
+    soil = property(lambda self: _get("soil", self.index))
+    fertility = property(lambda self: _get("fertility", self.index))
+    previous = property(lambda self: _get("previous", self.index) or None)
+    weeds = property(lambda self: _get("weeds", self.index))
+    crates = property(lambda self: _get("crates", self.index))
+    perennial = property(lambda self: _get("perennial", self.index))
     @property
     def moisture(self):
         if not _get("sensor"):
             raise ValueError("Buy a moisture sensor for this field to read row.moisture.")
         return _get("moisture", self.index)
+class _Weather:
+    season = property(lambda self: _get("season"))
+    season_day = property(lambda self: _get("season_day"))
+    year = property(lambda self: _get("year"))
+    rain_expected = property(lambda self: _get("rain"))
 class _Field:
     sections = property(lambda self: _get("sections"))
+    site = property(lambda self: _get("site"))
+    remote = property(lambda self: _get("remote"))
     name = property(lambda self: _get("name"))
     index = property(lambda self: _get("index"))
     wide = property(lambda self: _get("wide"))
@@ -65,6 +81,7 @@ class _Field:
         return [_Row(i) for i in range(_get("count"))]
 class _Tractor:
     position = property(lambda self: _get("position"))
+    route_minutes = property(lambda self: _get("route_minutes"))
     route = property(lambda self: _get("route").split(","))
     row = property(lambda self: _Row(_get("tractor_row")))
     def move(self, target):
@@ -99,10 +116,10 @@ class _Tractor:
         _send("work", (self.row if row is None else row).index, crop, True)
     def can_work(self, row=None, crop=Crop.Wheat, pair=False):
         return _can_work((self.row if row is None else row).index, str(crop), pair)
-    def _use(self, tool, row, crop=Crop.Wheat):
+    def _use(self, tool, row, crop=Crop.Wheat, care=""):
         if self.tool != tool:
             raise ValueError("Call tractor.park(), tractor.attach(Attachment." + tool[0].upper() + tool[1:] + ") and tractor.drive_to_field() before working.")
-        self.work(row, crop)
+        _send("work", row.index, crop, care=care)
     def cultivate(self, row):
         self._use(Attachment.Cultivator, row)
     def plant(self, row, crop=Crop.Wheat):
@@ -113,18 +130,61 @@ class _Tractor:
         self._use(Attachment.Harvester, row)
     def water(self, row):
         self._use(Attachment.Sprayer, row)
+    def fertilize(self, row):
+        self._use(Attachment.Sprayer, row, care="fertilize")
+    def weed(self, row):
+        self._use(Attachment.Sprayer, row, care="weed")
+    def clear(self, row):
+        self._use(Attachment.Cultivator, row, care="clear")
 class _Farm:
+    net_today = property(lambda self: _get("net_today"))
+    farm_count = property(lambda self: _get("farm_count"))
+    local_left = property(lambda self: _get("local_left"))
+    haul_left = property(lambda self: _get("haul_left"))
+    auto_haul = property(lambda self: _get("auto_haul"))
+    def demand(self, item):
+        return _get("demand", str(item))
+    def margin(self, crop):
+        return _get("margin", str(crop))
+    def local_stock(self, crop):
+        return _get("local_stock", str(crop))
+    def haul_limit(self, crop):
+        return _get("haul_limit", str(crop))
+    def sowing_need(self, crop):
+        return _get("sowing_need", str(crop))
+    def ready_for(self, buyer):
+        return _get("ready_for", str(buyer))
+    def set_route(self, auto):
+        if type(auto) != bool:
+            raise ValueError("Use True or False to change a route.")
+        _send("route", int(auto))
+    def haul(self, crop, count):
+        _send("haul", count, crop)
+    def collect(self):
+        _send("collect")
     balance = property(lambda self: _get("balance"))
     day = property(lambda self: _get("day"))
     minutes_left = property(lambda self: _get("minutes_left"))
     storage_left = property(lambda self: _get("storage_left"))
     buyer = property(lambda self: _get("buyer") or None)
+    def supplied(self, buyer):
+        return _get("supplied", str(buyer))
     def can_accept(self, buyer):
         return _get("can_accept", str(buyer))
     def accept(self, buyer):
         _send("accept", buyer)
     can_deliver = property(lambda self: _get("can_deliver"))
     due = property(lambda self: _get("due") or None)
+    def in_season(self, crop):
+        return _get("in_season", str(crop))
+    def affordable_rows(self, crop):
+        return _get("affordable_rows", str(crop))
+    def can_plant(self, crop):
+        return _get("can_plant", str(crop))
+    def expiring_tonight(self, item):
+        return _get("expiring_tonight", str(item))
+    def expires(self, crop):
+        return _get("expires", str(crop)) or None
     def stock(self, crop):
         return _get("stock", str(crop))
     def surplus(self, crop):
@@ -140,6 +200,31 @@ class _Farm:
         return None if day == "" else day
     def unlocked(self, crop):
         return _get("unlocked", str(crop))
+    truck_left = property(lambda self: _get("truck_left"))
+    def target(self, item):
+        return _get("target", str(item))
+    def has_plant(self, product):
+        return _get("has_plant", str(product))
+    def can_build(self, product):
+        return _get("can_build", str(product))
+    def build(self, product):
+        _send("build", product)
+    def ship_limit(self, crop):
+        return _get("ship_limit", str(crop))
+    def ship(self, crop, batches):
+        _send("ship", batches, crop)
+    def in_transit(self, product):
+        return _get("in_transit", str(product))
+    def inputs(self, product):
+        return _get("inputs", str(product))
+    def processing(self, product):
+        return _get("processing", str(product))
+    def space(self, product):
+        return _get("space", str(product))
+    def process_limit(self, product):
+        return _get("process_limit", str(product))
+    def process(self, product, batches):
+        _send("process", batches, product)
     def sell(self, crop, count):
         _send("sell", count, crop)
     def deliver(self):
@@ -161,7 +246,7 @@ def _print(*words, sep=" "):
     _send("print", sep.join(str(x) for x in words))
 def _env():
     return {
-        "field": _Field(), "tractor": _Tractor(), "farm": _Farm(), "print": _print, "_mark": _mark,
+        "weather": _Weather(), "field": _Field(), "tractor": _Tractor(), "farm": _Farm(), "print": _print, "_mark": _mark,
         ${namespaces.map(([name]) => `"${name}": ${name}()`).join(', ')}
     }
 `
