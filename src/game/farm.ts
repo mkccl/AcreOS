@@ -41,6 +41,7 @@ import {
   picked,
   plantingBlock,
   rowYield,
+  upkeep,
   seedReserve,
   sown,
   type Care,
@@ -511,7 +512,14 @@ export function asCrop(name: string): Crop {
 
 // A day is shared, but every tractor spends its own shift. A dry day delays maturity.
 export function tomorrow(farm: Farm): Farm {
-  const next = nextMarketDay(farm)
+  const aid =
+    farm.balance < cropInfo.wheat.seed &&
+    !farm.fields.some((f) => f.rows.some((r) => r.crop || r.progress?.seed))
+      ? cropInfo.wheat.seed - farm.balance
+      : 0
+  const next = nextMarketDay(
+    aid ? postCash(farm, 'aid', aid) : postCash(farm, 'operations', upkeep(farm)),
+  )
   let spoiled = next.spoiled
   const fields = farm.fields.map((f) => ({
     ...f,

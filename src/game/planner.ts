@@ -3,7 +3,15 @@ import { asItem, asProduct, itemInfo, processing, space, truckLeft } from './ind
 import { buildBlock, processLimit, shipLimit } from './production.ts'
 import { calendar, inSeason } from './crops.ts'
 import { haulCapacity, haulLimit, localStore, room, siteIndex, siteName } from './logistics.ts'
-import { affordableRows, cropPlan, pickBy, plantingBlock, rowYield, type Care } from './growing.ts'
+import {
+  upkeep,
+  affordableRows,
+  cropPlan,
+  pickBy,
+  plantingBlock,
+  rowYield,
+  type Care,
+} from './growing.ts'
 import {
   asCrop,
   forecast,
@@ -38,6 +46,7 @@ import {
   inventory,
   cropInfo,
   buyer,
+  discount,
   demand,
   filled,
   stored,
@@ -261,6 +270,10 @@ export function compilePlan(
           case 'day':
           case 'balance':
             return state[what]
+          case 'upkeep':
+            return upkeep(state)
+          case 'discount':
+            return discount(state, asItem(String(key)))
           case 'net_today':
             return todayNet(state)
           case 'farm_count':

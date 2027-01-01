@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChartNoAxesColumn, ChevronDown } from 'lucide-react'
 import { cashStatement } from './cashFlow'
 import { money, seedReserve, type Farm } from './farm'
+import { upkeep } from './growing'
 import './cash-flow.css'
 
 const signed = (amount: number) =>
@@ -85,6 +86,12 @@ export function CashFlow({ farm }: { farm: Farm }) {
               <dt>Market sales</dt>
               <dd>{signed(amounts.sales)}</dd>
             </div>
+            {!!amounts.aid && (
+              <div>
+                <dt>Wheat seed aid</dt>
+                <dd>{signed(amounts.aid)}</dd>
+              </div>
+            )}
             <div>
               <dt>Seeds</dt>
               <dd>{signed(-amounts.seed)}</dd>
@@ -115,6 +122,12 @@ export function CashFlow({ farm }: { farm: Farm }) {
           purchase to start tracking cash.
         </p>
       )}
+      <small>
+        Tonight’s upkeep · {money(upkeep(farm))} at current balance, booked under operating costs.
+        After three buyers, each row costs $16 plus $35 if it has a greenhouse and $8 if irrigated.
+        Wheat seed money is protected. With no crops or paid seed in the ground, aid tops you up to
+        $25 overnight.
+      </small>
       <small>
         {money(Math.max(0, farm.balance - reserve))} available for upgrades today after setting
         aside {money(reserve)} for wheat seed.

@@ -128,7 +128,7 @@ for (const model of ['compact', 'heavy']) {
       Array(3).fill(model === 'heavy' ? 675 : 710),
     )
     const sown = model === 'heavy' ? 36 : 30
-    assert.equal(after.balance, planted.balance - sown * 25)
+    assert.equal(after.balance, planted.balance - 36 * 16 - sown * 25)
     assert.equal(after.cashFlow.at(-1).seed, sown * 25)
     assert.equal(planted.stock.wheat, 0)
   })
@@ -350,7 +350,7 @@ for (const language of ['python', 'typescript']) {
     const next = execute('farm.wait(1)', partial).at(-1).state
     const code = scriptFor('tilled', 'wheat', false, language, true, true)
     const resumed = execute(code, next).at(-1).state
-    assert.equal(resumed.balance, partial.balance)
+    assert.equal(resumed.balance, partial.balance - 96)
     assert.equal(resumed.fields[0].rows[0].crop, 'oats')
     assert.ok(resumed.fields[0].rows.slice(1).every((row) => row.state === 'soil'))
   })
