@@ -37,7 +37,11 @@ export function validateProgramName(
 
 function fitName(base: string, suffix: string): string {
   const limit = MAX_NAME - suffix.length
-  const head = base.slice(0, Math.max(0, limit)).trimEnd()
+  // The browser's maxLength counts UTF-16 units. Don't cut an emoji in half.
+  const head = base
+    .slice(0, limit)
+    .replace(/[\uD800-\uDBFF]$/, '')
+    .trimEnd()
   return (head ? head + suffix : suffix.trim()).slice(0, MAX_NAME)
 }
 

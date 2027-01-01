@@ -115,37 +115,24 @@ export function Programs({
     returnFocus.current?.focus()
   }
 
-  function startRename(program: Program, trigger: HTMLButtonElement) {
+  function startEdit(mode: LibraryEdit['mode'], program: Program, trigger: HTMLButtonElement) {
     if (busy) return
     setError('')
     setCardError(undefined)
-    returnFocus.current = trigger
-    setEdit((current) =>
-      current?.mode === 'rename' && current.source === program.name
-        ? undefined
-        : { mode: 'rename', source: program.name, value: program.name, error: '' },
-    )
-  }
-
-  function startDuplicate(program: Program, trigger: HTMLButtonElement) {
-    if (busy) return
-    setError('')
-    if (edit?.mode === 'duplicate' && edit.source === program.name) {
-      setEdit(undefined)
-      setCardError(undefined)
+    if (edit?.mode === mode && edit.source === program.name) {
+      cancelEdit()
       return
     }
-    if (programs.length >= MAX_PROGRAMS) {
+    if (mode === 'duplicate' && programs.length >= MAX_PROGRAMS) {
       setEdit(undefined)
       setCardError({ source: program.name, text: 'Delete an unused script to make room.' })
       return
     }
-    setCardError(undefined)
     returnFocus.current = trigger
     setEdit({
-      mode: 'duplicate',
+      mode,
       source: program.name,
-      value: suggestCopyName(programs, program.name),
+      value: mode === 'rename' ? program.name : suggestCopyName(programs, program.name),
       error: '',
     })
   }
@@ -153,20 +140,16 @@ export function Programs({
   function submitEdit() {
     if (busy || !edit) return
     try {
+      const change = edit.mode === 'rename' ? renameProgram : duplicateProgram
+      const result = change(programs, edit.source, edit.value)
       if (edit.mode === 'rename') {
-        const result = renameProgram(programs, edit.source, edit.value)
         setExpanded((current) =>
           current.map((item) => (item === edit.source ? result.program.name : item)),
         )
-        setEdit(undefined)
-        setCardError(undefined)
-        save(result.programs, result.message)
-      } else {
-        const result = duplicateProgram(programs, edit.source, edit.value)
-        setEdit(undefined)
-        setCardError(undefined)
-        save(result.programs, result.message)
       }
+      setEdit(undefined)
+      setCardError(undefined)
+      save(result.programs, result.message)
     } catch (e) {
       setEdit((current) => (current ? { ...current, error: (e as Error).message } : current))
     }
@@ -399,7 +382,7 @@ export function Programs({
                       type="button"
                       className="quiet"
                       aria-expanded={isExpanded}
-                      aria-controls={codeId}
+                      aria-controls={isExpanded ? codeId : undefined}
                       aria-label={(isExpanded ? 'Hide' : 'Show') + ' code for ' + p.name}
                       onClick={() => toggleCode(p.name)}
                     >
@@ -431,7 +414,7 @@ export function Programs({
                       aria-expanded={isRenaming}
                       aria-controls={isRenaming ? formId : undefined}
                       aria-label={'Rename ' + p.name}
-                      onClick={(e) => startRename(p, e.currentTarget)}
+                      onClick={(e) => startEdit('rename', p, e.currentTarget)}
                     >
                       <Pencil aria-hidden="true" />
                       Rename
@@ -443,7 +426,7 @@ export function Programs({
                       aria-expanded={isDuplicating}
                       aria-controls={isDuplicating ? formId : undefined}
                       aria-label={'Duplicate ' + p.name}
-                      onClick={(e) => startDuplicate(p, e.currentTarget)}
+                      onClick={(e) => startEdit('duplicate', p, e.currentTarget)}
                     >
                       <Copy aria-hidden="true" />
                       Duplicate
