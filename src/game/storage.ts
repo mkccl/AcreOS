@@ -19,8 +19,10 @@ export function storageSale<T extends Market>(
   return sell(market, crop, count)
 }
 
+export const OUTLOOK_DAYS = 7
+
 export function priceOutlook(crop: Crop, today: number) {
-  const days = Array.from({ length: 7 }, (_, offset) => ({
+  const days = Array.from({ length: OUTLOOK_DAYS }, (_, offset) => ({
     day: today + offset,
     price: marketPrice(crop, today + offset),
   }))

@@ -202,6 +202,10 @@ if farm.buyer is None:
 elif not short:
     print("Enough crops are stored or on track. Check water before nightfall.")`,
   'Daily routine': daily,
+  'Sell surplus': `surplus = farm.surplus(Crop.Wheat)
+print("Surplus", surplus)
+if surplus > 0:
+    farm.sell(Crop.Wheat, surplus)`,
   'Rotate wheat buyers': [
     '# Schedule daily. Ship first, then check today’s pickup windows.',
     'if farm.can_deliver:',
