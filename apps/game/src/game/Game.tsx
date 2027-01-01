@@ -76,6 +76,7 @@ import { CropBook } from './CropBook'
 import { NewSeasonDialog } from './NewSeasonDialog'
 import { DeveloperTools } from './DeveloperTools'
 import { calendar, type Crop } from './crops'
+import { AdvanceDialog } from './AdvanceDialog'
 import { FieldView } from './FieldView'
 import { bundledCodeSize } from './prepare'
 import { activeRules, codeLimit, formatRuleList, seasonNumber } from './seasons'
@@ -100,7 +101,6 @@ const titles = {
   reset: 'Reset farm?',
   discard: 'Leave without saving?',
   restore: 'Restore starter script?',
-  advance: 'End the last day?',
   fields: 'Fields & tractors',
   farms: 'Farms & logistics',
   contracts: 'Contracts',
@@ -259,7 +259,7 @@ export default function Game(props: GameProps) {
     }
   }, [sim.snapshot])
   const [level, setLevel] = useState<TutorialLevel>((!demo && props.tutorial) || 'beginner')
-  const [panel, setPanel] = useState<Menu | 'shop' | 'silo'>(
+  const [panel, setPanel] = useState<Menu | 'shop' | 'silo' | 'advance'>(
     !demo && props.tutorial ? 'tutorial' : null,
   )
   const [shopItem, setShopItem] = useState<ShopItem>()
@@ -279,7 +279,9 @@ export default function Game(props: GameProps) {
   const [err, setErr] = useState('')
   const [finished, setFinished] = useState(false)
   const [missed, setMissed] = useState(false)
-  const [pendingAdvance, setPendingAdvance] = useState<number | 'step' | 'all'>(1)
+  const [pendingAdvance, setPendingAdvance] = useState<number | 'step' | 'all' | 'tomorrow'>(
+    'tomorrow',
+  )
   const [previewDays, setPreviewDays] = useState(0)
   const wasSchedulePreview = useRef(false)
   const schedulePreview = menu === 'preview' && previewDays > 0
@@ -874,7 +876,10 @@ export default function Game(props: GameProps) {
         next={firstPreview ? () => run(0, true) : next}
         nextLabel={nextLabel}
         choose={choose}
-        advance={() => advance(1)}
+        advance={() => {
+          setPendingAdvance('tomorrow')
+          show('advance')
+        }}
         open={show}
       />
       <Workspace>
@@ -1129,7 +1134,7 @@ export default function Game(props: GameProps) {
           )}
         </div>
       </Workspace>
-      {menu && (
+      {menu && menu !== 'advance' && (
         <GameMenu
           contentRef={menuContent}
           title={
@@ -1298,27 +1303,6 @@ export default function Game(props: GameProps) {
                 }}
               />
             </div>
-          )}
-          {menu === 'advance' && (
-            <>
-              <p>
-                {offer?.name} is due today. Advancing will miss the order and forfeit{' '}
-                {money(offer?.reward ?? 0)}. You keep all your crops.
-              </p>
-              <Button className="primary" onClick={() => show('contracts')}>
-                {canDeliver(farm) ? 'Review delivery' : 'View order'}
-              </Button>
-              <button
-                className="example"
-                onClick={() =>
-                  typeof pendingAdvance === 'number'
-                    ? run(pendingAdvance)
-                    : playPreview(pendingAdvance === 'step')
-                }
-              >
-                Advance anyway <ChevronRight />
-              </button>
-            </>
           )}
           {menu === 'tutorial' && (
             <Tutorial
@@ -1757,6 +1741,19 @@ export default function Game(props: GameProps) {
   return (
     <>
       {game}
+      {menu === 'advance' && (
+        <AdvanceDialog
+          farm={farm}
+          overnight={pendingAdvance === 'tomorrow' ? sim.overnight : undefined}
+          cancel={() => show(null)}
+          review={() => show('contracts')}
+          confirm={() => {
+            if (pendingAdvance === 'tomorrow') run(1)
+            else if (typeof pendingAdvance === 'number') run(pendingAdvance)
+            else playPreview(pendingAdvance === 'step')
+          }}
+        />
+      )}
       {saveError && (
         <div role="alert" className="save-error">
           Progress isn’t saving. Open Settings to download a recovery copy.

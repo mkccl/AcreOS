@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { NightFrame } from './overnight'
 import { sunriseView } from './sunrise'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -63,6 +64,7 @@ export interface World {
   // True while driving to a row with the implement raised.
   draw: (field: SceneField, step?: Step, t?: number) => boolean
   view: (mode: View) => void
+  overnight: (frame?: NightFrame) => void
   grid: (project?: (transform: number[]) => void) => void
   capture: () => string
   dispose: () => void
@@ -134,7 +136,8 @@ export async function makeWorld(
   sun.shadow.normalBias = 0.012
   sun.shadow.bias = -0.00013
   sun.shadow.radius = 1.5
-  scene.add(sun, sun.target, new T.HemisphereLight(0xeff4ff, 0xd4cdcd, 1.16))
+  const ambient = new T.HemisphereLight(0xeff4ff, 0xd4cdcd, 1.16)
+  scene.add(sun, sun.target, ambient)
   const rim = new T.DirectionalLight(0xcce6ff, 0.5)
   rim.position.set(-5, 5, -4)
   scene.add(rim)
@@ -603,6 +606,50 @@ export async function makeWorld(
   function alignGrid() {
     projectGrid?.(tileTransform(projection, widthPx, heightPx))
   }
+  // The overnight shot has its own lens so the player's orbit and grid stay intact.
+  const nightCamera = new T.PerspectiveCamera(44, 1, 0.3, 180)
+  const nightFog = new T.Fog(0, 38, 158)
+  const moonlight = new T.Color(0x7d9dff)
+  let nightSky: T.CanvasTexture | undefined
+  function overnight(frame?: NightFrame) {
+    if (!frame) {
+      nightSky?.dispose()
+      nightSky = undefined
+      ambient.intensity = 1.16
+      rim.intensity = 0.5
+      aim()
+    } else {
+      const { sky, haze, zoom, night, dawn } = frame
+      // WebGL texture storage keeps its original size when the canvas resizes.
+      if (!nightSky || frame.resized) {
+        nightSky?.dispose()
+        nightSky = new T.CanvasTexture(sky)
+        nightSky.colorSpace = T.SRGBColorSpace
+        nightSky.generateMipmaps = false
+        nightSky.minFilter = T.LinearFilter
+        resize()
+      }
+      nightSky.needsUpdate = true
+      nightFog.color.setStyle(haze)
+      nightCamera.aspect = sky.width / sky.height
+      // Frame the barn on North Field and the workshop on the other farms.
+      // Narrow screens need a tighter aim to keep the building in the shot.
+      const wide = sat((nightCamera.aspect - 0.55) / 1.05)
+      const z = 37 - 22 * zoom
+      const x =
+        field.id === 0
+          ? 17 - wide * (21 - 11 * zoom) + (z + 34) * 0.25
+          : garage.x + 9 * wide + (z - garage.z) * 0.25
+      nightCamera.position.set(x, 10 - 5 * zoom, z)
+      nightCamera.rotation.y = Math.atan(0.25)
+      nightCamera.updateProjectionMatrix()
+      sun.color.setHex(0xff994c).lerp(sunrise, dawn).lerp(moonlight, night)
+      sun.intensity = 2.8 - 2.2 * night
+      ambient.intensity = 1.1 - night
+      rim.intensity = 0.45 - 0.28 * night
+    }
+    render()
+  }
   let overhead = false
   let pending = 0
   const render = () => {
@@ -625,28 +672,28 @@ export async function makeWorld(
     sun.position.copy(vehicle.position).addScaledVector(sunOffset, Math.max(1, extent / 20))
     // Tile picking relies on the orthographic ground transform.
     const sky = !overview && !overhead && !projectGrid && widthPx && heightPx ? panorama : null
-    scene.background = sky?.background ?? null
-    scene.fog = sky?.fog ?? null
-    const lens = sky
-      ? sky.follow(
+    scene.background = nightSky ?? sky?.background ?? null
+    scene.fog = nightSky ? nightFog : sky?.fog ?? null
+    const lens = nightSky
+      ? nightCamera
+      : sky?.follow(
           center,
           orbit.getAzimuthalAngle(),
           orbit.getPolarAngle() - followPolar,
           camera.zoom,
           widthPx / heightPx,
-        )
-      : camera
+        ) ?? camera
     fitMeadow(lens, orbit.target, ground)
     lens.updateMatrixWorld()
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse),
     )
-    alignGrid()
+    if (!nightSky) alignGrid()
     for (const pass of passes) {
       pass.row.visible = pass.strips[0].base.visible && frustum.intersectsBox(pass.bounds)
       // Canopy textures carry the crop at map scale.
       for (const strip of pass.strips)
-        strip.plants.visible = strip.canopy.visible && camera.zoom > 0.34
+        strip.plants.visible = strip.canopy.visible && (!!nightSky || camera.zoom > 0.34)
     }
     renderer.render(scene, lens)
   }
@@ -670,13 +717,15 @@ export async function makeWorld(
     heightPx = h
     const width = Math.max(18.9, (16.3 * w) / h)
     updateBufferSize()
+    requestRender()
+    // A temporary fullscreen shot must not reset a manually zoomed overview.
+    if (nightSky || (camera.right === width / 2 && camera.top === (width * h) / w / 2)) return
     camera.left = -width / 2
     camera.right = width / 2
     camera.top = (width * h) / w / 2
     camera.bottom = -camera.top
     if (overview) camera.zoom = fit()
     camera.updateProjectionMatrix()
-    requestRender()
   }
   const hasIndustry = (f: SceneField) => f.id === 0 && !!f.plants?.length
   let ranks = occupiedRows(initial.ownedHarvesters)
@@ -1041,6 +1090,7 @@ export async function makeWorld(
     acceleration: status,
     draw,
     view,
+    overnight,
     grid(project) {
       projectGrid = project
       // Align the newly mounted overlay before its first paint.
@@ -1079,6 +1129,7 @@ export async function makeWorld(
       })
       owned.forEach((resource) => resource.dispose())
       crops.dispose()
+      nightSky?.dispose()
       panorama?.background.dispose()
       sun.dispose()
       renderer.dispose()
