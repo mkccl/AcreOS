@@ -143,6 +143,11 @@ test('a TLS proxy uses the public origin and secure cookies, while plain HTTP on
   assert.doesNotMatch(dev.headers.get('set-cookie')!, /Secure/)
 })
 
+test('login tolerates a small clock difference between Google and the server', async () => {
+  const { player } = await login({ iat: Math.floor(Date.now() / 1000) + 5 })
+  assert.equal(player.email, 'player@example.org')
+})
+
 test('login requires a Google signature, issuer, audience, fresh claims and this browser’s nonce', async () => {
   const { cookie, nonce } = await challenge()
   const otherKey = await generateKeyPair('RS256')
@@ -156,6 +161,7 @@ test('login requires a Google signature, issuer, audience, fresh claims and this
         { exp: undefined },
         { iat: undefined },
         { iat: Math.floor(Date.now() / 1000) - 600 },
+        { iat: Math.floor(Date.now() / 1000) + 60 },
         { aud: 'wrong-client' },
         { azp: 'wrong-client' },
         { iss: 'other' },

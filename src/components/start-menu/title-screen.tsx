@@ -59,7 +59,8 @@ function Menu({
   const [section, setSection] = useState<keyof typeof sections | null>(null)
   const [saves, setSaves] = useState(() => auth.account && readMenuSaves(store.read))
   const [selected, setSelected] = useState<SavedFarm | null>(() => {
-    if (!initialSave || initialSave.session !== store.player?.session) return null
+    // Only the first menu after leaving the game should open its details.
+    if (!auth.initial || !initialSave || initialSave.session !== store.player?.session) return null
     const farm = saves?.entries.find(({ slot }) => slot === initialSave.slot)?.farm
     return farm && farm !== 'unavailable' ? { slot: initialSave.slot, farm } : null
   })
