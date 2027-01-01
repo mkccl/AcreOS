@@ -1,4 +1,5 @@
 import type { Language } from './language.ts'
+import { canDeliver, capacity, stored } from './market.ts'
 import {
   currentRow,
   plan,
@@ -11,6 +12,18 @@ import {
 
 export type Clip = { step: Step; move?: Step; start: number; end: number }
 export type Activity = { step: Step; progress: number; line: number }
+
+// A schedule preview and a live batch must stop on the same morning.
+export function scheduleStop(before: Farm, after: Farm, error: boolean) {
+  if (after.missed > before.missed) return 'Order missed'
+  if (error) return 'Routine needs attention'
+  if (after.deliveries > before.deliveries) return 'Order delivered'
+  if (canDeliver(after)) return 'Order ready to deliver'
+  if (after.contract?.due === after.day) return 'Delivery due today'
+  if (stored(after) >= capacity(after)) return 'Storage full'
+  return ''
+}
+
 function duration(step: Step, before: Farm) {
   const field = before.fields[step.field]
   switch (step.kind) {
@@ -107,6 +120,7 @@ type Playback = {
   programs: Program[]
   speed: () => number
   preview?: boolean
+  previewMornings?: number
   ready: (clips: Clip[]) => void
   stepped: () => void
   frame: (activities: Activity[]) => void
@@ -135,7 +149,20 @@ export function createPlayer() {
 function play(options: Playback, worker: Worker, id: number, dispose: () => void) {
   const { code, farm, fieldId, programs, fail } = options
   let compiling = true
-  let timer = window.setTimeout(() => fail('Script runtime failed to load. Try again.'), 15000)
+  let timer: number
+  const steps: Step[] = []
+  let remaining = options.preview ? (options.previewMornings ?? 0) : 0
+  function planFrom(state: Farm) {
+    timer = window.setTimeout(() => fail('Script runtime failed to load. Try again.'), 15000)
+    worker.postMessage({
+      id,
+      language: options.language,
+      code,
+      farm: state,
+      fieldId,
+      programs,
+    })
+  }
   let frame = 0
   let stopped = false
   let paused = !!options.preview
@@ -155,10 +182,20 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
       return
     }
     if (data.error) return fail(data.error)
+    const batch: Step[] = data.steps
+    steps.push(...batch)
+    // Give each morning the same time and command budget as Run schedule. Keep the
+    // exact replies so playing the preview never executes a routine a second time.
+    const after = batch.at(-1)?.state
+    if (remaining > 1 && after && !scheduleStop(farm, after, batch.some((s) => s.error))) {
+      remaining--
+      planFrom(after)
+      return
+    }
     compiling = false
     let clips: Clip[]
     try {
-      clips = timeline(farm, data.steps)
+      clips = timeline(farm, steps)
     } catch (e) {
       return fail((e as Error).message)
     }
@@ -180,7 +217,7 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
       if (reached) time = clips[i].end
       while (i < clips.length && clips[i].end <= time) options.commit(clips[i++].step)
       if (i === clips.length) {
-        options.done(data.steps)
+        options.done(steps)
         return
       }
       const activities: Activity[] = []
@@ -205,7 +242,7 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
     options.ready(clips)
     if (!stopped && !paused && !frame) resume()
   }
-  worker.postMessage({ id, language: options.language, code, farm, fieldId, programs })
+  planFrom(farm)
   return {
     pause() {
       if (compiling || stopped) return paused

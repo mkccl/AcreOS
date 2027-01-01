@@ -2,8 +2,8 @@ import { languages, type Language } from './language'
 import { useEffect, useRef, useState } from 'react'
 import type { Progress } from '@/lib/saves'
 import { clockTime, initial, names, shiftTime, type Farm, type Program, type Step } from './farm'
-import { canDeliver, capacity, offers, stored } from './market'
-import { createPlayer, type Activity, type Clip } from './playback'
+import { offers } from './market'
+import { createPlayer, scheduleStop, type Activity, type Clip } from './playback'
 import { newReport, recordCommit, type Report } from './runReport'
 import { useFarmAudio } from './useFarmAudio'
 import type { Acceleration } from './graphics'
@@ -242,6 +242,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean, de
           programs: programs.filter((p) => p.fields.length),
           speed: () => rate.current,
           preview: inspect,
+          previewMornings: inspect ? days : 0,
           ready(clips) {
             if (inspect) setPreview(clips)
             setMode(inspect ? 'paused' : 'running')
@@ -303,12 +304,8 @@ export function useSimulation(progress: Progress | undefined, ready: boolean, de
           done(steps) {
             all.push(...steps)
             const after = current.current
-            const stopForOrder =
-              canDeliver(after) ||
-              after.contract?.due === after.day ||
-              after.deliveries > before.deliveries ||
-              stored(after) >= capacity(after)
-            if (remaining > 1 && !stopForOrder && !steps.some((s) => s.error)) {
+            const failed = steps.some((s) => s.error)
+            if (!inspect && remaining > 1 && !scheduleStop(before, after, failed)) {
               job.current?.stop()
               frame.current = []
               setActivities([])
