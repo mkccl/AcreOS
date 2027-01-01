@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { ButtonSound, PixelButton } from '@/components/ui/pixel-button'
 import { offers } from '@/game/market'
@@ -14,17 +14,12 @@ import {
 import { stageReviewedDemoScript } from '@/game/scriptShare'
 import { TitleSharedScriptDialog, useSharedScriptHash } from '@/game/SharedScriptDialog'
 import type { TutorialLevel } from '@/game/tutorial/levels'
-import { backupFilename, createBackup, restoreBackup } from '@/lib/backups'
-import {
-  readMenuSaves,
-  slotLabel,
-  writeFarm,
-  type SavedFarm,
-  type Slot,
-  type Farm,
-} from '@/lib/saves'
+import { backupFilename, createBackup, prepareRestore, restoreBackup } from '@/lib/backups'
+import type { FarmStore } from '@/lib/farmStore'
+import { readMenuSaves, slotLabel, type SavedFarm, type Slot, type Farm } from '@/lib/saves'
 import { useCopy } from '@/lib/useCopy'
 import { useSoundSettings } from '@/lib/useSoundSettings'
+import { AccountBadge, AccountPanel, useAccount } from './account'
 import { FarmDialog, type FarmAction } from './farm-dialog'
 import { downloadBackup, RestoreDialog } from './import-backup'
 import { MenuList } from './menu-list'
@@ -37,18 +32,37 @@ const sections = {
   load: 'Load Game',
   guide: 'How to Play',
   settings: 'Settings',
+  account: 'Cloud saves',
 }
 
 type TitleScreenProps = {
-  initialSave: SavedFarm | null
-  onPlay: (save: SavedFarm, level?: TutorialLevel) => void
+  initialSave: { slot: Slot; session?: string } | null
+  onPlay: (save: SavedFarm & { store: FarmStore }, level?: TutorialLevel) => void
 }
 
-export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
+export function TitleScreen(props: TitleScreenProps) {
+  const auth = useAccount()
+  const key = auth.account ? (auth.store.player?.session ?? 'guest') : 'loading'
+  return <Menu key={key} {...props} auth={auth} />
+}
+
+function Menu({
+  initialSave,
+  onPlay,
+  auth,
+}: TitleScreenProps & { auth: ReturnType<typeof useAccount> }) {
+  const { store } = auth
+  const menu = useRef<HTMLElement>(null)
+  const [writing, setWriting] = useState(false)
+  const busy = writing || auth.changing
   const navigate = useNavigate()
   const [section, setSection] = useState<keyof typeof sections | null>(null)
-  const [saves, setSaves] = useState<ReturnType<typeof readMenuSaves>>()
-  const [selected, setSelected] = useState(initialSave)
+  const [saves, setSaves] = useState(() => auth.account && readMenuSaves(store.read))
+  const [selected, setSelected] = useState<SavedFarm | null>(() => {
+    if (!initialSave || initialSave.session !== store.player?.session) return null
+    const farm = saves?.entries.find(({ slot }) => slot === initialSave.slot)?.farm
+    return farm && farm !== 'unavailable' ? { slot: initialSave.slot, farm } : null
+  })
   const [action, setAction] = useState<FarmAction | null>(null)
   const [backup, setBackup] = useState<Farm | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -58,11 +72,11 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
   const playSound = useMenuSound()
 
   useEffect(() => {
-    const refresh = () => setSaves(readMenuSaves())
-    refresh()
+    if (!auth.account || store.player) return
+    const refresh = () => setSaves(readMenuSaves(store.read))
     window.addEventListener('storage', refresh)
     return () => window.removeEventListener('storage', refresh)
-  }, [])
+  }, [store, auth.account])
 
   function clearMessages() {
     setError(null)
@@ -85,18 +99,29 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
     else setSection(null)
   }
 
-  function save(slot: Slot, previous: Farm | null, next: Farm | null, level?: TutorialLevel) {
+  async function save(slot: Slot, previous: Farm | null, next: Farm | null, level?: TutorialLevel) {
+    if (busy) return
+    setWriting(true)
     try {
-      writeFarm(slot, previous, next)
-    } catch {
-      setError('Couldn’t update this save. Check browser storage and reload to try again.')
+      await store.write(slot, previous, next)
+    } catch (e) {
+      setError(
+        store.player
+          ? (e as Error).message
+          : 'Couldn’t update this save. Check browser storage and reload to try again.',
+      )
       return
+    } finally {
+      setWriting(false)
     }
+    // A sign-out in another tab replaces this menu. A late response must
+    // never reopen the previous player's farm.
+    if (!menu.current) return
     changeDialog(null)
     if (next && action?.kind !== 'rename') {
-      onPlay({ slot, farm: next }, level)
+      onPlay({ slot, farm: next, store }, level)
     } else {
-      setSaves(readMenuSaves())
+      setSaves(readMenuSaves(store.read))
       setSelected(next && { slot, farm: next })
       if (!next) setSection(null)
     }
@@ -110,31 +135,37 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
     clearMessages()
     try {
       const filename = backupFilename(farm)
-      downloadBackup(createBackup(slot, farm), filename)
+      downloadBackup(createBackup(slot, farm, store.read), filename)
       setNotice(`Download started: ${filename}`)
     } catch (e) {
       setError((e as Error).message)
     }
   }
 
-  function restore(slot: Slot, keepSchedules: boolean) {
-    if (!backup) return
+  async function restore(slot: Slot, keepSchedules: boolean) {
+    if (!backup || busy) return
+    setWriting(true)
     clearMessages()
     try {
-      const farm = restoreBackup(slot, backup, keepSchedules)
+      const farm = store.player
+        ? prepareRestore(backup, keepSchedules)
+        : restoreBackup(slot, backup, keepSchedules)
+      if (store.player) await store.write(slot, null, farm)
       const scheduled = farm.progress?.programs?.some((p) => p.fields.length)
       setBackup(null)
       // Stop at the farm panel. Only the player opens the farm.
       setSelected({ slot, farm })
+      const destination = section === 'account' ? 'Farm copied to your account.' : 'Farm restored.'
       setNotice(
         scheduled
-          ? 'Farm restored with schedules on. Scheduled scripts run when the next day starts.'
-          : 'Farm restored. No scripts are scheduled.',
+          ? destination + ' Scheduled scripts run when the next day starts.'
+          : destination + ' No scripts are scheduled.',
       )
     } catch (e) {
       setError((e as Error).message)
     }
-    setSaves(readMenuSaves())
+    setWriting(false)
+    setSaves(readMenuSaves(store.read))
   }
 
   function confirm(name: string, seed: string, events?: number, level?: TutorialLevel) {
@@ -165,7 +196,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
   const sharedOpen = shared.incoming !== null && saves !== undefined
 
   return (
-    <main className="title-screen">
+    <main ref={menu} className="title-screen" aria-busy={busy || !saves} inert={busy}>
       <div className="fireflies" aria-hidden="true">
         <i />
         <i />
@@ -175,13 +206,18 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
         <i />
         <i />
       </div>
+      {!saves && (
+        <p className="account-loading" role="status">
+          Checking saves…
+        </p>
+      )}
       <ButtonSound.Provider value={sound.muted ? null : playSound}>
         {home ? (
           <section className="main-menu" aria-label="Main menu" inert={!saves}>
             <h1>
               <img className="wordmark" src="/menu/acreos.svg" alt="AcreOS" />
             </h1>
-            <MenuList className="menu-choices" dialogOpen={sharedOpen}>
+            <MenuList className="menu-choices" dialogOpen={sharedOpen || busy || !saves}>
               {latest && (
                 <PixelButton className="menu-choice" onClick={() => resume(latest)}>
                   Continue
@@ -225,9 +261,12 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
               <PixelButton className="menu-choice" onClick={() => openSection('settings')}>
                 Settings
               </PixelButton>
+              {!sharedOpen && <AccountBadge auth={auth} onOpen={() => openSection('account')} />}
             </MenuList>
             {unavailable && (
-              <p role="alert">Couldn’t read one or more saves. Check browser storage.</p>
+              <p role="alert">
+                Couldn’t read one or more {store.player ? 'cloud' : 'browser'} saves.
+              </p>
             )}
           </section>
         ) : (
@@ -235,11 +274,12 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
             key={selected ? 'farm' : section}
             className="game-panel menu-panel"
             onBack={back}
-            dialogOpen={action !== null || backup !== null || sharedOpen}
+            dialogOpen={busy || action !== null || backup !== null || sharedOpen}
           >
             {selected ? (
               <>
                 <span className="pixel-label">
+                  {store.player && 'Cloud · '}
                   {slotLabel(selected.slot)}
                   {selectedSeason > 1 && ` · Season ${selectedSeason}`} · Day{' '}
                   {selected.farm.progress?.farm.day ?? 1}
@@ -288,6 +328,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                   {(section === 'new' || section === 'load') && saves && (
                     <SavePicker
                       creating={section === 'new'}
+                      cloud={!!store.player}
                       entries={saves.entries}
                       onSelect={(slot, farm) => {
                         clearMessages()
@@ -298,6 +339,14 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
                         clearMessages()
                         setBackup(farm)
                       }}
+                    />
+                  )}
+                  {section === 'account' && store.player && (
+                    <AccountPanel
+                      player={store.player}
+                      full={!canCreate}
+                      onCopy={setBackup}
+                      auth={auth}
                     />
                   )}
                   {section === 'settings' && <Settings sound={sound} />}
@@ -324,7 +373,11 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
               )
             )}
             <PixelButton className="menu-back" onClick={back}>
-              {selected && section ? 'Back to saves' : 'Back to menu'}
+              {selected && section
+                ? section === 'account'
+                  ? 'Back to cloud saves'
+                  : 'Back to saves'
+                : 'Back to menu'}
             </PixelButton>
           </MenuList>
         )}
@@ -347,6 +400,7 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
         {action && (
           <FarmDialog
             action={action}
+            busy={busy}
             onCancel={() => changeDialog(null)}
             onConfirm={confirm}
             error={error}
@@ -355,6 +409,8 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
         {backup && saves && (
           <RestoreDialog
             backup={backup}
+            busy={busy}
+            copyTo={section === 'account' ? store.player?.email : undefined}
             entries={saves.entries}
             onCancel={() => {
               clearMessages()
@@ -368,8 +424,9 @@ export function TitleScreen({ initialSave, onPlay }: TitleScreenProps) {
           <TitleSharedScriptDialog
             incoming={shared.incoming}
             saves={validSaves}
+            store={store}
             onSaved={(updated) => {
-              const latestSaves = readMenuSaves()
+              const latestSaves = readMenuSaves(store.read)
               setSaves(latestSaves)
               if (updated) {
                 setSelected((current) => (current?.slot === updated.slot ? updated : current))
