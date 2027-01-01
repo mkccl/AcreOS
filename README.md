@@ -14,7 +14,7 @@ Open [Coding practice](https://acreos.hivedale.com/practice) or choose **How to 
 | --- | --- |
 | Loops | Make the tractor cultivate all five sections of row 1 in one run. |
 | Conditions | Water the dry corn and leave the healthy rows alone. Click the goal to see moisture readings on the field map. |
-| Harvest | Pack the bistro order and deliver before 18:00. You have time for three passes. |
+| Harvest | Pack the bistro order and deliver by 18:00. You have time for three passes. |
 
 Each run starts on the original field. **Preview** lets you inspect the plan and **Hints** offers two clues. Finish the run to check your solution. You can try the exercises in any order and keep a separate draft for each language. Practice uses no save slots. Use **Download script** in the editor to keep a copy before leaving or reloading.
 

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { initial, plan, SECTIONS, type Farm, type Field, type Row } from '../src/game/farm.ts'
 import {
   mapSections,
+  mapSelection,
   rowLabel,
   rowReport,
   rowStatus,
@@ -37,6 +38,15 @@ const facts = (row: Row, change?: Partial<Field>) => {
   const { farm, field } = setup(row, change)
   return rowReport(farm, field, 0).facts.join(' ')
 }
+
+test('a pinned expansion row falls back to the tractor when a retry restores six rows', () => {
+  const { field } = setup(soil, { last: 2 })
+  const expanded = { ...field, rows: [...field.rows, soil, soil] }
+  assert.deepEqual(mapSelection(expanded, 7), { index: 7, following: false })
+  assert.deepEqual(mapSelection(field, 7), { index: 2, following: true })
+  assert.deepEqual(mapSelection(field, 0), { index: 0, following: false })
+  assert.deepEqual(mapSelection(field), { index: 2, following: true })
+})
 
 let server: ViteDevServer
 let FieldMap: typeof import('../src/game/FieldMap.tsx').FieldMap

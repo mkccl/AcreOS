@@ -123,6 +123,16 @@ for (const language of languages) {
     }
   })
 
+  test(language + ' accepts a bistro delivery at the shift boundary', () => {
+    const code = stepped[language].replace(
+      'farm.deliver()',
+      'tractor.park()\ntractor.attach(Attachment.Seeder)\nfarm.deliver()',
+    )
+    const farm = play(language, code)
+    assert.equal(farm.fields[0].minutes, SHIFT_MINUTES)
+    assert.equal(result(farm).done, true)
+  })
+
   test(language + ' harvest explains packed, sold and missed orders', () => {
     const packed = stepped[language].replace(/farm\.deliver\(\);?/, '')
     const full = result(play(language, packed))

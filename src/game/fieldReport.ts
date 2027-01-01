@@ -24,6 +24,12 @@ import { cropInfo } from './market.ts'
 export type MapSection = { state: Stage; worked: boolean; gap: boolean }
 export type Command = { kind: Step['kind']; value: string }
 
+// A practice retry can replace an expanded field while the map is open.
+export function mapSelection(field: Field, picked?: number) {
+  if (picked !== undefined && field.rows[picked]) return { index: picked, following: false }
+  return { index: currentRow(field), following: true }
+}
+
 const jobs: Record<Tool, { verb: string; done: string }> = {
   cultivator: { verb: 'Cultivate', done: 'cultivated' },
   seeder: { verb: 'Plant', done: 'planted' },
