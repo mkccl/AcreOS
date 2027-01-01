@@ -1,3 +1,4 @@
+import { OUTLOOK_DAYS } from './storage.ts'
 import type { Language } from './language.ts'
 import { member, pythonValues } from './pythonValues.ts'
 import { buyerGoal, cropInfo, crops } from './market.ts'
@@ -189,8 +190,16 @@ function makeApi(language: Language) {
     ],
     ['farm.deliver()', 'Ship the entire order for its reward. Recurring orders renew.'],
     [
-      'farm.price(Crop.Wheat) · farm.sell(Crop.Wheat, 2)',
-      'Read today’s market price or sell a specific number of crates. Selling uses stock even if needed for a contract.',
+      'farm.surplus(Crop.Wheat)',
+      'Shared crates left after reserving the full current order, including a renewed recurring order. Returns all stored crates of this crop if none are needed.',
+    ],
+    [
+      'farm.price(Crop.Wheat) · farm.price(Crop.Wheat, 1)',
+      `Market price per crate today or a whole number of days ahead (0 to ${OUTLOOK_DAYS - 1}). The second call shows tomorrow’s Storage outlook price.`,
+    ],
+    [
+      'farm.sell(Crop.Wheat, 2)',
+      'Sell the specified number of crates at today’s price, even if reserved for a contract.',
     ],
     ['farm.unlocked(Crop.Corn)', 'Check if the crop is available.'],
     [
