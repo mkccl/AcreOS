@@ -11,7 +11,9 @@ import {
   sowingNeed,
   tomorrow,
 } from '../src/game/farm.ts'
-import { calendar } from '../src/game/crops.ts'
+import { calendar, crops } from '../src/game/crops.ts'
+import { coachReport, reportLimit } from '../src/game/coachReport.ts'
+import { newPlant, products } from '../src/game/industry.ts'
 import {
   collect,
   depotCapacity,
@@ -307,6 +309,38 @@ test('all seven expanded tractors can work a busy morning without sharing one co
   assert.equal(farm.day, 6)
   const programs = [{ name: 'Runaway', fields: [6], code: 'for i in range(301):\n    print(i)' }]
   assert.throws(() => run(farm, 'farm.wait(1)', { programs }), /300 commands/)
+})
+
+test('the tutor sees the current order, depot and incomplete rows even with a full yard and long logs', () => {
+  const farm = fleet()
+  for (const product of products) farm.plants[product] = newPlant(product)
+  const field = farm.fields.at(-1)
+  field.rows = Array.from({ length: 12 }, () => ({
+    ...field.rows[0],
+    state: 'growing',
+    crop: 'strawberry',
+    previous: 'strawberry',
+    moisture: 19,
+    readyDay: 15,
+    progress: { sections: [0, 1, 3, 4], care: 'fertilize' },
+  }))
+  for (const crop of crops) {
+    farm.stock[crop] = 4
+    farm.depots[1].stock[crop] = 3
+  }
+  farm.contract = { id: 'network', due: 28 }
+  const logs = Array(3).fill({ text: '"'.repeat(300) })
+  const text = coachReport(farm, field, 'Line 7: wrong tool', logs)
+  assert.ok(text.length <= reportLimit)
+  const report = JSON.parse(text)
+  assert.equal(report.rows.length, 12)
+  assert.equal(report.rows[0][3], 'dry')
+  assert.equal(report.rows[0].at(-1), 'fertilize')
+  assert.equal(report.order.needs.fabric, 12)
+  assert.equal(report.depot.stock.wheat, 3)
+  assert.equal(report.error, 'Line 7: wrong tool')
+  field.sensor = true
+  assert.equal(JSON.parse(coachReport(farm, field, '', [])).rows[0][3], 19)
 })
 
 test('the two Farm manager scripts make the same seasonal decisions for 28 mornings', () => {

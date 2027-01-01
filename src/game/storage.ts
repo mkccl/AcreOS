@@ -1,4 +1,7 @@
-import type { Item } from './industry.ts'
+import type { Crop } from './crops.ts'
+import type { Farm } from './farm.ts'
+import { batchSize, type Item } from './industry.ts'
+import { ship } from './production.ts'
 import { activeOffer, inventory, marketPrice, saleValue, sell, type Market } from './market.ts'
 
 export function allocation(market: Market, crop: Item) {
@@ -18,6 +21,13 @@ export function storageSale<T extends Market>(
     throw new Error('Confirm the sale of reserved stock first.')
   }
   return sell(market, crop, count)
+}
+
+export function storageShipment(farm: Farm, crop: Crop, batches: number, confirmed = false) {
+  if (batches * batchSize > allocation(farm, crop).surplus && !confirmed) {
+    throw new Error('Confirm the shipment of reserved stock first.')
+  }
+  return ship(farm, crop, batches)
 }
 
 export const OUTLOOK_DAYS = 7

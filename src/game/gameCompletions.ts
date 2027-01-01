@@ -16,7 +16,7 @@ const contexts = [
     /\bfarm\.(?:ship|ship_limit|shipLimit|haul|haul_limit|haulLimit|local_stock|localStock|margin|shortage|sow_by|sowBy|sowing_need|sowingNeed|can_plant|canPlant|in_season|inSeason|expires)\(\s*\w*$/,
   ],
   ['Crop', /\btractor\.(?:work|work_pair|workPair|can_work|canWork|plant)\(\s*[^,()]+,\s*\w*$/],
-  ['Crop', /\bfarm\.(?:stock|surplus|price|need|unlocked|sell|target|demand)\(\s*\w*$/],
+  ['Item', /\bfarm\.(?:stock|surplus|price|need|unlocked|sell|target|demand)\(\s*\w*$/],
   ['TractorModel', /\btractor\.model\s*[!=]==?\s*\w*$/],
   [
     'Product',
@@ -52,20 +52,23 @@ export const gameCompletions = ifNotIn(
     // would drop the qualified name on the first "S".
     const word = context.matchBefore(/\w+$/)
     const typed = word?.text.toLowerCase() ?? ''
+    const groups = name === 'Item' ? (['Crop', 'Product'] as const) : [name]
     return {
       from: word?.from ?? context.pos,
       filter: false,
       getMatch: ({ label }) => {
         if (!typed) return []
-        const start = label.toLowerCase().startsWith(typed) ? 0 : name.length + 1
+        const start = label.toLowerCase().startsWith(typed) ? 0 : label.indexOf('.') + 1
         return [start, start + typed.length]
       },
-      options: pythonValues[name]
-        .filter(
-          (id) =>
-            member(id).toLowerCase().startsWith(typed) || name.toLowerCase().startsWith(typed),
-        )
-        .map((id) => ({ label: name + '.' + member(id), type: 'constant' })),
+      options: groups.flatMap((group) =>
+        pythonValues[group]
+          .filter(
+            (id) =>
+              member(id).toLowerCase().startsWith(typed) || group.toLowerCase().startsWith(typed),
+          )
+          .map((id) => ({ label: group + '.' + member(id), type: 'constant' })),
+      ),
     }
   },
 )

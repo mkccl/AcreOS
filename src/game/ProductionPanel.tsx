@@ -3,7 +3,7 @@ import { ArrowRight, Check, Code2, Factory, LockKeyhole, Truck } from 'lucide-re
 import { Button } from '@/components/ui/button'
 import { CropIcon, type BusinessProps } from './Business'
 import { cropInfo, type Crop } from './crops'
-import { money, outstanding } from './farm'
+import { money, outstanding, type Farm } from './farm'
 import {
   batchSize,
   dailyLimit,
@@ -18,8 +18,9 @@ import {
   type Product,
 } from './industry'
 import type { Language } from './language'
-import { activeOffer, canDeliver, demand, saleValue, sell } from './market'
-import { build, buildBlock, processBatches, processLimit, ship, shipLimit } from './production'
+import { activeOffer, canDeliver, demand, saleValue } from './market'
+import { build, buildBlock, processBatches, processLimit, shipLimit } from './production'
+import { allocation, storageSale, storageShipment } from './storage'
 import { productionScript } from './productionScript'
 import { member } from './pythonValues'
 
@@ -87,6 +88,7 @@ function ProductionLine({
     () => recipe.crops.find((c) => farm.stock[c] >= batchSize) ?? recipe.crops[0],
   )
   const [quantity, setQuantity] = useState('1')
+  const [review, setReview] = useState<{ farm: Farm; action: 'sale' | 'shipment' }>()
   const count = Number(quantity)
   const valid = Number.isSafeInteger(count) && count > 0
   const cost = saleValue(farm, raw, batchSize) + freightFee + recipe.fee
@@ -98,7 +100,36 @@ function ProductionLine({
   const needed = offer?.needs[product] ?? 0
   const cropName = cropInfo[raw].name.toLowerCase()
   const name = recipe.name.toLowerCase()
-  const sellable = plant?.stock ?? 0
+  const { total: sellable, surplus } = allocation(farm, product)
+  const rawSurplus = allocation(farm, raw).surplus
+  const reservedRaw =
+    valid && count <= ingredients ? Math.max(0, count * batchSize - rawSurplus) : 0
+  const reservedGoods = valid && count <= sellable ? Math.max(0, count - surplus) : 0
+  const reviewing = review?.farm === farm ? review.action : undefined
+  function dispatch(action: 'sale' | 'shipment', confirmed = false) {
+    if (!confirmed && (action === 'sale' ? reservedGoods : reservedRaw)) {
+      setReview({ farm, action })
+      return
+    }
+    const approved = (f: Farm) => confirmed && review?.farm === f && review.action === action
+    if (action === 'shipment')
+      trade(
+        (f) => storageShipment(f, raw, count, approved(f)),
+        count * batchSize +
+          ' ' +
+          cropName +
+          ' arriving day ' +
+          (farm.day + 1) +
+          ' · −' +
+          money(count * freightFee),
+      )
+    else
+      trade(
+        (f) => storageSale(f, product, count, approved(f)),
+        'Sold ' + count + ' ' + name + ' · +' + money(saleValue(farm, product, count)),
+      )
+    setReview(undefined)
+  }
   return (
     <>
       <section className="seedCard">
@@ -115,7 +146,10 @@ function ProductionLine({
               key={c}
               className="smallButton"
               aria-pressed={c === raw}
-              onClick={() => setRaw(c)}
+              onClick={() => {
+                setReview(undefined)
+                setRaw(c)
+              }}
             >
               <CropIcon crop={c} />
               {cropInfo[c].name} · {farm.stock[c]}
@@ -203,7 +237,10 @@ function ProductionLine({
                 min={1}
                 max={plantCapacity}
                 value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
+                onChange={(e) => {
+                  setReview(undefined)
+                  setQuantity(e.target.value)
+                }}
               />
             </label>
             <small>Start up to {dailyLimit} per plant per day. Keep $25 for seed.</small>
@@ -212,18 +249,7 @@ function ProductionLine({
             <button
               className="smallButton"
               disabled={busy || !valid || count > ingredients}
-              onClick={() =>
-                trade(
-                  (f) => ship(f, raw, count),
-                  count * batchSize +
-                    ' ' +
-                    cropName +
-                    ' arriving day ' +
-                    (farm.day + 1) +
-                    ' · −' +
-                    money(count * freightFee),
-                )
-              }
+              onClick={() => dispatch('shipment')}
             >
               Ship{valid && count <= ingredients && ' · ' + money(count * freightFee)}
               <small>{ingredients} available</small>
@@ -250,12 +276,7 @@ function ProductionLine({
             <button
               className="smallButton"
               disabled={busy || !valid || count > sellable}
-              onClick={() =>
-                trade(
-                  (f) => sell(f, product, count),
-                  'Sold ' + count + ' ' + name + ' · +' + money(saleValue(farm, product, count)),
-                )
-              }
+              onClick={() => dispatch('sale')}
             >
               Sell{valid && count <= sellable && ' · ' + money(saleValue(farm, product, count))}
               <small>{sellable} available</small>
@@ -264,13 +285,41 @@ function ProductionLine({
           {(!valid || count > plantCapacity) && (
             <small className="warning">Choose a whole number from 1 to {plantCapacity}.</small>
           )}
-          {valid &&
-            count <= ingredients &&
-            farm.stock[raw] - count * batchSize < (offer?.needs[raw] ?? 0) && (
-              <small className="warning">This shipment uses crops needed for your order.</small>
-            )}
-          {valid && count <= sellable && sellable - count < needed && (
-            <small className="warning">This sale uses goods needed for your order.</small>
+          {reservedRaw > 0 && (
+            <small className="warning" role="status">
+              Shipping uses {reservedRaw} {cropName} reserved for {offer?.name}.
+            </small>
+          )}
+          {reservedGoods > 0 && (
+            <small className="warning" role="status">
+              Selling uses {reservedGoods} {name} reserved for {offer?.name}.
+            </small>
+          )}
+          {reviewing && (
+            <div className="actions">
+              <button
+                className="smallButton"
+                disabled={busy}
+                onClick={() => dispatch(reviewing, true)}
+              >
+                {reviewing === 'shipment'
+                  ? 'Confirm shipment of ' +
+                    count * batchSize +
+                    ' ' +
+                    cropName +
+                    ' · −' +
+                    money(count * freightFee)
+                  : 'Confirm sale of ' +
+                    count +
+                    ' ' +
+                    name +
+                    ' · ' +
+                    money(saleValue(farm, product, count))}
+              </button>
+              <button className="link" onClick={() => setReview(undefined)}>
+                Cancel
+              </button>
+            </div>
           )}
           <div className="actions">
             <button className="smallButton" onClick={() => grow(raw)}>

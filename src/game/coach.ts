@@ -1,4 +1,5 @@
 import { isLanguage } from './language'
+import { reportLimit } from './coachReport'
 import { createServerFn } from '@tanstack/react-start'
 import { getAdvice, type Context } from './gemini.server'
 
@@ -10,7 +11,7 @@ export const coach = createServerFn({ method: 'POST' })
       v.code.length > 12000 ||
       v.question.length > 600 ||
       v.image.length > 1600000 ||
-      v.report.length > 3000
+      v.report.length > reportLimit
     )
       throw Error('Request too large')
     return v
