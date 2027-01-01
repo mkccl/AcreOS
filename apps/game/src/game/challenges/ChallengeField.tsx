@@ -25,6 +25,7 @@ import { type Language, languages } from '../language'
 import { downloadProgram } from '../programFiles'
 import { RunPreview } from '../RunPreview'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from '../ScriptPane'
+import { Workspace } from '../Workspace'
 import { PracticeSharedScriptDialog, useSharedScriptHash } from '../SharedScriptDialog'
 import { useSimulation, type RunResult } from '../useSimulation'
 import { challengeShareBaseUrl } from './challengeShare'
@@ -249,7 +250,7 @@ export function ChallengeField({
           open={() => show('map')}
           mission={goal}
         />
-        <aside className="workspace">
+        <Workspace>
           <ScriptPane
             sim={sim}
             language={language}
@@ -370,7 +371,7 @@ export function ChallengeField({
               </div>
             )}
           </div>
-        </aside>
+        </Workspace>
         <dialog
           ref={dialog}
           className={cn(panel === 'preview' && 'previewDialog', panel === 'map' && 'operations')}
