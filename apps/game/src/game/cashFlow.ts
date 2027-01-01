@@ -54,7 +54,7 @@ export function validCashFlow(market: Market) {
       !categories.every(
         (key) =>
           ((key === 'aid' || key === 'devFunds') && entry[key] === undefined) ||
-          (Number.isSafeInteger(entry[key]) && entry[key]! >= 0),
+          (Number.isSafeInteger(entry[key]) && (key === 'devFunds' || entry[key]! >= 0)),
       )
     )
       return false
@@ -66,8 +66,8 @@ export function validCashFlow(market: Market) {
 // The year chart keeps one number per completed day. Derive it from
 // the same postings as the detailed seven-day statement.
 function dailyAmounts(entry: CashDay) {
-  const income = entry.orders + entry.sales + (entry.aid ?? 0) + (entry.devFunds ?? 0)
-  const costs = entry.seed + entry.purchases + entry.operations
+  const income = entry.orders + entry.sales + (entry.aid ?? 0) + Math.max(0, entry.devFunds ?? 0)
+  const costs = entry.seed + entry.purchases + entry.operations - Math.min(0, entry.devFunds ?? 0)
   return { income, costs, net: income - costs }
 }
 

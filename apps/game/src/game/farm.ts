@@ -170,7 +170,10 @@ export type Field = {
   distance: number
   minutes: number
 }
+export type RunLimits = { fuel: boolean; shift: boolean }
 export interface Farm extends Market {
+  // Applied only to a verified developer's simulation, never read from a saved farm.
+  runLimits?: RunLimits
   memory?: Memory
   workspace?: boolean
   ownedTractors: TractorModel[]
@@ -273,7 +276,7 @@ export const cashChange = (amount: number) =>
   (amount < 0 ? '−' : amount > 0 ? '+' : '') + money(Math.abs(amount))
 export const tractorName = (field: Field) => tractors[field.tractor].code + '–0' + (field.id + 1)
 
-function newField(id: number, seed: Seed): Field {
+export function newField(id: number, seed: Seed): Field {
   return {
     id,
     name: fieldNames[id],
@@ -482,7 +485,22 @@ export function quote(farm: Farm, field: Field, item: Purchase) {
   return { name, price, reason, owned, detail }
 }
 
+export function withRunLimits(farm: Farm, limits?: RunLimits): Farm {
+  if (!limits?.shift && !limits?.fuel) return farm
+  return {
+    ...farm,
+    runLimits: limits,
+    fields: farm.fields.map((field) => ({
+      ...field,
+      ...(limits.shift && { minutes: 0 }),
+      ...(limits.fuel && { fuel: TANK_LITRES }),
+    })),
+  }
+}
+
 function updateField(farm: Farm, field: Field): Farm {
+  if (farm.runLimits?.shift) field = { ...field, minutes: 0 }
+  if (farm.runLimits?.fuel) field = { ...field, fuel: TANK_LITRES }
   return { ...farm, fields: farm.fields.map((f) => (f.id === field.id ? field : f)) }
 }
 export function purchase(farm: Farm, fieldId: number, item: Purchase): Farm {
@@ -562,7 +580,7 @@ export function asCrop(name: string): Crop {
 }
 
 // A day is shared, but every tractor spends its own shift. A dry day delays maturity.
-export function tomorrow(farm: Farm): Farm {
+export function tomorrow(farm: Farm, weather?: 'rain' | 'frost' | 'gale'): Farm {
   const aid =
     farm.balance < cropInfo.wheat.seed &&
     !farm.fields.some((f) => f.rows.some((r) => r.crop || r.progress?.seed))
@@ -572,12 +590,12 @@ export function tomorrow(farm: Farm): Farm {
     aid ? postCash(farm, 'aid', aid) : postCash(farm, 'operations', upkeep(farm)),
   )
   let spoiled = next.spoiled
-  const frost = eventTonight(farm, 'frost')
-  const gale = eventTonight(farm, 'gale')
+  const frost = weather ? weather === 'frost' : eventTonight(farm, 'frost')
+  const gale = weather ? weather === 'gale' : eventTonight(farm, 'gale')
   const fields = farm.fields.map((f) => ({
     ...f,
     // Repairs after a gale take the first hours of the shift.
-    minutes: gale && f.last !== -1 ? GALE_REPAIR : 0,
+    minutes: gale && f.last !== -1 && !farm.runLimits?.shift ? GALE_REPAIR : 0,
     fuel: TANK_LITRES,
     rows: f.rows.map((r) => {
       if (gale && r.state === 'ripe') return picked(r, next.day, f.irrigation)
@@ -585,7 +603,7 @@ export function tomorrow(farm: Farm): Farm {
         spoiled += rowYield(r, f)
         return picked(r, next.day, f.irrigation)
       }
-      return grow(r, f, farm.day, farm.seed, frost, farm)
+      return grow(r, f, farm.day, farm.seed, frost, farm, weather ? weather === 'rain' : undefined)
     }),
   }))
   return { ...next, fields, spoiled }

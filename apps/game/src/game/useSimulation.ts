@@ -8,7 +8,9 @@ import {
   initial,
   names,
   shiftTime,
+  withRunLimits,
   type Farm,
+  type RunLimits,
   type Program,
   type Step,
 } from './farm'
@@ -265,6 +267,7 @@ export function useSimulation(
     onFailure: (message: string) => void,
     inspect = false,
     filename?: string,
+    limits?: RunLimits,
   ) {
     if (job.current || !ready) return
     // Reset an actual attempt before planning so even a script that fails to
@@ -311,7 +314,7 @@ export function useSimulation(
         job.current = player.play({
           language,
           code: days ? 'farm.wait(1)' : source,
-          farm: start,
+          farm: withRunLimits(start, limits),
           fieldId: target,
           programs: programs.filter((p) => p.fields.length || p.helper).map(({ draft, ...p }) => p),
           speed: () => rate.current,
@@ -368,7 +371,7 @@ export function useSimulation(
           commit(step) {
             const prior = current.current
             if (recording.current && !fast) recordCommit(recording.current, prior, step)
-            const f = step.state
+            const { runLimits, ...f } = step.state
             current.current = f
             setFarm(f)
             if (

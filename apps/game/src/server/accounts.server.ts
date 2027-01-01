@@ -5,16 +5,8 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { parseCookie, serializeCookie } from 'cookie-es'
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose'
-import { postCash } from '../game/cashFlow.ts'
-import { TANK_LITRES } from '../game/farm.ts'
-import {
-  developerFunds,
-  developerUpgrades,
-  guest,
-  maxSaveBytes,
-  type AccountState,
-  type CloudSave,
-} from '../lib/account.ts'
+import { developerEdit } from './developer.server.ts'
+import { guest, maxSaveBytes, type AccountState, type CloudSave } from '../lib/account.ts'
 import { MAX_FARM_NAME, parseFarm, slots, type Slot } from '../lib/saves.ts'
 
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
@@ -65,6 +57,21 @@ export function openAccounts(path: string) {
       PRIMARY KEY (subject, slot)
     ) STRICT;
   `)
+  // Checkpoints share the slot's lifetime and are excluded from normal save uploads.
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    if (
+      !db
+        .prepare('PRAGMA table_info(farms)')
+        .all()
+        .some((column) => column.name === 'checkpoint')
+    )
+      db.exec('ALTER TABLE farms ADD COLUMN checkpoint TEXT')
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
   return db
 }
 
@@ -95,7 +102,15 @@ function snapshot(
   expiresAt: number,
   devEmail?: string,
 ): AccountState {
-  const saves = db.prepare('SELECT slot, revision, data FROM farms WHERE subject = ?').all(subject)
+  const saves = db
+    .prepare(
+      `
+    SELECT slot, revision, data, json_extract(checkpoint, '$.progress.farm.day') AS checkpointDay
+    FROM farms WHERE subject = ?
+  `,
+    )
+    .all(subject)
+    .map(({ checkpointDay, ...save }) => (checkpointDay ? { ...save, checkpointDay } : save))
   const player = { email, session, expiresAt, developer: isDeveloper(email, devEmail) }
   return { player, saves: saves as CloudSave[] }
 }
@@ -148,28 +163,6 @@ function writeSlot(
   }
   if (!result.changes) return reply(null, 409)
   return reply({ revision: next, ...(includeData && { data }) })
-}
-
-// Apply only named changes to the saved field, never to a client-supplied target or snapshot.
-function developerEdit(raw: string, action: unknown) {
-  const save = parseFarm(raw)
-  const progress = save.progress
-  if (!progress) throw Error('Open the farm first')
-  const { farm, fieldId = 0 } = progress
-  const field = farm.fields[fieldId]
-  if (action === 'funds') progress.farm = postCash(farm, 'devFunds', developerFunds)
-  else if (action === 'refresh') {
-    field.minutes = 0
-    field.fuel = TANK_LITRES
-  } else {
-    const upgrade = developerUpgrades.find((key) => key === action)
-    if (!upgrade) throw Error('Unknown developer action')
-    field[upgrade] = !field[upgrade]
-  }
-  const data = JSON.stringify(save)
-  if (Buffer.byteLength(data) > maxSaveBytes) throw Error('Save too large')
-  parseFarm(data)
-  return data
 }
 
 type Options = {
@@ -295,13 +288,29 @@ export async function accountRequest(
   if (method === 'PATCH') {
     if (!isDeveloper(session.email, options.devEmail)) return reply(null, 403)
     if (!slots.includes(body?.slot) || typeof body.revision !== 'string') return reply(null, 400)
+    if (body.action === 'checkpoint') {
+      const revision = randomUUID()
+      const saved = db
+        .prepare(
+          `
+        UPDATE farms SET checkpoint = data, revision = ?
+        WHERE subject = ? AND slot = ? AND revision = ? AND json_extract(data, '$.progress.farm.day') IS NOT NULL
+        RETURNING data
+      `,
+        )
+        .get(revision, session.subject, body.slot, body.revision)
+      return saved ? reply({ revision, data: saved.data }) : reply(null, 409)
+    }
     const current = db
-      .prepare('SELECT data FROM farms WHERE subject = ? AND slot = ? AND revision = ?')
+      .prepare('SELECT data, checkpoint FROM farms WHERE subject = ? AND slot = ? AND revision = ?')
       .get(session.subject, body.slot, body.revision)
     if (!current) return reply(null, 409)
     let data: string
     try {
-      data = developerEdit(current.data as string, body.action)
+      if (body.action === 'restore') {
+        if (typeof current.checkpoint !== 'string') return reply(null, 400)
+        data = JSON.stringify(parseFarm(current.checkpoint))
+      } else data = developerEdit(current.data as string, body.action)
     } catch {
       return reply(null, 400)
     }

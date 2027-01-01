@@ -369,3 +369,40 @@ test('an upload finishing after logout cannot save to the revoked session', asyn
   assert.equal((await pending).status, 401)
   assert.deepEqual((await login()).saves, [])
 })
+
+test('a checkpoint survives edits and reloads, rejects stale saves and disappears with its slot', async () => {
+  devEmail = 'player@example.org'
+  const account = await login()
+  const original = {
+    ...farm,
+    progress: {
+      ...farm.progress,
+      programs: [{ name: 'Daily', fields: [0], code: 'print(3)' }],
+      backup: 'print(2)',
+      developerLimits: { fuel: true, shift: false },
+    },
+  }
+  const created = await account.write({ slot, farm: original, revision: null })
+  const { revision } = await created.json()
+  const edit = (revision: string, action: string) => account.edit({ slot, revision, action })
+  assert.equal((await edit(revision, 'restore')).status, 400)
+  const checkpoint = await (await edit(revision, 'checkpoint')).json()
+  assert.notEqual(checkpoint.revision, revision)
+  assert.equal((await edit(revision, 'checkpoint')).status, 409)
+  const changed = await account.write({ slot, revision: checkpoint.revision, farm })
+  const current = await changed.json()
+  const other = await login({ sub: 'other' })
+  assert.equal(
+    (await other.edit({ slot, revision: current.revision, action: 'restore' })).status,
+    409,
+  )
+  const reloaded = await account.get()
+  assert.equal(reloaded.saves[0].checkpointDay, 1)
+  assert.equal(reloaded.saves[0].data, JSON.stringify(farm))
+  const restored = await (await edit(current.revision, 'restore')).json()
+  assert.deepEqual(JSON.parse(restored.data), original)
+  assert.equal((await edit(current.revision, 'restore')).status, 409)
+  await account.write({ slot, revision: restored.revision, farm: null })
+  const recreated = await (await account.write({ slot, revision: null, farm })).json()
+  assert.equal((await edit(recreated.revision, 'restore')).status, 400)
+})
