@@ -1,12 +1,57 @@
 .app .programLibraryHeader {
   margin-top: 20px;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.app .programLibraryHeading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
 }
 
 .app .programLibraryHeader small {
   font-family: var(--mono);
   font-size: 12px;
   color: #97a89f;
+}
+
+.app .programImportButton {
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.app .programImportButton svg {
+  width: 15px;
+  height: 15px;
+}
+
+.app .programImportError {
+  margin: 6px 0 4px;
+  font-size: 12.5px;
+}
+
+.app .programImportMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app .programImportMeta b {
+  font-size: 13px;
+  font-weight: 600;
+  color: #eff5f0;
+}
+
+.app .programLibraryEmpty {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #aab8b2;
 }
 
 .app .programLibrary {
@@ -140,12 +185,33 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 5px 10px;
   border-bottom: 1px solid #222c28;
   background: #131b18;
   font: 11.5px var(--mono);
   color: #9eb0a6;
+}
+
+.app .programCodeMeta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app .programCodeDownload {
+  min-height: 28px;
+  padding: 3px 8px;
+  gap: 5px;
+  font: 500 12px/1 var(--font-sans, sans-serif);
+  color: #d6e3da;
+  flex-shrink: 0;
+}
+
+.app .programCodeDownload svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 .app .programCode pre {
@@ -163,6 +229,15 @@
 .app .programCode pre:focus-visible {
   outline: 2px solid var(--leaf);
   outline-offset: -2px;
+}
+
+.app .programInlineForm.programImportForm {
+  margin: 10px 0 12px;
+}
+
+.app .programCode.programImportPreview {
+  margin-left: 0;
+  max-width: 100%;
 }
 
 @media (max-width: 460px) {
