@@ -1,6 +1,16 @@
-import { AlertTriangle, LoaderCircle, Play, StepForward } from 'lucide-react'
+import { memo, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  LoaderCircle,
+  Play,
+  StepForward,
+  X,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { clockTime, money, position, STEP_LENGTH, type Farm } from './farm'
+import { describe, factLabels, inspectPlan, jump } from './inspectPlan'
 import { capacity, stored } from './market'
 import type { Clip } from './playback'
 import './runPreview.css'
@@ -42,7 +52,7 @@ export function RunPreview({ farm, fieldId, clips, error, play, close }: Props) 
         {clips.length} {clips.length === 1 ? 'action' : 'actions'} planned · Your farm hasn’t
         changed.
       </small>
-      <dl className="forecastStats">
+      <dl className="forecastStats" aria-label="Forecast after all actions">
         <div>
           <dt>Day {end.day}</dt>
           <dd>{clockTime(selected.minutes)}</dd>
@@ -80,40 +90,7 @@ export function RunPreview({ farm, fieldId, clips, error, play, close }: Props) 
           </span>
         </div>
       )}
-      <ol className="previewSteps" aria-label="Planned actions in playback order" tabIndex={0}>
-        {clips.map(({ step, move }, i) => {
-          const field = step.state.fields[step.field]
-          const spent = (clips[i - 1]?.step.state.balance ?? farm.balance) - step.state.balance
-          return (
-            <li key={i} className={step.error ? 'problem' : undefined}>
-              <span>
-                {move && move.line !== step.line && (
-                  <>
-                    L{move.line}
-                    <br />
-                  </>
-                )}
-                {step.line > 0 ? 'L' + step.line : '—'}
-              </span>
-              <div>
-                {step.program && (
-                  <small>
-                    {field.name} · {step.program}
-                  </small>
-                )}
-                {move && (
-                  <small>
-                    Move {move.value} to {position(field) * STEP_LENGTH} m
-                    {spent > 0 && ' · Seed −' + money(spent)}
-                  </small>
-                )}
-                {step.message}
-              </div>
-              <time>{clockTime(field.minutes)}</time>
-            </li>
-          )
-        })}
-      </ol>
+      <PlannedActions farm={farm} clips={clips} />
       <div className="previewActions">
         <button onClick={close}>Edit</button>
         <button className="square inspectScript" onClick={() => play(true)}>
@@ -126,3 +103,211 @@ export function RunPreview({ farm, fieldId, clips, error, play, close }: Props) 
     </>
   )
 }
+
+// Choosing an action only reads its snapshot. The plan and the farm stay as they are.
+function PlannedActions({ farm, clips }: { farm: Farm; clips: Clip[] }) {
+  const name = useId()
+  const [picked, setPicked] = useState<Clip>()
+  const list = useRef<HTMLOListElement>(null)
+  const panel = useRef<HTMLElement>(null)
+  // A new plan starts without a selection.
+  const index = picked ? clips.indexOf(picked) : -1
+  const result = index < 0 ? undefined : inspectPlan(farm, clips, index)
+
+  useEffect(() => {
+    if (index < 0 || !list.current || !panel.current) return
+    const row = list.current.children[index]
+    row.scrollIntoView({ block: 'nearest' })
+    // Bring the details above the sticky buttons, but never push the chosen row out of view.
+    const dialog = panel.current.closest('dialog')
+    const header = dialog?.querySelector('header')
+    const actions = dialog?.querySelector('.previewActions')
+    if (!dialog || !header || !actions) return
+    const hidden =
+      panel.current.getBoundingClientRect().bottom - actions.getBoundingClientRect().top
+    const room = () => row.getBoundingClientRect().top - header.getBoundingClientRect().bottom
+    // Scroll the list first when the sticky header covers the row, so the details stay put.
+    list.current.scrollTop += Math.min(0, room())
+    dialog.scrollTop += Math.min(Math.max(0, hidden), room())
+  }, [index])
+
+  function focus(i: number) {
+    list.current?.querySelectorAll('input')[i]?.focus({ preventScroll: true })
+  }
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+    const next = jump(e.key, index, clips.length)
+    if (next === undefined) return
+    e.preventDefault()
+    setPicked(clips[next])
+    focus(next)
+  }
+  return (
+    <>
+      <fieldset onKeyDown={onKeyDown}>
+        <legend>Choose an action to inspect the farm at that point.</legend>
+        <ol className="previewSteps" ref={list}>
+          {clips.map((clip, i) => (
+            <PlannedAction
+              key={i}
+              name={name}
+              clip={clip}
+              balance={clips[i - 1]?.step.state.balance ?? farm.balance}
+              checked={i === index}
+              together={!!result && i !== index && i >= result.first && i <= result.last}
+              pick={setPicked}
+            />
+          ))}
+        </ol>
+      </fieldset>
+      {result && (
+        <section className="previewInspect" ref={panel} aria-labelledby={name + 'title'}>
+          <header>
+            <div role="status">
+              <h3 id={name + 'title'}>
+                After{' '}
+                <span className="previewWord">
+                  {result.first === result.last ? 'action ' : 'actions '}
+                </span>
+                {result.first + 1}
+                {result.first !== result.last && '–' + (result.last + 1)} of {clips.length}
+              </h3>
+              <small>
+                Day {result.previousDay !== result.day && result.previousDay + ' → '}
+                {result.day}
+                {result.first !== result.last && ' · Finish together'}
+              </small>
+              <span className="sr-only">{describe(result)}</span>
+            </div>
+            <button
+              className="icon"
+              aria-label="Previous action"
+              // Stay focusable at either end, so keyboard focus is never lost.
+              aria-disabled={index === 0}
+              onClick={() => index > 0 && setPicked(clips[index - 1])}
+            >
+              <ChevronLeft />
+            </button>
+            <button
+              className="icon"
+              aria-label="Next action"
+              aria-disabled={index === clips.length - 1}
+              onClick={() => index < clips.length - 1 && setPicked(clips[index + 1])}
+            >
+              <ChevronRight />
+            </button>
+            <button
+              className="icon"
+              aria-label="Close action details"
+              onClick={() => {
+                focus(index)
+                setPicked(undefined)
+              }}
+            >
+              <X />
+            </button>
+          </header>
+          <dl>
+            {result.totals.map(({ label, now, change, difference }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  {now}
+                  {difference && (
+                    <span className={change < 0 ? 'cost' : 'gain'}>{' ' + difference}</span>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Field</th>
+                {factLabels.map((label) => (
+                  <th scope="col" key={label}>
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {result.fields.map(({ name, active, added, values }) => (
+                <tr key={name} data-active={active}>
+                  <th scope="row">
+                    {name}
+                    {added && <small>New</small>}
+                  </th>
+                  {values.map(({ label, now, was }) => (
+                    <td key={label}>
+                      {now}
+                      {was !== undefined && (
+                        <small>
+                          <span className="sr-only"> was </span>
+                          <s>{was}</s>
+                        </small>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </>
+  )
+}
+
+type ActionProps = {
+  name: string
+  clip: Clip
+  balance: number
+  checked: boolean
+  together: boolean
+  pick: (clip: Clip) => void
+}
+// Plans can hold hundreds of actions. Only repaint the rows whose selection changed.
+const PlannedAction = memo(function PlannedAction({
+  name,
+  clip,
+  balance,
+  checked,
+  together,
+  pick,
+}: ActionProps) {
+  const { step, move } = clip
+  const field = step.state.fields[step.field]
+  const spent = balance - step.state.balance
+  return (
+    <li className={step.error ? 'problem' : undefined} data-together={together}>
+      <label>
+        <input type="radio" name={name} checked={checked} onChange={() => pick(clip)} />
+        <span className="previewLine">
+          {move && move.line !== step.line && (
+            <>
+              L{move.line}
+              <br />
+            </>
+          )}
+          {step.line > 0 ? 'L' + step.line : '—'}
+        </span>
+        <span>
+          {step.program && (
+            <small>
+              {field.name} · {step.program}
+            </small>
+          )}
+          {move && (
+            <small>
+              Move {move.value} to {position(field) * STEP_LENGTH} m
+              {spent > 0 && ' · Seed −' + money(spent)}
+            </small>
+          )}
+          {step.message}
+        </span>
+        <time>{clockTime(field.minutes)}</time>
+      </label>
+    </li>
+  )
+})
