@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Check,
   Coins,
+  Monitor,
   Volume2,
   VolumeX,
   Music,
@@ -49,6 +50,12 @@ import { FieldView } from './FieldView'
 import { unlocks, useSimulation, welcome, type RunResult } from './useSimulation'
 
 const Editor = lazy(() => import('./Editor'))
+const graphicsLabels = {
+  unavailable: '3D unavailable',
+  software: 'Software rendering',
+  likely: 'Likely enabled',
+  unknown: 'Unknown',
+}
 const titles = {
   guide: 'Field guide',
   settings: 'Settings',
@@ -856,6 +863,24 @@ export default function Game({ slot, save, onExit }: GameProps) {
                   ? 'Saved in this browser'
                   : 'Unsaved changes · copy your script before leaving'}
               </div>
+              <div className="detail">
+                <Monitor />
+                GPU acceleration
+                <span>{sim.acceleration ? graphicsLabels[sim.acceleration] : 'Checking…'}</span>
+              </div>
+              {sim.acceleration === 'software' && (
+                <p>
+                  Reduced 3D detail is active. For smoother playback, enable graphics acceleration
+                  in your browser settings if available, then restart the browser.
+                </p>
+              )}
+              {sim.acceleration === 'unknown' && (
+                <p>
+                  The browser did not identify the graphics processor. Detail adjusts automatically
+                  during play.
+                </p>
+              )}
+              {sim.fallback && <p>Using the row view because the 3D scene could not load.</p>}
               <button className="example" onClick={sim.toggleFollow}>
                 <Crosshair />
                 Follow tractor during runs<span>{follow ? 'On' : 'Off'}</span>
