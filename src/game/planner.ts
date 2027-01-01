@@ -1,5 +1,9 @@
 import {
   asCrop,
+  currentRow,
+  position,
+  rowRoute,
+  SECTIONS,
   changeMinutes,
   IneligibleRow,
   needsWater,
@@ -42,11 +46,16 @@ export function compilePlan(
   let readError = ''
   const commandLimit = 'Script exceeds 300 commands. Run fewer days at once.'
   let exceeded = false
+  let budget = 300 * SECTIONS
   const manual = { refusal: '' }
   let morning: { program: Program; refusal: string } | undefined
   const prepared = new Map<Program, string>()
   function add(step: Step) {
-    if (steps.length >= 300) {
+    // Five section commands take the budget of one former full-row command.
+    const short =
+      step.kind === 'work' || (step.kind === 'move' && ['left', 'right'].includes(step.value))
+    budget -= short ? 1 : SECTIONS
+    if (budget < 0) {
       exceeded = true
       return
     }
@@ -67,6 +76,7 @@ export function compilePlan(
       if (!program) continue
       const before = state
       const start = steps.length
+      const available = budget
       morning = { program, refusal: '' }
       fieldId = id
       let issue = ''
@@ -77,6 +87,7 @@ export function compilePlan(
       } catch (error) {
         issue = (error as Error).message
         steps.length = start
+        budget = available
         state = before
       }
       const { refusal } = morning
@@ -97,6 +108,16 @@ export function compilePlan(
         switch (what) {
           case 'error':
             return readError
+          case 'position':
+            return position(field)
+          case 'sections':
+            return SECTIONS
+          case 'route':
+            return rowRoute(field).join(',')
+          case 'completed':
+            return row.progress?.sections.length ?? 0
+          case 'tractor_row':
+            return currentRow(field)
           case 'index':
             return field.id
           case 'count':

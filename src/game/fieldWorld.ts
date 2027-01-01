@@ -1,9 +1,18 @@
 import * as T from 'three'
-import type { Row } from './farm'
+import {
+  facesRight,
+  position,
+  currentRow,
+  ROW_LENGTH,
+  STEP_LENGTH,
+  SECTIONS,
+  type Field,
+  type Row,
+} from './farm.ts'
 
 export type Crop = NonNullable<Row['crop']>
 export const gap = 7.3,
-  length = 40
+  length = ROW_LENGTH
 
 const tau = Math.PI * 2
 export function random(seed: number) {
@@ -111,6 +120,13 @@ function through(...points: Pose[]): Route {
 }
 
 export function toGarage(from: Pose) {
+  // A partial pass can leave the tractor mid-row. Exit straight before turning
+  // onto the service lane, with the implement raised.
+  const east = Math.cos(from.angle) > 0
+  if (from.x >= 0 && from.x <= length) {
+    const exit = { ...from, x: east ? length + 4 : -4 }
+    return through(from, exit, { ...garage, x: east ? length - 1 : -12 }, garage)
+  }
   return through(from, { ...garage, x: from.x > 0 ? length - 1 : -12 }, garage)
 }
 
@@ -120,6 +136,85 @@ export function fromGarage() {
 
 export function fromEntrance(rowZ: number) {
   return through(entrance, { x: -1, z: rowZ, angle: 0 }, { x: 4, z: rowZ, angle: 0 })
+}
+
+// The implement trails the tractor by four metres. A row change ends with
+// the implement at the edge, ready to start a straight pass on the next command.
+export function tractorPose(field: Field): Pose {
+  if (field.last === -1) return garage
+  if (field.last === 'entrance') return entrance
+  const forward = facesRight(field)
+  return {
+    x: position(field) * STEP_LENGTH + (forward ? 4 : -4),
+    z: (currentRow(field) + (field.lastPair ? 0.5 : 0)) * gap,
+    angle: forward ? 0 : Math.PI,
+  }
+}
+
+export function drivePath(before: Field, after: Field) {
+  const start = tractorPose(before)
+  const end = tractorPose(after)
+  const across = before.distance !== after.distance
+  const dx = (position(after) - position(before)) * STEP_LENGTH
+  const entry = across ? { ...end, x: end.x - dx } : end
+  // Back out before changing lanes when already facing into the field.
+  // This leaves enough room to steer into the target without circling other rows.
+  const trip =
+    after.last === -1
+      ? toGarage(start)
+      : before.last === -1
+        ? fromGarage()
+        : before.last === 'entrance'
+          ? fromEntrance(entry.z)
+          : undefined
+  const back = !trip && start.angle === entry.angle && start.z !== entry.z ? 8 : 0
+  const reverse = (s: number) => ({ ...start, x: start.x - Math.cos(start.angle) * s })
+  const turn = trip ?? route(reverse(back), entry)
+  const approach = back + turn.length
+  const split = across ? Math.min(0.6, approach / (approach + STEP_LENGTH)) : 1
+  const travel = facesRight(after) ? dx : -dx
+  return {
+    rotationDistance: turn.length - back + travel,
+    at(t: number) {
+      if (t < split || !across) {
+        const alignment = t / split
+        const s = alignment * approach - back
+        if (s < 0)
+          return { pose: reverse(s + back), driven: -s - back, curvature: 0, pass: 0, alignment }
+        // Average the curve around the axle so the front wheels turn gradually.
+        const a = Math.max(0, s - 1.1)
+        const b = Math.min(turn.length, s + 1.1)
+        const curvature = b > a ? (turn.at(b).angle - turn.at(a).angle) / (b - a) : 0
+        return { pose: turn.at(s), driven: s - back, curvature, pass: 0, alignment }
+      }
+      const pass = (t - split) / (1 - split)
+      const pose = { ...entry, x: entry.x + pass * dx }
+      return { pose, driven: turn.length - back + pass * travel, curvature: 0, pass, alignment: 1 }
+    },
+  }
+}
+
+// Keep gaps when the player skips sections. Merge adjacent spans so a
+// complete row still uses a single ground mesh and crop draw call.
+export function sectionSpans(row: Row, active?: number, progress = 0, reverse = false) {
+  const spans: { from: number; to: number; worked: boolean }[] = []
+  function add(from: number, to: number, worked: boolean) {
+    if (from >= to) return
+    const prev = spans.at(-1)
+    if (prev?.worked === worked) prev.to = to
+    else spans.push({ from, to, worked })
+  }
+  for (let i = 0; i < SECTIONS; i++) {
+    const from = i * STEP_LENGTH
+    const to = from + STEP_LENGTH
+    if (row.progress?.sections.includes(i)) add(from, to, true)
+    else if (active === i) {
+      const cut = reverse ? to - progress * STEP_LENGTH : from + progress * STEP_LENGTH
+      add(from, cut, !reverse)
+      add(cut, to, reverse)
+    } else add(from, to, false)
+  }
+  return spans
 }
 
 export interface Planting {

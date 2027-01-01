@@ -1,13 +1,19 @@
 import type { Language } from './language.ts'
-import { nextPassMinutes, plan, tractors, type Farm, type Program, type Step } from './farm.ts'
+import { currentRow, plan, tractors, type Farm, type Program, type Step } from './farm.ts'
 
-export type Clip = { step: Step; start: number; end: number }
-export type Activity = { step: Step; progress: number }
+export type Clip = { step: Step; move?: Step; start: number; end: number }
+export type Activity = { step: Step; progress: number; line: number }
 function duration(step: Step, before: Farm) {
   const field = before.fields[step.field]
   switch (step.kind) {
+    case 'move': {
+      const after = step.state.fields[step.field]
+      if (after.distance === field.distance)
+        return 1100 + Math.abs(currentRow(after) - currentRow(field)) * 550
+      return (after.minutes - field.minutes) * 100
+    }
     case 'work':
-      return nextPassMinutes(field) * 100
+      return Math.max(300, (step.state.fields[step.field].minutes - field.minutes) * 100)
     case 'drive':
     case 'park':
       return 4000
@@ -34,15 +40,15 @@ export function timeline(initial: Farm, steps: Step[]) {
     for (const clip of group) {
       const { step } = clip
       if (clocks.size > 1) {
-        const after = step.state.fields[step.field].rows[Number(step.value)]
-        const crop = after?.crop ?? 'wheat'
+        if (clip.move)
+          state = plan(state, 'move', clip.move.value, clip.move.line, step.field).state
         const merged = plan(
           state,
           step.kind,
           step.value,
           step.line,
           step.field,
-          crop,
+          step.crop,
           step.worked?.length === 2,
         )
         clip.step = { ...step, state: merged.state }
@@ -55,19 +61,35 @@ export function timeline(initial: Farm, steps: Step[]) {
     clocks.clear()
   }
   let before = initial
-  for (const step of steps) {
+  for (let i = 0; i < steps.length; i++) {
+    // Animate an adjacent move/work pair together. Stopping commits both or neither.
+    let step = steps[i]
+    let move: Step | undefined
+    const next = steps[i + 1]
+    if (
+      step.kind === 'move' &&
+      ['left', 'right'].includes(step.value) &&
+      next?.kind === 'work' &&
+      next.field === step.field &&
+      next.program === step.program
+    ) {
+      move = step
+      step = steps[++i]
+      if (move.state.fields[move.field].fuel > before.fields[move.field].fuel)
+        step = { ...step, message: move.message + ' · ' + step.message }
+    }
     const elapsed = duration(step, before)
     before = step.state
     if (step.program && !['buy', 'sell', 'deliver'].includes(step.kind)) {
       const start = clocks.get(step.field) ?? time
       const end = start + elapsed
-      group.push({ step, start, end })
+      group.push({ step, move, start, end })
       clocks.set(step.field, end)
     } else {
       flush()
       const start = time
       time += elapsed
-      clips.push({ step, start, end: time })
+      clips.push({ step, move, start, end: time })
       state = step.state
     }
   }
@@ -151,8 +173,12 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
         }
         const activities: Activity[] = []
         for (let j = i; j < clips.length; j++) {
-          const { start, end, step } = clips[j]
-          if (start <= time) activities.push({ step, progress: (time - start) / (end - start) })
+          const { start, end, step, move } = clips[j]
+          if (start <= time) {
+            const progress = (time - start) / (end - start)
+            const line = move && progress < 0.5 ? move.line : step.line
+            activities.push({ step, progress, line })
+          }
           if (!step.program || activities.length === farm.fields.length) break
         }
         options.frame(activities)

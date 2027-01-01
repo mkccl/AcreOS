@@ -7,6 +7,8 @@ import {
   MAX_NAME,
   MAX_PROGRAMS,
   SHIFT_MINUTES,
+  SECTIONS,
+  position,
   stages,
   TANK_LITRES,
   tractorModels,
@@ -84,6 +86,18 @@ function validField(f: Field, id: number, day: number) {
         row.moisture > 100
       )
         return false
+      if (row.progress !== undefined) {
+        const { sections, seed } = row.progress ?? {}
+        if (
+          !Array.isArray(sections) ||
+          !sections.length ||
+          sections.length >= SECTIONS ||
+          new Set(sections).size !== sections.length ||
+          !sections.every((n) => isCount(n) && n < SECTIONS) ||
+          (row.state === 'tilled' ? !seed || !crops.includes(seed) : seed !== undefined)
+        )
+          return false
+      }
       if (row.state === 'soil' || row.state === 'tilled')
         return row.crop === null && row.readyDay === 0
       return (
@@ -102,7 +116,15 @@ function validField(f: Field, id: number, day: number) {
     (f.lastDirection === undefined || f.lastDirection === 1 || f.lastDirection === -1) &&
     (f.last === 'entrance' ||
       (Number.isInteger(f.last) && f.last >= -1 && f.last < f.rows.length)) &&
-    isCount(f.fuel) &&
+    (f.aligned === undefined || typeof f.aligned === 'boolean') &&
+    (f.position === undefined || (isCount(f.position) && f.position <= SECTIONS)) &&
+    (f.facesRight === undefined || typeof f.facesRight === 'boolean') &&
+    (f.pendingSection === undefined ||
+      (isCount(f.pendingSection) &&
+        f.pendingSection < SECTIONS &&
+        [position(f) - 1, position(f)].includes(f.pendingSection))) &&
+    typeof f.fuel === 'number' &&
+    isCount(f.fuel * 10) &&
     f.fuel <= TANK_LITRES &&
     isCount(f.distance) &&
     isCount(f.minutes) &&

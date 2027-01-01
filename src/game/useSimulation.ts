@@ -13,7 +13,7 @@ export type Log = { text: string; tone?: 'success' | 'error' | 'sub' }
 export type RunResult = { before: Farm; after: Farm; fieldId: number; steps: Step[]; days: number }
 export const welcome: Log[] = [
   { text: 'Local bakery · 6 wheat by day 3 · $800', tone: 'success' },
-  { text: 'Run the starter script to cultivate North Field.' },
+  { text: 'Run the starter to move 8 m and cultivate one section.' },
   { text: 'Load the next script here after each run.', tone: 'sub' },
 ]
 
@@ -74,7 +74,10 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
   const sound = useFarmAudio(
     !ready || mode === 'paused'
       ? 'off'
-      : active?.kind === 'drive' || active?.kind === 'park' || (active?.kind === 'work' && driving)
+      : active?.kind === 'move' ||
+          active?.kind === 'drive' ||
+          active?.kind === 'park' ||
+          (active?.kind === 'work' && driving)
         ? 'drive'
         : active?.kind === 'work'
           ? farm.fields[fieldId].tool
@@ -135,8 +138,8 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
       draw()
       append(
         scheduled
-          ? 'Stopped. Completed passes kept. Remaining work skipped until the next morning.'
-          : 'Stopped. Completed passes kept.',
+          ? 'Stopped. Completed sections kept. Remaining work skipped until the next morning.'
+          : 'Stopped. Completed sections kept.',
         'sub',
       )
     }
@@ -229,7 +232,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
               actions.some(
                 (a) =>
                   a.step.field === selected.current &&
-                  (a.step.kind === 'work' || a.step.kind === 'drive' || a.step.kind === 'park'),
+                  ['work', 'move', 'drive', 'park'].includes(a.step.kind),
               )
             ) {
               draw()
@@ -237,12 +240,12 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
             }
             if (
               previous.length === actions.length &&
-              actions.every((a, i) => previous[i].step === a.step)
+              actions.every((a, i) => previous[i].step === a.step && previous[i].line === a.line)
             )
               return
             setActivities(actions)
-            const first = actions[0]?.step
-            if (!days) setLine(first?.program ? 0 : (first?.line ?? 0))
+            const first = actions[0]
+            if (!days) setLine(first?.step.program ? 0 : (first?.line ?? 0))
           },
           commit(step) {
             const prior = current.current
@@ -251,7 +254,7 @@ export function useSimulation(progress: Progress | undefined, ready: boolean) {
             setFarm(f)
             if (
               (step.field === selected.current &&
-                ['work', 'drive', 'park', 'attach', 'buy'].includes(step.kind)) ||
+                ['work', 'move', 'drive', 'park', 'attach', 'buy'].includes(step.kind)) ||
               step.kind === 'wait' ||
               prior.silo !== f.silo
             )

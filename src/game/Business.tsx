@@ -12,6 +12,7 @@ import {
   tractorName,
   tractors,
   TANK_LITRES,
+  SECTIONS,
   type Farm,
   type Field,
   type Program,
@@ -472,15 +473,17 @@ export function Fields({ farm, field, language, programs, choose, open, busy, lo
             <b>
               {i + 1} · {row.crop ? cropInfo[row.crop].name : row.state}
             </b>
-            {row.state === 'growing'
-              ? needsWater(row)
-                ? 'Water now'
-                : 'Ripe day ' + row.readyDay
-              : row.state === 'ripe'
-                ? 'Ready'
-                : row.state === 'soil'
-                  ? 'Cultivate'
-                  : 'Plant'}
+            {row.progress
+              ? row.progress.sections.length + '/' + SECTIONS + ' sections'
+              : row.state === 'growing'
+                ? needsWater(row)
+                  ? 'Water now'
+                  : 'Ripe day ' + row.readyDay
+                : row.state === 'ripe'
+                  ? 'Ready'
+                  : row.state === 'soil'
+                    ? 'Cultivate'
+                    : 'Plant'}
             {field.sensor && row.crop && ' · ' + row.moisture + '%'}
           </span>
         ))}

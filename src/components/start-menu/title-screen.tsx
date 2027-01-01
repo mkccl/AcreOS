@@ -302,10 +302,11 @@ function Guide() {
       </p>
       <ol>
         <li>
-          Choose <strong>Run script</strong> to cultivate all six rows.
+          Choose <strong>Run script</strong> to cultivate the first 8 m of a row.
         </li>
         <li>
-          Choose <strong>Load next script</strong> in the console, then run it to plant wheat.
+          Choose <strong>Load next script</strong> and run it to finish the field. Repeat to plant
+          wheat.
         </li>
         <li>
           Select <strong>Next day</strong>. Load and run the harvest script, then deliver to the
