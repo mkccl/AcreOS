@@ -5,14 +5,17 @@ import { useEffect, useRef, type ReactNode } from 'react'
 export function MenuList({
   children,
   onBack,
+  dialogOpen = false,
   className,
 }: {
   children: ReactNode
   onBack?: () => void
+  dialogOpen?: boolean
   className: string
 }) {
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
+    if (dialogOpen) return
     const element = list.current!
     function navigate(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return
@@ -32,7 +35,7 @@ export function MenuList({
     }
     window.addEventListener('keydown', navigate)
     return () => window.removeEventListener('keydown', navigate)
-  }, [onBack])
+  }, [dialogOpen, onBack])
 
   return (
     <div
