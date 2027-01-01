@@ -7,6 +7,7 @@ import { gameCompletions } from '../src/game/gameCompletions.ts'
 
 test('typing part of a game value keeps its qualified completion and replaces just the prefix', () => {
   for (const [before, typed, expected] of [
+    ['tractor.move(', 'Do', 'Direction.Down'],
     ['tractor.attach(', 'Se', 'Attachment.Seeder'],
     ['if row.state == ', 'So', 'RowState.Soil'],
     ['if tractor.tool != ', 'Ha', 'Attachment.Harvester'],

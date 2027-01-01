@@ -16,6 +16,18 @@ import {
   type Market,
 } from './market.ts'
 
+export const directions = ['right', 'left', 'up', 'down'] as const
+export const ROW_LENGTH = 40
+export const SECTIONS = 5
+export const STEP_LENGTH = ROW_LENGTH / SECTIONS
+export const currentRow = (field: Field) => Math.max(0, field.last)
+// Old saves parked at alternating ends of a row after each 40 m pass.
+export const position = (field: Field) =>
+  field.position ?? (Math.floor(field.distance / ROW_LENGTH) % 2 === 1 ? SECTIONS : 0)
+export const atRight = (field: Field) => position(field) === SECTIONS
+export const facesRight = (field: Field) =>
+  field.facesRight ?? (field.last < 0 || atRight(field) !== !!field.aligned)
+
 export const stages = ['soil', 'tilled', 'growing', 'ripe'] as const
 export type Stage = (typeof stages)[number]
 export const tools = ['cultivator', 'seeder', 'harvester', 'sprayer'] as const
@@ -31,6 +43,7 @@ export type Row = {
   crop: Crop | null
   readyDay: number
   moisture: number
+  progress?: { sections: number[]; seed?: Crop }
 }
 export const tractorModels = ['a84', 'compact', 'heavy'] as const
 export type TractorModel = (typeof tractorModels)[number]
@@ -84,6 +97,10 @@ export type Field = {
   greenhouse: boolean
   last: number
   lastPair: boolean
+  aligned?: boolean // Earlier saves recorded the heading relative to the field edge.
+  position?: number
+  facesRight?: boolean
+  pendingSection?: number
   distance: number
   minutes: number
 }
@@ -94,13 +111,15 @@ export interface Farm extends Market {
 }
 export type Program = { language?: Language; name: string; code: string; fields: number[] }
 export type Step = {
-  kind: 'work' | 'attach' | 'wait' | 'buy' | 'print' | 'deliver' | 'sell' | 'notice'
+  kind: 'move' | 'work' | 'attach' | 'wait' | 'buy' | 'print' | 'deliver' | 'sell' | 'notice'
   field: number
   value: string
   line: number
   state: Farm
   message: string
   worked?: number[]
+  section?: number
+  crop?: Crop
   program?: string
   error?: boolean
 }
@@ -271,7 +290,9 @@ export function purchase(farm: Farm, fieldId: number, item: Purchase): Farm {
   if (item === 'expand') upgraded.rows = [...field.rows, bareRow(), bareRow()]
   else upgraded[item] = true
   if (item === 'irrigation')
-    upgraded.rows = field.rows.map((r) => (r.state === 'growing' ? { ...r, moisture: 100 } : r))
+    upgraded.rows = field.rows.map((r) =>
+      r.state === 'growing' ? { ...r, moisture: 100, progress: undefined } : r,
+    )
   return updateField(next, upgraded)
 }
 
@@ -294,6 +315,8 @@ export function tomorrow(farm: Farm): Farm {
       rows: f.rows.map((r): Row => {
         if (r.state !== 'growing') return r
         if (!f.irrigation && needsWater(r)) return { ...r, readyDay: r.readyDay + 1 }
+        // Never carry partial watering over to the harvest.
+        if (r.progress && next.day >= r.readyDay) r = { ...r, progress: undefined }
         return {
           ...r,
           moisture: f.irrigation ? 100 : r.moisture - 25,
@@ -332,17 +355,33 @@ export function workRows(farm: Farm, field: Field, index: number, crop: Crop, pa
   if (pair && !field.rows[index + 1])
     throw new IneligibleRow('Choose two adjacent rows for a wide pass.')
   const worked = pair ? [index, index + 1] : [index]
+  if (pair) {
+    const first = field.rows[index].progress?.sections ?? []
+    const second = field.rows[index + 1].progress?.sections ?? []
+    if (first.length !== second.length || first.some((n) => !second.includes(n)))
+      throw new IneligibleRow('Finish uneven rows separately before pairing them.')
+  }
   for (const i of worked) {
     const row = field.rows[i]
     if (row.state !== required[field.tool])
       throw new IneligibleRow('Row ' + (i + 1) + ' is ' + row.state + '. ' + hints[row.state])
   }
-  checkTime(field, nextPassMinutes(field))
+  if (index !== currentRow(field))
+    throw new IneligibleRow(
+      'Tractor is on row ' +
+        (currentRow(field) + 1) +
+        '. Call tractor.move(row) before working another row.',
+    )
+  if (field.pendingSection === undefined) checkTime(field, routeMinutes(field))
   if (field.tool === 'seeder') {
     const info = cropInfo[crop]
     if (farm.served.length < info.unlock)
       throw Error(buyerGoal(info.unlock) + ' to unlock ' + info.name.toLowerCase() + '.')
-    if (farm.balance < worked.length * info.seed)
+    for (const i of worked) {
+      const seed = field.rows[i].progress?.seed
+      if (seed && seed !== crop) throw Error('Finish this row with ' + cropInfo[seed].name + '.')
+    }
+    if (farm.balance < worked.filter((i) => !field.rows[i].progress).length * info.seed)
       throw Error('Not enough cash for seed. Deliver an order or sell stored crops.')
   }
   if (
@@ -352,62 +391,167 @@ export function workRows(farm: Farm, field: Field, index: number, crop: Crop, pa
     throw Error('Storage full. Deliver an order, sell crates or buy a silo.')
   return worked
 }
+
+// Directions only. The script must issue each move and decide whether to work it.
+export function rowRoute(field: Field) {
+  const done = field.rows[currentRow(field)].progress?.sections ?? []
+  let left = 0,
+    right = SECTIONS
+  while (done.includes(left)) left++
+  while (done.includes(right - 1)) right--
+  const start = position(field)
+  const route: ('left' | 'right')[] = []
+  let cursor = start
+  function go(end: number) {
+    while (cursor !== end) {
+      route.push(cursor < end ? 'right' : 'left')
+      cursor += cursor < end ? 1 : -1
+    }
+  }
+  if (Math.abs(start - left) <= Math.abs(start - right)) {
+    go(left)
+    go(right)
+  } else {
+    go(right)
+    go(left)
+  }
+  return route
+}
+
+function advance(field: Field, direction: 'left' | 'right'): Field {
+  const from = position(field)
+  const to = from + (direction === 'right' ? 1 : -1)
+  if (to < 0 || to > SECTIONS) throw Error('Already at the ' + direction + ' end of the row.')
+  const fuel = tractors[field.tractor].fuel / SECTIONS
+  const refill = field.fuel < fuel || (field.distance % ROW_LENGTH === 0 && needsFuel(field))
+  // Distribute whole game minutes across a pass without losing time to rounding.
+  const part = (field.distance % ROW_LENGTH) / STEP_LENGTH
+  const cost = (n: number) => Math.round((n * passMinutes(field)) / SECTIONS)
+  const minutes = cost(part + 1) - cost(part) + (refill ? REFILL_MINUTES : 0)
+  return {
+    ...field,
+    last: currentRow(field),
+    position: to,
+    pendingSection: Math.min(from, to),
+    facesRight: facesRight(field),
+    distance: field.distance + STEP_LENGTH,
+    minutes: field.minutes + minutes,
+    fuel: Math.round(((refill ? TANK_LITRES : field.fuel) - fuel) * 10) / 10,
+  }
+}
+
+export function routeMinutes(field: Field) {
+  let preview = field
+  for (const direction of rowRoute(field)) preview = advance(preview, direction)
+  return preview.minutes - field.minutes
+}
+
+function move(farm: Farm, field: Field, value: string) {
+  const row = currentRow(field)
+  if (value === 'right' || value === 'left') {
+    const after = advance(field, value)
+    checkTime(field, after.minutes - field.minutes)
+    return {
+      state: updateField(farm, after),
+      message:
+        'Moved ' +
+        value +
+        ' · ' +
+        position(after) * STEP_LENGTH +
+        ' m' +
+        (after.fuel > field.fuel ? ' · Refueled +' + REFILL_MINUTES + ' min' : ''),
+    }
+  }
+  const target = value === 'up' ? row - 1 : value === 'down' ? row + 1 : Number(value)
+  if (!Number.isInteger(target) || !value.trim())
+    throw Error('Choose Direction.Right, Direction.Left, Direction.Up, Direction.Down or a row.')
+  if (!field.rows[target]) throw Error('Cannot move outside the field.')
+  return {
+    state: updateField(farm, {
+      ...field,
+      last: target,
+      lastPair: false,
+      pendingSection: undefined,
+      facesRight: position(field) === 0 || (!atRight(field) && facesRight(field)),
+    }),
+    message: 'Moved to row ' + (target + 1),
+  }
+}
+
+// While a row is incomplete its stage describes the untouched sections.
+// Use the same result for drawing a worked section and committing the final one.
+export function sectionResult(row: Row, seed: Crop, day: number, irrigation: boolean): Row {
+  const { progress, ...base } = row
+  switch (row.state) {
+    case 'soil':
+      return { ...base, state: 'tilled' }
+    case 'tilled':
+      return {
+        state: 'growing',
+        crop: seed,
+        readyDay: day + cropInfo[seed].days,
+        moisture: irrigation ? 100 : 60,
+      }
+    case 'growing':
+      return { ...base, moisture: 100 }
+    case 'ripe':
+      return bareRow()
+  }
+}
+
 function work(farm: Farm, field: Field, worked: number[], crop: Crop) {
+  const section = field.pendingSection
+  if (section === undefined) throw Error('Move left or right before calling tractor.work().')
   const rows = [...field.rows]
-  // Harvested grain still reports soil to scripts until the next cultivation.
-  const stubble = field.stubble.filter((i) => !worked.includes(i))
-  const label =
-    worked.length === 2
-      ? 'Rows ' + (worked[0] + 1) + '–' + (worked[1] + 1)
-      : 'Row ' + (worked[0] + 1)
-  let message = label
+  let stubble = field.stubble
   let result = farm
+  const label = (worked.length === 2 ? 'Rows ' : 'Row ') + worked.map((i) => i + 1).join('–')
+  let message = label + ' · Section ' + (section + 1) + ' already worked'
   for (const index of worked) {
-    const r = rows[index]
+    const row = rows[index]
+    const done = row.progress?.sections ?? []
+    if (done.includes(section)) continue
+    const sections = [...done, section]
+    message = label + ' · ' + sections.length + '/' + SECTIONS + ' sections'
+    if (row.state === 'tilled' && !done.length)
+      result = { ...result, balance: result.balance - cropInfo[crop].seed }
+    if (sections.length < SECTIONS) {
+      rows[index] = {
+        ...row,
+        progress: row.state === 'tilled' ? { sections, seed: crop } : { sections },
+      }
+      continue
+    }
+    rows[index] = sectionResult(row, crop, farm.day, field.irrigation)
     switch (field.tool) {
       case 'cultivator':
-        rows[index] = { ...r, state: 'tilled' }
+        stubble = stubble.filter((i) => i !== index)
         message = label + ' cultivated'
         break
-      case 'seeder': {
-        const info = cropInfo[crop]
-        result = { ...result, balance: result.balance - info.seed }
-        rows[index] = {
-          state: 'growing',
-          crop,
-          readyDay: farm.day + info.days,
-          moisture: field.irrigation ? 100 : 60,
-        }
-        message = label + ' planted · ' + info.name + ' −' + money(info.seed * worked.length)
+      case 'seeder':
+        message = label + ' planted · ' + cropInfo[crop].name
         break
-      }
       case 'harvester': {
         const count = field.greenhouse ? 2 : 1
-        result = storeCrop(result, r.crop!, count)
+        result = storeCrop(result, row.crop!, count)
         result.harvests++
-        if (r.crop !== 'carrot') stubble.push(index)
-        rows[index] = bareRow()
-        message += ' · +' + count + ' ' + cropInfo[r.crop!].name
+        if (row.crop !== 'carrot') stubble = [...stubble, index]
+        message = label + ' · +' + count * worked.length + ' ' + cropInfo[row.crop!].name
         break
       }
       case 'sprayer':
-        rows[index] = { ...r, moisture: 100 }
         message = label + ' watered'
         break
     }
   }
-  if (needsFuel(field)) message += ' · Refueled +' + REFILL_MINUTES + ' min'
   const state = updateField(result, {
     ...field,
+    pendingSection: undefined,
+    lastPair: worked.length === 2,
     rows,
     stubble,
-    last: worked[0],
-    lastPair: worked.length === 2,
-    distance: field.distance + 40,
-    minutes: field.minutes + nextPassMinutes(field),
-    fuel: (needsFuel(field) ? TANK_LITRES : field.fuel) - tractors[field.tractor].fuel,
   })
-  return { state, message }
+  return { state, message, section, crop }
 }
 export function plan(
   farm: Farm,
@@ -422,6 +566,8 @@ export function plan(
   if (!field) throw Error('Choose an owned field.')
   const step = { kind, field: fieldId, value, line }
   switch (kind) {
+    case 'move':
+      return { ...step, ...move(farm, field, value) }
     case 'attach': {
       const tool = value as Tool
       if (!tools.includes(tool))

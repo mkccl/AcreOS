@@ -6,6 +6,7 @@ const namespaces = completeFromList(
 )
 const contexts = [
   ['RowState', /\.state\s*[!=]==?\s*\w*$/],
+  ['Direction', /\btractor\.move\(\s*\w*$/],
   ['Attachment', /(?:\btractor\.attach\(\s*|\btractor\.tool\s*[!=]==?\s*)\w*$/],
   ['Crop', /\.crop\s*[!=]==?\s*\w*$/],
   ['TractorModel', /\btractor\.model\s*[!=]==?\s*\w*$/],
