@@ -120,6 +120,7 @@ export function useSimulation(
   const fallback = acceleration === 'unavailable'
   const canvas = useRef<HTMLCanvasElement>(null)
   const world = useRef<World | null>(null)
+  const overnight = useCallback<World['overnight']>((frame) => world.current?.overnight(frame), [])
   const grid = useCallback<World['grid']>((project) => world.current?.grid(project), [])
   const [player] = useState(createPlayer)
   const job = useRef<ReturnType<typeof player.play> | null>(null)
@@ -509,6 +510,7 @@ export function useSimulation(
     acceleration,
     canvas,
     grid,
+    overnight,
     sound,
     clock,
     changeView,

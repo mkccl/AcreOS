@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Texture, Vector3 } from 'three'
+import { nightFrame } from '../src/game/overnight.ts'
 import { sunriseCamera } from '../src/game/sunrise.ts'
 import { acceleration, graphicsQuality } from '../src/game/graphics.ts'
 
@@ -72,4 +73,17 @@ test('the tractor stays in front of the haze and inside the follow camera at bot
       assert.ok(camera.position.distanceTo(tractor) < view.fog.near)
     }
   }
+})
+
+test('the overnight camera moves in through sunset, moonrise and dawn', () => {
+  const [evening, dusk, midnight, dawn, morning] = [0, 0.2, 0.5, 0.8, 1].map(nightFrame)
+  const horizon = 0.5
+  assert.ok(evening.sunY < dusk.sunY && dusk.sunY < horizon && midnight.sunY > horizon)
+  assert.ok(evening.moonY > horizon && midnight.moonY < horizon && morning.moonY > horizon)
+  assert.ok(morning.sunY < dawn.sunY && dawn.sunY < horizon && morning.sunX < evening.sunX)
+  assert.equal(evening.night, 0)
+  assert.ok(dusk.night > 0 && dusk.night < midnight.night)
+  assert.ok(dawn.night < midnight.night && dawn.night > 0)
+  assert.equal(morning.night, 0)
+  assert.ok(evening.zoom < midnight.zoom && midnight.zoom < morning.zoom)
 })
