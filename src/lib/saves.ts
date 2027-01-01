@@ -219,6 +219,7 @@ function validProgress(data: Progress) {
   )
 }
 
+export const MAX_FARM_NAME = 24
 export const slots = ['sprout', 'carrot', 'wheat'] as const
 export type Slot = (typeof slots)[number]
 
@@ -255,8 +256,11 @@ function validate(farm: Farm) {
 
 export function readFarm(slot: Slot): Farm | null {
   const raw = localStorage.getItem(key(slot))
-  if (raw === null) return null
+  return raw === null ? null : parseFarm(raw)
+}
 
+// Shared by browser saves and imported backups, so both migrate and validate alike.
+export function parseFarm(raw: string): Farm {
   const farm = JSON.parse(raw)
   const field = farm?.progress?.farm
   if (field && Object.hasOwn(field, 'rows')) farm.progress.farm = migrate(field)
@@ -274,11 +278,13 @@ export function readFarm(slot: Slot): Farm | null {
   return farm
 }
 
+export function isCurrent(slot: Slot, farm: Farm | null) {
+  return JSON.stringify(readFarm(slot)) === JSON.stringify(farm)
+}
+
 // A stale tab must not overwrite a newly created farm or delete its replacement.
 export function writeFarm(slot: Slot, previous: Farm | null, next: Farm | null) {
-  if (JSON.stringify(readFarm(slot)) !== JSON.stringify(previous)) {
-    throw new Error('Save changed')
-  }
+  if (!isCurrent(slot, previous)) throw new Error('Save changed')
 
   if (next) {
     validate(next)
