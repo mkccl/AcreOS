@@ -1,29 +1,171 @@
-import { stages, tools, type Farm as Field } from '../game/farm.ts'
+import {
+  fieldNames,
+  initial,
+  MAX_CODE,
+  MAX_NAME,
+  MAX_PROGRAMS,
+  SHIFT_MINUTES,
+  stages,
+  tools,
+  type Farm as FieldFarm,
+  type Field,
+  type Program,
+  type Stage,
+} from '../game/farm.ts'
+import { capacity, crops, offers, stored } from '../game/market.ts'
 
 export type Progress = {
-  farm: Field
+  farm: FieldFarm
   code: string
+  backup?: string
+  loadedScript?: boolean
   speed: number
   follow: boolean
+  fieldId?: number
+  programs?: Program[]
+}
+
+type LegacyFarm = Pick<FieldFarm, 'day' | 'balance' | 'harvests'> &
+  Pick<Field, 'last' | 'distance' | 'tool' | 'turbo'> & { rows: Stage[]; stubble?: number[] }
+
+// Keep migration deterministic. Both the menu and the stale-tab check read the
+// same snapshot, and the original stays on disk until the next successful save.
+function migrate(old: LegacyFarm): FieldFarm {
+  const { rows, day, balance, harvests, last, distance, tool, turbo, stubble = [], ...extra } = old
+  if (!Array.isArray(rows) || Object.keys(extra).length || tool === 'sprayer') {
+    throw new Error('Invalid save')
+  }
+  const farm = initial()
+  const field = farm.fields[0]
+  return {
+    ...farm,
+    day,
+    balance,
+    harvests,
+    contract: { id: 'bakery', due: day + 2 },
+    fields: [
+      {
+        ...field,
+        last,
+        distance,
+        tool,
+        turbo,
+        stubble,
+        rows: rows.map((state) => ({
+          state,
+          crop: state === 'growing' || state === 'ripe' ? 'wheat' : null,
+          readyDay: state === 'growing' ? day + 1 : state === 'ripe' ? day : 0,
+          moisture: state === 'growing' ? 60 : 0,
+        })),
+      },
+    ],
+  }
+}
+
+function isCount(n: number) {
+  return Number.isSafeInteger(n) && n >= 0
+}
+
+function validField(f: Field, id: number, day: number) {
+  return (
+    f?.id === id &&
+    typeof f.name === 'string' &&
+    !!f.name.trim() &&
+    Array.isArray(f.rows) &&
+    [6, 8, 10, 12].includes(f.rows.length) &&
+    Array.isArray(f.stubble) &&
+    f.stubble.every((i) => Number.isInteger(i) && f.rows[i]?.state === 'soil') &&
+    f.rows.every((row) => {
+      if (
+        !stages.includes(row?.state) ||
+        !isCount(row.readyDay) ||
+        !isCount(row.moisture) ||
+        row.moisture > 100
+      )
+        return false
+      if (row.state === 'soil' || row.state === 'tilled')
+        return row.crop === null && row.readyDay === 0
+      return (
+        row.crop !== null &&
+        crops.includes(row.crop) &&
+        row.readyDay > 0 &&
+        (row.state === 'ripe' ? row.readyDay <= day : row.readyDay > day)
+      )
+    }) &&
+    tools.includes(f.tool) &&
+    [f.turbo, f.wide, f.sensor, f.irrigation, f.greenhouse, f.lastPair].every(
+      (v) => typeof v === 'boolean',
+    ) &&
+    (!f.lastPair || (f.wide && f.last >= 0 && f.last + 1 < f.rows.length)) &&
+    Number.isInteger(f.last) &&
+    f.last >= -1 &&
+    f.last < f.rows.length &&
+    isCount(f.distance) &&
+    isCount(f.minutes) &&
+    f.minutes <= SHIFT_MINUTES
+  )
+}
+
+function validPrograms(programs: Program[], fieldCount: number) {
+  if (!Array.isArray(programs) || programs.length > MAX_PROGRAMS) return false
+  const names = new Set<string>()
+  const assigned = new Set<number>()
+  for (const p of programs) {
+    if (
+      typeof p?.name !== 'string' ||
+      !p.name ||
+      p.name !== p.name.trim() ||
+      p.name.length > MAX_NAME ||
+      names.has(p.name) ||
+      typeof p.code !== 'string' ||
+      !p.code.trim() ||
+      p.code.length > MAX_CODE ||
+      !Array.isArray(p.fields)
+    )
+      return false
+    names.add(p.name)
+    for (const id of p.fields) {
+      if (!isCount(id) || id >= fieldCount || assigned.has(id)) return false
+      assigned.add(id)
+    }
+  }
+  return true
 }
 
 function validProgress(data: Progress) {
   const f = data?.farm
   return (
-    Array.isArray(f?.rows) &&
-    [6, 8, 10, 12].includes(f.rows.length) &&
-    f.rows.every((row) => stages.includes(row)) &&
-    (f.stubble === undefined ||
-      (Array.isArray(f.stubble) &&
-        f.stubble.every((i) => Number.isInteger(i) && f.rows[i] === 'soil'))) &&
-    tools.includes(f.tool) &&
-    typeof f.turbo === 'boolean' &&
-    Number.isInteger(f.last) &&
-    f.last >= -1 &&
-    f.last < f.rows.length &&
-    [f.day, f.balance, f.harvests, f.distance].every((n) => Number.isSafeInteger(n) && n >= 0) &&
+    Array.isArray(f?.fields) &&
+    !Object.hasOwn(f, 'rows') &&
+    !Object.hasOwn(f, 'stubble') &&
+    f.fields.length >= 1 &&
+    f.fields.length <= fieldNames.length &&
+    f.fields.every((field, id) => validField(field, id, f.day)) &&
+    [f.day, f.balance, f.harvests, f.deliveries, f.missed].every(isCount) &&
     f.day > 0 &&
+    typeof f.silo === 'boolean' &&
+    Array.isArray(f.served) &&
+    f.served.length <= f.deliveries &&
+    new Set(f.served).size === f.served.length &&
+    f.served.every((id) => offers.some((o) => o.id === id)) &&
+    f.availableFrom !== null &&
+    typeof f.availableFrom === 'object' &&
+    !Array.isArray(f.availableFrom) &&
+    Object.entries(f.availableFrom).every(
+      ([id, day]) => offers.some((o) => o.id === id) && isCount(day),
+    ) &&
+    crops.every((c) => isCount(f.stock?.[c])) &&
+    Object.keys(f.stock).length === crops.length &&
+    stored(f) <= capacity(f) &&
+    (f.contract === null ||
+      (isCount(f.contract?.due) &&
+        f.contract.due >= f.day &&
+        offers.some((offer) => offer.id === f.contract?.id && offer.unlock <= f.served.length))) &&
+    (data.fieldId === undefined || (isCount(data.fieldId) && data.fieldId < f.fields.length)) &&
+    (data.programs === undefined || validPrograms(data.programs, f.fields.length)) &&
     typeof data.code === 'string' &&
+    (data.backup === undefined || typeof data.backup === 'string') &&
+    (data.loadedScript === undefined || typeof data.loadedScript === 'boolean') &&
     [1, 2, 5, 10].includes(data.speed) &&
     typeof data.follow === 'boolean'
   )
@@ -51,11 +193,7 @@ function isTimestamp(value: unknown) {
   return typeof value === 'number' && Number.isFinite(new Date(value).getTime())
 }
 
-export function readFarm(slot: Slot): Farm | null {
-  const raw = localStorage.getItem(key(slot))
-  if (raw === null) return null
-
-  const farm = JSON.parse(raw)
+function validate(farm: Farm) {
   if (
     typeof farm?.name !== 'string' ||
     !farm.name.trim() ||
@@ -65,6 +203,16 @@ export function readFarm(slot: Slot): Farm | null {
   ) {
     throw new Error('Invalid save')
   }
+}
+
+export function readFarm(slot: Slot): Farm | null {
+  const raw = localStorage.getItem(key(slot))
+  if (raw === null) return null
+
+  const farm = JSON.parse(raw)
+  const field = farm?.progress?.farm
+  if (field && Object.hasOwn(field, 'rows')) farm.progress.farm = migrate(field)
+  validate(farm)
   return farm
 }
 
@@ -74,6 +222,8 @@ export function writeFarm(slot: Slot, previous: Farm | null, next: Farm | null) 
     throw new Error('Save changed')
   }
 
-  if (next) localStorage.setItem(key(slot), JSON.stringify(next))
-  else localStorage.removeItem(key(slot))
+  if (next) {
+    validate(next)
+    localStorage.setItem(key(slot), JSON.stringify(next))
+  } else localStorage.removeItem(key(slot))
 }

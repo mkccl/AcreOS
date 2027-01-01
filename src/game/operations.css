@@ -1,0 +1,732 @@
+.app {
+  font-variant-numeric: tabular-nums;
+
+  .top {
+    gap: clamp(8px, 1vw, 18px);
+    padding: 0 clamp(12px, 1.6vw, 26px);
+    white-space: nowrap;
+  }
+  .place {
+    min-width: 0;
+  }
+  .place span {
+    max-width: 12vw;
+  }
+  .top .spacer {
+    min-width: 0;
+  }
+  .farmNav,
+  .clock,
+  .machine b,
+  .orderSummary,
+  .cargo,
+  .cargo > span,
+  .plots {
+    display: flex;
+    align-items: center;
+  }
+  .farmNav {
+    gap: 2px;
+    margin-left: 6px;
+  }
+  .farmNav button {
+    border-radius: 7px;
+    min-height: 36px;
+    padding: 0 clamp(6px, 0.7vw, 12px);
+    gap: 7px;
+    color: #d3ded7;
+    font-size: 13px;
+  }
+  .farmNav svg {
+    color: #a7b3ae;
+    flex-shrink: 0;
+  }
+  .farmNav small {
+    font: 11px var(--mono);
+    color: #ccdbd2;
+    border-radius: 4px;
+    background: #29312d;
+    padding: 1px 5px;
+  }
+  .farmNav i,
+  .plots i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--leaf);
+  }
+  .clock time {
+    font: 12px var(--mono);
+    color: #b7c3bb;
+  }
+  .mission {
+    display: flex;
+    padding: 0;
+    width: 264px;
+    gap: 0;
+    overflow: hidden;
+  }
+  .orderButton {
+    display: flex;
+    align-items: stretch;
+    text-align: left;
+    flex-direction: column;
+    padding: 15px 16px 13px;
+    gap: 10px;
+  }
+  .orderSummary {
+    gap: 6px;
+    justify-content: space-between;
+  }
+  .orderSummary b {
+    color: #ffda84;
+    font-size: 15px;
+  }
+  .cargo {
+    gap: 5px 12px;
+    flex-wrap: wrap;
+  }
+  .cargo > span {
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .cropIcon {
+    width: 20px;
+    height: 20px;
+    image-rendering: pixelated;
+  }
+  .orderButton .cargo {
+    font-weight: 600;
+    font-size: 16px;
+  }
+  .orderButton .cargo:has(> span + span) {
+    font-size: 13px;
+    gap: 4px 9px;
+  }
+  .orderButton .cargo:has(> span + span) .cropIcon {
+    width: 16px;
+    height: 16px;
+  }
+  .meter span {
+    display: block;
+    height: 100%;
+    background: var(--leaf);
+  }
+  .jobLink {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 10px 16px;
+    border-top: 1px solid #ffffff20;
+    color: var(--leaf);
+    text-align: left;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 550;
+    overflow-wrap: anywhere;
+  }
+  .jobLink svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+  .jobLink svg:last-child {
+    margin-left: auto;
+  }
+  .tomorrow {
+    top: 23px;
+    right: 72px;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .tomorrow svg {
+    color: #ffda84;
+  }
+  .machine b {
+    gap: 6px;
+  }
+  .machine .muted {
+    display: block;
+  }
+  .plots {
+    left: 22px;
+    bottom: 114px;
+    border-radius: 10px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .plots button {
+    color: #d8dfdb;
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: 6px;
+  }
+  .plots button[aria-pressed='true'] {
+    background: #b2f36d1f;
+    color: var(--leaf);
+  }
+  .field.simple {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 22px;
+  }
+  .simple .substitute img {
+    opacity: 0.35;
+  }
+  .simple .mission,
+  .simple .machine,
+  .simple .plots,
+  .simple .rows {
+    position: relative;
+    inset: auto;
+    flex-shrink: 0;
+  }
+  .simple .rows {
+    flex-shrink: 1;
+    align-self: center;
+    width: min(100%, 500px);
+    margin: auto;
+    background: var(--panel);
+    padding: 8px;
+    border-radius: 9px;
+    overflow: auto;
+    grid-auto-rows: min-content;
+  }
+  .simple .rows span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .simple .rows img {
+    width: 14px;
+    height: 14px;
+  }
+  .logs .link {
+    display: flex;
+    justify-content: flex-start;
+    margin: 6px 0;
+  }
+  .api code {
+    overflow-wrap: anywhere;
+  }
+
+  dialog {
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    max-height: min(88dvh, 840px);
+  }
+  dialog.operations {
+    max-width: min(530px, 94vw);
+  }
+  dialog article {
+    padding-top: 0;
+  }
+  article header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--panel);
+    padding: 16px 0 12px;
+    margin-bottom: 5px;
+  }
+  article h2,
+  article h3 {
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  article h3 {
+    font-size: 16px;
+    font-weight: 620;
+    margin-top: 20px;
+    margin-bottom: 5px;
+  }
+  article p,
+  article small {
+    text-wrap: pretty;
+  }
+  article small {
+    display: block;
+    font-size: 12.5px;
+    color: #aab8b2;
+    line-height: 1.45;
+  }
+  .ledger,
+  .listing,
+  .lineTitle,
+  .actions,
+  .saveScript,
+  .owned {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .ledger,
+  .lineTitle {
+    justify-content: space-between;
+  }
+  .ledger {
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    color: #becac3;
+  }
+  .ledger svg,
+  .actions svg,
+  .smallButton svg,
+  .owned svg {
+    width: 16px;
+    height: 16px;
+  }
+  .listing {
+    padding: 15px 0;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    width: 100%;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .listing > svg {
+    width: 20px;
+    height: 20px;
+    color: var(--leaf);
+    flex-shrink: 0;
+  }
+  .listing b {
+    font-weight: 600;
+    color: #eff5f0;
+  }
+  .listingBody,
+  .listingEnd {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .listingBody {
+    flex: 1;
+    min-width: 0;
+  }
+  .listingEnd {
+    align-items: flex-end;
+    white-space: nowrap;
+    color: #b3c0b9;
+    gap: 7px;
+  }
+  .listingEnd b {
+    color: #ffda84;
+  }
+  .listing small svg,
+  .warning svg {
+    width: 13px;
+    height: 13px;
+    display: inline;
+    margin-right: 3px;
+    vertical-align: -2px;
+  }
+  .listing .cargo {
+    color: #d4dfd8;
+    font-size: 13px;
+  }
+  .listing .cropIcon {
+    width: 17px;
+    height: 17px;
+  }
+  .currentOrder {
+    background: #202c24;
+    border-radius: 12px;
+    padding: 16px;
+    margin: 16px 0 20px;
+  }
+  .currentOrder h3 {
+    margin: 0;
+    font-size: 17px;
+  }
+  .packing {
+    margin: 12px 0;
+  }
+  .packing .cargo {
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .packing .cargo span + span {
+    font-size: 13px;
+    color: #e0e9e3;
+  }
+  .currentOrder strong {
+    color: #ffda84;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .orderDate {
+    color: #bdc9bf;
+    font-size: 13px;
+  }
+  .actions {
+    margin: 13px 0 0;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .actions .primary {
+    margin: 0;
+    width: auto;
+    min-height: 36px;
+    height: auto;
+    white-space: normal;
+    font-size: 13px;
+  }
+  .owned,
+  .orderNeed,
+  .receipt,
+  .fleetItem[aria-pressed='true'] b {
+    color: var(--leaf);
+  }
+  .buyerCheck {
+    display: inline;
+    color: var(--leaf);
+    width: 15px;
+    height: 15px;
+    vertical-align: -2px;
+  }
+  .owned {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .quiet,
+  .smallButton {
+    min-height: 34px;
+    font-size: 13px;
+    border-radius: 7px;
+    color: #c6d1ca;
+    padding: 6px 9px;
+  }
+  .smallButton {
+    border: 1px solid #44504a;
+    background: #242d29;
+    color: #f0f7f1;
+    padding: 6px 12px;
+    white-space: nowrap;
+  }
+  .smallButton:hover:not(:disabled) {
+    background: #334138;
+    border-color: #74966d;
+  }
+  .danger {
+    color: #ffab99;
+  }
+  .receipt {
+    font-size: 13px;
+    padding: 10px 12px;
+    background: #a6ff7c0c;
+    border-left: 2px solid currentColor;
+    border-radius: 2px 6px 6px 2px;
+    margin-bottom: 14px;
+    overflow-wrap: anywhere;
+  }
+  .warning,
+  article .warning {
+    color: #ffc48d;
+  }
+  .operations input,
+  .operations select {
+    background: #0e1412;
+    border: 1px solid #3c4942;
+    border-radius: 7px;
+    min-height: 36px;
+    padding: 5px 10px;
+    color: #e6eee7;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .operations input:focus-visible {
+    outline: 2px solid var(--leaf);
+    outline-offset: -2px;
+  }
+  .operations .rowList span {
+    display: grid;
+    gap: 2px;
+    padding: 8px 4px;
+  }
+  .operations .rowList b {
+    font-weight: 600;
+  }
+  .operations .lineTitle:not(.currentOrder *) {
+    margin-top: 20px;
+  }
+  .lineTitle h3 {
+    margin: 0;
+  }
+  .stockLine {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .stockLine .listing {
+    padding: 0;
+    border: 0;
+  }
+  .stockLine .cropIcon {
+    width: 32px;
+    height: 32px;
+  }
+  .stockLine .quantity {
+    width: 70px;
+  }
+  .stockLine .smallButton {
+    margin-left: auto;
+  }
+  .stockLine .warning,
+  .saveScript + small,
+  .actions + small {
+    margin-top: 8px;
+  }
+  .saveScript {
+    margin-top: 12px;
+    gap: 8px;
+  }
+  .saveScript input {
+    flex: 1;
+  }
+  .assignment select {
+    max-width: 48%;
+  }
+  .scriptItem {
+    gap: 7px;
+  }
+  .scriptItem .icon {
+    flex-shrink: 0;
+  }
+  @media (max-width: 1180px) {
+    .guide span,
+    .top .divide {
+      display: none;
+    }
+    .place span {
+      max-width: 8vw;
+    }
+    .farmNav {
+      margin-left: 0;
+    }
+  }
+  @media (max-width: 1060px) {
+    .place {
+      display: none;
+    }
+  }
+  @media (max-width: 1020px) {
+    .overview:not(.simple) {
+      .mission {
+        width: 204px;
+      }
+      .orderSummary,
+      .progress {
+        display: none;
+      }
+      .orderButton,
+      .jobLink {
+        padding: 8px 10px;
+      }
+      .eyebrow {
+        font-size: 9px;
+      }
+      .jobLink {
+        font-size: 11px;
+      }
+      .orderButton b {
+        display: none;
+      }
+      &:has(.plots) .machine {
+        display: none;
+      }
+      .plots {
+        bottom: 14px;
+      }
+    }
+  }
+  @media (min-width: 851px) and (max-width: 940px) {
+    .top {
+      gap: 4px;
+    }
+    .farmNav button {
+      font-size: 12px;
+    }
+    .farmNav small,
+    .tomorrow span {
+      display: none;
+    }
+    .tomorrow {
+      width: 40px;
+      padding: 0;
+    }
+    .machine {
+      gap: 6px;
+    }
+    .machine img {
+      width: 58px;
+    }
+  }
+  @media (max-width: 850px) {
+    & {
+      grid-template-rows: 92px clamp(345px, 46dvh, 580px) minmax(540px, 65dvh);
+    }
+    &.wide {
+      grid-template-rows: 92px minmax(330px, 1fr);
+    }
+    .top {
+      display: grid;
+      gap: 0 12px;
+      grid-template-columns: 1fr auto auto auto auto;
+      grid-template-rows: 50px 42px;
+    }
+    .top .spacer {
+      display: none;
+    }
+    .farmNav {
+      grid-column: 1/-1;
+      grid-row: 2;
+      justify-content: space-around;
+      border-top: 1px solid var(--border);
+    }
+    .farmNav button {
+      font-size: 12px;
+      padding: 0 3px;
+      gap: 5px;
+    }
+    .farmNav small {
+      display: none;
+    }
+    .clock time {
+      font-size: 11px;
+    }
+    .mission {
+      width: 207px;
+    }
+    &:has(.field.simple) {
+      grid-template-rows: 92px max(52dvh, 480px) minmax(540px, 65dvh);
+    }
+    &.wide:has(.field.simple) {
+      grid-template-rows: 92px minmax(480px, 1fr);
+    }
+    .field.simple {
+      padding: 12px;
+      gap: 8px;
+    }
+    .simple .rows {
+      font-size: 10px;
+    }
+    .simple .rows > div {
+      padding: 5px 0;
+    }
+    .orderButton {
+      padding: 10px 12px;
+      gap: 6px;
+    }
+    .orderButton .cargo {
+      font-size: 14px;
+    }
+    .orderButton .cargo:has(> span + span) {
+      font-size: 11px;
+    }
+    .orderSummary b {
+      font-size: 13px;
+    }
+    .jobLink {
+      padding: 8px 12px;
+      font-size: 11px;
+    }
+    .tomorrow {
+      top: 12px;
+      right: 54px;
+      height: 34px;
+      padding: 0 10px;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .plots {
+      bottom: 72px;
+      left: 12px;
+    }
+    .plots button {
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+    .machine b {
+      font-size: 13px;
+    }
+    article {
+      padding: 16px 17px 20px;
+    }
+  }
+  @media (max-width: 460px) {
+    .saveScript {
+      flex-wrap: wrap;
+    }
+    .saveScript input {
+      flex: 1 0 100%;
+    }
+    .listing {
+      gap: 9px;
+    }
+    .scriptItem {
+      gap: 4px;
+    }
+    .scriptItem > svg,
+    .farmNav button svg,
+    .top .stat svg {
+      display: none;
+    }
+    .scriptItem button {
+      font-size: 12px;
+      padding: 4px 7px;
+    }
+    .top {
+      gap: 0 10px;
+    }
+    .top .brand {
+      font-size: 18px;
+    }
+    .top .brand svg {
+      width: 22px;
+      margin-right: 5px;
+    }
+    .operations .rowList {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .assignment select {
+      max-width: 43%;
+    }
+    &.wide .machine img {
+      display: none;
+    }
+    &.wide .machine {
+      padding: 8px;
+    }
+  }
+  @media (max-width: 385px) {
+    .top .brand svg,
+    .tomorrow span {
+      display: none;
+    }
+    .tomorrow {
+      padding: 0;
+      width: 34px;
+    }
+    .top {
+      gap: 0 7px;
+      padding: 0 8px;
+    }
+    .farmNav button {
+      font-size: 11.5px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::after,
+    *::before {
+      animation: none;
+      transition: none;
+    }
+  }
+}
