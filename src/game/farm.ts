@@ -244,7 +244,9 @@ export const gear = {
 }
 export type Purchase = keyof typeof gear
 
-const DRILL_BUYERS = 2
+export const DRILL_BUYERS = 2
+// Distinct buyers needed before the next field goes on sale.
+export const fieldBuyers = (owned: number) => owned * 2
 
 export const seedReserve = (farm: Farm, added = 0) =>
   farm.fields.reduce((sum, f) => sum + f.rows.length, added) * cropInfo.wheat.seed
@@ -289,8 +291,8 @@ export function quote(farm: Farm, field: Field, item: Purchase) {
   if (item !== 'expand' && item !== 'field' && (item === 'silo' ? farm.silo : field[item]))
     reason = 'Already installed'
   const owned = Boolean(reason)
-  if (!owned && item === 'field' && farm.served.length < count * 2)
-    reason = buyerGoal(count * 2) + ' to unlock'
+  if (!owned && item === 'field' && farm.served.length < fieldBuyers(count))
+    reason = buyerGoal(fieldBuyers(count)) + ' to unlock'
   if (!owned && item === 'drill' && farm.served.length < DRILL_BUYERS)
     reason = buyerGoal(DRILL_BUYERS) + ' to unlock'
   if (item === 'wide' && !owned && !tractors[field.tractor].wide)
