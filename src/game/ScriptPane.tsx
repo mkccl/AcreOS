@@ -90,6 +90,7 @@ export function ScriptPane({
   switchLanguage: (next: Language) => void
   share?: {
     name?: string
+    baseUrl?: string
     onStatus?: (text: string, error?: boolean) => void
   }
   children: ReactNode
@@ -113,7 +114,7 @@ export function ScriptPane({
   async function copyShareLink() {
     if (!share || !code.trim()) return
     try {
-      const base = window.location.origin + window.location.pathname
+      const base = share.baseUrl ?? window.location.origin + window.location.pathname
       const url = await buildScriptShareUrl(base, { code, language, name: share.name })
       const method = await copySnippet(url)
       if (method === 'manual') {

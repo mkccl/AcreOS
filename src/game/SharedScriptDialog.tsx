@@ -56,9 +56,15 @@ export function useSharedScriptHash() {
 
 export function ManualCopyUrlDialog({
   url,
+  title = 'Copy script link',
+  description = 'Clipboard access is unavailable. Copy this link manually — the script stays after # so it is never sent to the server.',
+  label = 'Shareable script link',
   onClose,
 }: {
   url: string | null
+  title?: string
+  description?: string
+  label?: string
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -93,21 +99,18 @@ export function ManualCopyUrlDialog({
       {url && (
         <article>
           <header>
-            <h2 id={titleId}>Copy script link</h2>
+            <h2 id={titleId}>{title}</h2>
             <button type="button" className="icon" aria-label="Close" onClick={onClose}>
               <X />
             </button>
           </header>
-          <p className="sharedScriptNotice">
-            Clipboard access is unavailable. Copy this link manually — the script stays after # so
-            it is never sent to the server.
-          </p>
+          <p className="sharedScriptNotice">{description}</p>
           <input
             ref={input}
             className="sharedScriptUrl"
             type="text"
             readOnly
-            aria-label="Shareable script link"
+            aria-label={label}
             value={url}
             onFocus={(e) => e.currentTarget.select()}
           />
@@ -290,12 +293,14 @@ export function GameSharedScriptDialog({
 export function PracticeSharedScriptDialog({
   incoming,
   lessonTitle,
+  contextHint,
   busy,
   onLoadEditor,
   onClose,
 }: {
   incoming: ParsedScriptShare | null
   lessonTitle: string
+  contextHint?: string
   busy: boolean
   onLoadEditor: (code: string, language: Language) => void
   onClose: () => void
@@ -360,8 +365,7 @@ export function PracticeSharedScriptDialog({
               <>
                 <p className="sharedScriptNotice">
                   Review this shared {languages[script.language].name} script before loading it.
-                  Nothing runs automatically, and your practice drafts stay unchanged until you
-                  choose.
+                  Nothing runs automatically, and your drafts stay unchanged until you choose.
                 </p>
                 <ScriptCodePreview
                   code={script.code}
@@ -375,8 +379,13 @@ export function PracticeSharedScriptDialog({
                   </p>
                 )}
                 <p className="sharedScriptNotice">
-                  Loading replaces your {languages[script.language].name} draft for{' '}
-                  <b>{lessonTitle}</b> without running it. Other exercises and drafts stay intact.
+                  {contextHint ?? (
+                    <>
+                      Loading replaces your {languages[script.language].name} draft for{' '}
+                      <b>{lessonTitle}</b> without running it. Other exercises and drafts stay
+                      intact.
+                    </>
+                  )}
                 </p>
                 {busy && (
                   <p className="warning" role="status">
@@ -661,6 +670,151 @@ export function TitleSharedScriptDialog({
                   </div>
                 </>
               )}
+            </>
+          )
+        )}
+      </div>
+    </dialog>
+  )
+}
+
+export function ChallengeListSharedScriptDialog({
+  incoming,
+  unknownId,
+  options,
+  onOpenChallenge,
+  onClose,
+}: {
+  incoming: ParsedScriptShare
+  unknownId?: string
+  options: readonly { id: string; title: string }[]
+  onOpenChallenge: (challengeId: string, script: SharedScript) => void
+  onClose: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const titleId = useId()
+  const [selectedId, setSelectedId] = useState(options[0]?.id ?? '')
+
+  useLayoutEffect(() => {
+    const element = dialog.current!
+    element.showModal()
+    heading.current?.focus()
+    return () => element.close()
+  }, [])
+
+  const script = incoming.ok ? incoming.script : null
+  const lines = script ? countLines(script.code) : 0
+  const syntaxWarning = script ? checkSharedScriptSyntax(script) : null
+
+  return (
+    <dialog
+      ref={dialog}
+      className="farm-dialog restore-dialog"
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+    >
+      <div className="game-panel">
+        <h2 id={titleId} ref={heading} tabIndex={-1}>
+          {incoming.ok
+            ? 'Review shared challenge script'
+            : incoming.kind === 'too-long'
+              ? 'Script link is too long'
+              : 'Script link could not be opened'}
+        </h2>
+        {!incoming.ok ? (
+          <>
+            <p role="alert">{incoming.message}</p>
+            <div className="panel-actions">
+              <PixelButton type="button" tone="primary" onClick={onClose}>
+                Dismiss
+              </PixelButton>
+            </div>
+          </>
+        ) : (
+          script && (
+            <>
+              {unknownId && (
+                <p role="alert">
+                  Challenge “{unknownId}” was not found. Review the script below and choose a
+                  challenge to open it in.
+                </p>
+              )}
+              <dl className="backup-summary">
+                {script.name && (
+                  <div>
+                    <dt>Name</dt>
+                    <dd>{script.name}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Language</dt>
+                  <dd>{languages[script.language].name}</dd>
+                </div>
+                <div>
+                  <dt>Lines</dt>
+                  <dd>{lines}</dd>
+                </div>
+                <div>
+                  <dt>Characters</dt>
+                  <dd>{script.code.length.toLocaleString()}</dd>
+                </div>
+              </dl>
+
+              <p>
+                Only use scripts from people you trust. Opening replaces your{' '}
+                {languages[script.language].name} draft for the chosen challenge without running it
+                or changing your personal bests. Run it after loading to compute its medal and
+                score—if it beats your best, it replaces your best score and script.
+              </p>
+
+              <pre
+                className="shared-script-code"
+                tabIndex={0}
+                aria-label={`Shared ${languages[script.language].name} code preview`}
+              >
+                <code>{script.code}</code>
+              </pre>
+
+              {syntaxWarning && (
+                <p className="schedule-warning" role="status">
+                  Syntax check: {syntaxWarning} You can still load it into a challenge to edit it.
+                </p>
+              )}
+
+              <form
+                className="backup-scripts"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (selectedId) onOpenChallenge(selectedId, script)
+                }}
+              >
+                <fieldset>
+                  <legend>Choose a challenge</legend>
+                  {options.map((item) => (
+                    <label key={item.id}>
+                      <input
+                        type="radio"
+                        name="shared-challenge-id"
+                        checked={selectedId === item.id}
+                        onChange={() => setSelectedId(item.id)}
+                      />
+                      <span>{item.title}</span>
+                    </label>
+                  ))}
+                </fieldset>
+                <div className="panel-actions">
+                  <PixelButton type="button" onClick={onClose}>
+                    Cancel
+                  </PixelButton>
+                  <PixelButton type="submit" tone="primary" disabled={!selectedId}>
+                    Open in editor
+                  </PixelButton>
+                </div>
+              </form>
             </>
           )
         )}
