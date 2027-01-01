@@ -3,6 +3,7 @@ import { cropInfo } from './market.ts'
 
 type Work = { label: string; sections: number; rows: number; crates: number }
 type TractorReport = {
+  fieldId: number
   field: string
   model: string
   program?: string
@@ -40,9 +41,10 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
   if (!day) return
   const field = before.fields[step.field]
   const program = step.program
-  let entry = day.tractors.find((t) => t.field === field.name && t.program === program)
+  let entry = day.tractors.find((t) => t.fieldId === field.id && t.program === program)
   if (!entry) {
     entry = {
+      fieldId: field.id,
       field: field.name,
       model: tractorName(field),
       program,
@@ -64,7 +66,7 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
   entry.earned += Math.max(0, delta)
   entry.spent += Math.max(0, -delta)
   entry.deliveries += after.deliveries - before.deliveries
-  if (['deliver', 'notice'].includes(step.kind) && entry.events.length < 6)
+  if (['accept', 'deliver', 'notice'].includes(step.kind) && entry.events.length < 6)
     entry.events.push(step.message.slice(0, 300))
   if (step.kind !== 'work' || step.section === undefined) return
   for (const index of step.worked ?? []) {
