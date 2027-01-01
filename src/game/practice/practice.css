@@ -1,10 +1,13 @@
 .app.practice {
   .leavePractice,
   .practiceLink,
-  .practiceSteps,
-  .practiceSteps span,
+  .practiceNav,
+  .practiceBadge,
   .practiceProgress,
-  .solvedCount {
+  .solvedCount,
+  .practiceSummary,
+  .practiceSummary > span,
+  .practiceMapFields {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -24,31 +27,59 @@
     outline: 2px solid var(--leaf);
     outline-offset: 3px;
   }
-  .practiceSteps {
-    gap: 5px;
+  .practiceNav {
+    gap: 4px;
+    min-width: 0;
   }
-  .practiceSteps button {
-    border-radius: 9px;
-    padding: 8px 12px;
-    font-size: 13px;
+  .practiceNavStep {
+    width: 34px;
+    height: 36px;
+    border-radius: 8px;
     color: #bdc9c1;
+    flex-shrink: 0;
   }
-  .practiceSteps button[aria-current] {
+  .practicePicker {
+    min-height: 36px;
+    max-width: min(44vw, 390px);
+    padding: 6px 10px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: #1a2121;
+    color: #e4ece7;
+    font-size: 13px;
+    gap: 8px;
+    min-width: 0;
+  }
+  .practicePickerText {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+  }
+  .practicePickerText b {
     color: var(--leaf);
-    background: #b2f36d14;
+    font-weight: 600;
   }
-  .practiceSteps span {
+  .practicePickerTitle {
+    color: #d4dfd8;
+  }
+  .practiceCount {
+    font: 12px var(--mono);
+    color: #9eb0a6;
+    flex-shrink: 0;
+  }
+  .practiceBadge {
     justify-content: center;
-    width: 21px;
-    height: 21px;
+    width: 22px;
+    height: 22px;
     border: 1px solid #637068;
     border-radius: 50%;
     font: 12px var(--mono);
+    color: #d4dfd8;
+    flex-shrink: 0;
   }
-  .practiceSteps [aria-current] span {
-    border-color: currentColor;
-  }
-  .practiceSteps [data-solved='true'] {
+  .practiceBadge[data-solved='true'] {
     background: var(--leaf);
     border-color: var(--leaf);
     color: #152107;
@@ -70,9 +101,11 @@
   .solvedCount {
     font-size: 12px;
     color: #bac8c0;
-    padding-right: 7px;
+    padding: 4px 8px;
+    border-radius: 6px;
   }
-  .solvedCount svg {
+  .solvedCount svg,
+  .practiceSummary svg {
     color: #ffda84;
   }
   .practiceLink {
@@ -98,6 +131,110 @@
     padding: 6px 0;
     cursor: pointer;
   }
+  .exercisesDialog {
+    width: min(560px, 94vw);
+    max-width: min(560px, 94vw);
+  }
+  .practiceSummary {
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    color: #d9e3dd;
+  }
+  .practiceMeter {
+    flex: 1;
+    max-width: 240px;
+    height: 7px;
+    border-radius: 999px;
+    background: #232b2b;
+    overflow: hidden;
+  }
+  .practiceMeter span {
+    display: block;
+    height: 100%;
+    background: var(--leaf);
+    transition: width 0.2s ease;
+  }
+  .practiceStorageNote {
+    font-size: 12px;
+    color: #ffcf91;
+    margin: 0;
+  }
+  .practiceList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+    max-height: min(60dvh, 460px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .practiceList button {
+    width: 100%;
+    justify-content: flex-start;
+    align-items: flex-start;
+    text-align: left;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #171d1e;
+    color: #d7e2db;
+  }
+  .practiceList button[aria-current='step'] {
+    border-color: var(--leaf);
+    background: #b2f36d14;
+  }
+  .practiceList button[aria-current='step'] .practiceBadge:not([data-solved='true']) {
+    border-color: var(--leaf);
+    color: var(--leaf);
+  }
+  .practiceListText {
+    display: grid;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+  }
+  .practiceListHead {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .practiceListHead b {
+    color: #f3f7f2;
+  }
+  .practiceListText small {
+    color: #9ba9a2;
+    font-size: 12px;
+    line-height: 1.35;
+    white-space: normal;
+  }
+  .practiceDoneTag {
+    font: 11px var(--mono);
+    color: var(--leaf);
+    background: #b2f36d18;
+    border-radius: 5px;
+    padding: 2px 6px;
+    flex-shrink: 0;
+    align-self: center;
+  }
+  .practiceMapFields {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .practiceMapFields button {
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #171d1e;
+    color: #c9d5ce;
+    font-size: 12px;
+  }
+  .practiceMapFields button[aria-pressed='true'] {
+    border-color: var(--leaf);
+    color: var(--leaf);
+    background: #b2f36d14;
+  }
   @media (max-width: 850px) {
     .top {
       display: grid;
@@ -109,23 +246,33 @@
       width: fit-content;
       font-size: 13px;
     }
-    .practiceSteps {
+    .practiceNav {
       grid-column: 1/-1;
       grid-row: 2;
       align-self: stretch;
-      justify-content: space-between;
       border-top: 1px solid var(--border);
-      gap: 2px;
+      padding-block: 4px;
+      gap: 4px;
     }
-    .practiceSteps button {
-      padding: 7px 6px;
+    .practicePicker {
+      flex: 1;
+      max-width: none;
+      justify-content: flex-start;
+      min-height: 38px;
+      padding: 6px 8px;
       font-size: 12px;
-      gap: 5px;
+      gap: 6px;
+    }
+    .practicePickerText {
       flex: 1;
     }
-    .practiceSteps span {
-      width: 18px;
-      height: 18px;
+    .practiceNavStep {
+      width: 38px;
+      height: 38px;
+    }
+    .practiceBadge {
+      width: 20px;
+      height: 20px;
       font-size: 11px;
     }
     .mission {
@@ -142,12 +289,12 @@
       display: none;
     }
   }
-  @media (max-width: 370px) {
+  @media (max-width: 420px) {
     .top {
       padding-inline: 10px;
     }
-    .practiceSteps button {
-      padding-inline: 2px;
+    .practicePickerTitle {
+      display: none;
     }
   }
   @media (min-width: 851px) and (max-height: 525px) {

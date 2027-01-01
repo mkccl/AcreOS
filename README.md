@@ -8,15 +8,24 @@ Write Python or TypeScript to drive a tractor in a 3D farming game. Start with s
 
 ## Practice on a fresh field
 
-Open [Coding practice](https://acreos.hivedale.com/practice) or choose **How to Play → Coding practice**. Pick Python or TypeScript, run the starter and check the field. Each starter leaves a job unfinished.
+Open [Coding practice](https://acreos.hivedale.com/practice) or choose **How to Play → Coding practice**. Pick Python or TypeScript, run the starter and check the field. Twelve progressive exercises build from single-row loops up to multi-field coordination, and each starter leaves a job unfinished.
 
-| Exercise | What to change |
-| --- | --- |
-| Loops | Make the tractor cultivate all five sections of row 1 in one run. |
-| Conditions | Water the dry corn and leave the healthy rows alone. Click the goal to see moisture readings on the field map. |
-| Harvest | Pack the bistro order and deliver by 18:00. You have time for three passes. |
+| # | Exercise | What to change |
+| ---: | --- | --- |
+| 1 | Loops | Make the tractor cultivate all five sections of row 1 in one run. |
+| 2 | Conditions | Water the dry corn and leave the healthy rows alone. Click the goal to see moisture readings on the field map. |
+| 3 | Variables | Track how many tilled rows you plant so you sow exactly 3 carrot rows and leave 1 tilled row open. |
+| 4 | Functions | Add a crop parameter to your row helper to cultivate bare rows, switch to the seeder and plant carrots across all 6 rows. |
+| 5 | Lists | Filter `field.rows` to tilled loam rows and plant soybeans only on them. |
+| 6 | Sorting | Sort ripe rows by `row.crates` so three passes before 18:00 harvest 12 crates. |
+| 7 | While loops | Cultivate as many rows as fit while keeping shift time to park in the garage before 18:00. |
+| 8 | Harvest | Pack the bistro order and deliver by 18:00. You have time for three wide passes. |
+| 9 | Urgency | Prioritize rows with the earliest `row.pick_by` across two days so lettuce never spoils overnight. |
+| 10 | Deadlines | Plan a second carrot wave on the `sow_by` cutoff day to deliver the grocer order by day 5. |
+| 11 | Field care | Check `weather.rain_expected` so tonight’s rain covers dry rows and your shift goes to weeding and fertilizing. |
+| 12 | Two fields | Use `farm.shortage()` so North Field plants carrots while East Field’s scheduled harvester covers wheat for the bistro order. |
 
-Each run starts on the original field. **Preview** lets you inspect the plan and **Hints** offers two clues. Finish the run to check your solution. You can try the exercises in any order and keep a separate draft for each language. Practice uses no save slots. Use **Download script** in the editor to keep a copy before leaving or reloading.
+Each run starts on the original field. Use the header picker (or previous/next buttons) to browse exercises in order and see your progress. **Preview** lets you inspect the plan and **Hints** offers two clues. Finish the run to check your solution. You can try the exercises in any order and keep a separate draft for each language. Solved exercises are remembered in your browser without using any farm save slot. Use **Download script** in the editor to keep a copy of a draft before leaving or reloading.
 
 ## Try the automation demo
 
