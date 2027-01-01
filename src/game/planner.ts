@@ -23,6 +23,7 @@ import {
 } from './farm.ts'
 import { canAccept, canDeliver, capacity, cropInfo, marketPrice, stored } from './market.ts'
 import type { Language } from './language.ts'
+import { legacySeed } from './legacyDaily.ts'
 import { prepare, waitError } from './prepare.ts'
 
 export type RunOptions = { language?: Language; fieldId?: number; programs?: Program[] }
@@ -214,7 +215,12 @@ export function compilePlan(
     emit(kind, value, line, crop, pair) {
       if (exceeded) return commandLimit
       try {
-        if (morning && kind === 'wait') throw Error(waitError)
+        if (kind === 'wait') {
+          if (morning) throw Error(waitError)
+          const outdated = options.programs?.find((p) => p.fields.length && legacySeed(p))
+          if (outdated)
+            throw Error(`Open Schedules to update “${outdated.name}” or switch to Manual.`)
+        }
         add(plan(state, kind, value, line, fieldId, crop, pair))
         if (kind === 'wait' && !exceeded) runMorning()
       } catch (e) {

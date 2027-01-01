@@ -196,3 +196,27 @@
     flex: 1 1 auto;
   }
 }
+
+.app .routineUpdate {
+  border-block-start: 1px solid var(--border);
+  padding-block: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app .routineUpdate summary {
+  cursor: pointer;
+  padding-block: 8px;
+  font-weight: 580;
+  color: var(--leaf);
+}
+.app .routineUpdate summary:focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: 2px;
+}
+.app .routineUpdate .programCode {
+  max-width: 100%;
+  margin: 10px 0;
+}
+.app .programCode pre {
+  overscroll-behavior: contain;
+}
