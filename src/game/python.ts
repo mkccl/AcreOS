@@ -5,7 +5,9 @@ import {
   MAX_CODE,
   needsWater,
   outstanding,
-  passMinutes,
+  nextPassMinutes,
+  hasWide,
+  tractors,
   plan,
   SHIFT_MINUTES,
   workRows,
@@ -56,6 +58,10 @@ class _Field:
         return [_Row(i) for i in range(_get("count"))]
 class _Tractor:
     tool = property(lambda self: _get("tool"))
+    model = property(lambda self: _get("model"))
+    fuel = property(lambda self: _get("fuel"))
+    fuel_per_pass = property(lambda self: _get("fuel_per_pass"))
+    attach_minutes = property(lambda self: _get("attach_minutes"))
     pass_minutes = property(lambda self: _get("pass_minutes"))
     def attach(self, tool):
         _send("attach", tool)
@@ -254,7 +260,7 @@ export function compile(mp: Runtime, source: string, state: Farm, options: RunOp
             return field.rows.length
           case 'name':
           case 'tool':
-          case 'wide':
+          case 'fuel':
           case 'sensor':
           case 'irrigation':
           case 'greenhouse':
@@ -271,7 +277,15 @@ export function compile(mp: Runtime, source: string, state: Farm, options: RunOp
           case 'minutes_left':
             return SHIFT_MINUTES - field.minutes
           case 'pass_minutes':
-            return passMinutes(field)
+            return nextPassMinutes(field)
+          case 'model':
+            return tractors[field.tractor].code
+          case 'wide':
+            return hasWide(field)
+          case 'fuel_per_pass':
+            return tractors[field.tractor].fuel
+          case 'attach_minutes':
+            return tractors[field.tractor].attach
           case 'day':
           case 'balance':
             return state[what]

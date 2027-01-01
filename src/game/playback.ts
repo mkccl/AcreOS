@@ -1,13 +1,14 @@
-import { passMinutes, plan, type Farm, type Program, type Step } from './farm.ts'
+import { nextPassMinutes, plan, tractors, type Farm, type Program, type Step } from './farm.ts'
 
 export type Clip = { step: Step; start: number; end: number }
 export type Activity = { step: Step; progress: number }
-function duration(step: Step) {
+function duration(step: Step, before: Farm) {
+  const field = before.fields[step.field]
   switch (step.kind) {
     case 'work':
-      return passMinutes(step.state.fields[step.field]) * 100
+      return nextPassMinutes(field) * 100
     case 'attach':
-      return 600
+      return tractors[field.tractor].attach * 50
     case 'print':
       return 40
     default:
@@ -49,16 +50,19 @@ export function timeline(initial: Farm, steps: Step[]) {
     group = []
     clocks.clear()
   }
+  let before = initial
   for (const step of steps) {
+    const elapsed = duration(step, before)
+    before = step.state
     if (step.program && !['buy', 'sell', 'deliver'].includes(step.kind)) {
       const start = clocks.get(step.field) ?? time
-      const end = start + duration(step)
+      const end = start + elapsed
       group.push({ step, start, end })
       clocks.set(step.field, end)
     } else {
       flush()
       const start = time
-      time += duration(step)
+      time += elapsed
       clips.push({ step, start, end: time })
       state = step.state
     }

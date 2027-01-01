@@ -21,7 +21,7 @@ export const api = [
   ],
   [
     'tractor.attach("cultivator")',
-    'Choose "cultivator", "seeder", "sprayer" or "harvester". Changing tools takes 12 minutes.',
+    'Choose "cultivator", "seeder", "sprayer" or "harvester". The model determines the time to switch.',
   ],
   [
     'tractor.work(row, "wheat")',
@@ -59,15 +59,23 @@ export const api = [
     'field.index · field.name',
     'The selected field, or the field assigned to a scheduled run. Field indices start at zero.',
   ],
-  ['field.wide · field.sensor', 'Check for wide implements and a moisture sensor.'],
+  [
+    'field.wide · field.sensor',
+    'Check for usable wide implements and a moisture sensor. The compact only works single rows.',
+  ],
   ['field.irrigation · field.greenhouse', 'Check for automatic watering and double yield.'],
   [
     'farm.day · farm.minutes_left',
     'Day number and minutes left on this tractor’s 06:00–18:00 shift. Editing and playback speed never cost time.',
   ],
+  ['tractor.model · tractor.tool', 'Model code (A84, C65 or H180) and attached tool.'],
   [
-    'tractor.tool · tractor.pass_minutes',
-    'Current tool name and cost per pass (36 minutes, or 24 with the engine upgrade).',
+    'tractor.pass_minutes · tractor.attach_minutes',
+    'Time for the next pass including any refill, and time to switch tools.',
+  ],
+  [
+    'tractor.fuel · tractor.fuel_per_pass',
+    'Litres remaining and used per pass. Fields start each day with 60 L. A mid-shift refill adds 12 minutes.',
   ],
   [
     'farm.wait(1)',
