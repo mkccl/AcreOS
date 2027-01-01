@@ -1,3 +1,4 @@
+import { constantNames } from './debug.ts'
 import variant from '@jitl/quickjs-singlefile-browser-release-sync'
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core'
 import { transform } from 'sucrase'
@@ -237,6 +238,40 @@ const library = String.raw`
 })(_read, _emit, _canWork)
 `
 
+const inspector = `
+((snapshot) => {
+  delete globalThis._snapshot
+  const labels = new Map(Object.entries(${JSON.stringify(constantNames)}))
+  const describe = Object.getOwnPropertyDescriptor, stringify = JSON.stringify
+  function show(x, depth=0) {
+    if(typeof x==="string") return labels.get(x) || stringify(x.slice(0,80))+(x.length>80?"…":"")
+    if(typeof x==="bigint") return "<bigint>"
+    if(typeof x==="function") return "<function>"
+    if(!x || typeof x!=="object") return String(x)
+    if(depth>=3) return "…"
+    const list=Array.isArray(x), parts=[]
+    if(describe(x,"state")?.get && describe(x,"needsWater")?.get && typeof describe(x,"index")?.value==="number")
+      return "Row("+describe(x,"index").value+")"
+    for(const key in x){
+      const prop=describe(x,key)
+      if(!prop) continue
+      if(parts.length===5){parts.push("…");break}
+      parts.push((list?"":key.slice(0,60)+": ")+(prop.get?"<getter>":show(prop.value,depth+1)))
+    }
+    return ((list?"[":"{")+parts.join(", ")+(list?"]":"}")).slice(0,240)
+  }
+  let recording=true
+  Object.defineProperty(globalThis,"__acreTrace",{value(line,fn,reads){
+    if(!recording || !Number.isInteger(line) || typeof fn!=="string") return
+    const pairs=[]
+    for(const key of Object.keys(reads)){
+      try {pairs.push([key,show(reads[key]())])} catch {}
+    }
+    recording=snapshot(line,fn,stringify(pairs))
+  }})
+})(_snapshot)
+`
+
 export async function loadTypeScript(): Promise<Runner> {
   const wasm = await newQuickJSWASMModuleFromVariant(variant)
   return (source, bridge) => {
@@ -280,7 +315,24 @@ export async function loadTypeScript(): Promise<Runner> {
         fn.dispose()
       }
       vm.unwrapResult(vm.evalCode(library, 'api.js')).dispose()
-      const result = vm.evalCode(code, 'farm.ts', { type: 'global', strict: true })
+      if (bridge.trace) {
+        const snapshot = vm.newFunction('_snapshot', (line, fn, json) => {
+          try {
+            return bridge.trace!(vm.getNumber(line), vm.getString(fn), vm.getString(json))
+              ? vm.true
+              : vm.false
+          } catch {
+            return vm.false
+          }
+        })
+        vm.setProp(vm.global, '_snapshot', snapshot)
+        snapshot.dispose()
+        vm.unwrapResult(vm.evalCode(inspector, 'inspect.js')).dispose()
+      }
+      const result = vm.evalCode(code, 'farm.ts', {
+        type: 'global',
+        strict: true,
+      })
       if (result.error) {
         const error = result.error.consume((handle) => vm.dump(handle))
         const line = String(error?.stack).match(/farm\.ts:(\d+)/)?.[1]

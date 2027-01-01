@@ -54,10 +54,17 @@ import {
 import { allocation, OUTLOOK_DAYS, outlookPrice } from './storage.ts'
 import type { Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
+import { instrument, type Trace } from './debug.ts'
 import { bundle, waitError } from './prepare.ts'
 
-export type RunOptions = { language?: Language; fieldId?: number; programs?: Program[] }
+export type RunOptions = {
+  language?: Language
+  fieldId?: number
+  programs?: Program[]
+  onBundle?: (script: ReturnType<typeof bundle>) => void
+}
 export type Bridge = {
+  trace?: (line: number, fn: string, values: string) => boolean
   read: (what: string, key: number | string, daysAhead?: number) => string | number | boolean | null
   canWork: (index: number, crop: string, pair: boolean) => boolean
   emit: (
@@ -79,6 +86,7 @@ export function compilePlan(
   source: string,
   state: Farm,
   options: RunOptions = {},
+  trace?: Trace,
 ) {
   const steps: Step[] = []
   const primary = options.fieldId ?? 0
@@ -114,7 +122,16 @@ export function compilePlan(
     const previous = active
     active = script
     try {
-      run(script.code, bridge)
+      run(
+        trace && !morning
+          ? instrument(
+              script.code,
+              language,
+              (n) => !trace.failure || trace.failure.startsWith(script.location(n).label + ' · '),
+            )
+          : script.code,
+        bridge,
+      )
     } catch (error) {
       throw Error(
         (error as Error).message.replace(/^Line (\d+)/, (_, n) => script.location(Number(n)).label),
@@ -403,8 +420,35 @@ export function compilePlan(
       return exceeded ? commandLimit : ''
     },
   }
+  if (trace) {
+    let bytes = 0
+    bridge.trace = (n, fn, values) => {
+      if (morning || trace.truncated) return false
+      if (trace.failure) trace.frames.length = 0
+      bytes = (trace.failure ? 0 : bytes) + values.length + fn.length + 64
+      if (trace.frames.length >= 2000 || bytes > 1000000) {
+        trace.truncated = true
+        return false
+      }
+      const { script, line } = active.location(n)
+      const variables: unknown = JSON.parse(values)
+      if (
+        !Array.isArray(variables) ||
+        variables.length > 20 ||
+        !variables.every(
+          (pair) =>
+            Array.isArray(pair) && pair.length === 2 && pair.every((v) => typeof v === 'string'),
+        )
+      )
+        return false
+      trace.frames.push({ script, line, fn, actions: steps.length, variables })
+      return true
+    }
+  }
   try {
-    execute(bundle(source, false, options.language, options.programs), options.language)
+    const script = bundle(source, false, options.language, options.programs)
+    options.onBundle?.(script)
+    execute(script, options.language)
   } catch (error) {
     if (exceeded) throw Error(commandLimit)
     throw error
