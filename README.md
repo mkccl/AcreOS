@@ -21,7 +21,7 @@ Open [localhost:3000](http://localhost:3000) in a browser with WebGL 2. Both lan
 
 Choose **New Game**, pick an empty slot, name your farm and select **Start Game**. The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
 
-1. Select **Run script** in the editor. Your only tractor, the A84, drives out of the garage with its cultivator and prepares six rows on North Field.
+1. Select **Run script** in the editor. Your only tractor, the A84, drives out of the garage with its cultivator and cultivates the first 8 m. Select **Load next script** and run the loop to finish all six rows on North Field.
 2. Select **Load next script** in the console, then run it. The planting script calls `tractor.park()` before attaching the seeder. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
 3. Choose **Next day** or run the suggested `farm.wait(1)` script. The wheat ripens on day 2.
 4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
@@ -33,26 +33,26 @@ The folder button opens example scripts. The **API** tab lists commands for the 
 
 Use the language selector above the editor to switch between **Python** (farm.py) and **TypeScript** (farm.ts). Each farm keeps a separate draft and previous script for each language. Switching opens the other draft, starting with the current task on first use. Existing saves open in Python. Examples, completions, the API tab and hints follow the selection.
 
-Both languages control the same farm. For example, these scripts cultivate only the bare rows. Type `tractor.` to see the available commands.
+The starter moves 8 m and cultivates one section. Pair each horizontal move with a work call to use the tool as the tractor moves. Leave out the work call to skip that section.
 
 ```python
-if tractor.tool != Attachment.Cultivator:
-    tractor.park()
-    tractor.attach(Attachment.Cultivator)
+tractor.attach(Attachment.Cultivator)
 tractor.drive_to_field()
-for row in field.rows:
-    if row.state == RowState.Soil:
-        tractor.cultivate(row)
+tractor.move(Direction.Right)
+tractor.work()
+tractor.move(Direction.Right)
+tractor.work()
 ```
 
+This covers 16 m. A 40 m row has five sections. The stage changes when you finish all five. Read `tractor.position` for the position from 0 to 5, and `tractor.row.completed` for the number of sections worked in the current stage. The seeder charges once when planting begins. Growth and harvest rewards start only when the row is complete.
+
+Both languages accept `Direction.Right`, `Direction.Left`, `Direction.Up`, `Direction.Down` and lowercase strings such as `"right"`. Up and down change rows at the same position. Use `tractor.move(row)` to select a specific row. To resume an incomplete row, loop over `tractor.route`, a list of directions that covers the remaining sections.
+
 ```ts
-if (tractor.tool !== Attachment.Cultivator) {
-  tractor.park();
-  tractor.attach(Attachment.Cultivator);
-}
 tractor.driveToField();
-for (const row of field.rows) {
-  if (row.state === RowState.Soil) tractor.cultivate(row);
+for (const direction of tractor.route) {
+  tractor.move(direction);
+  tractor.work();
 }
 ```
 
@@ -66,8 +66,13 @@ if tractor.tool != Attachment.Cultivator:
     tractor.attach(Attachment.Cultivator)
 tractor.drive_to_field()
 for row in field.rows:
-    if row.state == RowState.Soil and tractor.can_work(row):
-        tractor.work(row)
+    if row.state != RowState.Soil:
+        continue
+    tractor.move(row)
+    if tractor.can_work(row):
+        for direction in tractor.route:
+            tractor.move(direction)
+            tractor.work(row)
 ```
 
 Check the planted crop with `row.crop == Crop.Wheat`, the current tool with `tractor.tool == Attachment.Seeder` and the model with `tractor.model == TractorModel.C65`. Use `Gear` for shop purchases such as `farm.buy(Gear.Sensor)`.
@@ -76,7 +81,7 @@ Check the planted crop with `row.crop == Crop.Wheat`, the current tool with `tra
 
 The clock shows the selected tractor’s shift, from 06:00 to 18:00. An A84 takes 36 minutes per 40 m pass. Each tractor has its own shift. All fields share the day, money, storage and active order. Editing and changing playback speed cost no game time.
 
-Each tractor starts in its garage. Call `tractor.drive_to_field()` to reach its field entrance. Work commands move between rows automatically and leave the tractor at the end of its last row, even overnight. Group rows by tool to save trips. To plant after cultivating, use the following sequence.
+Each tractor starts in its garage. Call `tractor.drive_to_field()` to reach its field entrance. Use explicit moves to change rows. The tractor keeps its position overnight. Group rows by tool to save trips. To plant after cultivating, use the following sequence.
 
 ```python
 if tractor.tool != Attachment.Seeder:
@@ -86,11 +91,16 @@ if tractor.in_garage:
     tractor.drive_to_field()
 
 for row in field.rows:
-    if row.state == RowState.Tilled and tractor.can_work(row):
-        tractor.plant(row)
+    if row.state != RowState.Tilled:
+        continue
+    tractor.move(row)
+    if tractor.can_work(row):
+        for direction in tractor.route:
+            tractor.move(direction)
+            tractor.plant(row)
 ```
 
-Update older scripts to include these trips and explicit tool changes. Helpers like `tractor.plant(row)` require the matching tool and a prepared row. Check `tractor.in_field` or `tractor.in_garage` in manual and scheduled runs. Each trip is a separate save point. Repeating a trip at its destination costs nothing. Budget `tractor.change_minutes` for the return and hitch, then `tractor.travel_minutes` to drive back out. Only row passes consume fuel.
+Update older scripts to include these trips and explicit tool changes. Helpers like `tractor.plant(row)` require the matching tool and a prepared row. Check `tractor.in_field` or `tractor.in_garage` in manual and scheduled runs. Each trip is a separate save point. Repeating a trip at its destination costs nothing. Budget `tractor.change_minutes` for the return and hitch, then `tractor.travel_minutes` to drive back out. Only horizontal steps consume fuel.
 
 | Crop | Unlock | Seed per row | Growth | Water |
 | --- | --- | ---: | --- | --- |
@@ -107,7 +117,7 @@ Each row yields one crate, or two with a greenhouse. A dry row pauses growth unt
 
 ## Choose a tractor
 
-Select a field, open **Shop** and choose **Buy & equip**. A purchase unlocks the model for the whole farm. Use **Equip** to switch any field for free, including back to its starter A84. The field keeps its attached tool, upgrades, remaining fuel, shift progress and schedule.
+Select a field, open **Shop** and inspect a tractor. Choose an engine upgrade or compatible wide implements in the workshop, check the total and select **Buy & equip**. Use **Buy upgrades** on your equipped tractor. Escape returns to the catalog, then to the farm. A purchase unlocks the model for the whole farm. Use **Equip** to switch any field for free, including back to its starter A84. The field keeps its attached tool, upgrades, remaining fuel, shift progress and schedule.
 
 | Model | Price | HP | Minutes per 40 m pass | With engine upgrade | Minutes per trip / hitch | Fuel per pass | Wide implements |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -115,7 +125,7 @@ Select a field, open **Shop** and choose **Buy & equip**. A purchase unlocks the
 | C65 compact | $2,500 | 65 | 30 | 20 | 4 / 2 | 1 L | Incompatible |
 | H180 heavy | $12,000 | 180 | 24 | 16 | 10 / 5 | 4 L | Optional |
 
-Each field starts the day with 60 L. If the tank cannot cover the next pass, refilling adds 12 minutes to that pass and costs no cash. A pass that would overrun the shift is refused. Changing tools uses no fuel. Wide implements let `tractor.work_pair(row)` work two adjacent rows for one pass of fuel and time. The C65 stores any installed wide gear until a compatible model returns.
+Each field starts the day with 60 L. If the tank cannot cover the next pass, refilling adds 12 minutes to that pass and costs no cash. A pass that would overrun the shift is refused. Changing tools uses no fuel. Wide implements let `tractor.work_pair(row)` work one section of two adjacent rows at once. The C65 stores any installed wide gear until a compatible model returns.
 
 Manual and scheduled Python can check `field.wide`, `tractor.model`, `tractor.fuel`, `tractor.fuel_per_pass`, `tractor.attach_minutes` and `tractor.pass_minutes` (including any refill). Use `tractor.can_work(row, pair=True)` before pairing rows. In TypeScript, use `tractor.fuelPerPass`, `tractor.attachMinutes`, `tractor.passMinutes` and `tractor.canWork(row, Crop.Wheat, true)`. For travel and location, use `tractor.driveToField()`, `tractor.inField`, `tractor.inGarage`, `tractor.travelMinutes` and `tractor.changeMinutes`.
 
@@ -135,7 +145,7 @@ if surplus > 0:
     farm.sell(Crop.Wheat, surplus)
 ```
 
-**Stop** keeps completed passes and skips the rest of the run. To finish an interrupted morning, load a state-aware saved routine and run it manually. Each of the three slots keeps its own farm, draft, program library, assignments, field selection, speed and camera preference. **Settings → Manage save & exit** opens the rename, delete and main menu controls. Existing single-field saves retain their crops, upgrades, finances and editor contents.
+**Stop** keeps completed sections and skips the rest of the run. To finish an interrupted morning, load a state-aware saved routine and run it manually. Each of the three slots keeps its own farm, draft, program library, assignments, field selection, speed and camera preference. **Settings → Manage save & exit** opens the rename, delete and main menu controls. Existing single-field saves retain their crops, upgrades, finances and editor contents.
 
 ## Visual debugging demo
 
@@ -183,7 +193,7 @@ TanStack Start, React, TypeScript, Tailwind and shadcn/ui provide the game scree
 
 CodeMirror edits both languages. A reusable worker loads the runtimes needed by the draft and assigned routines. MicroPython runs Python. Sucrase strips TypeScript annotations and QuickJS runs the resulting JavaScript in WebAssembly. Both runtimes read and update the same private simulation snapshot through a shared planner. Each scheduled routine gets a fresh scope. An uncaught routine error rolls back its own planned work and leaves the other tractors available. Shared resources are reserved in field order. The main thread animates independent passes together and synchronizes transactions before saving each completed step.
 
-The editor accepts up to 12,000 characters per runnable script. The planner limits each run to 300 commands and 2.2 seconds, including any morning routines triggered by that run. Hitting a limit cancels the plan before playback. The multi-morning control plans one day at a time. Imports and system operations are restricted. Only run code you trust.
+The editor accepts up to 12,000 characters per runnable script. The planner limits each run to 300 commands and 2.2 seconds, including any morning routines triggered by that run. Five horizontal moves or five work calls count as one command toward this limit. Hitting a limit cancels the plan before playback. The multi-morning control plans one day at a time. Imports and system operations are restricted. Only run code you trust.
 
 ```sh
 pnpm test

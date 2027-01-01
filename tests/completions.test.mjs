@@ -9,6 +9,7 @@ import { gameCompletions } from '../src/game/gameCompletions.ts'
 
 test('typing part of a game value keeps its qualified completion and replaces just the prefix', () => {
   for (const [before, typed, expected] of [
+    ['tractor.move(', 'Do', 'Direction.Down'],
     ['tractor.attach(', 'Se', 'Attachment.Seeder'],
     ['if row.state == ', 'So', 'RowState.Soil'],
     ['if tractor.tool != ', 'Ha', 'Attachment.Harvester'],
@@ -107,5 +108,17 @@ test('method completions pair parentheses once and put the cursor in the argumen
       assert.equal(close.state.doc.toString(), expected)
       assert.equal(close.state.selection.main.head, expected.length)
     }
+  }
+})
+
+test('movement overloads appear once and the current row suggests progress', () => {
+  for (const language of ['python', 'typescript']) {
+    const complete = farmCompletions(language)
+    const members = complete(context('tractor.', language)).options
+    for (const method of ['move', 'work', 'park'])
+      assert.equal(members.filter((option) => option.label === method).length, 1)
+    assert.ok(
+      complete(context('tractor.row.', language)).options.some((o) => o.label === 'completed'),
+    )
   }
 })
