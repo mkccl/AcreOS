@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { acceleration, graphicsQuality, type Acceleration } from './graphics'
-import { SHIFT_MINUTES, shiftTime, type Field, type Row, type Step } from './farm'
+import { tractorRig } from './tractorRig'
+import { hasWide, SHIFT_MINUTES, shiftTime, type Field, type Row, type Step } from './farm'
 import {
   cropKit,
   gap,
@@ -60,8 +61,9 @@ export async function makeWorld(
   orbit.maxPolarAngle = 1.22
   orbit.minPolarAngle = 0.09
   const loader = new T.TextureLoader()
-  const [gltf, equipment, farmyard, soil, tilled] = await Promise.all([
+  const [gltf, bodies, equipment, farmyard, soil, tilled] = await Promise.all([
     new GLTFLoader().loadAsync('/models/a84.glb'),
+    new GLTFLoader().loadAsync('/models/tractors.glb'),
     new GLTFLoader().loadAsync('/models/implements.glb'),
     new GLTFLoader().loadAsync('/models/farmyard.glb'),
     loader.loadAsync('/farm/soil.jpg'),
@@ -77,11 +79,8 @@ export async function makeWorld(
   }
   const rig = gltf.scene
   scene.add(rig)
-  const node = (s: string) => rig.getObjectByName(s)!
-  const tool = node('Cultivator')
+  const tool = rig.getObjectByName('Cultivator')!
   const hitchY = tool.position.y
-  const wheels = ['Front', 'Rear'].flatMap((a) => ['L', 'R'].map((s) => node('Wheel' + a + s)))
-  const steer = [node('SteerL'), node('SteerR')]
   const sun = new T.DirectionalLight(0xffedce, 3.04)
   const sunrise = sun.color.clone()
   const midday = new T.Color(0xfff6e2)
@@ -214,7 +213,6 @@ export async function makeWorld(
   })
   // The engine upgrade adds a hood intake, twin chrome stacks and a stripe.
   const turbo = new T.Group()
-  rig.add(turbo)
   const chrome = new T.MeshStandardMaterial({ color: 0xdfe5e8, metalness: 0.65, roughness: 0.24 })
   for (const z of [-0.2, 0.2]) box(turbo, 0xffa51f, 1.62, 2.055, z, 1.42, 0.022, 0.1)
   box(turbo, 0x1d2326, 1.5, 2.13, 0, 0.62, 0.17, 0.26)
@@ -225,6 +223,7 @@ export async function makeWorld(
     turbo.add(stack)
     box(turbo, 0x1d2326, 0.72, 1.75, z, 0.24, 0.4, 0.24)
   }
+  const tractor = tractorRig(rig, bodies.scene, turbo)
   rig.traverse((m) => {
     if (m instanceof T.Mesh && m.name !== 'mist') {
       m.castShadow = true
@@ -292,17 +291,22 @@ export async function makeWorld(
   const foliage = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   // Crops bow under the tractor instead of growing through its hood.
   const press = { value: new T.Vector4(0, 0, 1, 0) }
+  const footprint = { value: tractor.fleet[initial.tractor].footprint }
   foliage.onBeforeCompile = (shader) => {
     shader.uniforms.press = press
+    shader.uniforms.footprint = footprint
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 press;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec4 press;\nuniform vec2 footprint;',
+      )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vec2 away = (modelMatrix * vec4(transformed, 1.0)).xz - press.xy;
         vec2 local = vec2(dot(away, press.zw), dot(away, vec2(-press.w, press.z)));
-        float under = (1.0 - smoothstep(1.15, 1.5, abs(local.y)))
-          * (1.0 - smoothstep(2.7, 3.2, local.x)) * smoothstep(-3.6, -2.6, local.x);
+        float under = (1.0 - smoothstep(0.0, 0.35, abs(local.y) - footprint.y))
+          * (1.0 - smoothstep(0.0, 0.5, local.x - footprint.x)) * smoothstep(-3.6, -2.6, local.x);
         transformed.y *= 1.0 - 0.9 * under;`,
       )
   }
@@ -729,18 +733,35 @@ export async function makeWorld(
   ctx2.fillStyle = radial
   ctx2.fillRect(0, 0, 128, 128)
   const shadeMap = new T.CanvasTexture(shade)
-  function contact(x: number, z: number, w: number, h: number, opacity: number) {
+  function contact(
+    x: number,
+    z: number,
+    w: number,
+    h: number,
+    opacity: number,
+    parent: T.Object3D = rig,
+  ) {
     const m = new T.Mesh(
       new T.PlaneGeometry(w, h),
       new T.MeshBasicMaterial({ map: shadeMap, transparent: true, opacity, depthWrite: false }),
     )
     m.position.set(x, 0.04, z)
     m.rotation.x = -Math.PI / 2
-    rig.add(m)
+    parent.add(m)
   }
   contact(0, 0, 7, 3.6, 0.79)
   contact(-4.3, 0, 3.4, 9, 0.53)
-  for (const x of [-1.05, 1.48]) for (const side of [-0.98, 0.98]) contact(x, side, 2.25, 1.1, 0.83)
+  for (const { body, wheels } of Object.values(tractor.fleet)) {
+    for (const { mount } of wheels)
+      contact(
+        mount.position.x,
+        mount.position.z,
+        2.25 * mount.scale.x,
+        1.1 * mount.scale.z,
+        0.83,
+        body,
+      )
+  }
   const center = new T.Vector3(),
     delta = new T.Vector3(),
     sunOffset = new T.Vector3(8, 19, 23),
@@ -771,9 +792,9 @@ export async function makeWorld(
         last: f.last,
         rows: f.lastPair ? [f.last, f.last + 1] : [f.last],
         dir: Math.floor(f.distance / length) % 2 === 1 ? 1 : -1,
-        open: Number(f.lastPair),
+        open: Number(f.lastPair && hasWide(f)),
       }
-    return { last: -1, rows: f.wide ? [0, 1] : [0], dir: 1, open: f.wide ? 1 : 0 }
+    return { last: -1, rows: hasWide(f) ? [0, 1] : [0], dir: 1, open: hasWide(f) ? 1 : 0 }
   }
   function restPose(r: Rest): Pose {
     return {
@@ -890,7 +911,7 @@ export async function makeWorld(
   }
   function aim() {
     center.set(
-      overview ? 20 : rig.position.x - 1.42,
+      overview ? 20 : rig.position.x - (field.tractor === 'heavy' ? 0.4 : 1.42),
       overview ? 0 : 1,
       overview ? (field.rows.length - 1) * gap * 0.5 : rig.position.z - 0.42,
     )
@@ -983,7 +1004,7 @@ export async function makeWorld(
     let pose = restPose(rest),
       u = 0,
       lift = 0,
-      bend = 0,
+      curvature = 0,
       open = rest.open,
       driven = 0
     if (work) {
@@ -997,7 +1018,7 @@ export async function makeWorld(
         // Average the curve around the axle so the front wheels turn gradually.
         const a = Math.max(0, s - 1.1),
           b = Math.min(path.length, s + 1.1)
-        bend = Math.atan(((path.at(b).angle - path.at(a).angle) / (b - a)) * 2.53)
+        curvature = (path.at(b).angle - path.at(a).angle) / (b - a)
       } else {
         u = path ? sat((t - split) / (1 - split)) : 0.225 + t * 0.775
         open = work.open
@@ -1012,10 +1033,9 @@ export async function makeWorld(
     rig.position.set(pose.x, 0, pose.z)
     rig.rotation.y = -pose.angle
     press.value.set(pose.x, pose.z, Math.cos(pose.angle), Math.sin(pose.angle))
+    footprint.value = tractor.fleet[f.tractor].footprint
     const travel = odometer + driven
-    wheels.forEach((w, i) => (w.rotation.z = -travel / (i < 2 ? 0.655 : 0.945)))
-    steer.forEach((a) => (a.rotation.y = -bend))
-    turbo.visible = f.turbo
+    tractor.drive(f.tractor, f.turbo, travel, curvature)
     const active = !!work && u > 0
     const target = work && f.rows[work.index]
     for (const s of sections) {
@@ -1033,7 +1053,7 @@ export async function makeWorld(
     }
     tank.visible = f.tool === 'sprayer'
     for (const { hinge, side } of wings) {
-      hinge.visible = f.wide
+      hinge.visible = hasWide(f)
       hinge.rotation.x = -side * 1.72 * (1 - open)
     }
     // Purchased gear

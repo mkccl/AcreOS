@@ -811,8 +811,9 @@ export default function Game({ slot, save, onExit }: GameProps) {
               <div className="entry">
                 <b>3. Plan the shift</b>
                 <p>
-                  Each tractor works from 06:00 to 18:00. A pass takes 36 minutes and a tool change
-                  takes 12. Editing and changing playback speed cost no time. Use Next day or
+                  Each field starts at 06:00 with 60 L of fuel. The A84 takes 36 minutes per pass
+                  and 12 per tool change. Compare models in the shop. If fuel runs low, the next
+                  pass includes a 12-minute refill. Shifts end at 18:00. Use Next day or
                   farm.wait(1) to advance.
                 </p>
               </div>

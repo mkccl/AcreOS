@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 
-import { initial, purchase, SHIFT_MINUTES, tomorrow } from '../src/game/farm.ts'
+import { equipTractor, initial, purchase, SHIFT_MINUTES, tomorrow } from '../src/game/farm.ts'
 import { readFarm, slots, writeFarm } from '../src/lib/saves.ts'
 
 const storage = new Map<string, string>()
@@ -83,6 +83,13 @@ test('corrupt game data cannot be silently replaced by a fresh field', () => {
   const progress = { farm: initial(), code: '', speed: 1, follow: true }
   for (const invalid of [
     null,
+    { ...progress, farm: { ...progress.farm, ownedTractors: [] } },
+    { ...progress, farm: { ...progress.farm, ownedTractors: ['a84', 'unknown'] } },
+    { ...progress, farm: { ...progress.farm, ownedTractors: ['a84', 'a84'] } },
+    {
+      ...progress,
+      farm: { ...progress.farm, fields: [{ ...progress.farm.fields[0], tractor: 'heavy' }] },
+    },
     { ...progress, speed: 0 },
     { ...progress, backup: 1 },
     { ...progress, farm: { ...initial(), stubble: [6] } },
@@ -161,7 +168,9 @@ test('multi-field saves from before the stubble change still open and keep their
   )
   const programs = [{ name: 'Morning', code: 'print(farm.day)', fields: [1] }]
   const progress = { farm: game, fieldId: 1, programs, code: 'print(1)', speed: 5, follow: true }
-  const raw = JSON.stringify({ ...farm, progress }, (k, v) => (k === 'stubble' ? undefined : v))
+  const raw = JSON.stringify({ ...farm, progress }, (k, v) =>
+    ['stubble', 'ownedTractors', 'fuel', 'tractor'].includes(k) ? undefined : v,
+  )
   const key = 'acreos:save:v1:' + first
   storage.set(key, raw)
   const loaded = readFarm(first)!
@@ -172,10 +181,12 @@ test('multi-field saves from before the stubble change still open and keep their
 })
 
 test('multi-field programs, stock and equipment round-trip within one slot', () => {
-  let game = { ...initial(), balance: 20_000, deliveries: 2, served: ['stand', 'bakery'] }
+  let game = { ...initial(), balance: 30_000, deliveries: 2, served: ['stand', 'bakery'] }
   for (const item of ['field', 'sensor', 'wide', 'irrigation', 'greenhouse', 'silo'] as const) {
     game = purchase(game, game.fields.length - 1, item)
   }
+  game = equipTractor(equipTractor(game, 0, 'compact'), 1, 'heavy')
+  game.fields[1].fuel = 2
   game.fields[1].minutes = SHIFT_MINUTES
   game.fields[1].tool = 'sprayer'
   game.stock.wheat = 30
@@ -222,6 +233,8 @@ test('broken schedules and invalid farm states never replace a playable save', (
     { farm: { ...f, served: ['unknown'], deliveries: 1 } },
     { farm: { ...f, served: ['stand', 'stand'], deliveries: 2 } },
     { farm: { ...f, availableFrom: { bakery: -10 } } },
+    { farm: { ...f, fields: [{ ...field, fuel: -1 }] } },
+    { farm: { ...f, fields: [{ ...field, fuel: 61 }] } },
     { farm: { ...f, fields: [{ ...field, lastPair: true }] } },
     { farm: { ...f, fields: [{ ...field, stubble: [6] }] } },
     { farm: { ...f, contract: { id: 'missing', due: 2 } } },

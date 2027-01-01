@@ -31,7 +31,46 @@ export type Row = {
   readyDay: number
   moisture: number
 }
+export const tractorModels = ['a84', 'compact', 'heavy'] as const
+export type TractorModel = (typeof tractorModels)[number]
+export const tractors = {
+  a84: {
+    code: 'A84',
+    role: 'All-rounder',
+    price: 0,
+    hp: 84,
+    pass: 36,
+    attach: 12,
+    wide: true,
+    fuel: 2,
+    preview: '/farm/tractor.png',
+  },
+  compact: {
+    code: 'C65',
+    role: 'Compact',
+    price: 2500,
+    hp: 65,
+    pass: 30,
+    attach: 6,
+    wide: false,
+    fuel: 1,
+    preview: '/farm/c65.png',
+  },
+  heavy: {
+    code: 'H180',
+    role: 'Heavy',
+    price: 12000,
+    hp: 180,
+    pass: 24,
+    attach: 15,
+    wide: true,
+    fuel: 4,
+    preview: '/farm/h180.png',
+  },
+}
 export type Field = {
+  tractor: TractorModel
+  fuel: number
   id: number
   name: string
   rows: Row[]
@@ -48,6 +87,7 @@ export type Field = {
   minutes: number
 }
 export interface Farm extends Market {
+  ownedTractors: TractorModel[]
   fields: Field[]
   harvests: number
 }
@@ -68,9 +108,15 @@ export const MAX_PROGRAMS = 24
 export const MAX_NAME = 40
 export const MAX_CODE = 12000
 export const SHIFT_MINUTES = 12 * 60
-export const ATTACH_MINUTES = 12
+export const TANK_LITRES = 60
+export const REFILL_MINUTES = 12
 export const fieldNames = ['North Field', 'East Field', 'South Field']
-export const passMinutes = (field: Field) => (field.turbo ? 24 : 36)
+export const hasWide = (field: Field) => field.wide && tractors[field.tractor].wide
+export const needsFuel = (field: Field) => field.fuel < tractors[field.tractor].fuel
+export const passMinutes = (field: Field) =>
+  tractors[field.tractor].pass * (field.turbo ? 2 / 3 : 1)
+export const nextPassMinutes = (field: Field) =>
+  passMinutes(field) + (needsFuel(field) ? REFILL_MINUTES : 0)
 export function shiftTime(field: Field, step?: Step, progress = 0) {
   if (!step || step.kind === 'wait') return field.minutes
   const end = step.state.fields[field.id].minutes
@@ -79,7 +125,7 @@ export function shiftTime(field: Field, step?: Step, progress = 0) {
 export const clockTime = (minutes: number) =>
   [6 + Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, '0')).join(':')
 export const money = (dollars: number) => '$' + dollars.toLocaleString('en-US')
-export const tractorName = (field: Field) => 'A84–0' + (field.id + 1)
+export const tractorName = (field: Field) => tractors[field.tractor].code + '–0' + (field.id + 1)
 
 function bareRow(): Row {
   return { state: 'soil', crop: null, readyDay: 0, moisture: 0 }
@@ -88,6 +134,8 @@ function newField(id: number): Field {
   return {
     id,
     name: fieldNames[id],
+    tractor: 'a84',
+    fuel: TANK_LITRES,
     rows: Array.from({ length: 6 }, bareRow),
     stubble: [],
     tool: 'cultivator',
@@ -103,12 +151,12 @@ function newField(id: number): Field {
   }
 }
 export function initial(): Farm {
-  return { ...initialMarket(), fields: [newField(0)], harvests: 0 }
+  return { ...initialMarket(), ownedTractors: ['a84'], fields: [newField(0)], harvests: 0 }
 }
 
 export const gear = {
   expand: { name: 'Two more rows', price: 600, detail: 'Add two 40 m rows, up to 12 per field.' },
-  turbo: { name: 'Engine upgrade', price: 900, detail: 'Cut each pass from 36 to 24 minutes.' },
+  turbo: { name: 'Engine upgrade', price: 900, detail: 'Cut pass time by one third on any model.' },
   wide: {
     name: 'Wide implements',
     price: 1100,
@@ -138,13 +186,44 @@ export const gear = {
 }
 export type Purchase = keyof typeof gear
 
+export const seedReserve = (farm: Farm, added = 0) =>
+  farm.fields.reduce((sum, f) => sum + f.rows.length, added) * cropInfo.wheat.seed
+
+function budgetWarning(farm: Farm, price: number, added = 0) {
+  const reserve = seedReserve(farm, added)
+  const short = price + reserve - farm.balance
+  return short > 0 ? 'Keep ' + money(reserve) + ' for seed. Need ' + money(short) + ' more.' : ''
+}
+
+export function tractorQuote(farm: Farm, model: TractorModel) {
+  if (!tractorModels.includes(model)) throw Error('Choose a tractor from the shop.')
+  const owned = farm.ownedTractors.includes(model)
+  const price = owned ? 0 : tractors[model].price
+  return { owned, price, reason: owned ? '' : budgetWarning(farm, price) }
+}
+
+// A model is unlocked once per farm. The field keeps its shift, tank and installed gear.
+export function equipTractor(farm: Farm, fieldId: number, model: TractorModel): Farm {
+  const field = farm.fields[fieldId]
+  if (!field) throw Error('Choose an owned field.')
+  const { owned, price, reason } = tractorQuote(farm, model)
+  if (reason) throw Error(reason)
+  return updateField(
+    {
+      ...farm,
+      balance: farm.balance - price,
+      ownedTractors: owned ? farm.ownedTractors : [...farm.ownedTractors, model],
+    },
+    { ...field, tractor: model },
+  )
+}
+
 export function quote(farm: Farm, field: Field, item: Purchase) {
   const count = farm.fields.length
   const price = item === 'field' && count === 2 ? 4500 : gear[item].price
   const name =
     item === 'field' && count < fieldNames.length ? fieldNames[count] + ' & A84' : gear[item].name
   const added = item === 'field' ? 6 : item === 'expand' ? 2 : 0
-  const reserve = farm.fields.reduce((sum, f) => sum + f.rows.length, added) * cropInfo.wheat.seed
   let reason = ''
   if (item === 'field' && count === fieldNames.length) reason = 'All fields owned'
   if (item === 'expand' && field.rows.length >= 12) reason = 'Maximum field size reached'
@@ -153,23 +232,24 @@ export function quote(farm: Farm, field: Field, item: Purchase) {
   const owned = Boolean(reason)
   if (!owned && item === 'field' && farm.served.length < count * 2)
     reason = buyerGoal(count * 2) + ' to unlock'
-  if (!reason && farm.balance < price + reserve)
-    reason =
-      'Keep ' +
-      money(reserve) +
-      ' for seed. Need ' +
-      money(price + reserve - farm.balance) +
-      ' more.'
+  if (item === 'wide' && !owned && !tractors[field.tractor].wide)
+    reason = 'Equip the A84 or H180 to install wide implements.'
+  if (!reason) reason = budgetWarning(farm, price, added)
   let detail = gear[item].detail
-  if (item === 'expand' && !owned && !field.wide) {
+  if (item === 'wide' && owned && !hasWide(field))
+    detail = 'Stored while the C65 is equipped. Switch back to the A84 or H180 to use them.'
+  if (item === 'expand' && !owned && !hasWide(field)) {
+    const model = tractors[field.tractor]
+    const passes = (field.rows.length + added) * 3
+    const refills = Math.ceil(passes / Math.floor(TANK_LITRES / model.fuel)) - 1
     const cycle = (turbo: boolean) =>
-      ((field.rows.length + added) * passMinutes({ ...field, turbo }) + ATTACH_MINUTES) * 3
+      passes * passMinutes({ ...field, turbo }) + 3 * model.attach + refills * REFILL_MINUTES
     if (cycle(field.turbo) > SHIFT_MINUTES)
       detail +=
         ' For a daily wheat harvest, ' +
         (cycle(true) <= SHIFT_MINUTES
-          ? 'upgrade the engine or use wide implements.'
-          : 'use wide implements.')
+          ? 'upgrade the engine.'
+          : 'use a tractor with wide implements.')
   }
   return { name, price, reason, owned, detail }
 }
@@ -208,6 +288,7 @@ export function tomorrow(farm: Farm): Farm {
     fields: farm.fields.map((f) => ({
       ...f,
       minutes: 0,
+      fuel: TANK_LITRES,
       rows: f.rows.map((r): Row => {
         if (r.state !== 'growing') return r
         if (!f.irrigation && needsWater(r)) return { ...r, readyDay: r.readyDay + 1 }
@@ -243,6 +324,8 @@ export class IneligibleRow extends Error {}
 // Preview and execution use the same checks, including both rows of a wide pass.
 export function workRows(farm: Farm, field: Field, index: number, crop: Crop, pair: boolean) {
   if (!Number.isInteger(index) || !field.rows[index]) throw Error('Choose a row in field.rows.')
+  if (pair && !tractors[field.tractor].wide)
+    throw Error('The C65 cannot use wide implements. Use tractor.work(row) or switch models.')
   if (pair && !field.wide) throw Error('Buy wide implements to use tractor.work_pair(row).')
   if (pair && !field.rows[index + 1])
     throw new IneligibleRow('Choose two adjacent rows for a wide pass.')
@@ -252,7 +335,7 @@ export function workRows(farm: Farm, field: Field, index: number, crop: Crop, pa
     if (row.state !== required[field.tool])
       throw new IneligibleRow('Row ' + (i + 1) + ' is ' + row.state + '. ' + hints[row.state])
   }
-  checkTime(field, passMinutes(field))
+  checkTime(field, nextPassMinutes(field))
   if (field.tool === 'seeder') {
     const info = cropInfo[crop]
     if (farm.served.length < info.unlock)
@@ -311,6 +394,7 @@ function work(farm: Farm, field: Field, worked: number[], crop: Crop) {
         break
     }
   }
+  if (needsFuel(field)) message += ' · Refueled +' + REFILL_MINUTES + ' min'
   const state = updateField(result, {
     ...field,
     rows,
@@ -318,7 +402,8 @@ function work(farm: Farm, field: Field, worked: number[], crop: Crop) {
     last: worked[0],
     lastPair: worked.length === 2,
     distance: field.distance + 40,
-    minutes: field.minutes + passMinutes(field),
+    minutes: field.minutes + nextPassMinutes(field),
+    fuel: (needsFuel(field) ? TANK_LITRES : field.fuel) - tractors[field.tractor].fuel,
   })
   return { state, message }
 }
@@ -338,7 +423,7 @@ export function plan(
     case 'attach': {
       const tool = value as Tool
       if (!tools.includes(tool)) throw Error('Choose cultivator, seeder, harvester or sprayer.')
-      const cost = tool === field.tool ? 0 : ATTACH_MINUTES
+      const cost = tool === field.tool ? 0 : tractors[field.tractor].attach
       checkTime(field, cost)
       return {
         ...step,

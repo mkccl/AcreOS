@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { readFile } from 'node:fs/promises'
+import { Group } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { tractorRig } from '../src/game/tractorRig.ts'
 import { gap, length, route } from '../src/game/fieldWorld.ts'
 
-test('the A84 can turn into every single or paired row from either end of the field', () => {
+test('tractors can turn into every single or paired row from either end of the field', () => {
   // Half steps include the centerlines used by wide implements.
   for (const right of [true, false]) {
     for (let from = 0; from <= 11; from += 0.5) {
@@ -23,4 +27,40 @@ test('the A84 can turn into every single or paired row from either end of the fi
       }
     }
   }
+})
+
+test('all bodies steer and roll on grounded axles without replacing the implement', async () => {
+  const loader = new GLTFLoader()
+  async function load(name) {
+    const file = await readFile(new URL('../public/models/' + name + '.glb', import.meta.url))
+    return (
+      await loader.parseAsync(
+        file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+        '',
+      )
+    ).scene
+  }
+  const rig = await load('a84')
+  const cultivator = rig.getObjectByName('Cultivator')
+  const { fleet, drive } = tractorRig(rig, await load('tractors'), new Group())
+  assert.ok(cultivator)
+  for (const model of ['compact', 'heavy', 'a84']) {
+    const { body, engine, wheels, wheelbase } = fleet[model]
+    drive(model, true, 12, 0.25)
+    assert.equal(body.visible, true)
+    assert.equal(engine.visible, true)
+    assert.equal(Object.values(fleet).filter((t) => t.body.visible).length, 1)
+    assert.ok(cultivator.visible && cultivator.parent.visible)
+    assert.equal(wheels.length, 4)
+    for (const { mount, wheel, front, radius } of wheels) {
+      assert.ok(Math.abs(mount.position.y - radius + 0.012) < 1e-6)
+      assert.equal(wheel.rotation.z, -12 / radius)
+      assert.equal(mount.rotation.y, front ? -Math.atan(0.25 * wheelbase) : 0)
+    }
+    drive(model, false, 40, 0)
+    assert.equal(engine.visible, false)
+    assert.ok(wheels.every((w) => w.mount.rotation.y === 0))
+  }
+  assert.ok(fleet.compact.wheelbase < fleet.a84.wheelbase)
+  assert.ok(fleet.heavy.wheelbase > fleet.a84.wheelbase)
 })
