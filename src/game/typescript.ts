@@ -58,6 +58,7 @@ const library = String.raw`
     get drill() { return get("drill") },
     get sensor() { return get("sensor") },
     get irrigation() { return get("irrigation") },
+    get cratesPerRow() { return get("crates_per_row") },
     get greenhouse() { return get("greenhouse") }
   }
   function indexOf(row) {
@@ -122,6 +123,11 @@ const library = String.raw`
     stock(crop) { return get("stock", crop) },
     price(crop) { return get("price", crop) },
     need(crop) { return get("need", crop) },
+    shortage(crop) { return get("shortage", crop) },
+    sowBy(crop) {
+      const day = get("sow_by", crop)
+      return day === "" ? null : day
+    },
     unlocked(crop) { return get("unlocked", crop) },
     sell(crop, count) { send("sell", count, crop) },
     deliver() { send("deliver") },

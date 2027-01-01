@@ -58,6 +58,7 @@ class _Field:
     drill = property(lambda self: _get("drill"))
     sensor = property(lambda self: _get("sensor"))
     irrigation = property(lambda self: _get("irrigation"))
+    crates_per_row = property(lambda self: _get("crates_per_row"))
     greenhouse = property(lambda self: _get("greenhouse"))
     @property
     def rows(self):
@@ -130,6 +131,11 @@ class _Farm:
         return _get("price", str(crop))
     def need(self, crop):
         return _get("need", str(crop))
+    def shortage(self, crop):
+        return _get("shortage", str(crop))
+    def sow_by(self, crop):
+        day = _get("sow_by", str(crop))
+        return None if day == "" else day
     def unlocked(self, crop):
         return _get("unlocked", str(crop))
     def sell(self, crop, count):

@@ -186,6 +186,14 @@ export const samples = {
   Grow: wait,
   Harvest: harvest,
   'Full season': [cultivate, plant, wait, harvest].join('\n\n'),
+  'Check demand': `for crop in [Crop.Wheat, Crop.Carrot, Crop.Corn]:
+    missing = farm.shortage(crop)
+    if missing > 0:
+        deadline = farm.sow_by(crop)
+        if deadline < farm.day:
+            print(crop, missing, "short, too late to plant")
+        else:
+            print(crop, missing, "short, plant by day", deadline)`,
   'Daily routine': daily,
   'Rotate wheat buyers': [
     '# Schedule daily. Ship first, then check today’s pickup windows.',
