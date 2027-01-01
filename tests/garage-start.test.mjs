@@ -88,6 +88,10 @@ for (const language of ['python', 'typescript']) {
     const scan = py ? 'print(tractor.can_work())' : 'print(tractor.canWork())'
     const check = run(drive + '\n' + scan, once).find((s) => s.kind === 'print')
     assert.match(check.message, /^false$/i)
+    // Paid seed is never cultivated away.
+    const sown = structuredClone(once)
+    sown.fields[0].rows[0].progress = { sections: [0], seed: 'wheat' }
+    assert.throws(() => run(code, sown), /Row 1 is tilled/)
     const late = { ...once, fields: [{ ...once.fields[0], minutes: SHIFT_MINUTES - 20 }] }
     assert.ok(run(drive + '\n' + scan, late).every((s) => !s.error))
     const stopped = { ...once, fields: [{ ...once.fields[0], last: 0, position: 5 }] }
@@ -154,6 +158,13 @@ for (const language of ['python', 'typescript']) {
       const steps = run('farm.wait(1)', farm, { programs })
       assert.deepEqual(kinds(steps), ['wait', 'print'])
       assert.match(steps[1].message, /^false$/i)
+
+      // A routine that drives last leaves the tractor out, even after a manual pass.
+      const routine = [{ ...programs[0], code: drive + '\ntractor.move("right")' }]
+      const manual = drive + '\ntractor.move("right")\ntractor.park()\nfarm.wait(1)'
+      const left = run(manual, farm, { programs: routine })
+      assert.equal(left.at(-1).kind, 'move')
+      assert.equal(left.at(-1).state.fields[0].last, 0)
 
       const two = { ...farm, fields: [farm.fields[0], { ...farm.fields[0], id: 1 }] }
       const after = run('tractor.park()', two, { fieldId: 1 }).at(-1).state
