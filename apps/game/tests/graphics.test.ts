@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { Texture, Vector3 } from 'three'
+import { sunriseCamera } from '../src/game/sunrise.ts'
 import { acceleration, graphicsQuality } from '../src/game/graphics.ts'
 
 test('WebGL availability alone does not imply hardware acceleration', () => {
@@ -56,4 +58,18 @@ test('sustained slow movement reduces cost even when GPU information is hidden',
   assert.ok(minimum > 0)
   assert.equal(quality.sample((time += 100)), false)
   assert.equal(ratio(), minimum)
+})
+
+test('the tractor stays in front of the haze and inside the follow camera at both zoom limits', () => {
+  const view = sunriseCamera(new Texture())
+  const tractor = new Vector3(24, 1, 21.9)
+  for (const aspect of [0.5, 1, 2]) {
+    for (const zoom of [0.075, 1, 2.3]) {
+      const camera = view.follow(tractor, -0.6, 0, zoom, aspect)
+      camera.updateMatrixWorld()
+      const point = tractor.clone().project(camera)
+      assert.ok([point.x, point.y, point.z].every((v) => Math.abs(v) < 1))
+      assert.ok(camera.position.distanceTo(tractor) < view.fog.near)
+    }
+  }
 })

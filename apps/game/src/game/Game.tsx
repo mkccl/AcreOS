@@ -5,7 +5,8 @@ import { backupFilename, createBackup, recoveryBackup } from '@/lib/backups'
 import { downloadBackup } from '@/components/start-menu/import-backup'
 import './simulation.css'
 import './operations.css'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import './farm-hud.css'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import {
   ArrowLeft,
   BookOpen,
@@ -124,14 +125,6 @@ const management = [
   ...departments,
 ] as const
 
-function Logo() {
-  return (
-    <svg viewBox="0 0 36 34" width="35" height="32" fill="none" aria-hidden="true">
-      <path fill="currentColor" d="M17 1 1 28h6L20 6zm5 8L10 29h6l9-15zm5 8-7 12h14z" />
-      <path d="M0 32h35" stroke="currentColor" strokeWidth="2" />
-    </svg>
-  )
-}
 function SeedLine({ seed }: { seed: string }) {
   const [label, copy] = useCopy(seed, 'Copy')
   return (
@@ -246,6 +239,19 @@ export default function Game(props: GameProps) {
         : demoBase?.otherDrafts?.[language]?.code) ?? samples['First row'])
     : samples['First row']
   const [wide, setWide] = useState(false)
+  const [showScript, setShowScript] = useState(false)
+  // Morning routines keep the editor unlocked. Previews and breakpoints need the full workspace.
+  const playing = running && mode !== 'loading' && !sim.automatic && !sim.preview && !sim.snapshot
+  const openField = playing && !showScript && !wide
+  const lines = useMemo(() => (playing ? code.split('\n') : []), [playing, code])
+  const activity = sim.activities.find((a) => a.step.field === fieldId) ?? sim.activities[0]
+  const line = activity?.step.program ? 0 : sim.line
+  useEffect(() => {
+    if (sim.snapshot) {
+      setWide(false)
+      setShowScript(true)
+    }
+  }, [sim.snapshot])
   const [level, setLevel] = useState<TutorialLevel>((!demo && props.tutorial) || 'beginner')
   const [panel, setPanel] = useState<Menu | 'shop' | 'silo'>(
     !demo && props.tutorial ? 'tutorial' : null,
@@ -351,7 +357,7 @@ export default function Game(props: GameProps) {
   }, [player, autosave, onExit])
   useEffect(() => {
     if (logArea.current) logArea.current.scrollTop = logArea.current.scrollHeight
-  }, [logs, assistant, finished, backup])
+  }, [logs, assistant, finished, backup, openField, wide])
   useEffect(() => {
     if (menu === 'programs' && wasSchedulePreview.current)
       menuContent.current?.querySelector<HTMLElement>('[aria-label="Preview schedule"]')?.focus()
@@ -611,6 +617,7 @@ export default function Game(props: GameProps) {
     setAssistant(false)
     if (!days) setReference(false)
     if (!inspect) setFinished(false)
+    setShowScript(false)
     setPreviewDays(inspect ? days : 0)
     show(inspect ? 'preview' : null)
     if (autosave?.pending) void persist()
@@ -661,7 +668,11 @@ export default function Game(props: GameProps) {
   useEffect(() => {
     if (shopping) return () => shopTrigger.current?.focus()
   }, [shopping])
-  useRunKeys(!ready || shopping || !!menu || !!shared.incoming, run, () => setWide(false))
+  function showWorkspace() {
+    setWide(false)
+    setShowScript(true)
+  }
+  useRunKeys(!ready || shopping || !!menu || !!shared.incoming, run, showWorkspace)
   function localHint() {
     return { ...advise(farm, code, err, fieldId, language), label: 'Local hint', source: code }
   }
@@ -756,7 +767,12 @@ export default function Game(props: GameProps) {
     <main
       ref={app}
       inert={!ready || shopping}
-      className={cn('app', wide && 'wide', shopping && 'away')}
+      className={cn(
+        'app farmHud',
+        wide && 'wide',
+        openField && 'openField',
+        shopping && 'away',
+      )}
     >
       <header className="top">
         {demo ? (
@@ -765,13 +781,11 @@ export default function Game(props: GameProps) {
           </button>
         ) : (
           <div className="brand">
-            <Logo />
-            Acre<span>OS</span>
+            <img src="/menu/acreos.svg" alt="AcreOS" />
           </div>
         )}
-        <div className="divide" />
         <button className="place" title="Fields and tractors" onClick={() => show('fields')}>
-          <MapPin size={16} />
+          <img src="/menu/sprout.svg" alt="" width="26" />
           <span>{save.name}</span>
           <ChevronDown size={14} />
         </button>
@@ -811,7 +825,6 @@ export default function Game(props: GameProps) {
           <Coins className="yellow" size={17} />
           {money(farm.balance)}
         </button>
-        <div className="divide" />
         <button
           className="guide"
           title="Field guide"
@@ -833,7 +846,10 @@ export default function Game(props: GameProps) {
       <FieldView
         sim={sim}
         wide={wide}
-        setWide={setWide}
+        setWide={(next) => (next ? setWide(true) : showWorkspace())}
+        playback={
+          playing && !wide ? { openField, toggle: () => setShowScript(openField) } : undefined
+        }
         action={runLabel(sim.mode)}
         run={() => run()}
         next={firstPreview ? () => run(0, true) : next}
@@ -929,6 +945,23 @@ export default function Game(props: GameProps) {
             <RotateCcw />
           </button>
         </ScriptPane>
+        {openField && (
+          <button
+            className="nowPlaying"
+            title="Show script and console (Esc)"
+            onClick={() => {
+              setShowScript(true)
+              app.current?.querySelector<HTMLButtonElement>('.runbar .run')?.focus()
+            }}
+          >
+            <span>
+              <strong>{activity?.step.program ?? file}</strong>
+              {line > 0 && <small>Line {line}</small>}
+              <span>Show script</span>
+            </span>
+            <code>{lines[line - 1]?.trim() || activity?.step.message || runLabel(mode)}</code>
+          </button>
+        )}
         <RunBar
           sim={sim}
           previewing={menu === 'preview'}
