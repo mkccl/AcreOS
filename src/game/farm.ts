@@ -41,10 +41,10 @@ import {
   frostSafe,
   grow,
   headerNames,
-  needsWater,
   pickBy,
   picked,
   plantingBlock,
+  rowNeedsWater,
   rowYield,
   upkeep,
   seedReserve,
@@ -53,7 +53,15 @@ import {
   type Row,
   type Stage,
 } from './growing.ts'
-export { needsWater, stages, type Row, type Stage } from './growing.ts'
+export {
+  needsWater,
+  rainCovers,
+  rainMoisture,
+  rowNeedsWater,
+  stages,
+  type Row,
+  type Stage,
+} from './growing.ts'
 import {
   accept,
   activeOffer,
@@ -552,7 +560,7 @@ export function tomorrow(farm: Farm): Farm {
         spoiled += rowYield(r, f)
         return picked(r, next.day, f.irrigation)
       }
-      return grow(r, f, farm.day, farm.seed, frost)
+      return grow(r, f, farm.day, farm.seed, frost, farm)
     }),
   }))
   return { ...next, fields, spoiled }
@@ -1148,7 +1156,7 @@ export function forecast(farm: Farm, crop: Crop) {
       else if (row.readyDay > due) late += yieldPerRow
       else {
         growing += yieldPerRow
-        if (needsWater(row)) dry++
+        if (rowNeedsWater(row, farm)) dry++
       }
     }
   }

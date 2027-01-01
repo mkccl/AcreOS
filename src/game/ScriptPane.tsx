@@ -78,6 +78,7 @@ export function ScriptPane({
   setReference,
   switchLanguage,
   share,
+  tokenBudget,
   children,
 }: {
   sim: Simulation
@@ -93,6 +94,7 @@ export function ScriptPane({
     baseUrl?: string
     onStatus?: (text: string, error?: boolean) => void
   }
+  tokenBudget?: { used: number; limit: number }
   children: ReactNode
 }) {
   const { file } = languages[language]
@@ -164,6 +166,15 @@ export function ScriptPane({
           ))}
         </select>
         <div className="spacer" />
+        {tokenBudget && (
+          <span
+            className="tokenBudget"
+            data-over={tokenBudget.used > tokenBudget.limit}
+            title="Compact code rule · tokens including helpers (comments and spacing are free)"
+          >
+            {tokenBudget.used}/{tokenBudget.limit}
+          </span>
+        )}
         <button
           title="Find and replace (Ctrl/⌘F)"
           aria-label={editorLocked ? 'Find in script' : 'Find and replace'}
