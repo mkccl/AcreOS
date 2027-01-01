@@ -1,6 +1,11 @@
 import { member } from './pythonValues.ts'
 import type { Stage } from './farm.ts'
-import type { Crop } from './market.ts'
+import { cropInfo, type Crop } from './market.ts'
+
+export const drillHeading = (stage: Stage, crop: string) =>
+  stage === 'soil'
+    ? 'Finish partly cultivated rows before drilling'
+    : 'Sow ' + crop + ' in one pass with the Direct drill'
 
 const wait = `// Advance to 06:00 and run the daily scripts
 farm.wait(1);`
@@ -13,7 +18,7 @@ function prepareTool(tool: string) {
 if (tractor.inGarage) tractor.driveToField();`
 }
 
-export function tsScriptFor(stage: Stage, crop: Crop, wide: boolean) {
+export function tsScriptFor(stage: Stage, crop: Crop, wide: boolean, drill = false) {
   if (stage === 'growing') return wait
   const tool = { soil: 'cultivator', tilled: 'seeder', ripe: 'harvester' }[stage]
   const seed = stage === 'tilled' ? ', seed' : ''
@@ -25,10 +30,16 @@ export function tsScriptFor(stage: Stage, crop: Crop, wide: boolean) {
     }
   } else `
     : ''
-  return `${prepareTool(tool)}
+  const skip = !drill
+    ? 'row.state !== RowState.' + member(stage)
+    : seed
+      ? '!row.isEmpty'
+      : 'row.state !== RowState.Soil || !row.completed || row.seed'
+  const heading = drill ? '// ' + drillHeading(stage, cropInfo[crop].name.toLowerCase()) + '\n' : ''
+  return `${heading}${prepareTool(tool)}
 
 for (const row of field.rows) {
-  if (row.state !== RowState.${member(stage)}) continue;${seed ? '\n  const seed = row.seed ?? Crop.' + member(crop) + ';' : ''}
+  if (${skip}) continue;${seed ? '\n  const seed = row.seed ?? Crop.' + member(crop) + ';' : ''}
   tractor.move(row);
   ${pair}if (tractor.canWork(row${seed})) {
     for (const direction of tractor.route) {
@@ -39,7 +50,7 @@ for (const row of field.rows) {
 }`
 }
 
-export function tsPlantScript(seeds: (Crop | null)[], wide: boolean) {
+export function tsPlantScript(seeds: (Crop | null)[], wide: boolean, drill = false) {
   const pair = wide
     ? `if (crops[i + 1] === crop && tractor.canWork(row, crop, true)) {
     for (const direction of tractor.route) {
@@ -48,13 +59,13 @@ export function tsPlantScript(seeds: (Crop | null)[], wide: boolean) {
     }
   } else `
     : ''
-  return `// Split the prepared rows between crops
+  return `// ${drill ? 'Sow bare and cultivated rows in one pass' : 'Split the prepared rows between crops'}
 const crops = [${seeds.map((c) => (c ? 'Crop.' + member(c) : 'null')).join(', ')}];
 ${prepareTool('seeder')}
-const rows = field.rows.filter(row => row.state === RowState.Tilled);
+const rows = field.rows.filter(row => ${drill ? 'row.isEmpty && (row.seed || !row.completed)' : 'row.state === RowState.Tilled'});
 for (let i = 0; i < crops.length && i < rows.length; i++) {
   const row = rows[i];
-  if (row.state !== RowState.Tilled || !crops[i]) continue;
+  if (${drill ? '!row.isEmpty' : 'row.state !== RowState.Tilled'} || !crops[i]) continue;
   const crop = row.seed ?? crops[i];
   tractor.move(row);
   ${pair}if (tractor.canWork(row, crop)) {
@@ -89,6 +100,11 @@ function tend(tool: string, state: string) {
   for (const row of field.rows) {
     if (row.state !== state) continue;
     if (tool === Attachment.Sprayer && !row.needsWater) continue;
+    if (field.drill && state === RowState.Soil) {
+      // Drill bare soil. Finish cultivated rows first.
+      const started = row.completed > 0 && !row.seed;
+      if (started !== (tool === Attachment.Cultivator)) continue;
+    }
     const seed = row.seed ?? crop;
     const changing = tractor.tool !== tool;
     const travel = changing || tractor.inGarage ? tractor.travelMinutes : 0;
@@ -119,6 +135,7 @@ tend(Attachment.Harvester, RowState.Ripe);
 if (farm.canDeliver) farm.deliver();
 tend(Attachment.Sprayer, RowState.Growing);
 tend(Attachment.Cultivator, RowState.Soil);
+if (field.drill) tend(Attachment.Seeder, RowState.Soil);
 tend(Attachment.Seeder, RowState.Tilled);`,
   'Rotate wheat buyers': `// Schedule daily. Ship first, then check today’s pickup windows.
 if (farm.canDeliver) farm.deliver();
@@ -171,6 +188,7 @@ for (const row of field.rows) {
   }
 }`,
   'Wide passes': tsScriptFor('soil', 'wheat', true),
+  'Direct drill': tsScriptFor('tilled', 'wheat', false, true),
   'Debug skipped rows': cultivate.replace(
     '  if (row.state',
     '  if (row.index % 2 === 1) continue;\n  if (row.state',

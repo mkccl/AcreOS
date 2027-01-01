@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
+export const openerRadius = 0.32
+
 // Share the farm's procedural models with the gallery. Each scene owns its
 // geometry and materials, including the boxes shared by several machines.
 export function farmModels(rand: () => number) {
@@ -61,6 +63,59 @@ export function farmModels(rand: () => number) {
   )
   mist.name = 'mist'
   boom.add(mist)
+
+  // Direct drill: a ballasted toolbar and two offset gangs of notched discs
+  // that open unprepared soil ahead of the seeder's own coulters.
+  function createOpeners() {
+    const openers = new T.Group()
+    openers.name = 'openers'
+    const frame = 0xcc3119,
+      dark = 0x19232c,
+      steel = 0x9aa9b0
+    const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })
+    function assemble(name: string) {
+      const m = new T.Mesh(mergeGeometries(parts), material)
+      m.name = name
+      parts.forEach((g) => g.dispose())
+      parts = []
+      openers.add(m)
+      return m
+    }
+    block(-2.5, 0.87, 0, 0.14, 0.14, 7.16, frame)
+    for (const z of [-3.3, -1.95, 1.95, 3.3]) block(-2.68, 0.8, z, 0.4, 0.1, 0.12, dark)
+    for (let i = 0; i < 6; i++) {
+      const z = (i < 3 ? i - 3.3 : i - 1.7) * 0.98
+      block(-2.5, 1.06, z, 0.3, 0.26, 0.56, 0xffb019)
+      for (const side of [-0.16, 0.16]) block(-2.5, 1.065, z + side, 0.31, 0.27, 0.07, dark)
+    }
+    for (const z of [-3.45, -2.3, -1.15, 0, 1.15, 2.3, 3.45]) {
+      block(-2.5, 0.59, z, 0.09, 0.52, 0.06, frame)
+      block(-3.22, 0.47, z, 0.09, 0.32, 0.06, frame)
+    }
+    assemble('Opener_frame')
+    const edge = new T.Shape()
+    for (let i = 0; i < 30; i++) {
+      const a = (i / 30) * Math.PI * 2,
+        r = i % 3 ? openerRadius : openerRadius * 0.83
+      if (i) edge.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+      else edge.moveTo(r, 0)
+    }
+    const disc = new T.ExtrudeGeometry(edge, { depth: 0.03, bevelEnabled: false })
+    for (const [name, x, count] of [
+      ['Openers_front', -2.5, 18],
+      ['Openers_rear', -3.22, 17],
+    ] as const) {
+      for (let i = 0; i < count; i++) {
+        const z = (i - (count - 1) / 2) * 0.4
+        parts.push(paint(disc.clone().translate(0, 0, z - 0.015), steel))
+        block(0, 0, z, 0.13, 0.13, 0.1, dark)
+      }
+      block(0, 0, 0, 0.06, 0.06, 7, dark)
+      assemble(name).position.set(x, openerRadius, 0)
+    }
+    disc.dispose()
+    return openers
+  }
 
   // Static details share geometry and vertex colors.
   function scenery() {
@@ -375,5 +430,5 @@ export function farmModels(rand: () => number) {
     return { house, silo, station, pump, glass }
   }
 
-  return { box, boxGeo, tank, boom, createYard, createBackdrop, createGarage }
+  return { box, boxGeo, tank, boom, createOpeners, createYard, createBackdrop, createGarage }
 }
