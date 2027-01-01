@@ -101,7 +101,7 @@ type Point = [number, number, number]
 
 // Every plant of a kind has the same vertex count and plants are sorted along
 // the row. Partly worked rows are therefore just a smaller draw range.
-export function cropKit() {
+export function cropKit(light = false) {
   const cache = new Map<string, Planting>()
   function build(crop: Crop, ripe: boolean): Planting {
     const rand = random(crop.length * 97 + (ripe ? 7 : 3))
@@ -279,7 +279,7 @@ export function cropKit() {
     }
     const [lines, spacing] = { wheat: [26, 0.86], carrot: [7, 0.52], corn: [8, 0.75] }[crop]
     const across = Math.floor(length / spacing)
-    for (let j = 0; j < lines; j++)
+    for (let j = 0; j < lines; j += light ? 2 : 1)
       for (let i = 0; i < across; i++) {
         const x = Math.min(length, Math.max(0, (i + 0.5 + between(-0.3, 0.3)) * spacing))
         const wobble = crop === 'wheat' ? 0.06 : 0.05
@@ -313,7 +313,7 @@ export function cropKit() {
     }
     return {
       geometry,
-      canopy: canopy(crop, ripe, lines, rand),
+      canopy: canopy(crop, ripe, lines, rand, light),
       height: crop === 'wheat' && ripe ? 0.405 : 0.082,
       clip(from, to) {
         const a = from <= 0 ? 0 : index(from),
@@ -341,7 +341,7 @@ export function cropKit() {
 
 // A flecked ground layer fills the gaps between plants and carries the crop's
 // colour when the whole field is in view.
-function canopy(crop: Crop, ripe: boolean, lines: number, rand: () => number) {
+function canopy(crop: Crop, ripe: boolean, lines: number, rand: () => number, light: boolean) {
   const [soil, band, width, flecks] = {
     wheat: ripe
       ? ['#986324', '#bb7f26', 18, ['#c98e2e', '#ffd464', '#e2a53a', '#875619', '#dea533']]
@@ -379,6 +379,6 @@ function canopy(crop: Crop, ripe: boolean, lines: number, rand: () => number) {
   map.wrapS = T.RepeatWrapping
   map.repeat.x = 2
   map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 4
+  map.anisotropy = light ? 1 : 4
   return map
 }

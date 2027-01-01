@@ -13,6 +13,10 @@ pnpm dev
 
 Open http://localhost:3000 in a WebGL 2 browser. The simulation, Python interpreter, and local hints work without an API key. A simplified row display is available if 3D rendering fails. Progress, editor contents, and playback preferences live in the current browser.
 
+**Settings → GPU acceleration** shows what the active WebGL renderer reports. “Likely enabled” means the browser identified a GPU. “Unknown” means the renderer is hidden or unrecognized. The game cannot read the browser’s acceleration switch directly. The renderer name stays local.
+
+Software rendering starts with fewer plants, lower resolution and contact shadows. If playback stays slow, the game reduces detail in steps for the current session. This leaves the editor, controls and simulation rules unchanged. If Settings shows software rendering, check whether your browser offers graphics acceleration, enable it if available and restart the browser.
+
 ## First delivery
 
 Choose a save slot, name your farm and select **Start Game**. The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
