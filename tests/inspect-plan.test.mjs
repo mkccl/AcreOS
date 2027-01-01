@@ -190,3 +190,24 @@ test('the preview opens on the end forecast with every action selectable', () =>
   assert.match(html, /\$28,093/)
   for (const label of ['Edit', 'Run one step', 'Run all']) assert.match(html, new RegExp(label))
 })
+
+test('a schedule preview explains why it ends early and identifies the failing field', () => {
+  const { farm, programs, fieldId } = demoProgress()
+  function preview(assigned) {
+    const steps = compilePlan(runners, 'farm.wait(1)', farm, { programs: assigned, fieldId })
+    const clips = timeline(farm, steps)
+    return renderToStaticMarkup(
+      createElement(RunPreview, { farm, fieldId, clips, mornings: 7, error: '' }),
+    )
+  }
+  const normal = preview(programs)
+  assert.match(normal, /1 of 7 mornings · Order delivered/)
+  assert.match(normal, />Back<\/button>/)
+  assert.match(normal, /\$28,093/)
+  const failed = preview([
+    { fields: [1], name: 'East sale', language: 'typescript', code: 'farm.sell(Crop.Corn, 8)' },
+  ])
+  assert.match(failed, /1 of 7 mornings · Routine needs attention/)
+  assert.match(failed, /role="alert".*East Field · East sale · Line 1/)
+  assert.deepEqual(farm, demoProgress().farm)
+})

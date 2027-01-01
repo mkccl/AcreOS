@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { clockTime, money, position, STEP_LENGTH, type Farm } from './farm'
 import { describe, factLabels, inspectPlan, jump } from './inspectPlan'
 import { capacity, stored } from './market'
-import type { Clip } from './playback'
+import { scheduleStop, type Clip } from './playback'
 import './runPreview.css'
 
 type Props = {
@@ -20,16 +20,18 @@ type Props = {
   fieldId: number
   clips: Clip[] | null
   error: string
+  mornings?: number
   play: (single: boolean) => void
   close: () => void
 }
 
-export function RunPreview({ farm, fieldId, clips, error, play, close }: Props) {
+export function RunPreview({ farm, fieldId, clips, error, mornings = 0, play, close }: Props) {
   const end = clips?.at(-1)?.step.state
   if (!clips && !error)
     return (
       <p role="status" className="previewStatus">
-        <LoaderCircle className="spin" size={16} /> Checking the script…
+        <LoaderCircle className="spin" size={16} />{' '}
+        {mornings ? 'Checking the schedule…' : 'Checking the script…'}
       </p>
     )
   if (!clips || !end)
@@ -39,15 +41,24 @@ export function RunPreview({ farm, fieldId, clips, error, play, close }: Props) 
           {error || 'No actions planned. Check the row conditions in your script.'}
         </p>
         <Button className="primary" onClick={close}>
-          Back to editor
+          {mornings ? 'Back to schedules' : 'Back to editor'}
         </Button>
       </>
     )
   const selected = end.fields[fieldId]
   const difference = end.balance - farm.balance
   const warnings = clips.filter(({ step }) => step.error)
+  const warning = warnings[0]?.step
+  const reason = mornings ? scheduleStop(farm, end, Boolean(warning)) : ''
   return (
     <>
+      {mornings > 0 && (
+        <small>
+          {end.day - farm.day < mornings && end.day - farm.day + ' of '}
+          {mornings} {mornings === 1 ? 'morning' : 'mornings'}
+          {reason && ' · ' + reason}
+        </small>
+      )}
       <small role="status">
         {clips.length} {clips.length === 1 ? 'action' : 'actions'} planned · Your farm hasn’t
         changed.
@@ -81,18 +92,20 @@ export function RunPreview({ farm, fieldId, clips, error, play, close }: Props) 
         {end.deliveries > farm.deliveries &&
           ' · Orders delivered ' + (end.deliveries - farm.deliveries)}
       </small>
-      {warnings.length > 0 && (
+      {warning && (
         <div className="previewWarning" role="alert">
           <AlertTriangle size={16} />
           <span>
-            {warnings[0].step.message}
+            {warning.program &&
+              warning.state.fields[warning.field].name + ' · ' + warning.program + ' · '}
+            {warning.message}
             {warnings.length > 1 && ' · ' + (warnings.length - 1) + ' more warnings'}
           </span>
         </div>
       )}
       <PlannedActions farm={farm} clips={clips} />
       <div className="previewActions">
-        <button onClick={close}>Edit</button>
+        <button onClick={close}>{mornings ? 'Back' : 'Edit'}</button>
         <button className="square inspectScript" onClick={() => play(true)}>
           <StepForward /> Run one step
         </button>
