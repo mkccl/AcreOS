@@ -55,6 +55,8 @@ type Props = {
   nextLabel: string
   choose: (id: number) => void
   advance?: () => void
+  status?: ReactNode
+  navigation?: ReactNode
   mission?: ReactNode
   open: (tab: 'fields' | 'contracts' | 'programs') => void
 }
@@ -70,6 +72,8 @@ export function FieldView({
   nextLabel,
   choose,
   advance,
+  status,
+  navigation,
   mission,
   open,
 }: Props) {
@@ -163,6 +167,7 @@ export function FieldView({
       )}
       <div className="vignette" />
       {tiles.overlay}
+      {status}
       <div className="mission glass">
         {mission ?? (
           <button className="orderButton" onClick={() => open('contracts')}>
@@ -305,43 +310,46 @@ export function FieldView({
             )}
           </div>
         )}
-        <button className="machine glass" onClick={() => open('fields')}>
-          <img alt="" src={preview} />
-          <span>
-            <b>
-              {field.name}
-              {field.last !== -1 &&
-                field.last !== 'entrance' &&
-                ' · Row ' + (currentRow(field) + 1) + ' · ' + position(field) * STEP_LENGTH + ' m'}
-              {(field.last === -1 || field.last === 'entrance') && (
-                <span className="compactLocation">
-                  ·{' '}
-                  {task?.kind === 'shuttle'
-                    ? 'Shuttle route'
-                    : field.last === -1
-                      ? 'Garage'
-                      : 'Entrance'}
-                </span>
-              )}
-              <ChevronDown size={14} />
-            </b>
-            <span className="attachedTool" aria-live="polite" aria-atomic="true">
-              <Link2 size={15} aria-hidden="true" />
-              {machine ? 'Machine' : 'Attached'} <strong>{machine ?? names[field.tool]}</strong>
+        <div className={navigation ? 'farmDock glass' : 'contents'}>
+          <button className={cn('machine', !navigation && 'glass')} onClick={() => open('fields')}>
+            <img alt="" src={preview} />
+            <span className="machineInfo">
+              <b>
+                {field.name}
+                {field.last !== -1 &&
+                  field.last !== 'entrance' &&
+                  ' · Row ' + (currentRow(field) + 1) + ' · ' + position(field) * STEP_LENGTH + ' m'}
+                {(field.last === -1 || field.last === 'entrance') && (
+                  <span className="compactLocation">
+                    ·{' '}
+                    {task?.kind === 'shuttle'
+                      ? 'Shuttle route'
+                      : field.last === -1
+                        ? 'Garage'
+                        : 'Entrance'}
+                  </span>
+                )}
+                <ChevronDown size={14} />
+              </b>
+              <span className="attachedTool" aria-live="polite" aria-atomic="true">
+                <Link2 size={15} aria-hidden="true" />
+                {machine ? 'Machine' : 'Attached'} <strong>{machine ?? names[field.tool]}</strong>
+              </span>
+              <span className="muted">
+                {!field.activeHarvester && tractorName(field) + ' · '}Fuel {field.fuel} L ·{' '}
+                {(field.activeHarvester ? field.fuel < model.fuel : needsFuel(field))
+                  ? 'Refill +' + REFILL_MINUTES + ' min'
+                  : model.fuel + ' L/pass'}
+              </span>
             </span>
-            <span className="muted">
-              {!field.activeHarvester && tractorName(field) + ' · '}Fuel {field.fuel} L ·{' '}
-              {(field.activeHarvester ? field.fuel < model.fuel : needsFuel(field))
-                ? 'Refill +' + REFILL_MINUTES + ' min'
-                : model.fuel + ' L/pass'}
+            <span className="divide" />
+            <span className="machineState">
+              <i className={cn(working && 'live')} />
+              {label}
             </span>
-          </span>
-          <span className="divide" />
-          <span className="machineState">
-            <i className={cn(working && 'live')} />
-            {label}
-          </span>
-        </button>
+          </button>
+          {navigation}
+        </div>
       </div>
       {wide && (
         <button

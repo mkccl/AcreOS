@@ -22,7 +22,6 @@
     min-height: 36px;
     border-radius: 6px;
   }
-  .farmNav,
   .clock,
   .machine b,
   .orderSummary,
@@ -31,29 +30,6 @@
   .plots {
     display: flex;
     align-items: center;
-  }
-  .farmNav {
-    gap: 2px;
-    margin-left: 6px;
-  }
-  .farmNav button {
-    border-radius: 7px;
-    min-height: 36px;
-    padding: 0 clamp(6px, 0.7vw, 12px);
-    gap: 7px;
-    color: #d3ded7;
-    font-size: 13px;
-  }
-  .farmNav svg {
-    color: #a7b3ae;
-    flex-shrink: 0;
-  }
-  .farmNav small {
-    font: 11px var(--mono);
-    color: #ccdbd2;
-    border-radius: 4px;
-    background: #29312d;
-    padding: 1px 5px;
   }
   .farmNav i,
   .plots i {
@@ -527,9 +503,6 @@
     .place span {
       max-width: 8vw;
     }
-    .farmNav {
-      margin-left: 0;
-    }
   }
   @media (max-width: 1060px) {
     .place {
@@ -562,7 +535,7 @@
         bottom: 14px;
       }
       /* Keep the last grid row clear when the field switcher is visible. */
-      .machineControls:has(.plots) {
+      .machineControls:has(.plots):not(:has(.farmDock)) {
         bottom: 6px;
         gap: 3px;
         .machine {
@@ -577,12 +550,6 @@
   @media (min-width: 851px) and (max-width: 940px) {
     .top {
       gap: 4px;
-    }
-    .farmNav button {
-      font-size: 12px;
-    }
-    .farmNav small {
-      display: none;
     }
   }
   @media (min-width: 851px) {
@@ -618,30 +585,16 @@
     .top .spacer {
       display: none;
     }
-    .farmNav {
-      grid-column: 1/-1;
-      grid-row: 2;
-      justify-content: space-around;
-      border-top: 1px solid var(--border);
-    }
-    .farmNav button {
-      font-size: 12px;
-      padding: 0 3px;
-      gap: 5px;
-    }
-    .farmNav small {
-      display: none;
-    }
     .clock time {
       font-size: 11px;
     }
     .mission {
       width: 207px;
     }
-    &:has(.field.simple) {
+    &:where(:not(.farmHud)):has(.field.simple) {
       grid-template-rows: 92px max(52dvh, 480px) minmax(540px, 65dvh);
     }
-    &.wide:has(.field.simple) {
+    &.wide:where(:not(.farmHud)):has(.field.simple) {
       grid-template-rows: 92px minmax(480px, 1fr);
     }
     .field.simple {
@@ -691,7 +644,6 @@
     .listing {
       gap: 9px;
     }
-    .farmNav button svg,
     .top .stat svg {
       display: none;
     }
@@ -708,10 +660,10 @@
     .assignment select {
       max-width: 43%;
     }
-    &.wide .machine img {
+    &.wide:where(:not(.farmHud)) .machine img {
       display: none;
     }
-    &.wide .machine {
+    &.wide:where(:not(.farmHud)) .machine {
       padding: 8px;
     }
     &.wide .wideRun {
@@ -721,7 +673,7 @@
     &.wide .wideRun span {
       display: none;
     }
-    &.wide .machineControls {
+    &.wide:where(:not(.farmHud)) .machineControls {
       max-width: calc(100% - 120px);
     }
   }
@@ -749,7 +701,7 @@
   }
   @media (min-width: 851px) and (max-height: 576px) {
     /* Keep room for the scrollable table between the order and tractor controls. */
-    &:has(.field.simple) {
+    &:where(:not(.farmHud)):has(.field.simple) {
       overflow: auto;
       grid-template-rows: 56px minmax(520px, 1fr);
     }
@@ -794,9 +746,6 @@
     .top {
       gap: 0 7px;
       padding: 0 8px;
-    }
-    .farmNav button {
-      font-size: 11.5px;
     }
   }
   @media (prefers-reduced-motion: reduce) {

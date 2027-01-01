@@ -795,76 +795,90 @@ export default function Game(props: GameProps) {
         shopping && 'away',
       )}
     >
-      <header className="top">
-        {demo ? (
-          <button className="exitDemo" onClick={onExit} title="Return to the main menu">
-            <ArrowLeft size={16} /> Exit demo
-          </button>
-        ) : (
-          <div className="brand">
-            <img src="/menu/acreos.svg" alt="AcreOS" />
-          </div>
-        )}
-        <button className="place" title="Fields and tractors" onClick={() => show('fields')}>
-          <img src="/menu/sprout.svg" alt="" width="26" />
-          <span>{save.name}</span>
-          <ChevronDown size={14} />
-        </button>
-        <nav className="farmNav" aria-label="Farm management">
-          {departments.map(([key, Icon, text]) => (
-            <button
-              key={key}
-              ref={key === 'shop' ? shopTrigger : undefined}
-              onClick={() => show(key)}
-              aria-label={text}
-              title={text}
-            >
-              <Icon size={16} />
-              <span>{text}</span>
-              {key === 'stock' && <small>{stored(farm)}</small>}
-              {((key === 'contracts' && canDeliver(farm)) ||
-                (key === 'programs' && (programs.some((p) => p.fields.length) || farm.ownedHarvesters.some(k=>farm.fleet?.[k]?.morning!==undefined)))) && <i />}
-            </button>
-          ))}
-        </nav>
-        <div className="spacer" />
-        <button
-          className="stat clock"
-          title={
-            weather.season +
-            ' · ' +
-            (weather.rain ? 'Rain' : 'Dry') +
-            ' tonight · Shift ends at 18:00'
-          }
-          onClick={() => show('fields')}
-        >
-          {weather.rain ? <CloudRain size={18} /> : <Sun className="yellow" size={18} />}
-          <span>Day {farm.day}</span>
-          <time ref={sim.clock}>{clockTime(field.minutes)}</time>
-        </button>
-        <button className="stat cash" title="Equipment shop" onClick={() => show('shop')}>
-          <Coins className="yellow" size={17} />
-          {money(farm.balance)}
-        </button>
-        <button
-          className="guide"
-          title="Field guide"
-          aria-label="Field guide"
-          onClick={() => show('guide')}
-        >
-          <BookOpen size={17} />
-          <span>Guide</span>
-        </button>
-        <button
-          className="icon"
-          aria-label="Settings"
-          title="Settings"
-          onClick={() => show('settings')}
-        >
-          <Settings2 />
-        </button>
-      </header>
       <FieldView
+        status={
+          <header className="farmStatus">
+            {demo ? (
+              <button className="exitDemo glass" onClick={onExit} title="Return to the main menu">
+                <ArrowLeft size={16} /> Exit demo
+              </button>
+            ) : (
+              <div className="brand">
+                <img src="/menu/acreos.svg" alt="AcreOS" />
+              </div>
+            )}
+            <button
+              className="place glass"
+              title="Fields and tractors"
+              onClick={() => show('fields')}
+            >
+              <img src="/menu/sprout.svg" alt="" width="26" />
+              <span>{save.name}</span>
+              <ChevronDown size={14} />
+            </button>
+            <div className="readings glass">
+              <button
+                className="stat clock"
+                title={
+                  weather.season +
+                  ' · ' +
+                  (weather.rain ? 'Rain' : 'Dry') +
+                  ' tonight · Shift ends at 18:00'
+                }
+                onClick={() => show('fields')}
+              >
+                {weather.rain ? <CloudRain size={18} /> : <Sun className="yellow" size={18} />}
+                <span>Day {farm.day}</span>
+                <time ref={sim.clock}>{clockTime(field.minutes)}</time>
+              </button>
+              <button className="stat cash" title="Equipment shop" onClick={() => show('shop')}>
+                <Coins className="yellow" size={17} />
+                {money(farm.balance)}
+              </button>
+            </div>
+            <button
+              className="guide glass"
+              title="Field guide"
+              aria-label="Field guide"
+              onClick={() => show('guide')}
+            >
+              <BookOpen size={17} />
+            </button>
+            <button
+              className="icon glass"
+              aria-label="Settings"
+              title="Settings"
+              onClick={() => show('settings')}
+            >
+              <Settings2 />
+            </button>
+          </header>
+        }
+        navigation={
+          <nav className="farmNav" aria-label="Farm management">
+            {departments.map(([key, , text]) => (
+              <button
+                key={key}
+                ref={key === 'shop' ? shopTrigger : undefined}
+                onClick={() => show(key)}
+                aria-label={text}
+                aria-description={key === 'stock' ? `${stored(farm)} stored` : undefined}
+              >
+                <img src={`/menu/${key}.png`} alt="" />
+                <span>
+                  {text}
+                  {key === 'stock' && ` ${stored(farm)}`}
+                </span>
+                {((key === 'contracts' && canDeliver(farm)) ||
+                  (key === 'programs' &&
+                    (programs.some((p) => p.fields.length) ||
+                      farm.ownedHarvesters.some(
+                        (k) => farm.fleet?.[k]?.morning !== undefined,
+                      )))) && <i />}
+              </button>
+            ))}
+          </nav>
+        }
         sim={sim}
         wide={wide}
         setWide={(next) => (next ? setWide(true) : showWorkspace())}
