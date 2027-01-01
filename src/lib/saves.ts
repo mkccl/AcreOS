@@ -1,4 +1,5 @@
 import { isLanguage } from '../game/language.ts'
+import { validCashFlow } from '../game/cashFlow.ts'
 import type { Draft, EditorDrafts } from '../game/drafts.ts'
 import {
   fieldNames,
@@ -183,6 +184,7 @@ function validProgress(data: Progress) {
       (field, id) => validField(field, id, f.day) && f.ownedTractors.includes(field.tractor),
     ) &&
     [f.day, f.balance, f.harvests, f.deliveries, f.missed].every(isCount) &&
+    validCashFlow(f) &&
     f.day > 0 &&
     typeof f.silo === 'boolean' &&
     Array.isArray(f.served) &&

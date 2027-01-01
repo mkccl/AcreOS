@@ -1,4 +1,5 @@
 import type { Language } from './language.ts'
+import { postCash } from './cashFlow.ts'
 import {
   accept,
   activeOffer,
@@ -259,8 +260,7 @@ export function equipTractor(farm: Farm, fieldId: number, model: TractorModel): 
   if (reason) throw Error(reason)
   return updateField(
     {
-      ...farm,
-      balance: farm.balance - price,
+      ...postCash(farm, 'purchases', price),
       ownedTractors: owned ? farm.ownedTractors : [...farm.ownedTractors, model],
     },
     { ...field, tractor: model },
@@ -314,7 +314,7 @@ export function purchase(farm: Farm, fieldId: number, item: Purchase): Farm {
     throw Error('Choose an item from the shop, such as Gear.Sensor.')
   const { price, reason } = quote(farm, field, item)
   if (reason) throw Error(reason)
-  const next = { ...farm, balance: farm.balance - price }
+  const next = postCash(farm, 'purchases', price)
   if (item === 'silo') return { ...next, silo: true }
   if (item === 'field') return { ...next, fields: [...farm.fields, newField(farm.fields.length)] }
   const upgraded = { ...field }
@@ -589,7 +589,7 @@ function work(farm: Farm, field: Field, worked: number[], crop: Crop) {
     const sections = [...done, section]
     message = label + ' · ' + sections.length + '/' + SECTIONS + ' sections'
     if (row.state === 'tilled' && !done.length)
-      result = { ...result, balance: result.balance - cropInfo[crop].seed }
+      result = postCash(result, 'seed', cropInfo[crop].seed)
     if (sections.length < SECTIONS) {
       rows[index] = {
         ...row,
