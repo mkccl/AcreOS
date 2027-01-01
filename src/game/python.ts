@@ -104,6 +104,8 @@ class _Tractor:
     change_minutes = property(lambda self: _get("change_minutes"))
     in_field = property(lambda self: not self.in_garage)
     travel_minutes = property(lambda self: _get("travel_minutes"))
+    def shuttle(self, crop, count):
+        _send("shuttle", count, crop)
     def drive_to_field(self):
         if self.in_garage:
             _send("drive")

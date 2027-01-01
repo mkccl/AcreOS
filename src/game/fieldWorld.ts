@@ -175,7 +175,7 @@ export function tractorPose(field: Field): Pose {
   }
 }
 
-export function drivePath(before: Field, after: Field) {
+export function drivePath(before: Field, after: Field, shuttle = false) {
   const start = tractorPose(before)
   const end = tractorPose(after)
   const across = before.distance !== after.distance
@@ -183,8 +183,16 @@ export function drivePath(before: Field, after: Field) {
   const entry = across ? { ...end, x: end.x - dx } : end
   // Back out before changing lanes when already facing into the field.
   // This leaves enough room to steer into the target without circling other rows.
-  const trip =
-    after.last === -1
+  const trip = shuttle
+    ? through(
+        garage,
+        { ...garage, x: -34 },
+        { x: -34, z: 0, angle: 0 },
+        entrance,
+        { ...garage, x: -12 },
+        garage,
+      )
+    : after.last === -1
       ? toGarage(start)
       : before.last === -1
         ? fromGarage()

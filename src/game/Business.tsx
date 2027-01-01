@@ -526,6 +526,7 @@ export function Storage(props: BusinessProps) {
   )
 }
 type FleetProps = BusinessProps & {
+  trip?: string
   paused: boolean
   language: Language
   programs: Program[]
@@ -541,6 +542,7 @@ export function Fields({
   open,
   busy,
   paused,
+  trip,
   load,
 }: FleetProps) {
   const goal = mission(farm, field.id, language)
@@ -602,7 +604,7 @@ export function Fields({
           {calendar(farm.day, farm.seed).rain ? 'Rain tonight · +50 moisture' : 'Dry tonight'}
         </small>
       </div>
-      <FieldMap key={field.id} farm={farm} field={field} busy={busy} paused={paused} />
+      <FieldMap trip={trip} key={field.id} farm={farm} field={field} busy={busy} paused={paused} />
       <p>{goal.description}</p>
       <div className="actions">
         {goal.target !== undefined ? (

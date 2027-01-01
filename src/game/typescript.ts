@@ -144,6 +144,7 @@ const library = String.raw`
     get inField() { return !get("in_garage") },
     get travelMinutes() { return get("travel_minutes") },
     get changeMinutes() { return get("change_minutes") },
+    shuttle(crop, count) { send("shuttle", count, crop) },
     driveToField() { if (tractor.inGarage) send("drive") },
     park() { if (tractor.inField) send("park") },
     attach(tool) { send("attach", tool) },
