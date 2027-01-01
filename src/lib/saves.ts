@@ -6,6 +6,8 @@ import {
   MAX_PROGRAMS,
   SHIFT_MINUTES,
   stages,
+  TANK_LITRES,
+  tractorModels,
   tools,
   type Farm as FieldFarm,
   type Field,
@@ -100,6 +102,8 @@ function validField(f: Field, id: number, day: number) {
     Number.isInteger(f.last) &&
     f.last >= -1 &&
     f.last < f.rows.length &&
+    isCount(f.fuel) &&
+    f.fuel <= TANK_LITRES &&
     isCount(f.distance) &&
     isCount(f.minutes) &&
     f.minutes <= SHIFT_MINUTES
@@ -140,7 +144,13 @@ function validProgress(data: Progress) {
     !Object.hasOwn(f, 'stubble') &&
     f.fields.length >= 1 &&
     f.fields.length <= fieldNames.length &&
-    f.fields.every((field, id) => validField(field, id, f.day)) &&
+    Array.isArray(f.ownedTractors) &&
+    f.ownedTractors.includes('a84') &&
+    new Set(f.ownedTractors).size === f.ownedTractors.length &&
+    f.ownedTractors.every((model) => tractorModels.includes(model)) &&
+    f.fields.every(
+      (field, id) => validField(field, id, f.day) && f.ownedTractors.includes(field.tractor),
+    ) &&
     [f.day, f.balance, f.harvests, f.deliveries, f.missed].every(isCount) &&
     f.day > 0 &&
     typeof f.silo === 'boolean' &&
@@ -212,10 +222,14 @@ export function readFarm(slot: Slot): Farm | null {
   const farm = JSON.parse(raw)
   const field = farm?.progress?.farm
   if (field && Object.hasOwn(field, 'rows')) farm.progress.farm = migrate(field)
-  // Early multi-field saves predate per-field stubble. Only supply an absent property.
+  // Only supply absent properties on earlier multi-field saves.
   else if (Array.isArray(field?.fields)) {
+    if (!Object.hasOwn(field, 'ownedTractors')) field.ownedTractors = ['a84']
     for (const plot of field.fields) {
-      if (plot && typeof plot === 'object' && !Object.hasOwn(plot, 'stubble')) plot.stubble = []
+      if (!plot || typeof plot !== 'object') continue
+      if (!Object.hasOwn(plot, 'stubble')) plot.stubble = []
+      if (!Object.hasOwn(plot, 'tractor')) plot.tractor = 'a84'
+      if (!Object.hasOwn(plot, 'fuel')) plot.fuel = TANK_LITRES
     }
   }
   validate(farm)

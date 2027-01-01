@@ -31,7 +31,7 @@ The folder button opens example scripts. The **API** tab lists the Python comman
 
 ## Plan production
 
-The clock shows the selected tractor’s shift, from 06:00 to 18:00. A 40 m pass takes 36 minutes and changing tools costs 12 minutes. Each tractor has its own shift. All fields share the day, money, storage and active order. Editing and changing playback speed cost no game time.
+The clock shows the selected tractor’s shift, from 06:00 to 18:00. Each tractor has its own shift. All fields share the day, money, storage and active order. Editing and changing playback speed cost no game time.
 
 | Crop ID | Unlock | Seed per row | Growth | Water |
 | --- | --- | ---: | --- | --- |
@@ -43,8 +43,22 @@ Each row yields one crate, or two with a greenhouse. A dry row pauses growth unt
 
 - **Contracts** shows how many crates are stored, growing and ready to harvest. Each buyer takes one shipment per pickup window. A late order closes and the crops stay yours. A supermarket order includes a planting day and renews every three days after the first pickup window.
 - **Storage** holds 24 crates. Sell surplus at the daily market price or buy a silo for 150 crates. A sale can use crops needed for an order.
-- **Shop** sells two-row expansions, equipment and new fields. Purchases leave enough cash for a full planting of wheat. An engine upgrade cuts a pass to 24 minutes. Wide implements let `tractor.work_pair(row)` cover this row and its next neighbor in a single pass.
+- **Shop** sells tractors, two-row expansions, equipment and new fields. Purchases leave enough cash for a full planting of wheat.
 - **Fields & tractors** opens from the tractor panel. East Field unlocks after supplying two different buyers, South Field after four. Each includes its own tractor. Switch fields during playback to follow another tractor.
+
+## Choose a tractor
+
+Select a field, open **Shop** and choose **Buy & equip**. A purchase unlocks the model for the whole farm. Use **Equip** to switch any field for free, including back to its starter A84. The field keeps its attached tool, upgrades, remaining fuel, shift progress and schedule.
+
+| Model | Price | HP | Minutes per 40 m pass | With engine upgrade | Minutes to change tools | Fuel per pass | Wide implements |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| A84 all-rounder | Included | 84 | 36 | 24 | 12 | 2 L | Optional |
+| C65 compact | $2,500 | 65 | 30 | 20 | 6 | 1 L | Incompatible |
+| H180 heavy | $12,000 | 180 | 24 | 16 | 15 | 4 L | Optional |
+
+Each field starts the day with 60 L. If the tank cannot cover the next pass, refilling adds 12 minutes to that pass and costs no cash. A pass that would overrun the shift is refused. Changing tools uses no fuel. Wide implements let `tractor.work_pair(row)` work two adjacent rows for one pass of fuel and time. The C65 stores any installed wide gear until a compatible model returns.
+
+Manual and scheduled Python can check `field.wide`, `tractor.model`, `tractor.fuel`, `tractor.fuel_per_pass`, `tractor.attach_minutes` and `tractor.pass_minutes` (including any refill). Use `tractor.can_work(row, pair=True)` before pairing rows.
 
 ## Automate the mornings
 
@@ -74,7 +88,7 @@ Analysis sends the current field image (when WebGL is available), script, questi
 
 ## Implementation and checks
 
-TanStack Start, React, TypeScript, Tailwind and shadcn/ui provide the game screen. Three.js renders the A84, farmyard, implements and crops. Wheat and corn leave stubble until the next cultivation. Python sees harvested rows as soil. Settings controls game sound and optional music.
+TanStack Start, React, TypeScript, Tailwind and shadcn/ui provide the game screen. Three.js renders the tractors, farmyard, implements and crops. Wheat and corn leave stubble until the next cultivation. Python sees harvested rows as soil. Settings controls game sound and optional music.
 
 CodeMirror edits Python. A reusable worker starts a fresh MicroPython interpreter on a private snapshot for each run. Each scheduled routine gets a fresh Python scope. An uncaught routine error rolls back its own planned work and leaves the other tractors available. Shared resources are reserved in field order. The main thread animates independent passes together and synchronizes transactions before saving each completed step.
 

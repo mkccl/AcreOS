@@ -1,9 +1,10 @@
 import {
-  ATTACH_MINUTES,
+  hasWide,
+  tractors,
   forecast,
   needsWater,
   outstanding,
-  passMinutes,
+  nextPassMinutes,
   SHIFT_MINUTES,
   type Farm,
   type Field,
@@ -85,7 +86,7 @@ export const daily = [
   '            if not row.needs_water:',
   '                continue',
   '        if tractor.tool != tool:',
-  '            if farm.minutes_left < 12:',
+  '            if farm.minutes_left < tractor.attach_minutes:',
   '                return',
   '            tractor.attach(tool)',
   '        if field.wide and tractor.can_work(',
@@ -210,7 +211,7 @@ export type Mission = {
 }
 
 function hasTime(field: Field, tool: Tool) {
-  const cost = passMinutes(field) + (field.tool === tool ? 0 : ATTACH_MINUTES)
+  const cost = nextPassMinutes(field) + (field.tool === tool ? 0 : tractors[field.tractor].attach)
   return field.minutes + cost <= SHIFT_MINUTES
 }
 
@@ -345,14 +346,14 @@ export function mission(farm: Farm, fieldId = 0): Mission {
       ...base,
       title: 'Plant ' + names.join(' & '),
       description: job.description,
-      code: plantScript(seeds, field.wide),
+      code: plantScript(seeds, hasWide(field)),
     }
   }
   return {
     ...base,
     title: job.title,
     description: job.description,
-    code: dry && stage === 'growing' ? water : scriptFor(stage, 'wheat', field.wide),
+    code: dry && stage === 'growing' ? water : scriptFor(stage, 'wheat', hasWide(field)),
   }
 }
 
