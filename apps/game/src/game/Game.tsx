@@ -1,5 +1,5 @@
 import type { Farm as Save, Progress, SavedFarm, Slot } from '@/lib/saves'
-import { accountChannel } from '@/lib/account'
+import { accountChannel, type DeveloperAction } from '@/lib/account'
 import { FarmAutosave, type FarmStore, type SaveStatus } from '@/lib/farmStore'
 import { backupFilename, createBackup, recoveryBackup } from '@/lib/backups'
 import { downloadBackup } from '@/components/start-menu/import-backup'
@@ -9,6 +9,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import {
   ArrowLeft,
   BookOpen,
+  Bug,
   ChevronDown,
   ChevronRight,
   Check,
@@ -68,6 +69,7 @@ import { Production } from './ProductionPanel'
 import { Farms } from './Farms'
 import { CropBook } from './CropBook'
 import { NewSeasonDialog } from './NewSeasonDialog'
+import { DeveloperTools } from './DeveloperTools'
 import { calendar, type Crop } from './crops'
 import { FieldView } from './FieldView'
 import { bundledCodeSize } from './prepare'
@@ -87,6 +89,7 @@ const titles = {
   guide: 'Field guide',
   tutorial: 'Farm tutorial',
   settings: 'Settings',
+  developer: 'Developer tools',
   examples: 'Example scripts',
   reset: 'Reset farm?',
   discard: 'Leave without saving?',
@@ -175,6 +178,9 @@ export default function Game(props: GameProps) {
       : new FarmAutosave(props.store, props.slot, props.save, setSaveStatus),
   )
   const player = demo ? null : props.store.player
+  const [developerLimits, setDeveloperLimits] = useState(
+    player?.developer ? save.progress?.developerLimits : undefined,
+  )
   const saveError = typeof saveStatus === 'object' ? saveStatus.error : null
   const savedMessage = player ? 'Saved to ' + player.email : 'Saved in this browser'
   const progress = save.progress
@@ -269,7 +275,7 @@ export default function Game(props: GameProps) {
   useEffect(() => {
     if (!autosave) return
     const last = autosave.pending ?? autosave.latest.progress
-    autosave.pending = { farm, fieldId, ...editor, programs, activeFile, speed, follow }
+    autosave.pending = { farm, fieldId, ...editor, programs, activeFile, speed, follow, developerLimits }
     // Keep completed passes and management actions durable. Coalesce editor keystrokes only.
     if (
       last?.farm === farm &&
@@ -288,7 +294,7 @@ export default function Game(props: GameProps) {
       if (player) setSaveStatus('saving')
       saveTimer.current = window.setTimeout(persist, 350)
     } else void persist()
-  }, [autosave, farm, fieldId, editor, programs, activeFile, speed, follow])
+  }, [autosave, farm, fieldId, editor, programs, activeFile, speed, follow, developerLimits])
   useEffect(() => {
     if (!autosave) return
     function flush() {
@@ -352,6 +358,35 @@ export default function Game(props: GameProps) {
     setNotice({ text, error })
     append(text, error ? 'error' : 'success')
     if (dialog.current) dialog.current.scrollTop = 0
+  }
+  async function developerAction(action: DeveloperAction, message: string) {
+    if (!player?.developer || !autosave || running || committing) return
+    setCommitting(true)
+    setNotice(undefined)
+    try {
+      const next = await autosave.developerAction(action)
+      if (!app.current) return
+      if (
+        props.slot &&
+        (action === 'restore' ||
+          action === 'reset' ||
+          (typeof action === 'object' && 'preset' in action))
+      ) {
+        // Recreate the editor, schedules, camera and simulation from the same revision.
+        if (props.onSwitchSave) props.onSwitchSave({ slot: props.slot, farm: autosave.latest })
+        else onExit(autosave.latest)
+        return
+      }
+      setDeveloperLimits(autosave.latest.progress?.developerLimits)
+      sim.commit(next)
+      sim.clearReport()
+      invalidateHint()
+      report(message)
+    } catch (e) {
+      report((e as Error).message, true)
+    } finally {
+      setCommitting(false)
+    }
   }
   async function exitFarm() {
     if (demo) return onExit()
@@ -558,7 +593,7 @@ export default function Game(props: GameProps) {
     setPreviewDays(inspect ? days : 0)
     show(inspect ? 'preview' : null)
     if (autosave?.pending) void persist()
-    sim.run(code, language, programs, days, complete, setErr, inspect, activeFile)
+    sim.run(code, language, programs, days, complete, setErr, inspect, activeFile, developerLimits)
   }
   function playPreview(single: boolean) {
     if (!sim.preview?.length) return
@@ -656,6 +691,7 @@ export default function Game(props: GameProps) {
     modal &&
     (
       [
+        'developer',
         'fields',
         'farms',
         'contracts',
@@ -1343,6 +1379,19 @@ export default function Game(props: GameProps) {
                 ))}
             </>
           )}
+          {modal === 'developer' && player?.developer && props.slot && (
+            <DeveloperTools
+              slot={props.slot}
+              name={save.name}
+              farm={farm}
+              field={field}
+              checkpointDay={props.store.checkpointDay(props.slot)}
+              limits={developerLimits}
+              programs={programs}
+              apply={developerAction}
+              back={() => show('settings')}
+            />
+          )}
           {modal === 'settings' && (
             <>
               {!saveError ? (
@@ -1374,6 +1423,12 @@ export default function Game(props: GameProps) {
                     <RotateCw /> Retry save <ChevronRight />
                   </button>
                 </>
+              )}
+              {player?.developer && (
+                <button className="example" disabled={running} onClick={() => show('developer')}>
+                  <Bug /> Developer tools
+                  {running ? <span>Stop the run first</span> : <ChevronRight />}
+                </button>
               )}
               {farm.seed && <SeedLine seed={farm.seed} />}
               {!demo &&
@@ -1524,6 +1579,7 @@ export default function Game(props: GameProps) {
                 className="primary"
                 onClick={() => {
                   if (props.slot === null) return props.onRestartDemo()
+                  setDeveloperLimits(undefined)
                   sim.commit(resetFarm(farm))
                   sim.choose(0)
                   setPrograms([])

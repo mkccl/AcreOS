@@ -1,4 +1,12 @@
-import { accountChannel, guest, maxSaveBytes, type AccountState, type Player } from './account.ts'
+import {
+  accountChannel,
+  guest,
+  maxSaveBytes,
+  type AccountState,
+  type DeveloperAction,
+  type CloudSave,
+  type Player,
+} from './account.ts'
 import {
   isCurrent,
   parseFarm,
@@ -32,6 +40,8 @@ async function accountApi(method: string, session?: string, data?: unknown) {
     if (method === 'DELETE') return
     throw Error('Your sign-in changed or expired. Reload and sign in again.')
   }
+  if (response?.status === 403 && method === 'PATCH')
+    throw Error('Developer access is unavailable. Reload to check your account.')
   if (response?.status === 400) throw Error('AcreOS couldn’t validate this save.')
   if (!response?.ok)
     throw Error('Couldn’t reach your account. Check your connection and try again.')
@@ -52,7 +62,7 @@ export const signOut = (player: Player): Promise<void> => accountApi('DELETE', p
 // memory here, never in the guest slots or a shared browser cache.
 export class FarmStore {
   readonly player: Player | null
-  private readonly saves = new Map<Slot, { data: string; revision: string }>()
+  private readonly saves = new Map<Slot, Omit<CloudSave, 'slot'>>()
 
   constructor(state: AccountState = guest) {
     this.player = state.player
@@ -65,6 +75,27 @@ export class FarmStore {
     return save ? parseFarm(save.data) : null
   }
 
+  checkpointDay(slot: Slot) {
+    return this.saves.get(slot)?.checkpointDay
+  }
+
+  async developerAction(slot: Slot, action: DeveloperAction) {
+    const current = this.saves.get(slot)
+    if (!this.player?.developer || !current) throw Error('Developer access is unavailable.')
+    const result = await accountApi('PATCH', this.player.session, {
+      slot,
+      revision: current.revision,
+      action,
+    })
+    const updated = parseFarm(result.data)
+    if (!updated.progress) throw Error('Missing farm progress.')
+    this.saves.set(slot, {
+      ...result,
+      checkpointDay: action === 'checkpoint' ? updated.progress.farm.day : current.checkpointDay,
+    })
+    return updated
+  }
+
   write(slot: Slot, previous: Farm | null, farm: Farm | null): void | Promise<void> {
     if (!this.player) return writeFarm(slot, previous, farm)
     if (!isCurrent(slot, previous, this.read)) throw Error('Save changed')
@@ -73,7 +104,12 @@ export class FarmStore {
     if (data === current?.data) return
     const revision = current?.revision ?? null
     return accountApi('PUT', this.player.session, { slot, revision, farm }).then((result) => {
-      if (data) this.saves.set(slot, { data, revision: result.revision })
+      if (data)
+        this.saves.set(slot, {
+          data,
+          revision: result.revision,
+          checkpointDay: current?.checkpointDay,
+        })
       else this.saves.delete(slot)
     })
   }
@@ -96,6 +132,12 @@ export class FarmAutosave {
     this.slot = slot
     this.latest = farm
     this.notify = notify
+  }
+
+  async developerAction(action: DeveloperAction) {
+    if (!(await this.flush())) throw Error('Resolve the save error in Settings first.')
+    this.latest = await this.store.developerAction(this.slot, action)
+    return this.latest.progress!.farm
   }
 
   flush(): Promise<boolean> {

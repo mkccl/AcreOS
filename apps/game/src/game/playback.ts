@@ -34,7 +34,7 @@ function duration(step: Step, before: Farm) {
       const after = step.state.fields[step.field]
       if (after.distance === field.distance)
         return 1100 + Math.abs(currentRow(after) - currentRow(field)) * 550
-      return (after.minutes - field.minutes) * 100
+      return before.runLimits?.shift ? 500 : (after.minutes - field.minutes) * 100
     }
     case 'work':
       return Math.max(300, (step.state.fields[step.field].minutes - field.minutes) * 100)

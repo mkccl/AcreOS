@@ -849,6 +849,57 @@
     margin-left: auto;
     color: #99aa9f;
   }
+  .developerTools {
+    overflow-wrap: anywhere;
+  }
+  .developerTools .ledger {
+    flex-wrap: wrap;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+  }
+  .devActions, .devSections {
+    display: flex;
+    gap: 6px;
+    margin: 12px 0;
+    flex-wrap: wrap;
+  }
+  .devActions > *, .devSections button {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .devActions button, .devSections button {
+    background: #222b29;
+    border-radius: 7px;
+    padding: 8px 10px;
+    min-height: 38px;
+    font-size: 13px;
+  }
+  .developerTools .example {
+    padding-block: 9px;
+  }
+  .developerTools .listing {
+    padding-block: 12px;
+  }
+  .devSections {
+    gap: 2px;
+    background: #0e1313;
+    padding: 3px;
+    border-radius: 9px;
+  }
+  .devSections button {
+    padding-inline: 5px;
+    background: transparent;
+  }
+  .devSections button[aria-pressed='true'] {
+    background: #31432b;
+    color: var(--leaf);
+  }
+  .developerTools .link {
+    margin-top: 18px;
+  }
+  .developerTools .example[aria-pressed='true'] span {
+    color: var(--leaf);
+  }
   .rows {
     font: 11px var(--mono);
     text-align: center;
