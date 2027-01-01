@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { initial, plan, purchase } from '../src/game/farm.ts'
+import { accept, emptyStock } from '../src/game/market.ts'
 import { createPlayer, scheduleStop } from '../src/game/playback.ts'
+import { build, ship } from '../src/game/production.ts'
 
 // Drive the real player with a controlled worker reply and animation clock.
 function harness(t, farm = initial(), preview = true, previewMornings = 0) {
@@ -150,9 +152,9 @@ test('a seven-morning preview stops on the last delivery day without missing the
 })
 
 for (const [changes, error, expected] of [
-  [{ stock: { wheat: 6, carrot: 0, corn: 0 } }, false, 'Order ready to deliver'],
+  [{ stock: { ...emptyStock(), wheat: 6 } }, false, 'Order ready to deliver'],
   [{ deliveries: 1, contract: null }, false, 'Order delivered'],
-  [{ silo: true, stock: { wheat: 0, carrot: 100, corn: 50 } }, false, 'Storage full'],
+  [{ silo: true, stock: { ...emptyStock(), carrot: 100, corn: 50 } }, false, 'Storage full'],
   [{ missed: 1, contract: null }, true, 'Order missed'],
   [{}, true, 'Routine needs attention'],
 ]) {
@@ -169,6 +171,37 @@ for (const [changes, error, expected] of [
     assert.deepEqual(events.committed, [])
   })
 }
+
+test('a schedule preview stops as soon as the mill finishes an order, before committing it', (t) => {
+  const start = {
+    ...initial(),
+    balance: 5000,
+    contract: null,
+    deliveries: 3,
+    served: ['bakery', 'stand', 'grocer'],
+    stock: { ...emptyStock(), wheat: 12 },
+  }
+  const farm = ship(accept(build(start, 'flour'), 'baker'), 'wheat', 6)
+  const { events, job, reply, requests, tick } = harness(t, farm, true, 7)
+  const arrival = plan(farm, 'wait', '1', 1)
+  const mill = { ...plan(arrival.state, 'process', '6', 2, 0, 'flour'), program: 'Miller' }
+  reply([arrival, mill])
+  assert.deepEqual(requests[1].farm, mill.state)
+  const finished = plan(mill.state, 'wait', '1', 1)
+  reply([finished])
+  assert.equal(requests.length, 2)
+  assert.equal(events.clips.at(-1).step.state.plants.flour.stock, 6)
+  assert.equal(scheduleStop(farm, finished.state, false), 'Order ready to deliver')
+  assert.equal(farm.plants.flour.incoming, 6)
+  assert.deepEqual(events.committed, [])
+  job.pause()
+  for (let i = 0; i < 10 && !events.finished; i++) tick()
+  assert.deepEqual(
+    events.committed.map((step) => step.state),
+    [arrival.state, mill.state, finished.state],
+  )
+  assert.equal(requests.length, 2)
+})
 
 test('cancelling while planning the second morning never publishes the first morning', (t) => {
   const farm = initial()

@@ -361,7 +361,11 @@ export function useSimulation(
             } else all.push(...steps)
             const after = current.current
             const failed = steps.some((s) => s.error)
-            if (!inspect && remaining > 1 && (fast ? !failed : !scheduleStop(before, after, failed))) {
+            if (
+              !inspect &&
+              remaining > 1 &&
+              (fast ? !failed : !scheduleStop(before, after, failed))
+            ) {
               job.current?.stop()
               frame.current = []
               setActivities([])
