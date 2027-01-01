@@ -5,8 +5,9 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { accountRequest, openAccounts } from '../src/server/accounts.server.ts'
-import { initial } from '../src/game/farm.ts'
-import { guest, maxSaveBytes } from '../src/lib/account.ts'
+import { initial, TANK_LITRES } from '../src/game/farm.ts'
+import { todayNet } from '../src/game/cashFlow.ts'
+import { developerFunds, guest, maxSaveBytes } from '../src/lib/account.ts'
 import { slots } from '../src/lib/saves.ts'
 
 const origin = 'https://acreos.example'
@@ -21,7 +22,9 @@ const farm = {
 }
 const slot = slots[0]
 let db: ReturnType<typeof openAccounts>
+let devEmail: string | undefined
 beforeEach(() => {
+  devEmail = undefined
   db = openAccounts(':memory:')
 })
 afterEach(() => {
@@ -41,7 +44,7 @@ function request(method = 'GET', cookie = '', session = '', data?: unknown, extr
     },
     body: JSON.stringify(data),
   })
-  return accountRequest(request, { clientId, db, keys })
+  return accountRequest(request, { clientId, db, keys, devEmail })
 }
 
 const readCookie = (response: Response) => response.headers.get('set-cookie')!.split(';')[0]
@@ -91,6 +94,7 @@ async function login(claims = {}) {
     cookie: newCookie,
     get: async () => (await request('GET', newCookie)).json(),
     write: (data: unknown) => request('PUT', newCookie, player.session, data),
+    edit: (data: unknown) => request('PATCH', newCookie, player.session, data),
     logout: () => request('DELETE', newCookie, player.session),
   }
 }
@@ -100,9 +104,69 @@ test('without Google configuration the site has a working guest mode and no acco
   const response = await accountRequest(new Request(url), {})
   assert.deepEqual(await response.json(), guest)
   assert.equal(response.headers.get('set-cookie'), null)
-  for (const method of ['POST', 'PUT', 'DELETE']) {
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
     assert.equal((await accountRequest(new Request(url, { method }), {})).status, 503)
   }
+})
+
+test('developer access requires a configured, verified email and the same live session', async () => {
+  const account = await login()
+  assert.equal(account.player.developer, false)
+  const { revision } = await (await account.write({ slot, farm, revision: null })).json()
+  const edit = { slot, revision, action: 'funds', developer: true, email: 'player@example.org' }
+  assert.equal((await account.edit(edit)).status, 403)
+  devEmail = '  PLAYER@example.org  '
+  assert.equal((await account.get()).player.developer, true)
+  const other = await login({ sub: 'other', email: 'player+test@example.org' })
+  assert.equal(other.player.developer, false)
+  assert.equal((await other.edit(edit)).status, 403)
+  assert.equal((await request('PATCH', '', '', edit)).status, 401)
+  assert.equal((await request('PATCH', account.cookie, other.player.session, edit)).status, 401)
+  devEmail = ''
+  assert.equal((await account.get()).player.developer, false)
+  assert.equal((await account.edit(edit)).status, 403)
+  assert.equal((await account.get()).saves[0].revision, revision)
+  devEmail = 'player@example.org'
+  await account.logout()
+  assert.equal((await account.edit(edit)).status, 401)
+})
+
+test('developer actions update only the saved field and keep cloud revisions and cash flow consistent', async () => {
+  devEmail = 'player@example.org'
+  const account = await login()
+  assert.equal(account.player.developer, true)
+  const state = initial()
+  state.fields.push({ ...state.fields[0], id: 1, name: 'South', minutes: 260, fuel: 2 })
+  const progress = { ...farm.progress, farm: state, fieldId: 1 }
+  const save = await account.write({ slot, farm: { ...farm, progress }, revision: null })
+  let { revision } = await save.json()
+  const first = revision
+  const edit = async (action: string) => {
+    const response = await account.edit({ slot, revision, action, fieldId: 0 })
+    assert.equal(response.status, 200)
+    const result = await response.json()
+    assert.notEqual(result.revision, revision)
+    revision = result.revision
+    const updated = JSON.parse(result.data).progress
+    assert.equal(updated.code, progress.code)
+    assert.deepEqual(updated.farm.fields[0], state.fields[0])
+    return updated.farm
+  }
+  assert.equal((await account.edit({ slot, revision, action: 'balance' })).status, 400)
+  const funded = await edit('funds')
+  assert.equal(funded.balance, state.balance + developerFunds)
+  assert.equal(todayNet(funded), developerFunds)
+  assert.equal((await account.edit({ slot, revision: first, action: 'funds' })).status, 409)
+  for (const key of ['turbo', 'sensor', 'greenhouse']) {
+    assert.equal((await edit(key)).fields[1][key], true)
+    assert.equal((await edit(key)).fields[1][key], false)
+  }
+  const refreshed = await edit('refresh')
+  assert.equal(refreshed.fields[1].fuel, TANK_LITRES)
+  assert.equal(refreshed.fields[1].minutes, 0)
+  assert.equal(refreshed.day, state.day)
+  assert.equal(refreshed.balance, funded.balance)
+  assert.deepEqual(JSON.parse((await account.get()).saves[0].data).progress.farm, refreshed)
 })
 
 test('a TLS proxy uses the public origin and secure cookies, while plain HTTP only works locally', async () => {
@@ -304,4 +368,41 @@ test('an upload finishing after logout cannot save to the revoked session', asyn
   controller!.close()
   assert.equal((await pending).status, 401)
   assert.deepEqual((await login()).saves, [])
+})
+
+test('a checkpoint survives edits and reloads, rejects stale saves and disappears with its slot', async () => {
+  devEmail = 'player@example.org'
+  const account = await login()
+  const original = {
+    ...farm,
+    progress: {
+      ...farm.progress,
+      programs: [{ name: 'Daily', fields: [0], code: 'print(3)' }],
+      backup: 'print(2)',
+      developerLimits: { fuel: true, shift: false },
+    },
+  }
+  const created = await account.write({ slot, farm: original, revision: null })
+  const { revision } = await created.json()
+  const edit = (revision: string, action: string) => account.edit({ slot, revision, action })
+  assert.equal((await edit(revision, 'restore')).status, 400)
+  const checkpoint = await (await edit(revision, 'checkpoint')).json()
+  assert.notEqual(checkpoint.revision, revision)
+  assert.equal((await edit(revision, 'checkpoint')).status, 409)
+  const changed = await account.write({ slot, revision: checkpoint.revision, farm })
+  const current = await changed.json()
+  const other = await login({ sub: 'other' })
+  assert.equal(
+    (await other.edit({ slot, revision: current.revision, action: 'restore' })).status,
+    409,
+  )
+  const reloaded = await account.get()
+  assert.equal(reloaded.saves[0].checkpointDay, 1)
+  assert.equal(reloaded.saves[0].data, JSON.stringify(farm))
+  const restored = await (await edit(current.revision, 'restore')).json()
+  assert.deepEqual(JSON.parse(restored.data), original)
+  assert.equal((await edit(current.revision, 'restore')).status, 409)
+  await account.write({ slot, revision: restored.revision, farm: null })
+  const recreated = await (await account.write({ slot, revision: null, farm })).json()
+  assert.equal((await edit(recreated.revision, 'restore')).status, 400)
 })

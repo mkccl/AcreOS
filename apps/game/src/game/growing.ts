@@ -145,12 +145,13 @@ export function grow(
   seed: Seed,
   frost = false,
   farm?: SeasonState,
+  rain?: boolean,
 ): Row {
   if (row.state !== 'growing' || !row.crop) return row
   if (frost && !frostSafe(row, field)) return { ...row, readyDay: row.readyDay + FROST_DELAY }
   const moisture = field.irrigation
     ? 100
-    : Math.min(100, row.moisture + (calendar(day, seed).rain ? rainMoisture(farm) : 0))
+    : Math.min(100, row.moisture + ((rain ?? calendar(day, seed).rain) ? rainMoisture(farm) : 0))
   const cost = waterUse(row.crop, farm)
   if (moisture < cost) return { ...row, moisture, readyDay: row.readyDay + 1 }
   // Partial watering or care belongs to the old growth stage only.

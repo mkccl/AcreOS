@@ -18,6 +18,7 @@ import {
   type Farm as FieldFarm,
   type Field,
   type Program,
+  type RunLimits,
   type Stage,
 } from '../game/farm.ts'
 import { dailyLimit, isProduct, productInfo, products, space, truckLeft } from '../game/industry.ts'
@@ -38,6 +39,7 @@ import { capacity, crops, offers, stored } from '../game/market.ts'
 
 export type Progress = EditorDrafts & {
   farm: FieldFarm
+  developerLimits?: RunLimits
   speed: number
   follow: boolean
   fieldId?: number
@@ -261,6 +263,10 @@ function validProgress(data: Progress) {
   if (f?.memory !== undefined) checkMemory(f.memory)
   return (
     Array.isArray(f?.fields) &&
+    f.runLimits === undefined &&
+    (data.developerLimits === undefined ||
+      (typeof data.developerLimits?.fuel === 'boolean' &&
+        typeof data.developerLimits?.shift === 'boolean')) &&
     !Object.hasOwn(f, 'rows') &&
     !Object.hasOwn(f, 'stubble') &&
     f.fields.length >= 1 &&
