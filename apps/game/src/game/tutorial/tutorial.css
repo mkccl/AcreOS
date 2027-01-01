@@ -135,6 +135,7 @@ main.tutorial {
       gap: 12px;
     }
     .viewCode {
+      scroll-margin-block: 16px;
       padding-left: 0;
       color: var(--game-gold);
       margin-right: auto;

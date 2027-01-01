@@ -2,8 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, ChevronLeft, CodeXml, Play, ScanEye, ShieldCheck, Wheat } from 'lucide-react'
 import { GameScreen } from '@/components/ui/game-screen'
 import { PixelButton } from '@/components/ui/pixel-button'
-import driveImage from '../../../../landing/public/hero.webp'
-import workImage from '../../../../landing/public/cultivate.webp'
 import { STEP_LENGTH } from '../farm'
 import { languages, type Language } from '../language'
 import { samplesFor } from '../scripts'
@@ -20,12 +18,12 @@ const steps = [
 
 const scenes = [
   {
-    image: driveImage,
+    image: '/guide/drive.webp',
     title: 'Drive to row 1',
     detail: 'Your tractor starts in the garage with a cultivator ready to till the soil.',
   },
   {
-    image: workImage,
+    image: '/guide/till.webp',
     title: 'Work five tiles',
     detail: `Move ${STEP_LENGTH} m and till the soil. Repeat until the whole row is ready for planting.`,
   },
@@ -117,7 +115,9 @@ export function Tutorial({ language, close }: { language: Language; close: () =>
   const [step, setStep] = useState(0)
   const [showCode, setShowCode] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
+  const codeToggle = useRef<HTMLButtonElement>(null)
   const code = samplesFor(language)['First row']
+  const codeView = showCode && step !== 1
   const story = step === 0 && !showCode
   const last = step === steps.length - 1
 
@@ -125,6 +125,11 @@ export function Tutorial({ language, close }: { language: Language; close: () =>
     const screen = heading.current?.closest('.tutorial')
     if (screen) screen.scrollTop = 0
     heading.current?.focus({ preventScroll: true })
+  }, [step, codeView])
+
+  // On the field step, code expands above the toggle without replacing the lesson.
+  useLayoutEffect(() => {
+    if (step === 1 && showCode) codeToggle.current?.scrollIntoView({ block: 'nearest' })
   }, [step, showCode])
 
   function go(next: number) {
@@ -148,7 +153,7 @@ export function Tutorial({ language, close }: { language: Language; close: () =>
           {!story && <span className="lessonTag">Field guide</span>}
           <div className="lessonHeading">
             <h1 ref={heading} tabIndex={-1}>
-              {showCode && step !== 1 ? 'First row script' : steps[step].title}
+              {codeView ? 'First row script' : steps[step].title}
             </h1>
             {!last && (
               <span className="tutorialNote">
@@ -167,6 +172,7 @@ export function Tutorial({ language, close }: { language: Language; close: () =>
           {showCode && <CodeGuide language={language} code={code} />}
           <footer>
             <button
+              ref={codeToggle}
               className="viewCode"
               aria-expanded={showCode}
               onClick={() => setShowCode(!showCode)}
