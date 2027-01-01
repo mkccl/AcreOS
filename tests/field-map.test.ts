@@ -50,6 +50,7 @@ test('a pinned expansion row falls back to the tractor when a retry restores six
 
 let server: ViteDevServer
 let FieldMap: typeof import('../src/game/FieldMap.tsx').FieldMap
+let FieldTable: typeof import('../src/game/FieldMap.tsx').FieldTable
 before(async () => {
   const root = fileURLToPath(new URL('..', import.meta.url))
   server = await createServer({
@@ -60,9 +61,42 @@ before(async () => {
     server: { middlewareMode: true, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
   })
-  FieldMap = (await server.ssrLoadModule('/src/game/FieldMap.tsx')).FieldMap
+  const views = await server.ssrLoadModule('/src/game/FieldMap.tsx')
+  FieldMap = views.FieldMap
+  FieldTable = views.FieldTable
 })
 after(() => server?.close())
+
+test('the map and fallback number tiles from one and keep worked sections in their columns', () => {
+  const { field, farm } = setup({ ...soil, progress: { sections: [3, 0] } }, {}, 2)
+  const map = renderToStaticMarkup(createElement(FieldMap, { farm, field, busy: false }))
+  const table = renderToStaticMarkup(createElement(FieldTable, { field, farm }))
+  for (const html of [map, table]) {
+    assert.deepEqual(html.match(/C\d+(?=<\/)/g), ['C1', 'C2', 'C3', 'C4', 'C5'])
+    assert.deepEqual(html.match(/R\d+(?=<\/)/g), ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'])
+  }
+  assert.equal(table.match(/data-stage=/g)?.length, field.rows.length * SECTIONS)
+  assert.deepEqual(table.match(/Row 3 · Col \d · \w+/g), [
+    'Row 3 · Col 1 · tilled',
+    'Row 3 · Col 2 · soil',
+    'Row 3 · Col 3 · soil',
+    'Row 3 · Col 4 · tilled',
+    'Row 3 · Col 5 · soil',
+  ])
+})
+
+test('the fallback and map use the same forecast for a dry row on a seeded farm', () => {
+  const { field, farm } = setup({ ...growing, moisture: 10, readyDay: 11 })
+  for (const [seed, forecast] of [
+    ['GRID', 'Rain tonight'],
+    [undefined, 'Water now'],
+  ] as const) {
+    const props = { field, farm: { ...farm, day: 7, seed } }
+    const map = renderToStaticMarkup(createElement(FieldMap, { ...props, busy: false }))
+    const table = renderToStaticMarkup(createElement(FieldTable, props))
+    for (const view of [map, table]) assert.ok(view.includes(forecast))
+  }
+})
 
 test('sections keep their gaps and show the result of work already done', () => {
   const sections = mapSections(

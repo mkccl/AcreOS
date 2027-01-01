@@ -17,16 +17,14 @@ import {
   Truck,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Cargo, CropIcon } from './Business'
+import { Cargo } from './Business'
 import { BuyerWin } from './BuyerPath'
 import {
   currentRow,
-  SECTIONS,
   position,
   STEP_LENGTH,
   money,
   names,
-  needsWater,
   orderProgress,
   tractorName,
   tractors,
@@ -34,8 +32,8 @@ import {
   REFILL_MINUTES,
 } from './farm'
 import { siteName } from './logistics'
-import { calendar } from './crops'
-import { cropInfo } from './market'
+import { FieldTable } from './FieldMap'
+import { useTileGrid } from './TileGrid'
 import type { useSimulation } from './useSimulation'
 
 type Props = {
@@ -66,6 +64,7 @@ export function FieldView({
   open,
 }: Props) {
   const { field, farm, activities, running, mode, ready, fallback, changeView } = sim
+  const tiles = useTileGrid(sim)
   const model = tractors[field.tractor]
   const working = activities.find((a) => a.step.field === field.id)
   const { offer, count, total, ready: packed } = orderProgress(farm)
@@ -96,13 +95,19 @@ export function FieldView({
   }
   return (
     <section
-      className={cn('field', fallback && 'simple', sim.overview && 'overview')}
+      className={cn(
+        'field',
+        fallback && 'simple',
+        sim.overview && 'overview',
+        tiles.enabled && 'withTiles',
+      )}
       aria-label="Farm simulation"
     >
       <canvas
         ref={sim.canvas}
         aria-label={field.name + ' and ' + tractorName(field)}
         className={cn(ready && !fallback && 'shown')}
+        {...tiles.controls}
       />
       {fallback && (
         <div className="substitute">
@@ -111,6 +116,7 @@ export function FieldView({
         </div>
       )}
       <div className="vignette" />
+      {tiles.overlay}
       <div className="mission glass">
         {mission ?? (
           <button className="orderButton" onClick={() => open('contracts')}>
@@ -156,41 +162,7 @@ export function FieldView({
         )}
         {!mission && <BuyerWin farm={farm} demo={sim.demo} open={() => open('contracts')} />}
       </div>
-      {fallback && (
-        <div className="rows" role="list" aria-label="Field rows">
-          {field.rows.map((r, i) => (
-            <div
-              role="listitem"
-              key={i}
-              data-stage={r.state}
-              className={cn(
-                (task?.worked?.includes(i) ||
-                  (task?.kind === 'move' && currentRow(task.state.fields[field.id]) === i)) &&
-                  'moving',
-              )}
-            >
-              <span>
-                {i + 1}{' '}
-                {r.crop && (
-                  <>
-                    <CropIcon crop={r.crop} />
-                    {cropInfo[r.crop].name}
-                  </>
-                )}
-              </span>
-              <span>
-                {r.progress
-                  ? r.progress.sections.length + '/' + SECTIONS + ' sections'
-                  : needsWater(r)
-                    ? calendar(farm.day, farm.seed).rain
-                      ? 'Rain tonight'
-                      : 'Water now'
-                    : r.state}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
+      {fallback && <FieldTable field={field} farm={farm} task={task} />}
       {advance && (
         <button
           className="glass tomorrow"
@@ -234,6 +206,7 @@ export function FieldView({
           >
             <MapIcon />
           </button>
+          {tiles.button}
         </div>
       )}
       <div className="machineControls">
