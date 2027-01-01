@@ -20,7 +20,8 @@ import { cn } from '@/lib/utils'
 import { copySnippet } from './apiSearch'
 import { MAX_NAME, MAX_PROGRAMS, tractorName, type Farm, type Field, type Program } from './farm'
 import { languages, type Language } from './language'
-import { prepare } from './prepare'
+import { bundledCodeSize, prepare } from './prepare'
+import { codeLimit } from './seasons'
 import { downloadProgram, programFilename } from './programFiles'
 import { SavedScriptsImport } from './SavedScriptsImport'
 import { buildScriptShareUrl } from './scriptShare'
@@ -486,6 +487,8 @@ export function Programs({
           {programs.map((p, index) => {
             const lang = programLanguage(p)
             const lines = countLines(p.code)
+            const limit = codeLimit(farm, lang)
+            const tokens = limit !== null ? bundledCodeSize(p.code, lang, programs) : null
             const assignedFields = p.fields.length
               ? p.fields.map((i) => farm.fields[i].name).join(', ')
               : ''
@@ -509,6 +512,12 @@ export function Programs({
                     <small>
                       {languages[lang].name} · {assignedFields || 'Unassigned'} · {lines}{' '}
                       {lines === 1 ? 'line' : 'lines'}
+                      {limit !== null && tokens !== null && (
+                        <span className={tokens > limit ? 'warning' : undefined}>
+                          {' · '}
+                          {tokens}/{limit} tokens
+                        </span>
+                      )}
                     </small>
                   </div>
                   <button

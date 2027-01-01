@@ -16,9 +16,10 @@ import {
 import {
   rowYield,
   cropPlan,
-  needsWater,
   plantingBlock,
   affordableRows,
+  rainCovers,
+  rowNeedsWater,
 } from '../src/game/growing.ts'
 import { batchSize, isProduct, items, productInfo, products } from '../src/game/industry.ts'
 import {
@@ -173,9 +174,14 @@ export function playMorning(farm) {
     buy(0, 'warehouse')
     if (target?.farms && farm.warehouse && farm.depots.length + 1 < target.farms) buy(0, 'farm')
   }
-  const rain = calendar(farm.day, farm.seed).rain
   for (const { id } of farm.fields) {
-    if (!rain && !farm.fields[id].irrigation) farm = tend(farm, id, 'sprayer', needsWater)
+    if (!farm.fields[id].irrigation)
+      farm = tend(
+        farm,
+        id,
+        'sprayer',
+        (row) => rowNeedsWater(row, farm) && !rainCovers(row, farm),
+      )
     farm = tend(farm, id, 'cultivator', (row) => row.state === 'soil')
     // Count what already grows towards the order.
     const missing = (c) => {

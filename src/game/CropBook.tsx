@@ -12,6 +12,7 @@ import {
   headerNames,
   plantingBlock,
   cropPlan,
+  rainMoisture,
   seedFloor,
   waterUse,
 } from './growing'
@@ -31,7 +32,9 @@ export function WeatherStrip({ farm }: { farm: Farm }) {
         <b>
           {today.season} · {today.seasonDay}/{seasonDays} · Year {today.year}
         </b>
-        <small>{today.rain ? 'Rain tonight · +50 moisture' : 'Dry tonight'}</small>
+        <small>
+          {today.rain ? `Rain tonight · +${rainMoisture(farm)} moisture` : 'Dry tonight'}
+        </small>
       </div>
       <div className="outlook">
         {Array.from({ length: 7 }, (_, i) => {
@@ -152,7 +155,7 @@ export function CropBook({
           </div>
           <div>
             <dt>Water / night</dt>
-            <dd>{waterUse(crop)}%</dd>
+            <dd>{waterUse(crop, farm)}%</dd>
           </div>
           <div>
             <dt>Price / crate</dt>

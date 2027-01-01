@@ -3,6 +3,7 @@ import { ChartNoAxesColumn, ChevronDown } from 'lucide-react'
 import { cashStatement } from './cashFlow'
 import { money, seedReserve, type Farm } from './farm'
 import { upkeep } from './growing'
+import { hasRule } from './seasons'
 import './cash-flow.css'
 
 const signed = (amount: number) =>
@@ -123,8 +124,10 @@ export function CashFlow({ farm }: { farm: Farm }) {
         </p>
       )}
       <small>
-        Tonight’s upkeep · {money(upkeep(farm))} at current balance, booked under operating costs.
-        After three buyers, each row costs $16 plus $35 if it has a greenhouse and $8 if irrigated.
+        Tonight’s upkeep · {money(upkeep(farm))} at current balance, booked under operating costs.{' '}
+        {hasRule(farm, 'upkeep')
+          ? 'High upkeep active: from day 1, each row costs $32 plus $70 if it has a greenhouse and $16 if irrigated.'
+          : 'After three buyers, each row costs $16 plus $35 if it has a greenhouse and $8 if irrigated.'}{' '}
         Wheat seed money is protected. With no crops or paid seed in the ground, aid tops you up to
         $25 overnight.
       </small>

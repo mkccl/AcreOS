@@ -15,6 +15,7 @@ export const Route = createFileRoute('/')({
 
 function Home() {
   const [playing, setPlaying] = useState<SavedFarm | null>(null)
+  const [session, setSession] = useState(0)
   const [manage, setManage] = useState<SavedFarm | null>(null)
 
   if (!playing) return <TitleScreen initialSave={manage} onPlay={setPlaying} />
@@ -22,8 +23,13 @@ function Home() {
   return (
     <Suspense fallback={<FarmLoading slot={playing.slot} name={playing.farm.name} />}>
       <Game
+        key={`${playing.slot}:${session}`}
         slot={playing.slot}
         save={playing.farm}
+        onSwitchSave={(next) => {
+          setPlaying(next)
+          setSession((n) => n + 1)
+        }}
         onExit={(farm) => {
           setManage(farm && { slot: playing.slot, farm })
           setPlaying(null)

@@ -2,11 +2,12 @@ import type { Language } from './language.ts'
 import { drillHeading, tsCareScript, tsPlantScript, tsSamples, tsScriptFor } from './tsScripts.ts'
 import { items, products, productInfo } from './industry.ts'
 import { room, siteIndex, stored as localCount, haulCapacity, estates } from './logistics.ts'
-import { calendar } from './crops.ts'
 import {
   careTools,
   fertilizerCost,
   plantingBlock,
+  rainCovers,
+  rowNeedsWater,
   rowYield,
   affordableRows,
   sown,
@@ -16,7 +17,6 @@ import {
   canSow,
   hasWide,
   forecast,
-  needsWater,
   nextTool,
   outstanding,
   workMinutes,
@@ -493,7 +493,7 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
   const offer = activeOffer(farm)
   const seeds = planting(farm, field)
   const has = (stage: Stage) => rows.some((r) => atStage(field, r, stage))
-  const dry = rows.some(needsWater) && !calendar(farm.day, farm.seed).rain
+  const dry = rows.some((r) => rowNeedsWater(r, farm) && !rainCovers(r, farm))
   const resuming = rows.some((row) => row.progress?.seed)
   const stage: Stage = has('ripe')
     ? 'ripe'
@@ -675,9 +675,8 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
   if ((stage === 'growing' && !dry) || shift) {
     const thirsty = farm.fields.find(
       (f) =>
-        !calendar(farm.day, farm.seed).rain &&
         f.id !== field.id &&
-        f.rows.some(needsWater) &&
+        f.rows.some((r) => rowNeedsWater(r, farm) && !rainCovers(r, farm)) &&
         hasTime(f, 'sprayer'),
     )
     if (thirsty)
@@ -762,7 +761,7 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
   return {
     ...base,
     title:
-      stage === 'growing' && rows.some((r) => needsWater(r) && r.crop !== 'corn')
+      stage === 'growing' && rows.some((r) => rowNeedsWater(r, farm) && r.crop !== 'corn')
         ? 'Water dry crops'
         : job.title,
     description: job.description,

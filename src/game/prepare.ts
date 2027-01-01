@@ -1,5 +1,6 @@
 import { parser } from '@lezer/python'
 import { parser as javascript } from '@lezer/javascript'
+import { codeSize } from './challenges/codeSize.ts'
 import { MAX_CODE, type Program } from './farm.ts'
 import type { Language } from './language.ts'
 
@@ -110,7 +111,7 @@ export function bundle(
   language: Language = 'python',
   programs: Program[] = [],
 ) {
-  const parts: { name?: string; start: number; code: string }[] = []
+  const parts: { name?: string; start: number; code: string; raw: string }[] = []
   const path: string[] = []
   let start = 1
   function visit(text: string, name?: string) {
@@ -141,15 +142,17 @@ export function bundle(
       path.pop()
     }
     const code = render(start - 1)
-    parts.push({ name, start, code })
+    parts.push({ name, start, code, raw: text })
     start += code.split('\n').length + 1
   }
   visit(source)
+  const tokens = parts.reduce((sum, part) => sum + codeSize(part.raw, language), 0)
   const code = parts.map((p) => p.code).join(language === 'python' ? '\n\n' : '\n;\n')
   parts.reverse()
   return {
     code,
     uses: (name: string) => parts.some((p) => p.name === name),
+    tokens,
     location(line: number) {
       const part = parts.find((p) => line >= p.start)
       const local = line - (part?.start ?? 1) + 1
@@ -161,4 +164,35 @@ export function bundle(
       }
     },
   }
+}
+
+// Live token count for the editor and saved script list, including transitively
+// referenced same-language helpers without failing on incomplete syntax mid-edit.
+export function bundledCodeSize(
+  source: string,
+  language: Language = 'python',
+  programs: Program[] = [],
+) {
+  const seen = new Set<string>()
+  let total = 0
+  function visit(text: string) {
+    total += codeSize(text, language)
+    for (const line of text.split('\n')) {
+      const match = /^\s*use\s*\(\s*("(?:[^"\\]|\\.)*")\s*\);?\s*(?:(?:#|\/\/).*)?$/.exec(line)
+      if (!match) continue
+      let title: string
+      try {
+        title = JSON.parse(match[1])
+      } catch {
+        continue
+      }
+      if (seen.has(title)) continue
+      const helper = programs.find((p) => p.name === title)
+      if (!helper?.helper || (helper.language ?? 'python') !== language) continue
+      seen.add(title)
+      visit(helper.code)
+    }
+  }
+  visit(source)
+  return total
 }

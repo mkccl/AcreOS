@@ -50,8 +50,8 @@ function makeApi(language: Language) {
       'Spring, summer, autumn and winter, in lowercase. Seven days each. Planting windows apply only to sowing.',
     ],
     [
-      ts ? 'weather.rainExpected' : 'weather.rain_expected',
-      'True when rain is forecast for tonight.',
+      ts ? 'weather.rainExpected · weather.rainMoisture' : 'weather.rain_expected · weather.rain_moisture',
+      'True when rain is forecast for tonight, and the moisture points rain adds before overnight growth (50 normally, 25 under Rule.Dry).',
     ],
     [
       'farm.events',
@@ -320,8 +320,20 @@ function makeApi(language: Language) {
       'Sell the specified number of crates at today’s demand rates, even if reserved for a contract.',
     ],
     [
+      'farm.season · farm.rules',
+      'Current season number (starts at 1) and list of active season rule IDs for this farm.',
+    ],
+    [
+      ts ? 'farm.hasRule(Rule.Dry)' : 'farm.has_rule(Rule.Dry)',
+      'True when a season rule is active. Check Rule.Dry, Rule.Upkeep, Rule.Market, Rule.Compact or Rule.Events.',
+    ],
+    [
+      ts ? 'farm.waterUse(Crop.Corn) · farm.codeLimit' : 'farm.water_use(Crop.Corn) · farm.code_limit',
+      `Nightly moisture used by a crop under the active rules, and the token limit for this language under Rule.Compact (${ts ? 'null' : 'None'} when unlimited).`,
+    ],
+    [
       'farm.demand(Crop.Wheat) · farm.margin(Crop.Wheat)',
-      'Remaining full-price crates today (65% after that), and estimated cash after seed and standard row upkeep per night on this field’s empty rows using today’s prices. Check planting eligibility separately.',
+      'Remaining full-price crates today (65% after that, or 50% under Rule.Market), and estimated cash after seed and active row upkeep per night on this field’s empty rows using today’s prices. Check planting eligibility separately.',
     ],
     [
       ts ? 'farm.netToday · farm.farmCount' : 'farm.net_today · farm.farm_count',

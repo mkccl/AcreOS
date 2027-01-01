@@ -84,9 +84,10 @@ test('search finds functions, properties and enums by partial name or descriptio
 
 test('exact and prefix command matches rank ahead of description-only matches', () => {
   const pyWater = filterApiEntries(apiReferenceFor('python'), 'water')
-  assert.ok(pyWater.length >= 3)
+  assert.ok(pyWater.length >= 4)
   assert.ok(pyWater[0].snippets.includes('tractor.water(row)'))
-  assert.ok(pyWater[1].snippets.includes('row.needs_water'))
+  assert.ok(pyWater[1].snippets.includes('farm.water_use(Crop.Corn)'))
+  assert.ok(pyWater[2].snippets.includes('row.needs_water'))
 
   const tsSensor = filterApiEntries(apiReferenceFor('typescript'), 'Gear.Sensor')
   assert.ok(tsSensor.length >= 1)

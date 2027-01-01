@@ -25,8 +25,15 @@ import { bareRow, careBlock, careTools, pickBy } from '../game/growing.ts'
 import { depotCapacity, estates, haulCapacity, homeFields, type Store } from '../game/logistics.ts'
 import { items, type Item } from '../game/industry.ts'
 import { cropInfo, emptyStock, soils, yearDays } from '../game/crops.ts'
-import { validEvents, validFrequency } from '../game/events.ts'
+import { DEFAULT_EVENTS, MAX_EVENTS, validEvents, validFrequency } from '../game/events.ts'
 import { parseSeed } from '../game/seeds.ts'
+import {
+  normalizeRules,
+  recordedSeasons,
+  seasonNumber,
+  validSeasonState,
+  type SeasonRule,
+} from '../game/seasons.ts'
 import { capacity, crops, offers, stored } from '../game/market.ts'
 
 export type Progress = EditorDrafts & {
@@ -268,6 +275,7 @@ function validProgress(data: Progress) {
     validCashFlow(f) &&
     f.day > 0 &&
     validSeed(f.seed) &&
+    validSeasonState(f, offers.length) &&
     typeof f.silo === 'boolean' &&
     Array.isArray(f.served) &&
     f.served.length <= f.deliveries &&
@@ -451,6 +459,58 @@ export function writeFarm(slot: Slot, previous: Farm | null, next: Farm | null) 
     validate(next)
     localStorage.setItem(key(slot), JSON.stringify(next))
   } else localStorage.removeItem(key(slot))
+}
+
+export function createNewSeasonSave(
+  current: Farm,
+  progress: Progress,
+  options: { name: string; rules: SeasonRule[]; seed?: string; preserveCreatedAt: boolean },
+): Farm {
+  if (progress.farm.served.length < offers.length) {
+    throw new Error('Supply all ' + offers.length + ' buyers before starting a new season.')
+  }
+  const rules = normalizeRules(options.rules)
+  if (!rules.length) throw new Error('Choose at least one rule change for the new season.')
+  const name = options.name.trim()
+  if (!name || name.length > MAX_FARM_NAME) throw new Error('Enter a farm name.')
+  if (!validSeed(options.seed)) throw new Error('Invalid farm seed.')
+  const now = Date.now()
+  const history = recordedSeasons(progress.farm, offers.length)
+  const nextEvents = rules.includes('events')
+    ? MAX_EVENTS
+    : progress.farm.events || current.events
+      ? DEFAULT_EVENTS
+      : undefined
+  const nextFarm: FieldFarm = {
+    ...initial(options.seed, nextEvents),
+    season: seasonNumber(progress.farm) + 1,
+    rules,
+    seasons: history,
+  }
+  const nextProgress: Progress = {
+    farm: nextFarm,
+    fieldId: 0,
+    language: progress.language,
+    code: progress.code,
+    ...(progress.backup !== undefined && { backup: progress.backup }),
+    ...(progress.loadedScript !== undefined && { loadedScript: progress.loadedScript }),
+    ...(progress.otherDrafts !== undefined && { otherDrafts: progress.otherDrafts }),
+    ...(progress.programs !== undefined && {
+      programs: progress.programs.map((p) => ({ ...p, fields: [] })),
+    }),
+    speed: progress.speed,
+    follow: progress.follow,
+  }
+  const next: Farm = {
+    name,
+    createdAt: options.preserveCreatedAt ? current.createdAt : now,
+    lastPlayedAt: now,
+    ...(options.seed && { seed: options.seed }),
+    ...(nextEvents && { events: nextEvents }),
+    progress: nextProgress,
+  }
+  validate(next)
+  return next
 }
 
 export type SavedFarm = { slot: Slot; farm: Farm }
