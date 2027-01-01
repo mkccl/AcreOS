@@ -2,6 +2,8 @@
 
 Write Python or TypeScript to drive a tractor in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and schedule seven tractors across three farms. Supply 19 buyers, from the local bakery to the national retailers with their 320-crate order.
 
+I’m entering AcreOS in the [Gemini New Year Virtual Hackathon](https://cerebralvalley.ai/e/gemini-new-year-hackathon), hosted by Google DeepMind and Cerebral Valley. If your tractor skips a row, try **Diagnose with Gemini** in the console to see what went wrong and review a suggested fix.
+
 [Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Challenges](https://acreos.hivedale.com/challenges) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [Google sign-in](#google-sign-in-and-cloud-saves) · [First delivery](#first-delivery) · [Events](#farm-events) · [Scripting](#choose-a-language) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
 
 ![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
