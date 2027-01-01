@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   Crosshair,
+  Link2,
   Map as MapIcon,
   Maximize2,
   Minimize2,
@@ -261,11 +262,12 @@ export function FieldView({
               )}
               <ChevronDown size={14} />
             </b>
-            <span className="muted">
-              {tractorName(field)} · {names[field.tool]}
+            <span className="attachedTool" aria-live="polite" aria-atomic="true">
+              <Link2 size={15} aria-hidden="true" />
+              Attached <strong>{names[field.tool]}</strong>
             </span>
             <span className="muted">
-              Fuel {field.fuel} L ·{' '}
+              {tractorName(field)} · Fuel {field.fuel} L ·{' '}
               {needsFuel(field) ? 'Refill +' + REFILL_MINUTES + ' min' : model.fuel + ' L/pass'}
             </span>
           </span>
