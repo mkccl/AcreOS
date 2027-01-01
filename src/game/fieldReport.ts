@@ -2,6 +2,7 @@ import {
   canSow,
   currentRow,
   facesRight,
+  garaged,
   hasWide,
   names,
   nextTool,
@@ -144,24 +145,41 @@ function route(field: Field, index: number, left: number[]) {
   const { tool } = rowJob(field, row)
   const steps: string[] = []
   const commands: Command[] = []
-  // These directions are for the next run, which always starts in the garage.
-  if (field.last !== -1) steps.push('Start a new run to bring the tractor back to the garage.')
-  if (field.tool !== tool) {
+  const swap = field.tool !== tool
+  let start = field
+  if (swap) {
+    if (field.last !== -1) commands.push({ kind: 'park', value: '' })
     commands.push({ kind: 'attach', value: tool })
-    steps.push('Attach the ' + names[tool].toLowerCase() + '.')
+    steps.push(
+      (field.last === -1 ? 'Attach the ' : 'Park in the garage and attach the ') +
+        names[tool].toLowerCase() +
+        '.',
+    )
   }
-  commands.push({ kind: 'drive', value: '' })
-  steps.push('Drive to the field.')
-  const start: Field = { ...field, last: index, position: 0, pendingSection: undefined }
-  if (index) {
+  if (swap || field.last === -1) {
+    commands.push({ kind: 'drive', value: '' })
+    steps.push('Drive to the field.')
+    start = { ...field, last: 'entrance', position: 0, pendingSection: undefined }
+  }
+  if (currentRow(start) !== index) {
     commands.push({ kind: 'move', value: String(index) })
     steps.push('Move to row ' + (index + 1) + '.')
+    start = { ...start, last: index, position: position(start), pendingSection: undefined }
   }
-  if (left.length) {
+  const pending = start.pendingSection
+  let rest = left
+  if (pending !== undefined && left.includes(pending)) {
+    commands.push({ kind: 'work', value: String(index) })
+    steps.push('Work section ' + (pending + 1) + ' now, before you move again.')
+    rest = left.filter((n) => n !== pending)
+  }
+  if (rest.length) {
+    const rows = [...field.rows]
+    rows[index] = { ...row, progress: { sections: all.filter((n) => !rest.includes(n)) } }
     const legs: { way: string; count: number }[] = []
     let at = position(start)
-    const open = new Set(left)
-    for (const way of rowRoute(start)) {
+    const open = new Set(rest)
+    for (const way of rowRoute({ ...start, rows })) {
       const leg = legs.at(-1)
       if (leg?.way === way) leg.count++
       else legs.push({ way, count: 1 })
@@ -174,16 +192,17 @@ function route(field: Field, index: number, left: number[]) {
       'Move ' +
         legs.map((leg) => leg.way + ' ×' + leg.count).join(', then ') +
         '. Work ' +
-        sectionNames(left) +
+        sectionNames(rest) +
         ' as you reach ' +
-        (left.length === 1 ? 'it.' : 'them.'),
+        (rest.length === 1 ? 'it.' : 'them.'),
     )
   }
   return { steps, commands }
 }
 
 // Read-only directions for one row. The player still issues every move in a script.
-export function rowReport(farm: Farm, field: Field, index: number) {
+// On a farm the next run starts in the garage. Practice and challenge runs start as shown.
+export function rowReport(farm: Farm, field: Field, index: number, fromGarage = true) {
   const row = field.rows[index]
   const job = rowJob(field, row)
   const { tool } = job
@@ -287,14 +306,17 @@ export function rowReport(farm: Farm, field: Field, index: number) {
 
   const needed = row.state !== 'growing' || (status.dry && !coveredByRain) || !!row.progress
   const { steps, commands } = needed
-    ? route(field, index, left)
+    ? route(fromGarage ? garaged(field) : field, index, left)
     : { steps: [] as string[], commands: [] as Command[] }
+
+  const returning = fromGarage && field.last !== -1 && commands.length > 0
+  if (returning) steps.unshift('Start a new run to bring the tractor back to the garage.')
 
   // Dry-run the directions through the game rules for an honest time and any blocker.
   let minutes = 0
   let blocker = ''
   try {
-    let preview = field.last === -1 || !commands.length ? farm : returnHome(farm, field.id).state
+    let preview = returning ? returnHome(farm, field.id).state : farm
     for (const { kind, value } of commands)
       preview = plan(preview, kind, value, 0, field.id, seed ?? 'wheat', false, care).state
     minutes = preview.fields[field.id].minutes - field.minutes
