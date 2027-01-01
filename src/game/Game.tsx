@@ -219,7 +219,9 @@ export default function Game(props: GameProps) {
   const [finished, setFinished] = useState(false)
   const [missed, setMissed] = useState(false)
   const [saved, setSaved] = useState(true)
-  const [pendingDays, setPendingDays] = useState(1)
+  const [pendingAdvance, setPendingAdvance] = useState<number | 'step' | 'all'>(1)
+  const [previewDays, setPreviewDays] = useState(0)
+  const schedulePreview = modal === 'preview' && previewDays > 0
   const logArea = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const request = useRef(0)
@@ -292,13 +294,16 @@ export default function Game(props: GameProps) {
     const element = dialog.current
     if (!element) return
     if (modal) {
-      if (!element.open) element.showModal()
       element.scrollTop = 0
+      if (!element.open) element.showModal()
+      else if (modal === 'programs' && previewDays)
+        element.querySelector<HTMLElement>('[aria-label="Preview schedule"]')?.focus()
+      else element.querySelector<HTMLElement>('header button')?.focus()
     } else element.close()
   }, [modal])
 
   function show(next: typeof panel) {
-    if (modal === 'preview' && running) sim.stop(true)
+    if ((modal === 'preview' || sim.preview) && running) sim.stop(true)
     // Release native dialog focus before the shop mounts its back button.
     if (next === 'shop' || next === 'silo') dialog.current?.close()
     setNotice(undefined)
@@ -433,22 +438,33 @@ export default function Game(props: GameProps) {
     setAssistant(false)
     if (!days) setReference(false)
     if (!inspect) setFinished(false)
+    setPreviewDays(inspect ? days : 0)
     show(inspect ? 'preview' : null)
     if (pending.current) persist()
     sim.run(code, language, programs, days, complete, setErr, inspect)
   }
   function playPreview(single: boolean) {
     if (!sim.preview?.length) return
+    if (schedulePreview && farm.contract?.due === farm.day) {
+      setPendingAdvance(single ? 'step' : 'all')
+      setPanel('advance')
+      return
+    }
     // Keep the worker's original plan. Dismissing the dialog discards it.
     setPanel(null)
     setFinished(false)
-    append('Running ' + file + '…', 'success')
+    append(
+      previewDays
+        ? 'Advancing to day ' + sim.preview.at(-1)!.step.state.day + '…'
+        : 'Running ' + file + '…',
+      'success',
+    )
     if (single) sim.step()
     else sim.pause()
   }
   function advance(days: number) {
     if (farm.contract?.due === farm.day) {
-      setPendingDays(days)
+      setPendingAdvance(days)
       show('advance')
     } else run(days)
   }
@@ -763,7 +779,7 @@ export default function Game(props: GameProps) {
             </button>
           ) : (
             <>
-              {mode === 'paused' && !sim.automatic && (
+              {mode === 'paused' && (!sim.automatic || previewDays > 0) && (
                 <button
                   className="square inspectScript"
                   aria-label="Run one step"
@@ -943,7 +959,10 @@ export default function Game(props: GameProps) {
             ? 'alertdialog'
             : 'dialog'
         }
-        onCancel={() => show(null)}
+        onCancel={(event) => {
+          if (schedulePreview) event.preventDefault()
+          show(schedulePreview ? 'programs' : null)
+        }}
         onClick={(e) => {
           if (e.target === dialog.current) show(null)
         }}
@@ -951,7 +970,11 @@ export default function Game(props: GameProps) {
         <article>
           <header>
             <h2 id="modal-heading">
-              {demo && modal === 'reset' ? 'Restart demo?' : modal && titles[modal]}
+              {schedulePreview
+                ? 'Schedule preview'
+                : demo && modal === 'reset'
+                  ? 'Restart demo?'
+                  : modal && titles[modal]}
             </h2>
             <button className="icon" aria-label="Close" onClick={() => show(null)}>
               <X />
@@ -972,8 +995,9 @@ export default function Game(props: GameProps) {
               fieldId={fieldId}
               clips={sim.preview}
               error={err}
+              mornings={previewDays}
               play={playPreview}
-              close={() => show(null)}
+              close={() => show(schedulePreview ? 'programs' : null)}
             />
           )}
           {modal === 'contracts' && <Contracts {...business} />}
@@ -988,21 +1012,24 @@ export default function Game(props: GameProps) {
               load={replace}
             />
           )}
-          {modal === 'programs' && (
-            <Programs
-              farm={farm}
-              field={field}
-              code={code}
-              language={language}
-              programs={programs}
-              busy={running}
-              load={replace}
-              advance={advance}
-              save={(next, message) => {
-                setPrograms(next)
-                report(message)
-              }}
-            />
+          {(modal === 'programs' || schedulePreview) && (
+            <div hidden={schedulePreview}>
+              <Programs
+                farm={farm}
+                field={field}
+                code={code}
+                language={language}
+                programs={programs}
+                busy={running}
+                load={replace}
+                advance={advance}
+                preview={(days) => run(days, true)}
+                save={(next, message) => {
+                  setPrograms(next)
+                  report(message)
+                }}
+              />
+            </div>
           )}
           {modal === 'advance' && (
             <>
@@ -1013,7 +1040,14 @@ export default function Game(props: GameProps) {
               <Button className="primary" onClick={() => show('contracts')}>
                 {canDeliver(farm) ? 'Review delivery' : 'View order'}
               </Button>
-              <button className="example" onClick={() => run(pendingDays)}>
+              <button
+                className="example"
+                onClick={() =>
+                  typeof pendingAdvance === 'number'
+                    ? run(pendingAdvance)
+                    : playPreview(pendingAdvance === 'step')
+                }
+              >
                 Advance anyway <ChevronRight />
               </button>
             </>
@@ -1072,7 +1106,8 @@ export default function Game(props: GameProps) {
                 <p>
                   Load “Daily routine”, edit the crop, then save and assign it under Schedules. Each
                   morning the assigned tractors work their own fields. They share money and storage.
-                  Win the regional order by delivering 100 crates together.
+                  Choose Preview in Schedules to check up to seven mornings before you run them.
+                  Select an action to inspect the tractors and stock at that point.
                 </p>
               </div>
               <p>

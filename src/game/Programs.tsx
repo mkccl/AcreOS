@@ -9,6 +9,7 @@ import {
   FileCode2,
   Pencil,
   Play,
+  ScanEye,
   Save,
   Trash2,
 } from 'lucide-react'
@@ -41,6 +42,7 @@ type Props = {
   save: (programs: Program[], message: string) => void
   load: (code: string, language: Language) => void
   advance: (days: number) => void
+  preview: (days: number) => void
   busy: boolean
 }
 
@@ -60,6 +62,7 @@ export function Programs({
   save,
   load,
   advance,
+  preview,
   busy,
 }: Props) {
   const { file } = languages[language]
@@ -308,10 +311,11 @@ export function Programs({
       ))}
       {scheduled ? (
         <>
-          <div className="actions">
+          <div className="actions scheduleActions">
             <select
               aria-label="Mornings to run"
               value={days}
+              disabled={busy}
               onChange={(e) => setDays(Number(e.target.value))}
             >
               {[1, 2, 3, 5, 7].map((n) => (
@@ -320,6 +324,15 @@ export function Programs({
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              className="smallButton"
+              disabled={busy || updates.length > 0}
+              aria-label="Preview schedule"
+              onClick={() => preview(days)}
+            >
+              <ScanEye /> Preview
+            </button>
             <Button
               className="primary"
               disabled={busy || updates.length > 0}
