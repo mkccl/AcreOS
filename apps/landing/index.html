@@ -22,6 +22,15 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/sprout.svg" />
+    <style>
+      html.starting { background-color: #101026 }
+      .starting body { visibility: hidden }
+    </style>
+    <script>
+      // Start before first paint. Always release the page if a request stalls.
+      document.documentElement.classList.add('starting')
+      setTimeout(() => document.documentElement.classList.remove('starting'), 1800)
+    </script>
     <link rel="stylesheet" href="/src/style.css" />
     <script type="module" src="/src/main.ts"></script>
   </head>
@@ -47,10 +56,10 @@
       <section class="hero" aria-labelledby="headline">
         <img
           class="landscape"
-          src="/sunset.webp"
+          src="/hero.webp"
           alt=""
-          width="1672"
-          height="941"
+          width="1280"
+          height="720"
           fetchpriority="high"
         />
         <video

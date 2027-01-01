@@ -29,8 +29,16 @@ const connection = (navigator as Navigator & { connection?: { saveData?: boolean
 let wantsMotion = !reducedMotion.matches && !connection?.saveData
 let inView = false
 
-// Keep the sunset artwork until the first frame plays. A manual pause survives
-// scrolling, tab changes and opening the full trailer.
+// The still matches the first video frame, so the header and scene can appear
+// together without waiting for playback or below-the-fold media.
+Promise.allSettled([
+  document.querySelector<HTMLImageElement>('header .brand')!.decode(),
+  document.querySelector<HTMLImageElement>('.landscape')!.decode(),
+  document.fonts.load('1rem "Jersey 10"'),
+  document.fonts.load('500 1rem "Geist Variable"'),
+]).then(() => document.documentElement.classList.remove('starting'))
+
+// A manual pause survives scrolling, tab changes and opening the full trailer.
 function syncBackground() {
   if (!wantsMotion || !inView || document.hidden || trailer.open) {
     background.pause()
