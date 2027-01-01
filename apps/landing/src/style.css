@@ -140,6 +140,44 @@ nav a:hover, footer a:hover { color: var(--gold) }
   47% { opacity: .28; transform: translate(-12px,-24px) }
   100% { transform: translate(10px,-64px) }
 }
+.hackathon {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  margin-bottom: 22px;
+  padding: 11px 16px;
+  clip-path: var(--corner);
+  background: var(--gold);
+  text-align: left;
+  font: 400 1.55rem/1 var(--pixel);
+}
+.hackathon::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 2px;
+  clip-path: var(--corner);
+  background: #19162f;
+}
+.hackathon small {
+  display: block;
+  margin-bottom: 3px;
+  font: 700 .68rem/1.2 'Geist Variable', sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.hackathon .icon {
+  --icon: url('pixelarticons/svg/external-link.svg');
+  color: var(--gold);
+  width: 20px;
+  height: 20px;
+}
+.hackathon:is(:hover, :focus-visible) { background: white; color: var(--gold) }
+.hackathon:is(:hover, :focus-visible)::before { background: #30284a }
 h1,h2,h3 { font: 400 4rem/.9 var(--pixel); text-wrap: balance }
 h1 {
   font-size: clamp(5.5rem,9.3vw,9.7rem);
@@ -365,6 +403,9 @@ body:has(dialog[open]) { overflow: hidden }
   .button.small { font-size: 1.35rem; padding-inline: 14px; min-height: 46px; gap: 5px }
   .small .icon { width: 18px; height: 18px }
   .toggle { background: transparent }
+  .hackathon { padding: 10px 12px; gap: 8px; font-size: min(5.2vw,1.45rem) }
+  .hackathon img { width: 32px; height: 32px }
+  .hackathon .icon { width: 16px; height: 16px }
   h1 { font-size: min(17vw,6.1rem); line-height: .86 }
   h2 { font-size: min(12vw,3.8rem) }
   .hero p { margin: 22px auto 23px; max-width: 22em; width: 100% }
@@ -387,6 +428,7 @@ body:has(dialog[open]) { overflow: hidden }
   footer a:first-child { margin: 0 }
 }
 @media (max-width: 365px) {
+  .hackathon { padding-inline: 9px; gap: 6px }
   .actions .button:not(.small) { font-size: 1.4rem; padding-inline: 12px }
   .actions .button i { display: none }
 }
