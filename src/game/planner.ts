@@ -1,3 +1,5 @@
+import { asItem, asProduct, itemInfo, processing, space, truckLeft } from './industry.ts'
+import { buildBlock, processLimit, shipLimit } from './production.ts'
 import { calendar, inSeason } from './crops.ts'
 import { pickBy, plantingBlock, rowYield, type Care } from './growing.ts'
 import {
@@ -23,7 +25,16 @@ import {
   type Program,
   type Step,
 } from './farm.ts'
-import { canAccept, canDeliver, capacity, cropInfo, marketPrice, stored } from './market.ts'
+import {
+  activeOffer,
+  canAccept,
+  canDeliver,
+  capacity,
+  inventory,
+  cropInfo,
+  marketPrice,
+  stored,
+} from './market.ts'
 import { allocation, OUTLOOK_DAYS } from './storage.ts'
 import type { Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
@@ -215,16 +226,16 @@ export function compilePlan(
           case 'due':
             return state.contract?.due ?? 0
           case 'stock':
-            return state.stock[asCrop(String(key))]
+            return inventory(state, asItem(String(key)))
           case 'surplus':
-            return allocation(state, asCrop(String(key))).surplus
+            return allocation(state, asItem(String(key))).surplus
           case 'price':
             if (!Number.isInteger(daysAhead) || daysAhead < 0 || daysAhead >= OUTLOOK_DAYS) {
               throw Error(`Days ahead must be a whole number from 0 to ${OUTLOOK_DAYS - 1}.`)
             }
-            return marketPrice(asCrop(String(key)), state.day + daysAhead)
+            return marketPrice(asItem(String(key)), state.day + daysAhead)
           case 'need':
-            return outstanding(state, asCrop(String(key)))
+            return outstanding(state, asItem(String(key)))
           case 'shortage':
           case 'sow_by': {
             const projection = forecast(state, asCrop(String(key)))
@@ -233,7 +244,29 @@ export function compilePlan(
             return projection.needed ? projection.sowBy : ''
           }
           case 'unlocked':
-            return state.served.length >= cropInfo[asCrop(String(key))].unlock
+            return state.served.length >= itemInfo[asItem(String(key))].unlock
+          case 'target':
+            return activeOffer(state)?.needs[asItem(String(key))] ?? 0
+          case 'can_build':
+            return !buildBlock(state, asProduct(String(key)))
+          case 'truck_left':
+            return truckLeft(state.plants)
+          case 'ship_limit':
+            return shipLimit(state, asCrop(String(key)))
+          case 'process_limit':
+            return processLimit(state, asProduct(String(key)))
+          case 'has_plant':
+          case 'in_transit':
+          case 'inputs':
+          case 'processing':
+          case 'space': {
+            const plant = state.plants[asProduct(String(key))]
+            if (what === 'has_plant') return !!plant
+            if (!plant) return 0
+            if (what === 'space') return space(plant)
+            if (what === 'processing') return processing(plant)
+            return what === 'in_transit' ? plant.incoming : plant.inputs
+          }
           default:
             throw Error('Unknown farm property.')
         }

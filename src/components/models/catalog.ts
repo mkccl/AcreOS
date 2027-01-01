@@ -5,6 +5,7 @@ import { cropInfo, crops } from '../../game/market.ts'
 import { tractorRig } from '../../game/tractorRig.ts'
 import { fieldNames, tractorModels, tractors } from '../../game/farm.ts'
 import { farmModels } from '../../game/farmModels.ts'
+import { industryModels, plantIds, plantNames } from '../../game/industryModels.ts'
 import { headerNames } from '../../game/growing.ts'
 import { cropKit } from '../../game/cropVisuals.ts'
 import { random } from '../../game/fieldWorld.ts'
@@ -111,11 +112,14 @@ export async function loadModels(files: string[], load = loadScene) {
   for (const id of ['lifter', 'picker', 'cutter'] as const) {
     add(headerNames[id], 'Machinery', createHeader(id), 1.1, 0.46)
   }
+  const { createPlant, createTruck } = industryModels(random(77))
+  add('Delivery truck', 'Machinery', createTruck(), 0.81, 0.29)
   const { house, silo, station, pump } = createYard()
   add('Greenhouse', 'Structures', house)
   add('Grain silo', 'Structures', silo)
   add('Irrigation pump', 'Structures', pump)
   add('Sensor station', 'Structures', station)
+  for (const id of plantIds) add(plantNames[id], 'Structures', createPlant(id))
 
   const kit = cropKit()
   const leaves = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })

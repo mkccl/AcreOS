@@ -34,6 +34,7 @@ import {
   Warehouse,
   Store,
   CalendarClock,
+  Factory,
   Save as SaveIcon,
 } from 'lucide-react'
 import { FarmLoading } from '@/components/start-menu/farm-loading'
@@ -49,8 +50,9 @@ import { coach } from './coach'
 import { Shop } from './Shop'
 import { Contracts, Fields, Storage, type Trade } from './Business'
 import { Programs } from './Programs'
+import { Production } from './ProductionPanel'
 import { CropBook } from './CropBook'
-import { calendar } from './crops'
+import { calendar, type Crop } from './crops'
 import { FieldView } from './FieldView'
 import { RunReportPanel } from './RunReportPanel'
 import { RunPreview } from './RunPreview'
@@ -73,6 +75,7 @@ const titles = {
   fields: 'Fields & tractors',
   contracts: 'Contracts',
   crops: 'Crop planner',
+  production: 'Production',
   stock: 'Storage & market',
   programs: 'Scripts & schedules',
   report: 'Run report',
@@ -83,6 +86,7 @@ const departments = [
   ['contracts', Truck, 'Contracts'],
   ['crops', Sprout, 'Crops'],
   ['stock', Warehouse, 'Storage'],
+  ['production', Factory, 'Production'],
   ['shop', Store, 'Shop'],
   ['programs', CalendarClock, 'Schedules'],
 ] as const
@@ -177,6 +181,7 @@ export default function Game(props: GameProps) {
   const shopping = panel === 'shop' || panel === 'silo'
   const modal = shopping ? null : panel
   const shopTrigger = useRef<HTMLButtonElement>(null)
+  const [selectedCrop, setSelectedCrop] = useState<Crop>()
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
   const [reference, setReference] = useState(false)
   const [assistant, setAssistant] = useState(false)
@@ -274,6 +279,7 @@ export default function Game(props: GameProps) {
     if ((modal === 'preview' || sim.preview) && running) sim.stop(true)
     // Release native dialog focus before the shop mounts its back button.
     if (next === 'shop' || next === 'silo') dialog.current?.close()
+    if (next !== 'crops') setSelectedCrop(undefined)
     setNotice(undefined)
     setPanel(next)
   }
@@ -475,6 +481,8 @@ export default function Game(props: GameProps) {
             field,
             in_garage: field.last === -1,
             day: farm.day,
+            weather: calendar(farm.day),
+            plants: farm.plants,
             balance: farm.balance,
             stock: farm.stock,
             capacity: capacity(farm),
@@ -509,7 +517,10 @@ export default function Game(props: GameProps) {
   const weather = calendar(farm.day)
   const business = { farm, field, busy: running, trade, open: show }
   const manage =
-    modal && (['fields', 'contracts', 'stock', 'programs', 'crops'] as Modal[]).includes(modal)
+    modal &&
+    (
+      ['fields', 'contracts', 'stock', 'programs', 'crops', 'production'] as Modal[]
+    ).includes(modal)
   const game = (
     <main
       ref={app}
@@ -787,7 +798,11 @@ export default function Game(props: GameProps) {
       <dialog
         ref={dialog}
         aria-labelledby="modal-heading"
-        className={cn(manage && 'operations', modal === 'crops' && 'planner', modal === 'preview' && 'previewDialog')}
+        className={cn(
+          manage && 'operations',
+          modal === 'preview' && 'previewDialog',
+          (modal === 'crops' || modal === 'production') && 'planner',
+        )}
         role={
           modal === 'reset' || modal === 'advance' || modal === 'restore' || modal === 'discard'
             ? 'alertdialog'
@@ -835,7 +850,20 @@ export default function Game(props: GameProps) {
             />
           )}
           {modal === 'contracts' && <Contracts {...business} />}
-          {modal === 'crops' && <CropBook {...business} language={language} load={replace} />}
+          {modal === 'crops' && (
+            <CropBook {...business} initialCrop={selectedCrop} language={language} load={replace} />
+          )}
+          {modal === 'production' && (
+            <Production
+              {...business}
+              language={language}
+              load={replace}
+              grow={(crop) => {
+                setSelectedCrop(crop)
+                show('crops')
+              }}
+            />
+          )}
           {modal === 'stock' && <Storage {...business} />}
           {modal === 'fields' && (
             <Fields
@@ -954,6 +982,14 @@ export default function Game(props: GameProps) {
                   morning the assigned tractors work their own fields. They share money and storage.
                   Choose Preview in Schedules to check up to seven mornings before you run them.
                   Select an action to inspect the tractors and stock at that point.
+                </p>
+              </div>
+              <div className="entry">
+                <b>7. Make finished goods</b>
+                <p>
+                  Supply three buyers to open your first mill. In Production, build a plant and ship
+                  pairs of crates. Tomorrow, start processing. Watch the batch status, then sell
+                  finished goods or deliver them to a buyer. Load a plant script to automate it.
                 </p>
               </div>
               <p>

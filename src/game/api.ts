@@ -1,6 +1,7 @@
 import { OUTLOOK_DAYS } from './storage.ts'
 import type { Language } from './language.ts'
 import { member, pythonValues } from './pythonValues.ts'
+import { productInfo, products } from './industry.ts'
 import { waterUse } from './growing.ts'
 import { buyerGoal, cropInfo, crops } from './market.ts'
 
@@ -253,7 +254,63 @@ function makeApi(language: Language) {
       'farm.sell(Crop.Wheat, 2)',
       'Sell the specified number of crates at today’s price, even if reserved for a contract.',
     ],
-    ['farm.unlocked(Crop.Corn)', 'Check if the crop is available.'],
+    [
+      'farm.unlocked(Crop.Corn)',
+      'Check whether a crop or product has reached its buyer milestone.',
+    ],
+    [
+      'farm.target(Crop.Wheat)',
+      'Full order quantity, including stock you already have. Keep this much before selling or processing extras.',
+    ],
+    ...products.map((p) => {
+      const recipe = productInfo[p]
+      return [
+        'Product.' + member(p),
+        recipe.plant +
+          ' · ' +
+          recipe.crops.map((c) => 'Crop.' + member(c)).join(' or ') +
+          ' → ' +
+          recipe.name +
+          '. Use stock, need, target, price and sell for products too.',
+      ]
+    }),
+    [
+      ts
+        ? 'farm.hasPlant(Product.Flour) · farm.canBuild(Product.Flour)'
+        : 'farm.has_plant(Product.Flour) · farm.can_build(Product.Flour)',
+      'Check ownership or whether you can build now, including the seed reserve.',
+    ],
+    ['farm.build(Product.Flour)', 'Build the plant for a product once. All fields share it.'],
+    [
+      ts
+        ? 'farm.truckLeft · farm.shipLimit(Crop.Wheat)'
+        : 'farm.truck_left · farm.ship_limit(Crop.Wheat)',
+      'Remaining truck slots and the number of batches you can ship now, accounting for raw stock, space and cash.',
+    ],
+    [
+      'farm.ship(Crop.Wheat, 2)',
+      'Send two batches (four crates) to the flour mill at $10 per batch. They arrive tomorrow.',
+    ],
+    [
+      ts ? 'farm.inTransit(Product.Flour)' : 'farm.in_transit(Product.Flour)',
+      'Batches arriving at the plant tomorrow.',
+    ],
+    [
+      'farm.inputs(Product.Flour) · farm.processing(Product.Flour)',
+      'Batches waiting to be processed and those already in production.',
+    ],
+    [
+      'farm.space(Product.Flour)',
+      'Free slots. A batch reserves one from dispatch through sale or delivery.',
+    ],
+    [
+      ts ? 'farm.processLimit(Product.Flour)' : 'farm.process_limit(Product.Flour)',
+      'Maximum batches you can start now, including stock, cost and daily capacity.',
+    ],
+    [
+      'farm.process(Product.Flour, 2)',
+      'Start two batches. Each makes one finished crate after the processing time in Production.',
+    ],
     [
       'farm.buy(Gear.Sensor)',
       'Choose ' +

@@ -26,6 +26,7 @@ import {
   deliver,
   buyerGoal,
   dueDay,
+  inventory,
   offers,
   stored,
   unavailable,
@@ -37,11 +38,12 @@ import './storage.css'
 import { FieldMap } from './FieldMap'
 import { BuyerPath } from './BuyerPath'
 import { CashFlow } from './CashFlowPanel'
+import { itemInfo, items, products, productInfo, processing, type Item } from './industry'
 import { mission } from './scripts'
 import { calendar } from './crops'
 import { plantingBlock } from './growing'
 
-export type Department = 'crops' | 'contracts' | 'stock' | 'shop' | 'fields'
+export type Department = 'production' | 'crops' | 'contracts' | 'stock' | 'shop' | 'fields'
 export type Trade = (change: (farm: Farm) => Farm, message: string) => void
 export type BusinessProps = {
   farm: Farm
@@ -51,19 +53,19 @@ export type BusinessProps = {
   open: (tab: Department | 'programs' | 'silo') => void
 }
 
-export function CropIcon({ crop }: { crop: Crop }) {
+export function CropIcon({ crop }: { crop: Item }) {
   return <img className="cropIcon" src={'/menu/' + crop + '.svg'} alt="" />
 }
 
 export function Cargo({ offer }: { offer: Offer }) {
   return (
     <span className="cargo">
-      {crops.map(
+      {items.map(
         (c) =>
           offer.needs[c] && (
             <span key={c}>
               <CropIcon crop={c} />
-              {offer.needs[c]} {cropInfo[c].name.toLowerCase()}
+              {offer.needs[c]} {itemInfo[c].name.toLowerCase()}
             </span>
           ),
       )}
@@ -168,6 +170,32 @@ export function Contracts({ farm, field, busy, trade, open }: BusinessProps) {
             <strong>{money(active.reward)}</strong>
           </div>
           {crops.map((c) => active.needs[c] && <HarvestPlan key={c} farm={farm} crop={c} />)}
+          {products.map((p) => {
+            const need = active.needs[p]
+            if (!need) return null
+            const plant = farm.plants[p]
+            return (
+              <div key={p} className="packing">
+                <div className="cargo">
+                  <span>
+                    <CropIcon crop={p} /> {productInfo[p].name}
+                  </span>
+                  <span>
+                    {Math.min(need, inventory(farm, p))}/{need} ready
+                  </span>
+                </div>
+                {plant && (
+                  <small>
+                    {plant.incoming} in transit · {plant.inputs} waiting · {processing(plant)}{' '}
+                    processing
+                  </small>
+                )}
+                <button className="link" onClick={() => open('production')}>
+                  Production <ArrowRight size={14} />
+                </button>
+              </div>
+            )
+          })}
           <div className="orderDate">
             {start && start > farm.day ? 'Next pickup opens day ' + start + ' · ' : ''}
             {due === farm.day ? 'Due today' : 'Due day ' + due}
@@ -272,14 +300,14 @@ function StockLine({
   farm,
   busy,
   trade,
-}: Pick<BusinessProps, 'farm' | 'busy' | 'trade'> & { crop: Crop }) {
+}: Pick<BusinessProps, 'farm' | 'busy' | 'trade'> & { crop: Item }) {
   const [quantity, setQuantity] = useState('1')
   const count = Number(quantity)
   const [review, setReview] = useState<Farm>()
   const { total, needed, reserved, surplus } = allocation(farm, crop)
   const { days, best } = priceOutlook(crop, farm.day)
   const price = days[0].price
-  const info = cropInfo[crop]
+  const info = itemInfo[crop]
   const lot = farm.lots.find((l) => l.crop === crop)
   const valid = Number.isSafeInteger(count) && count > 0 && count <= total
   const atRisk = valid && count > surplus
@@ -301,7 +329,13 @@ function StockLine({
             {info.name} · {total} {total === 1 ? 'crate' : 'crates'}
           </b>
           <small>
-            {money(info.seed)} seed · {info.days} {info.days === 1 ? 'day' : 'days'} to grow
+            {'plant' in info ? (
+              info.plant + ' · finished goods'
+            ) : (
+              <>
+                {money(info.seed)} seed · {info.days} {info.days === 1 ? 'day' : 'days'} to grow
+              </>
+            )}
           </small>
           {farm.served.length < info.unlock && <small>{buyerGoal(info.unlock)} to unlock</small>}
           <small className="orderNeed">
@@ -406,7 +440,7 @@ function StockLine({
 export function Storage(props: BusinessProps) {
   const { farm, open } = props
   const [all, setAll] = useState(false)
-  const visible = crops.filter((c) => all || farm.stock[c] || activeOffer(farm)?.needs[c])
+  const visible = items.filter((c) => all || inventory(farm, c) || activeOffer(farm)?.needs[c])
   return (
     <>
       <div className="ledger">
@@ -424,6 +458,12 @@ export function Storage(props: BusinessProps) {
         <button className="link" onClick={() => open('crops')}>
           Crop planner <ArrowRight />
         </button>
+      </div>
+      <div className="actions">
+        <button className="link" onClick={() => open('production')}>
+          Production <ArrowRight />
+        </button>
+        <small>Finished goods stay at the plant and use no raw storage.</small>
       </div>
       {!visible.length && <p>No crops in storage. Harvest ripe rows to fill it.</p>}
       {farm.spoiled > 0 && <small>{farm.spoiled} crates spoiled in the field or store.</small>}

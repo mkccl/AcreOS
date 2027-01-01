@@ -18,6 +18,10 @@ const contexts = [
   ],
   ['Crop', /\btractor\.(?:work|work_pair|workPair|can_work|canWork|plant)\(\s*[^,()]+,\s*\w*$/],
   ['TractorModel', /\btractor\.model\s*[!=]==?\s*\w*$/],
+  [
+    'Product',
+    /\bfarm\.(?:build|can_build|canBuild|has_plant|hasPlant|process|process_limit|processLimit|processing|in_transit|inTransit|space|inputs)\(\s*\w*$/,
+  ],
   ['Gear', /\bfarm\.buy\(\s*\w*$/],
 ] as const
 

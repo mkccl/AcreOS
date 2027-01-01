@@ -1,3 +1,14 @@
+import {
+  asItem,
+  asProduct,
+  batchSize,
+  destination,
+  itemInfo,
+  items,
+  productInfo,
+  type Item,
+} from './industry.ts'
+import { build, processBatches, ship } from './production.ts'
 import type { Language } from './language.ts'
 import { postCash } from './cashFlow.ts'
 import {
@@ -14,6 +25,7 @@ import {
   plantingBlock,
   rowYield,
   seedFloor,
+  seedReserve,
   sown,
   type Care,
   type Row,
@@ -30,6 +42,7 @@ import {
   crops,
   deliver,
   initialMarket,
+  inventory,
   nextMarketDay,
   sell,
   stored,
@@ -147,6 +160,9 @@ export type Step = {
     | 'deliver'
     | 'sell'
     | 'notice'
+    | 'build'
+    | 'ship'
+    | 'process'
   field: number
   value: string
   line: number
@@ -284,8 +300,7 @@ export const DRILL_BUYERS = 2
 // Distinct buyers needed before the next field goes on sale.
 export const fieldBuyers = (owned: number) => owned * 2
 
-export const seedReserve = (farm: Farm, added = 0) =>
-  farm.fields.reduce((sum, f) => sum + f.rows.length, added) * cropInfo.wheat.seed
+export { seedReserve } from './growing.ts'
 
 function budgetWarning(farm: Farm, price: number, added = 0) {
   const reserve = seedReserve(farm, added)
@@ -849,8 +864,51 @@ export function plan(
         message: activeOffer(farm)!.name + ' delivered · +' + money(state.balance - farm.balance),
       }
     }
+    case 'build': {
+      const product = asProduct(value)
+      const recipe = productInfo[product]
+      return {
+        ...step,
+        state: build(farm, product),
+        message: recipe.plant + ' built · −' + money(recipe.build),
+      }
+    }
+    case 'ship': {
+      const raw = asCrop(crop)
+      const state = ship(farm, raw, Number(value))
+      const name = productInfo[destination(raw)].plant
+      return {
+        ...step,
+        state,
+        message:
+          name +
+          ' · ' +
+          Number(value) * batchSize +
+          ' ' +
+          cropInfo[raw].name.toLowerCase() +
+          ' arriving tomorrow · −' +
+          money(farm.balance - state.balance),
+      }
+    }
+    case 'process': {
+      const product = asProduct(crop)
+      const recipe = productInfo[product]
+      const state = processBatches(farm, product, Number(value))
+      return {
+        ...step,
+        state,
+        message:
+          value +
+          ' ' +
+          recipe.name.toLowerCase() +
+          ' ready day ' +
+          (farm.day + recipe.days) +
+          ' · −' +
+          money(farm.balance - state.balance),
+      }
+    }
     case 'sell': {
-      const name = asCrop(crop)
+      const name = asItem(crop)
       const state = sell(farm, name, Number(value))
       return {
         ...step,
@@ -859,7 +917,7 @@ export function plan(
           'Sold ' +
           value +
           ' ' +
-          cropInfo[name].name +
+          itemInfo[name].name +
           ' · +' +
           money(state.balance - farm.balance),
       }
@@ -872,8 +930,8 @@ export function plan(
   }
 }
 
-export function outstanding(farm: Farm, crop: Crop) {
-  return Math.max(0, (activeOffer(farm)?.needs[crop] ?? 0) - farm.stock[crop])
+export function outstanding(farm: Farm, item: Item) {
+  return Math.max(0, (activeOffer(farm)?.needs[item] ?? 0) - inventory(farm, item))
 }
 // A forecast is for planning only. Payment always requires harvested stock.
 export function forecast(farm: Farm, crop: Crop) {
@@ -901,7 +959,7 @@ export function forecast(farm: Farm, crop: Crop) {
 }
 export function orderProgress(farm: Farm) {
   const offer = activeOffer(farm)
-  const total = crops.reduce((n, c) => n + (offer?.needs[c] ?? 0), 0)
-  const count = total - crops.reduce((n, c) => n + outstanding(farm, c), 0)
+  const total = items.reduce((n, c) => n + (offer?.needs[c] ?? 0), 0)
+  const count = total - items.reduce((n, c) => n + outstanding(farm, c), 0)
   return { offer, total, count, ready: canDeliver(farm) }
 }

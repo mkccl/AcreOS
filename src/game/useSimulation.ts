@@ -30,11 +30,11 @@ export function unlocks(before: Farm, after: Farm) {
     case 2:
       return 'Corn, Direct drill, East Field and recurring orders unlocked.'
     case 3:
-      return 'Six seasonal crops unlocked. Open Crops for planting windows.'
+      return 'Six crops, the flour mill and oil press unlocked. Open Production to build.'
     case 4:
-      return 'South Field, six more crops and the regional distributor unlocked.'
+      return 'South Field, six crops, the sugar factory and regional distributor unlocked.'
     case 5:
-      return 'Cotton, sugarcane, strawberries and grapes unlocked.'
+      return 'Cotton, sugarcane, strawberries, grapes, the winery and textile mill unlocked.'
     case 6:
       return 'Apple orchards unlocked. All 20 crops are available.'
     default:
@@ -107,7 +107,12 @@ export function useSimulation(
 
   function sceneField() {
     const f = current.current
-    return { ...f.fields[selected.current], silo: f.silo }
+    return {
+      ...f.fields[selected.current],
+      silo: f.silo,
+      plants: Object.keys(f.plants),
+      shipping: Object.values(f.plants).some((plant) => plant.incoming > 0),
+    }
   }
 
   function append(text: string, tone?: Log['tone']) {
@@ -295,7 +300,8 @@ export function useSimulation(
               (step.field === selected.current &&
                 ['work', 'move', 'drive', 'park', 'attach', 'buy'].includes(step.kind)) ||
               step.kind === 'wait' ||
-              prior.silo !== f.silo
+              prior.silo !== f.silo ||
+              ['build', 'ship'].includes(step.kind)
             )
               dirty = true
             const label = step.program

@@ -44,6 +44,9 @@ export function bareRow(field: number, index: number): Row {
 // Perishable crops may leave nothing to sell. Keep enough cash for one wheat planting.
 export const seedFloor = (crop: Crop) => (cropInfo[crop].shelfLife ? cropInfo.wheat.seed : 0)
 
+export const seedReserve = (farm: Farm, added = 0) =>
+  farm.fields.reduce((sum, f) => sum + f.rows.length, added) * cropInfo.wheat.seed
+
 export function plantingBlock(farm: Farm, field: Field, crop: Crop) {
   const { name, unlock, header } = cropInfo[crop]
   if (farm.served.length < unlock)

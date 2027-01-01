@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { items, itemInfo } from '../src/game/industry.ts'
 
 import {
   accept,
@@ -60,10 +61,10 @@ test('catalog metadata and offers satisfy progression and unit-value guarantees'
 
   // Every offer only asks for crops already unlocked at that buyer count
   for (const offer of offers) {
-    for (const crop of crops) {
+    for (const crop of items) {
       if ((offer.needs[crop] ?? 0) > 0) {
         assert.ok(
-          offer.unlock >= cropInfo[crop].unlock,
+          offer.unlock >= itemInfo[crop].unlock,
           `offer ${offer.id} requires ${crop} before it unlocks`,
         )
       }
@@ -104,7 +105,7 @@ test('catalog metadata and offers satisfy progression and unit-value guarantees'
 
   for (let day = 1; day <= 120; day++) {
     for (const offer of offers) {
-      const spotTotal = crops.reduce(
+      const spotTotal = items.reduce(
         (sum, crop) => sum + (offer.needs[crop] ?? 0) * marketPrice(crop, day),
         0,
       )
