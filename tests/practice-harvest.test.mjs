@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import { passMinutes, SHIFT_MINUTES } from '../src/game/farm.ts'
-import { accept, deliver } from '../src/game/market.ts'
+import { accept, deliver, emptyStock } from '../src/game/market.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { timeline } from '../src/game/playback.ts'
 import { harvest } from '../src/game/practice/harvest.ts'
@@ -70,7 +70,7 @@ test('harvest starts at 16:00 on the deadline with six ripe rows and time for th
     field.rows.map((row) => [row.state, row.crop]),
     ['wheat', 'carrot', 'wheat', 'carrot', 'wheat', 'carrot'].map((crop) => ['ripe', crop]),
   )
-  assert.deepEqual(farm.stock, { wheat: 3, carrot: 1, corn: 0 })
+  assert.deepEqual(farm.stock, { ...emptyStock(), wheat: 3, carrot: 1 })
   assert.deepEqual(farm.contract, { id: 'bistro', due: farm.day })
   assert.deepEqual(farm.served, ['bakery'])
   assert.equal(farm.balance, 755)
@@ -118,7 +118,7 @@ for (const language of languages) {
       const farm = play(language, code)
       assert.ok(farm.fields[0].rows.every((row) => row.state === 'soil'))
       assert.equal(farm.balance, 755 + 1600)
-      assert.deepEqual(farm.stock, { wheat: 0, carrot: 0, corn: 0 })
+      assert.deepEqual(farm.stock, emptyStock())
       assert.equal(result(farm).done, true)
     }
   })
@@ -172,7 +172,9 @@ test('a later bistro shipment cannot erase an on-time delivery in the same run',
   const start = harvest.start()
   const steps = compilePlan(runners, edited.python, start, { language: 'python' })
   const first = steps.at(-1).state
-  const later = deliver(accept({ ...first, day: 9, stock: { wheat: 6, carrot: 4, corn: 0 } }, 'bistro'))
+  const later = deliver(
+    accept({ ...first, day: 9, stock: { ...first.stock, wheat: 6, carrot: 4 } }, 'bistro'),
+  )
   assert.notEqual(first.availableFrom.bistro, later.availableFrom.bistro)
   assert.equal(harvest.check(later, steps).done, true)
 })
