@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { acceleration, graphicsQuality } from '../src/game/graphics.ts'
+
+test('WebGL availability alone does not imply hardware acceleration', () => {
+  function detect(name?: string) {
+    return acceleration({
+      getExtension: () => (name ? { UNMASKED_RENDERER_WEBGL: 1 } : null),
+      getParameter: () => name,
+    } as unknown as WebGLRenderingContext)
+  }
+  assert.equal(detect('ANGLE (Google, Vulkan 1.3, SwiftShader Device (Subzero))'), 'software')
+  assert.equal(detect('Mesa llvmpipe (LLVM 17.0.6, 256 bits)'), 'software')
+  assert.equal(detect('ANGLE (Microsoft Basic Render Driver Direct3D11)'), 'software')
+  assert.equal(detect('ANGLE (Intel, Intel(R) UHD Graphics)'), 'likely')
+  assert.equal(detect('Apple M2'), 'likely')
+  assert.equal(detect('WebKit WebGL'), 'unknown')
+  assert.equal(detect(), 'unknown')
+  assert.equal(
+    acceleration({
+      getExtension() {
+        throw Error('blocked')
+      },
+    } as unknown as WebGLRenderingContext),
+    'unknown',
+  )
+})
+
+test('software rendering skips shadow maps from the first frame and bounds full-screen cost', () => {
+  const software = graphicsQuality('software')
+  const hardware = graphicsQuality('likely')
+  assert.equal(software.shadows, false)
+  assert.equal(hardware.shadows, true)
+  assert.equal(hardware.ratio(800, 600, 1), 1)
+  assert.equal(hardware.ratio(800, 600, 3), 1.5)
+  assert.ok(software.ratio(800, 600, 2) < 1)
+  assert.ok(3840 * 2160 * software.ratio(3840, 2160, 2) ** 2 <= 300001)
+})
+
+test('sustained slow movement reduces cost even when GPU information is hidden', () => {
+  const quality = graphicsQuality('unknown')
+  const ratio = () => quality.ratio(800, 600, 2)
+  let time = 5000
+  for (const delta of [0, 16, 200, 16, 16, 5000, 16])
+    assert.equal(quality.sample((time += delta)), false)
+  assert.equal(quality.shadows, true)
+  for (let i = 0; i < 7; i++) assert.equal(quality.sample((time += 50)), false)
+  quality.sample(0) // The tractor stopped.
+  assert.equal(quality.sample((time += 60)), false)
+  const before = ratio()
+  for (let i = 0; i < 8; i++) quality.sample((time += 50))
+  assert.equal(quality.shadows, false)
+  assert.ok(ratio() < before)
+  for (let i = 0; i < 50; i++) quality.sample((time += 100))
+  const minimum = ratio()
+  assert.ok(minimum > 0)
+  assert.equal(quality.sample((time += 100)), false)
+  assert.equal(ratio(), minimum)
+})

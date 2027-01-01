@@ -4,6 +4,7 @@ import { clockTime, initial, names, shiftTime, type Farm, type Program, type Ste
 import { canDeliver, capacity, offers, stored } from './market'
 import { createPlayer, type Activity } from './playback'
 import { useFarmAudio } from './useFarmAudio'
+import type { Acceleration } from './graphics'
 import type { World, View } from './world'
 
 type Mode = 'idle' | 'loading' | 'running' | 'paused'
@@ -54,8 +55,9 @@ export function useSimulation(progress: Progress | undefined) {
   const [line, setLine] = useState(0)
   const [overview, setOverview] = useState(progress?.follow === false)
   const [follow, setFollow] = useState(progress?.follow ?? true)
-  const [ready, setReady] = useState(false)
-  const [fallback, setFallback] = useState(false)
+  const [acceleration, setAcceleration] = useState<Acceleration | 'unavailable'>()
+  const ready = acceleration !== undefined
+  const fallback = acceleration === 'unavailable'
   const canvas = useRef<HTMLCanvasElement>(null)
   const world = useRef<World | null>(null)
   const [player] = useState(createPlayer)
@@ -144,22 +146,24 @@ export function useSimulation(progress: Progress | undefined) {
     import('@/game/world')
       .then(async (mod) => {
         if (!alive) return
-        const w = await mod.makeWorld(canvas.current!, sceneField())
+        const farm = current.current
+        const initial = sceneField()
+        const follow = autoFollow.current
+        const w = await mod.makeWorld(canvas.current!, initial, !follow)
         if (!alive) {
           w.dispose()
           return
         }
         world.current = w
-        draw()
-        if (!autoFollow.current) w.view('overview')
-        setReady(true)
+        if (initial.id !== selected.current || farm !== current.current) draw()
+        if (follow !== autoFollow.current) w.view(autoFollow.current ? 'follow' : 'overview')
+        if (w.acceleration === 'software')
+          append('Software rendering detected. See Settings for GPU acceleration tips.', 'sub')
+        setAcceleration(w.acceleration)
       })
       .catch((e) => {
         console.warn(e)
-        if (alive) {
-          setFallback(true)
-          setReady(true)
-        }
+        if (alive) setAcceleration('unavailable')
       })
     return () => {
       alive = false
@@ -197,6 +201,7 @@ export function useSimulation(progress: Progress | undefined) {
     }
     function launch(remaining: number) {
       setMode('loading')
+      let dirty = false
       try {
         job.current = player.play({
           code: days ? 'farm.wait(1)' : source,
@@ -210,8 +215,14 @@ export function useSimulation(progress: Progress | undefined) {
             const previous = frame.current
             frame.current = actions
             updateClock()
-            if (actions.some((a) => a.step.field === selected.current && a.step.kind === 'work'))
+            // Several steps can commit in one tick. Only paint its final visible state.
+            if (
+              dirty ||
+              actions.some((a) => a.step.field === selected.current && a.step.kind === 'work')
+            ) {
               draw()
+              dirty = false
+            }
             if (
               previous.length === actions.length &&
               actions.every((a, i) => previous[i].step === a.step)
@@ -226,8 +237,12 @@ export function useSimulation(progress: Progress | undefined) {
             const f = step.state
             current.current = f
             setFarm(f)
-            if (step.field === selected.current || step.kind === 'wait' || prior.silo !== f.silo)
-              world.current?.draw(sceneField())
+            if (
+              (step.field === selected.current && ['work', 'attach', 'buy'].includes(step.kind)) ||
+              step.kind === 'wait' ||
+              prior.silo !== f.silo
+            )
+              dirty = true
             const label = step.program
               ? f.fields[step.field].name + ' · ' + step.program + ' · '
               : ''
@@ -254,6 +269,7 @@ export function useSimulation(progress: Progress | undefined) {
               job.current?.stop()
               frame.current = []
               setActivities([])
+              if (dirty) draw()
               launch(remaining - 1)
               return
             }
@@ -290,6 +306,7 @@ export function useSimulation(progress: Progress | undefined) {
     follow,
     ready,
     fallback,
+    acceleration,
     canvas,
     sound,
     clock,
