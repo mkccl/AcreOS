@@ -383,7 +383,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   padding-left: 9%;
-  font: 400 clamp(2.5rem, min(4.5vw, 6.7svh), 5rem)/1 var(--font-heading);
+  font: 400 clamp(2.125rem, min(4.5vw, 5.8svh), 5rem)/1 var(--font-heading);
 }
 
 .menu-choice,
@@ -632,7 +632,7 @@
 
   .menu-choices {
     padding-left: 12%;
-    font-size: clamp(2.25rem, min(11vw, 6.2svh), 3.5rem);
+    font-size: clamp(2.25rem, min(11vw, 5.5svh), 3.5rem);
   }
 
   .menu-choice, .pixel-button.menu-choice {
@@ -673,7 +673,7 @@
 
   .menu-choices {
     padding-left: 11%;
-    font-size: clamp(1.5rem, 8.3svh, 2.75rem);
+    font-size: clamp(1.5rem, 7.2svh, 2.75rem);
   }
 
   .menu-choice, .pixel-button.menu-choice {
