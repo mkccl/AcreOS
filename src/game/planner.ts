@@ -22,13 +22,14 @@ import {
   type Step,
 } from './farm.ts'
 import { canAccept, canDeliver, capacity, cropInfo, marketPrice, stored } from './market.ts'
+import { allocation, OUTLOOK_DAYS } from './storage.ts'
 import type { Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
 import { prepare, waitError } from './prepare.ts'
 
 export type RunOptions = { language?: Language; fieldId?: number; programs?: Program[] }
 export type Bridge = {
-  read: (what: string, key: number | string) => string | number | boolean | null
+  read: (what: string, key: number | string, daysAhead?: number) => string | number | boolean | null
   canWork: (index: number, crop: string, pair: boolean) => boolean
   emit: (kind: Step['kind'], value: string, line: number, crop: string, pair: boolean) => string
 }
@@ -104,7 +105,7 @@ export function compilePlan(
     }
   }
   const bridge: Bridge = {
-    read(what, key) {
+    read(what, key, daysAhead = 0) {
       const field = state.fields[fieldId]
       const row = field.rows[Number(key)]
       try {
@@ -179,8 +180,13 @@ export function compilePlan(
             return state.contract?.due ?? 0
           case 'stock':
             return state.stock[asCrop(String(key))]
+          case 'surplus':
+            return allocation(state, asCrop(String(key))).surplus
           case 'price':
-            return marketPrice(asCrop(String(key)), state.day)
+            if (!Number.isInteger(daysAhead) || daysAhead < 0 || daysAhead >= OUTLOOK_DAYS) {
+              throw Error(`Days ahead must be a whole number from 0 to ${OUTLOOK_DAYS - 1}.`)
+            }
+            return marketPrice(asCrop(String(key)), state.day + daysAhead)
           case 'need':
             return outstanding(state, asCrop(String(key)))
           case 'shortage':
