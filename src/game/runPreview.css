@@ -71,7 +71,7 @@
     }
     li {
       display: grid;
-      grid-template-columns: 3.2rem minmax(0, 1fr) auto;
+      grid-template-columns: 2.85rem minmax(0, 1fr) auto;
       align-items: baseline;
       gap: 8px;
       padding: 8px 4px;
@@ -82,7 +82,7 @@
     li > span,
     time {
       color: #a5b4ac;
-      font: 12px var(--mono);
+      font: 12px/1.6 var(--mono);
     }
     .previewActions {
       display: flex;

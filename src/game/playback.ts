@@ -160,7 +160,6 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
     } catch (e) {
       return fail((e as Error).message)
     }
-    options.ready(clips)
     let i = 0
     let time = 0
     let previous: number
@@ -201,7 +200,8 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
       }
       frame = requestAnimationFrame(tick)
     }
-    if (!paused) resume()
+    options.ready(clips)
+    if (!stopped && !paused && !frame) resume()
   }
   worker.postMessage({ id, language: options.language, code, farm, fieldId, programs })
   return {

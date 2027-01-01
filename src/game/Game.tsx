@@ -669,12 +669,12 @@ export default function Game({ slot, save, onExit }: GameProps) {
               </kbd>
             )}
           </Button>
-          {!running ? (
+          {!running || modal === 'preview' ? (
             <button
               className="square inspectScript"
               aria-label="Preview script"
               title="Preview without changing the farm"
-              disabled={!ready}
+              disabled={!ready || running}
               onClick={() => run(0, true)}
             >
               <ScanEye />
