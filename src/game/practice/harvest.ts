@@ -26,7 +26,7 @@ function start(): Farm {
     sectionResult({ ...row, state: 'tilled' }, i % 2 ? 'carrot' : 'wheat', farm.day, false),
   )
   farm = postCash(farm, 'seed', 3 * (cropInfo.wheat.seed + cropInfo.carrot.seed))
-  farm = { ...farm, harvests: 10, stock: { wheat: 3, carrot: 1, corn: 0 } }
+  farm = { ...farm, harvests: 10, stock: { ...farm.stock, wheat: 3, carrot: 1 } }
   farm = tomorrow(tomorrow({ ...farm, fields: [{ ...farm.fields[0], rows }] }))
   // Hitching and driving out bring the clock to 16:00. Three 36-minute passes fit before 18:00.
   const field = { ...farm.fields[0], minutes: 588, fuel: 28, distance: 1920 }
