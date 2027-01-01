@@ -30,7 +30,6 @@ import { languages, type Language } from './language'
 import { gameCompletions, valueContext } from './gameCompletions.ts'
 import { farmCompletions, rowArgument } from './completions'
 import {
-  closeSearchPanel,
   editorSearchExtension,
   openSearchPanel,
   searchKeymap,
@@ -42,7 +41,6 @@ import './editorSearch.css'
 export type EditorHandle = {
   openSearch: () => void
   toggleSearch: () => void
-  closeSearch: () => void
 }
 
 const lineFx = StateEffect.define<number>()
@@ -63,9 +61,7 @@ const readOnly = new Compartment()
 const config = (locked: boolean) => [
   EditorState.readOnly.of(locked),
   EditorView.editable.of(!locked),
-  ...(locked
-    ? [EditorView.contentAttributes.of({ tabindex: '0', 'aria-readonly': 'true' })]
-    : []),
+  ...(locked ? [EditorView.contentAttributes.of({ tabindex: '0', 'aria-readonly': 'true' })] : []),
 ]
 export default memo(function Editor({
   ref,
@@ -99,9 +95,6 @@ export default memo(function Editor({
       },
       toggleSearch() {
         if (editor.current) toggleEditorSearch(editor.current)
-      },
-      closeSearch() {
-        if (editor.current) closeSearchPanel(editor.current)
       },
     }),
     [],
