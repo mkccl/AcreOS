@@ -124,8 +124,9 @@ export function CashFlow({ farm }: { farm: Farm }) {
       )}
       <small>
         Tonight’s upkeep · {money(upkeep(farm))} at current balance, booked under operating costs.
-        From buyer three, $16 per row + $35 for greenhouse + $8 for irrigation. Wheat seed money is
-        protected. With no crops or paid seed in the ground, aid tops you up to $25 overnight.
+        After three buyers, each row costs $16 plus $35 if it has a greenhouse and $8 if irrigated.
+        Wheat seed money is protected. With no crops or paid seed in the ground, aid tops you up to
+        $25 overnight.
       </small>
       <small>
         {money(Math.max(0, farm.balance - reserve))} available for upgrades today after setting

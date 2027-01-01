@@ -3,7 +3,7 @@ import { ArrowRight, CloudRain, LockKeyhole, Sprout, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CropIcon, type BusinessProps } from './Business'
 import { calendar, cropInfo, crops, seasonDays, type Crop } from './crops'
-import { hasWide, money } from './farm'
+import { cashChange, hasWide, money } from './farm'
 import {
   affordableRows,
   fertilizerCost,
@@ -94,7 +94,7 @@ export function CropBook({
       )}
       {best && (
         <button className="link marginPick" onClick={() => setCrop(best.id)}>
-          Top estimate · {cropInfo[best.id].name} · {money(best.margin)}/night{' '}
+          Top estimate · {cropInfo[best.id].name} · {cashChange(best.margin)}/night{' '}
           <ArrowRight size={14} />
         </button>
       )}
@@ -163,7 +163,8 @@ export function CropBook({
           <p>
             {free.length} open rows · {money(cost)} seed → {output} crates. Today’s rate covers{' '}
             {demand(farm, crop)} crates after a {discount(farm, crop)}% cut from past sales.{' '}
-            {money(net)} after seed and {money(maintenance)} standard upkeep · {money(margin)}/night.
+            {cashChange(net)} after seed and {money(maintenance)} standard upkeep ·{' '}
+            {cashChange(margin)}/night.
           </p>
         ) : (
           <p>No open rows. Harvest annual crops or clear perennial rows first.</p>
