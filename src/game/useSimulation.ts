@@ -26,7 +26,7 @@ export type Log = { text: string; tone?: 'success' | 'error' | 'sub' }
 export type RunResult = { before: Farm; after: Farm; fieldId: number; steps: Step[]; days: number }
 export const welcome: Log[] = [
   { text: 'Local bakery · 6 wheat by day 3 · $800', tone: 'success' },
-  { text: 'Run the starter to move 8 m and cultivate one section.' },
+  { text: 'Run the starter to cultivate row 1, one 8 m section at a time.' },
   { text: 'Load the next script here after each run.', tone: 'sub' },
 ]
 
@@ -316,6 +316,7 @@ export function useSimulation(
           fast,
           preview: inspect,
           manual: !days,
+          fromGarage: !days && !practiceStart,
           debugHelpers: !days && !lines(source) ? debugHelpers : [],
           breakpoint: debugging ? (s) => !!lines(script(s) ?? '')?.includes(s.line) : undefined,
           inspectLine(s) {

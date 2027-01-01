@@ -7,6 +7,7 @@ import {
   nextTool,
   plan,
   position,
+  returnHome,
   rowRoute,
   SECTIONS,
   sectionResult,
@@ -143,41 +144,24 @@ function route(field: Field, index: number, left: number[]) {
   const { tool } = rowJob(field, row)
   const steps: string[] = []
   const commands: Command[] = []
-  const swap = field.tool !== tool
-  let start = field
-  if (swap) {
-    if (field.last !== -1) commands.push({ kind: 'park', value: '' })
+  // These directions are for the next run, which always starts in the garage.
+  if (field.last !== -1) steps.push('Start a new run to bring the tractor back to the garage.')
+  if (field.tool !== tool) {
     commands.push({ kind: 'attach', value: tool })
-    steps.push(
-      (field.last === -1 ? 'Attach the ' : 'Park in the garage and attach the ') +
-        names[tool].toLowerCase() +
-        '.',
-    )
+    steps.push('Attach the ' + names[tool].toLowerCase() + '.')
   }
-  if (swap || field.last === -1) {
-    commands.push({ kind: 'drive', value: '' })
-    steps.push('Drive to the field.')
-    start = { ...field, last: 'entrance', position: 0, pendingSection: undefined }
-  }
-  if (currentRow(start) !== index) {
+  commands.push({ kind: 'drive', value: '' })
+  steps.push('Drive to the field.')
+  const start: Field = { ...field, last: index, position: 0, pendingSection: undefined }
+  if (index) {
     commands.push({ kind: 'move', value: String(index) })
     steps.push('Move to row ' + (index + 1) + '.')
-    start = { ...start, last: index, position: position(start), pendingSection: undefined }
   }
-  const pending = start.pendingSection
-  let rest = left
-  if (pending !== undefined && left.includes(pending)) {
-    commands.push({ kind: 'work', value: String(index) })
-    steps.push('Work section ' + (pending + 1) + ' now, before you move again.')
-    rest = left.filter((n) => n !== pending)
-  }
-  if (rest.length) {
-    const rows = [...field.rows]
-    rows[index] = { ...row, progress: { sections: all.filter((n) => !rest.includes(n)) } }
+  if (left.length) {
     const legs: { way: string; count: number }[] = []
     let at = position(start)
-    const open = new Set(rest)
-    for (const way of rowRoute({ ...start, rows })) {
+    const open = new Set(left)
+    for (const way of rowRoute(start)) {
       const leg = legs.at(-1)
       if (leg?.way === way) leg.count++
       else legs.push({ way, count: 1 })
@@ -190,9 +174,9 @@ function route(field: Field, index: number, left: number[]) {
       'Move ' +
         legs.map((leg) => leg.way + ' ×' + leg.count).join(', then ') +
         '. Work ' +
-        sectionNames(rest) +
+        sectionNames(left) +
         ' as you reach ' +
-        (rest.length === 1 ? 'it.' : 'them.'),
+        (left.length === 1 ? 'it.' : 'them.'),
     )
   }
   return { steps, commands }
@@ -310,7 +294,7 @@ export function rowReport(farm: Farm, field: Field, index: number) {
   let minutes = 0
   let blocker = ''
   try {
-    let preview = farm
+    let preview = field.last === -1 || !commands.length ? farm : returnHome(farm, field.id).state
     for (const { kind, value } of commands)
       preview = plan(preview, kind, value, 0, field.id, seed ?? 'wheat', false, care).state
     minutes = preview.fields[field.id].minutes - field.minutes
