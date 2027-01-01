@@ -7,12 +7,10 @@ import {
   forecast,
   money,
   names,
-  needsWater,
   passMinutes,
   tractorName,
   tractors,
   TANK_LITRES,
-  SECTIONS,
   type Farm,
   type Field,
   type Program,
@@ -36,6 +34,7 @@ import {
 } from './market'
 import { allocation, priceOutlook, storageSale } from './storage'
 import './storage.css'
+import { FieldMap } from './FieldMap'
 import { mission } from './scripts'
 
 export type Department = 'contracts' | 'stock' | 'shop' | 'fields'
@@ -467,27 +466,7 @@ export function Fields({ farm, field, language, programs, choose, open, busy, lo
         {field.fuel}/{TANK_LITRES} L · {tractors[field.tractor].fuel} L/pass ·{' '}
         {tractors[field.tractor].travel} min/trip · {tractors[field.tractor].attach} min/hitch
       </small>
-      <div className="rowList">
-        {field.rows.map((row, i) => (
-          <span key={i} data-stage={row.state}>
-            <b>
-              {i + 1} · {row.crop ? cropInfo[row.crop].name : row.state}
-            </b>
-            {row.progress
-              ? row.progress.sections.length + '/' + SECTIONS + ' sections'
-              : row.state === 'growing'
-                ? needsWater(row)
-                  ? 'Water now'
-                  : 'Ripe day ' + row.readyDay
-                : row.state === 'ripe'
-                  ? 'Ready'
-                  : row.state === 'soil'
-                    ? 'Cultivate'
-                    : 'Plant'}
-            {field.sensor && row.crop && ' · ' + row.moisture + '%'}
-          </span>
-        ))}
-      </div>
+      <FieldMap key={field.id} farm={farm} field={field} busy={busy} />
       <p>{goal.description}</p>
       <div className="actions">
         {goal.target !== undefined ? (
