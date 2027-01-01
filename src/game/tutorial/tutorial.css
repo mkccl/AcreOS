@@ -1,0 +1,207 @@
+.app dialog.tutorialDialog {
+  max-width: min(590px, 94vw);
+  max-height: min(94dvh, 840px);
+
+  article {
+    padding: 0 clamp(14px, 4vw, 24px);
+  }
+  header {
+    margin-bottom: 4px;
+  }
+}
+
+.app .tutorial {
+  .tutorialMeta,
+  .practiceRow > div:first-child,
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    color: #b6c4bd;
+    font-size: 13px;
+  }
+  select {
+    border: 1px solid #435048;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: #202a26;
+    color: var(--leaf);
+    font-weight: 550;
+  }
+  progress {
+    display: block;
+    margin: 12px 0 18px;
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    accent-color: var(--leaf);
+    border: 0;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  progress::-webkit-progress-bar {
+    background: var(--border);
+  }
+  progress::-webkit-progress-value {
+    background: var(--leaf);
+  }
+  h3 {
+    margin-top: 0;
+    font-size: 19px;
+    font-weight: 600;
+  }
+  p {
+    margin: 6px 0 14px;
+    color: #bfcdc6;
+  }
+  .practiceRow {
+    padding: 14px;
+    border-radius: 12px;
+    background: #202c26;
+    border: 1px solid #384b3e;
+  }
+  .practiceTiles {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 6px;
+    align-items: end;
+    text-align: center;
+    font: 12px var(--mono);
+  }
+  .practiceTiles img {
+    grid-row: 1;
+    width: 100%;
+    max-width: 76px;
+    margin: auto;
+  }
+  .practiceTiles span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    grid-row: 2;
+    border-radius: 5px;
+    height: 42px;
+    background:
+      linear-gradient(#35241750, #35241799),
+      url('/farm/soil.jpg') center / cover;
+    text-shadow: 0 1px 3px black;
+  }
+  .practiceTiles span:first-child {
+    background: #121b18;
+    color: #c3d2c9;
+  }
+  .practiceTiles [data-current='true'] {
+    box-shadow: inset 0 0 0 2px #ffd278;
+  }
+  .practiceTiles [data-tilled='true'] {
+    color: var(--leaf);
+    background:
+      linear-gradient(#16100966, #16100999),
+      url('/farm/tilled.jpg') center / cover;
+  }
+  pre {
+    display: grid;
+    gap: 6px;
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #0c1112;
+    color: #cbeca8;
+    font: 13px/1.55 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  pre span {
+    color: var(--faint);
+    font-size: 11px;
+  }
+  .tutorialNote {
+    margin: 12px 0;
+    font-size: 13px;
+    color: #a4b2aa;
+  }
+  .tutorialTasks li {
+    display: flex;
+    gap: 12px;
+    margin: 14px 0;
+    line-height: 1.55;
+  }
+  .tutorialTasks svg {
+    color: var(--leaf);
+    flex-shrink: 0;
+  }
+  footer {
+    border-top: 1px solid var(--border);
+    position: sticky;
+    bottom: 0;
+    background: var(--panel);
+    padding: 12px 0;
+  }
+  footer button {
+    gap: 3px;
+    border-radius: 9px;
+    padding: 0 9px;
+    height: 42px;
+  }
+  footer .primary {
+    flex: none;
+    width: auto;
+    gap: 8px;
+    padding: 0 14px;
+    margin: 0;
+  }
+  footer svg {
+    width: 16px;
+  }
+  @media (max-width: 395px) {
+    footer button,
+    footer .primary {
+      padding: 0 8px;
+    }
+    footer svg {
+      display: none;
+    }
+    .practiceRow {
+      padding: 9px;
+    }
+    .practiceTiles {
+      font-size: 10px;
+      gap: 2px;
+    }
+  }
+}
+
+.app .practiceShop {
+  display: grid;
+  grid-template-columns: min(25%, 110px) 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 12px;
+  background: #202c26;
+  border: 1px solid #384b3e;
+  border-radius: 12px;
+
+  p {
+    margin: 0;
+  }
+  span {
+    color: var(--leaf);
+    font-size: 13px;
+  }
+  > p,
+  button {
+    grid-column: 1 / -1;
+  }
+  button {
+    border: 1px solid var(--leaf);
+    border-radius: 8px;
+    color: var(--leaf);
+    min-height: 40px;
+  }
+  svg {
+    width: 16px;
+  }
+}

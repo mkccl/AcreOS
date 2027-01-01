@@ -69,7 +69,15 @@ Open [localhost:3000](http://localhost:3000) in a browser with WebGL 2. Both lan
 
 ## First delivery
 
-Choose **New Game**, pick an empty slot, name your farm and select **Start Game**. You can keep the suggested [farm seed](#farm-seeds). The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
+Choose **New Game**, pick an empty slot, name your farm and choose your coding experience. You can keep the suggested [farm seed](#farm-seeds).
+
+- **Beginner** walks through each command with a tractor and five tiles. No typing required.
+- **Intermediate** groups commands into short examples for moving, working and looping.
+- **Expert** shows the complete row script on one screen.
+
+Select **Start Game** to try the tutorial. Practice buying an engine upgrade and see how it changes your balance and the time it takes to work a row. The tutorial uses a separate practice field and budget. You can change levels or skip ahead to your farm. To try it again, open **Guide → Replay farm tutorial**. The examples follow the language selected in your editor.
+
+The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
 
 1. Select **Run script** in the editor. Your only tractor, the A84, drives out of the garage with its cultivator, cultivates row 1 and returns. Select **Load next script** and run the loop to finish all six rows on North Field.
 2. Select **Load next script** in the console, then run it. The tractor attaches the seeder in the garage and drives back out. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
