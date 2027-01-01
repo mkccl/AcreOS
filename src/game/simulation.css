@@ -69,9 +69,16 @@
     cursor: default;
   }
   button:focus-visible,
-  select:focus-visible {
+  select:focus-visible,
+  .speed:has(select:focus-visible),
+  .ai form:has(input:focus-visible),
+  & .cm-editor:has(.cm-content[aria-readonly='true']:focus-visible) {
     outline: 2px solid var(--leaf);
     outline-offset: -2px;
+  }
+  button:is(.run, .primary, .wideRun):focus-visible {
+    outline-color: #152107;
+    outline-offset: -4px;
   }
   & {
     height: 100dvh;
