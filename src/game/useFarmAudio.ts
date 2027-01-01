@@ -1,18 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { createFarmAudio, fadeOutSeconds } from './farmAudio'
 import type { Tool } from './farm'
-
-function preference(key: string) {
-  try {
-    return localStorage.getItem(key) === 'true'
-  } catch {
-    return false
-  }
-}
+import { useSoundSettings } from '../lib/useSoundSettings'
 
 export function useFarmAudio(mode: Tool | 'idle' | 'drive' | 'off') {
-  const [muted, setMuted] = useState(() => preference('acreos:muted'))
-  const [music, setMusic] = useState(() => preference('acreos:music'))
+  const sound = useSoundSettings()
+  const { muted, music } = sound
   const player = useRef<{ ctx: AudioContext; bank: ReturnType<typeof createFarmAudio> } | null>(
     null,
   )
@@ -63,15 +56,5 @@ export function useFarmAudio(mode: Tool | 'idle' | 'drive' | 'off') {
     }
   }, [])
 
-  function toggle(key: 'muted' | 'music') {
-    const next = key === 'muted' ? !muted : !music
-    if (key === 'muted') setMuted(next)
-    else setMusic(next)
-    try {
-      localStorage.setItem('acreos:' + key, String(next))
-    } catch {
-      // Keep playing with the in-memory preference.
-    }
-  }
-  return { muted, music, toggle }
+  return sound
 }

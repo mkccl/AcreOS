@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
 
 import { equipTractor, initial, purchase, SHIFT_MINUTES, tomorrow } from '../src/game/farm.ts'
-import { readFarm, slots, writeFarm } from '../src/lib/saves.ts'
+import { readFarm, readMenuSaves, slots, writeFarm } from '../src/lib/saves.ts'
 
 const storage = new Map<string, string>()
 const farm = { name: 'Hawthorn', createdAt: 100, lastPlayedAt: 100 }
@@ -255,4 +255,19 @@ test('broken schedules and invalid farm states never replace a playable save', (
     )
     assert.deepEqual(readFarm(first), farm)
   }
+})
+
+test('Continue picks the last farm played and skips unavailable or deleted saves', () => {
+  assert.equal(readMenuSaves().latest, undefined)
+  const recent = { ...farm, name: 'Foxglove', lastPlayedAt: 300 }
+  writeFarm(first, null, farm)
+  writeFarm(second, null, recent)
+  writeFarm(slots[2], null, { ...farm, createdAt: 200, lastPlayedAt: 200 })
+  assert.deepEqual(readMenuSaves().latest, { slot: second, farm: recent })
+  writeFarm(second, recent, null)
+  assert.equal(readMenuSaves().latest?.slot, slots[2])
+  storage.set('acreos:save:v1:wheat', 'invalid')
+  const { entries, latest } = readMenuSaves()
+  assert.deepEqual(entries.map(({ farm }) => farm), [farm, null, 'unavailable'])
+  assert.deepEqual(latest, { slot: first, farm })
 })
