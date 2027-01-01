@@ -145,6 +145,8 @@ Manual and scheduled Python can check `field.wide`, `tractor.model`, `tractor.fu
 2. Open **Schedules**, name the script and choose **Save & schedule**. Use **Save** for a library copy without an assignment. A saved program can serve multiple tractors. Each tractor runs at most one program per morning. Saved programs remember their language. A Python tractor and a TypeScript tractor can work together.
 3. Advance the day or choose **Run schedule** for up to seven mornings. You can edit the current draft while the saved routines play. Use **Update** to publish an edit to assigned tractors or choose **Manual** to suspend an assignment.
 
+In **Saved scripts**, expand **Code** to read a routine without changing the editor. **Rename** keeps its tractor assignments. **Duplicate** creates an unassigned copy in the same language, so you can test changes before publishing them.
+
 The schedule runs when you advance game time. Closing the tab pauses the farm. Each morning resets shifts and grows crops before running assigned scripts. The multi-morning control stops for deliveries, deadlines, full storage and script errors. A manual `farm.wait(n)` advances the number of days you specify, including any scheduled work, so check the deadline first. Keep `farm.wait()` out of a daily routine.
 
 To take orders automatically, open **Example scripts → Rotate wheat buyers**. Add the example to the end of a wheat routine to ship a ready order and choose between the bakery and roadside stand. The example alone only handles orders.
