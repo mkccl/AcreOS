@@ -161,6 +161,9 @@
   .eventNotice[data-kind='rush'] {
     color: #ffda84;
   }
+  .eventNotice[data-kind='stall'] {
+    color: #ffb4a2;
+  }
   .eventNotice[data-now='true'] {
     background: #ffffff14;
   }

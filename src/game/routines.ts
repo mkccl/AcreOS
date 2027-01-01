@@ -100,7 +100,7 @@ export const productList = list(products.map((p) => 'Product.' + member(p)))
 
 export function businessRoutine(language: Language) {
   if (language === 'typescript')
-    return `// Start on the home field. Try adding a rotation after buyer three.
+    return `// Start on the home field. Supplies three buyers, then rotates crops.
 let crop: string = Crop.Wheat;
 ${tendTypeScript(true)}
 
@@ -114,10 +114,21 @@ for (const buyer of [Buyer.Bakery, Buyer.Stand, Buyer.Grocer]) {
   }
 }
 
-// Save ten carrots for the grocer. Sell the rest immediately.
+// Grow for orders first. After buyer three, plant what earns most per night.
+// Every sale lowers tomorrow's price, so the best crop keeps changing.
+const rotation = [Crop.Corn, Crop.Carrot, Crop.Wheat];
 const grocer = farm.unlocked(Crop.Corn) && !farm.supplied(Buyer.Grocer);
-if (grocer || farm.sowingNeed(Crop.Carrot)) crop = Crop.Carrot;
-for (const item of [Crop.Wheat, Crop.Carrot]) {
+const needed = rotation.find(item => farm.sowingNeed(item) > 0);
+if (needed) crop = needed;
+else if (grocer) crop = Crop.Carrot;
+else if (farm.unlocked(Crop.Soybean)) {
+  for (const item of rotation) {
+    if (farm.margin(item) > farm.margin(crop)) crop = item;
+  }
+}
+
+// Save ten carrots for the grocer. Sell the rest immediately.
+for (const item of rotation) {
   let spare = farm.surplus(item);
   if (grocer && item === Crop.Carrot) spare = Math.min(spare, farm.stock(item) - 10);
   if (spare > 0) farm.sell(item, spare);
@@ -128,7 +139,7 @@ tend(Attachment.Sprayer, RowState.Growing);
 tend(Attachment.Cultivator, RowState.Soil);
 if (field.drill) tend(Attachment.Seeder, RowState.Soil);
 tend(Attachment.Seeder, RowState.Tilled);`
-  return `# Start on the home field. Try adding a rotation after buyer three.
+  return `# Start on the home field. Supplies three buyers, then rotates crops.
 crop = Crop.Wheat
 ${tendPython(true)}
 
@@ -141,11 +152,22 @@ for buyer in [Buyer.Bakery, Buyer.Stand, Buyer.Grocer]:
         farm.deliver()
         break
 
-# Save ten carrots for the grocer. Sell the rest immediately.
+# Grow for orders first. After buyer three, plant what earns most per night.
+# Every sale lowers tomorrow's price, so the best crop keeps changing.
+rotation = [Crop.Corn, Crop.Carrot, Crop.Wheat]
 grocer = farm.unlocked(Crop.Corn) and not farm.supplied(Buyer.Grocer)
-if grocer or farm.sowing_need(Crop.Carrot):
+needed = [item for item in rotation if farm.sowing_need(item)]
+if needed:
+    crop = needed[0]
+elif grocer:
     crop = Crop.Carrot
-for item in [Crop.Wheat, Crop.Carrot]:
+elif farm.unlocked(Crop.Soybean):
+    for item in rotation:
+        if farm.margin(item) > farm.margin(crop):
+            crop = item
+
+# Save ten carrots for the grocer. Sell the rest immediately.
+for item in rotation:
     spare = farm.surplus(item)
     if grocer and item == Crop.Carrot:
         spare = min(spare, farm.stock(item) - 10)
