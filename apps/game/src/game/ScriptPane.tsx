@@ -1,5 +1,16 @@
-import { lazy, Suspense, useCallback, useState, useEffect, useRef, type ReactNode } from 'react'
 import {
+  useContext,
+  lazy,
+  Suspense,
+  useCallback,
+  useState,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from 'react'
+import {
+  PanelsTopLeft,
+  Command,
   Check,
   ChevronDown,
   ChevronsRight,
@@ -21,7 +32,22 @@ import { isLanguage, languages, type Language } from './language'
 import { buildScriptShareUrl } from './scriptShare'
 import { ManualCopyUrlDialog } from './SharedScriptDialog'
 import type { useSimulation } from './useSimulation'
+import { ScriptIcon } from './ScriptIcon'
+import { EditorMode } from './Workspace'
+import { AdvancedWorkspace } from './AdvancedWorkspace'
+import { programLanguage } from './programLibrary'
+import type { Program } from './farm'
 
+const emptyPrograms: Program[] = []
+const MonacoEditor = lazy(() =>
+  import('./MonacoEditor').catch(() => ({
+    default: () => (
+      <p role="alert">
+        Couldn’t load Monaco. Switch back to the standard editor or reload to retry.
+      </p>
+    ),
+  })),
+)
 const Editor = lazy(() => import('./Editor'))
 type Simulation = ReturnType<typeof useSimulation>
 
@@ -43,32 +69,16 @@ export function useRunKeys(blocked: boolean, run: () => void, leaveFullView: () 
   }, [])
 }
 
-export function ScriptIcon({ language }: { language: Language }) {
-  if (language === 'typescript')
-    return (
-      <span aria-hidden="true" className="tsIcon">
-        TS
-      </span>
-    )
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#66b7ee"
-        d="M12 1C6 1 6 3 6 5v2h6v1H4C0 8 0 16 4 16h1v-2c0-2 2-3 4-3h6c2 0 3-1 3-3V5c0-3-1-4-6-4"
-      />
-      <path
-        fill="#ffd45c"
-        d="M12 23c6 0 6-2 6-4v-2h-6v-1h8c4 0 4-8 0-8h-1v2c0 2-2 3-4 3H9c-2 0-3 1-3 3v3c0 3 1 4 6 4"
-      />
-      <g fill="#222">
-        <circle cx="9" cy="4" r="1" />
-        <circle cx="15" cy="20" r="1" />
-      </g>
-    </svg>
-  )
-}
-
 export function ScriptPane({
+  programs = emptyPrograms,
+  filename,
+  fileBar,
+  helpers,
+  openFile,
+  choose,
+  save,
+  run,
+  preview,
   sim,
   language,
   code,
@@ -77,13 +87,19 @@ export function ScriptPane({
   reference,
   setReference,
   switchLanguage,
-  filename,
-  fileBar,
-  helpers,
   share,
   tokenBudget,
   children,
 }: {
+  programs?: Program[]
+  filename?: string
+  fileBar?: ReactNode
+  helpers?: string[]
+  openFile?: (name?: string) => void
+  choose?: (id: number) => void
+  save?: () => void
+  run: () => void
+  preview: () => void
   sim: Simulation
   language: Language
   code: string
@@ -92,9 +108,6 @@ export function ScriptPane({
   reference: boolean
   setReference: (show: boolean) => void
   switchLanguage: (next: Language) => void
-  filename?: string
-  fileBar?: ReactNode
-  helpers?: string[]
   share?: {
     name?: string
     baseUrl?: string
@@ -104,6 +117,7 @@ export function ScriptPane({
   children: ReactNode
 }) {
   const file = filename ?? languages[language].file
+  const { advanced, toggle } = useContext(EditorMode)
   const debug = sim.snapshot
   useEffect(() => {
     if (debug) setReference(false)
@@ -146,15 +160,40 @@ export function ScriptPane({
   return (
     <>
       <nav className="tabs">
-        <button aria-pressed={!reference} onClick={() => setReference(false)}>
-          <ScriptIcon language={language} />
-          {fileBar ? languages[language].name : file}
+        <button
+          className="icon workspaceToggle"
+          aria-label={advanced ? 'Standard editor' : 'Advanced workspace'}
+          title={advanced ? 'Standard editor' : 'Advanced workspace · Monaco'}
+          aria-pressed={advanced}
+          disabled={editorLocked}
+          onClick={() => {
+            setSearchOpen(false)
+            setReference(false)
+            toggle()
+          }}
+        >
+          <PanelsTopLeft />
         </button>
+        {advanced && !reference ? (
+          <button
+            className="paletteButton"
+            title="Command palette (F1)"
+            onClick={() => editorRef.current?.commands?.()}
+          >
+            <Command />
+            Commands
+          </button>
+        ) : (
+          <button aria-pressed={!reference} onClick={() => setReference(false)}>
+            <ScriptIcon language={language} />
+            {fileBar ? languages[language].name : file}
+          </button>
+        )}
         <button aria-pressed={reference} onClick={() => setReference(true)}>
           <Code2 />
           API
         </button>
-        {!fileBar && (
+        {!advanced && !fileBar && (
           <select
             className="language"
             aria-label="Script language"
@@ -186,7 +225,7 @@ export function ScriptPane({
         <button
           title="Find and replace (Ctrl/⌘F)"
           aria-label={editorLocked ? 'Find in script' : 'Find and replace'}
-          aria-pressed={!reference && searchOpen}
+          aria-pressed={advanced ? undefined : !reference && searchOpen}
           disabled={!sim.ready}
           className="icon"
           onClick={() => {
@@ -218,25 +257,70 @@ export function ScriptPane({
       <div className="editArea">
         <div className="editorShell" hidden={reference}>
           {fileBar}
-          <Suspense fallback={null}>
-            <Editor
-              key={filename ?? ''}
+          {advanced ? (
+            <AdvancedWorkspace
+              fields={sim.farm.fields}
+              programs={programs}
               filename={filename}
-              helpers={helpers}
-              ref={editorRef}
-              language={language}
-              code={code}
-              breakpoints={sim.breakpoints}
-              change={(value) => {
-                sim.setLine(0)
-                change(value)
-              }}
+              openFile={openFile}
               locked={editorLocked}
-              line={sim.line}
-              onReady={onReady}
-              onSearchOpenChange={setSearchOpen}
-            />
-          </Suspense>
+              language={language}
+              switchLanguage={switchLanguage}
+            >
+              <Suspense fallback={<p role="status">Loading Monaco…</p>}>
+                <MonacoEditor
+                  ref={editorRef}
+                  tab={filename ? language + ':' + filename : language}
+                  filename={filename}
+                  helpers={helpers}
+                  openTabs={[
+                    'python',
+                    'typescript',
+                    ...programs.map((p) => programLanguage(p) + ':' + p.name),
+                  ]}
+                  programs={programs}
+                  fields={choose ? sim.farm.fields : undefined}
+                  choose={choose}
+                  run={run}
+                  preview={() => {
+                    if (!sim.running) preview()
+                  }}
+                  save={save}
+                  showApi={() => setReference(true)}
+                  language={language}
+                  code={code}
+                  debug={debug}
+                  breakpoints={sim.breakpoints}
+                  change={(value) => {
+                    sim.setLine(0)
+                    change(value)
+                  }}
+                  locked={editorLocked}
+                  line={sim.line}
+                />
+              </Suspense>
+            </AdvancedWorkspace>
+          ) : (
+            <Suspense fallback={null}>
+              <Editor
+                key={filename ?? ''}
+                filename={filename}
+                helpers={helpers}
+                ref={editorRef}
+                language={language}
+                code={code}
+                breakpoints={sim.breakpoints}
+                change={(value) => {
+                  sim.setLine(0)
+                  change(value)
+                }}
+                locked={editorLocked}
+                line={sim.line}
+                onReady={onReady}
+                onSearchOpenChange={setSearchOpen}
+              />
+            </Suspense>
+          )}
           {debug && (
             <section className="debugPanel" aria-label="Debugger" tabIndex={0}>
               <header aria-live="polite">

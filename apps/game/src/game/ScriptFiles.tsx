@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type Ref } from 'react'
 import { FilePlus2, RotateCcw, Save } from 'lucide-react'
 import { MAX_NAME, type Farm, type Program } from './farm'
 import { isLanguage, languages, type Language } from './language'
@@ -6,6 +6,7 @@ import { importProgram } from './programFiles'
 import { programLanguage, saveFile } from './programLibrary'
 
 export function ScriptFiles({
+  saveRef,
   farm,
   programs,
   active,
@@ -16,6 +17,7 @@ export function ScriptFiles({
   newFile,
   update,
 }: {
+  saveRef?: Ref<HTMLButtonElement>
   farm: Farm
   programs: Program[]
   active?: Program
@@ -98,6 +100,7 @@ export function ScriptFiles({
               </button>
             )}
             <button
+              ref={saveRef}
               disabled={busy || !dirty}
               title="Save changes for schedules and use()"
               onClick={save}
