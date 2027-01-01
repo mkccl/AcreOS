@@ -12,6 +12,7 @@ import {
   type Program,
   type Step,
 } from './farm'
+import { eventTonight } from './events'
 import { buyer, offers } from './market'
 import { createPlayer, scheduleStop, type Activity, type Clip } from './playback'
 import { newReport, recordCommit, type Report } from './runReport'
@@ -56,9 +57,10 @@ export function useSimulation(
   ready: boolean,
   kind: 'farm' | 'demo' | 'practice',
   seed?: string,
+  events?: number,
 ) {
   const practiceStart = kind === 'practice' ? progress?.farm : undefined
-  const [farm, setFarm] = useState(() => progress?.farm ?? initial(seed))
+  const [farm, setFarm] = useState(() => progress?.farm ?? initial(seed, events))
   const [fieldId, setFieldId] = useState(progress?.fieldId ?? 0)
   const [phase, setPhase] = useState<PlaybackPhase>('idle')
   const stepping = phase === 'stepping'
@@ -127,6 +129,11 @@ export function useSimulation(
     const f = current.current
     return {
       ...f.fields[selected.current],
+      event: eventTonight(f, 'frost')
+        ? ('frost' as const)
+        : eventTonight(f, 'gale')
+          ? ('gale' as const)
+          : undefined,
       silo: f.silo,
       plants: Object.keys(f.plants),
       shipping: Object.values(f.plants).some((plant) => plant.incoming > 0),
@@ -388,6 +395,7 @@ export function useSimulation(
               for (const step of steps) {
                 if (recording.current) recordCommit(recording.current, prior, step)
                 prior = step.state
+                for (const news of step.night ?? []) append(news)
                 if (step.error) {
                   all.push(step)
                   append(step.message, 'error')

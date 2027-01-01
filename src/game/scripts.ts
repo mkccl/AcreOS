@@ -39,6 +39,7 @@ import {
   type Crop,
 } from './market.ts'
 import { tendPython, businessRoutine, cropList, productList } from './routines.ts'
+import { eventRoutine } from './eventRoutine.ts'
 import { productionScript } from './productionScript.ts'
 import { member } from './pythonValues.ts'
 
@@ -286,6 +287,7 @@ if surplus > 0:
     '            break',
   ].join('\n'),
   'Farm manager': businessRoutine('python'),
+  'Prepare for events': eventRoutine('python'),
   'Plant carrots': scriptFor('tilled', 'carrot'),
   'Plant corn': scriptFor('tilled', 'corn'),
   'Mixed planting': [

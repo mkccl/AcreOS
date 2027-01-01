@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { PixelButton } from '@/components/ui/pixel-button'
+import { DEFAULT_EVENTS } from '@/game/events'
 import { MAX_SEED, parseSeed, randomSeed } from '@/game/seeds'
 import { useCopy } from '@/lib/useCopy'
 import { MAX_FARM_NAME, slotLabel, type Farm, type Slot } from '@/lib/saves'
@@ -12,13 +13,14 @@ export type FarmAction =
 type DialogProps = {
   action: FarmAction
   onCancel: () => void
-  onConfirm: (name: string, seed: string) => void
+  onConfirm: (name: string, seed: string, events?: number) => void
   error: string | null
 }
 
 export function FarmDialog({ action, onCancel, onConfirm, error }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(action.farm?.name ?? '')
+  const [events, setEvents] = useState(true)
   const [seedText, setSeedText] = useState(randomSeed)
   const seed = parseSeed(seedText)
   const [copyLabel, copy] = useCopy(seed, 'Copy')
@@ -43,7 +45,7 @@ export function FarmDialog({ action, onCancel, onConfirm, error }: DialogProps) 
         className="game-panel"
         onSubmit={(event) => {
           event.preventDefault()
-          if (ready) onConfirm(name.trim(), seed)
+          if (ready) onConfirm(name.trim(), seed, events ? DEFAULT_EVENTS : undefined)
         }}
       >
         <span className="pixel-label">{slotLabel(action.slot)}</span>
@@ -91,8 +93,20 @@ export function FarmDialog({ action, onCancel, onConfirm, error }: DialogProps) 
             </div>
             <p id="seed-help">
               {seed
-                ? 'Sets the rain, soil, prices and orders. The same seed always grows the same farm.'
+                ? 'Sets the rain, soil, prices, orders and events. The same seed always grows the same farm.'
                 : `Use 1 to ${MAX_SEED} letters A to Z, numbers or hyphens.`}
+            </p>
+            <label className="event-choice">
+              <input
+                type="checkbox"
+                checked={events}
+                onChange={(event) => setEvents(event.target.checked)}
+                aria-describedby="event-help"
+              />
+              Farm events
+            </label>
+            <p id="event-help">
+              Frost, gales and rush orders after your third buyer. Each is announced days ahead.
             </p>
           </div>
         )}

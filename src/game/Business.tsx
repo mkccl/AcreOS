@@ -39,6 +39,7 @@ import {
 import { allocation, priceOutlook, storageSale } from './storage'
 import './storage.css'
 import { FieldMap } from './FieldMap'
+import { RushOrder } from './Events'
 import { BuyerPath } from './BuyerPath'
 import { CashFlow } from './CashFlowPanel'
 import { itemInfo, items, products, productInfo, processing, type Item } from './industry'
@@ -170,6 +171,7 @@ export function Contracts({ farm, field, busy, trade, open }: BusinessProps) {
   return (
     <>
       <BuyerPath farm={farm} />
+      <RushOrder farm={farm} busy={busy} trade={trade} />
       {active ? (
         <section className="currentOrder">
           <div className="lineTitle">
