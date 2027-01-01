@@ -48,22 +48,28 @@ const seasonEvents = remember((key) => {
     : shuffle<EventKind>(['frost', 'gale', 'rush'], roll)
   // Equal slots that never use their first day keep a free night between two events.
   const slot = Math.floor(seasonDays / perSeason)
-  return kinds.slice(0, perSeason).map((drawn, i): FarmEvent => {
-    const first = start + i * slot + 1
-    const rolled = roll(slot - 1)
-    const nights = Array.from({ length: slot - 1 }, (_, n) => first + ((rolled + n) % (slot - 1)))
-    // Frost needs a clear night. A slot without one brings a gale.
-    const clear = nights.find((night) => !calendar(night, seed || undefined).rain)
-    const kind = drawn === 'frost' && !clear ? 'gale' : drawn
-    const day = kind === 'frost' ? clear! : nights[0]
-    if (kind !== 'rush') return { kind, day }
-    const sown = Math.max(1, day - notice.rush)
-    const pool = rushCrops.filter((crop) => inSeason(crop, sown) && inSeason(crop, sown + 1))
-    const crop = pool[roll(pool.length)]
-    // One planting of four to six rows fills it. It pays twice the usual price.
-    const crates = (4 + roll(3)) * cropInfo[crop].crates
-    return { kind, day, rush: { crop, crates, reward: crates * cropInfo[crop].price * 2 } }
-  })
+  const picked = kinds.slice(0, perSeason)
+  // A rush order comes last and ends on the sixth day or the fifth, so two are never open at once.
+  const last = (kind: EventKind) => Number(kind === 'rush')
+  return picked
+    .sort((a, b) => last(a) - last(b))
+    .map((drawn, i): FarmEvent => {
+      const first = start + i * slot + 1
+      const rolled = roll(slot - 1)
+      const nights = Array.from({ length: slot - 1 }, (_, n) => first + ((rolled + n) % (slot - 1)))
+      // Frost needs a clear night. A slot without one brings a gale.
+      const clear = nights.find((night) => !calendar(night, seed || undefined).rain)
+      const kind = drawn === 'frost' && !clear ? 'gale' : drawn
+      if (kind === 'frost') return { kind, day: clear! }
+      if (kind === 'gale') return { kind, day: nights[0] }
+      const day = nights.find((night) => night === start + 4 || night === start + 5)!
+      const sown = Math.max(1, day - notice.rush)
+      const pool = rushCrops.filter((crop) => inSeason(crop, sown) && inSeason(crop, sown + 1))
+      const crop = pool[roll(pool.length)]
+      // One planting of four to six rows fills it. It pays twice the usual price.
+      const crates = (4 + roll(3)) * cropInfo[crop].crates
+      return { kind, day, rush: { crop, crates, reward: crates * cropInfo[crop].price * 2 } }
+    })
 })
 
 /** Announced events that have not passed, soonest first. Empty on farms without events. */
