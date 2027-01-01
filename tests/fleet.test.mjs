@@ -538,6 +538,50 @@ for (const language of ['python', 'typescript']) {
     assert.equal(reserved.stock.lettuce, 6)
     assert.equal(reserved.sold.lettuce, 24 + next.stock.lettuce)
   })
+  test(language + ' a paused fertilizer pass does not use a slot in a mixed seed plan', () => {
+    const farm = storeCrop(accept(fields(2), 'bistro'), 'carrot', 3)
+    farm.balance = 40
+    for (const row of farm.fields[0].rows) row.state = 'tilled'
+    // Another tractor bought seed, so the first row cannot finish fertilizing yet.
+    const partial = { sections: [0], care: 'fertilize' }
+    farm.fields[0].rows[0].progress = partial
+    const job = mission(farm, 0, language)
+    assert.match(job.title, /carrots & wheat/)
+    const after = run(farm, job.code, { language }).at(-1).state
+    assert.deepEqual(after.fields[0].rows[0].progress, partial)
+    assert.equal(after.fields[0].rows[1].crop, 'carrot')
+  })
+
+  test(
+    language + ' plant surplus and prices track the contract and today’s remaining demand',
+    () => {
+      const farm = accept(build(fields(3), 'flour'), 'baker')
+      const quota = demand(farm, 'flour')
+      farm.plants.flour.stock = quota + 6
+      const steps = run(
+        farm,
+        [
+          'print(farm.surplus(Product.Flour))',
+          'farm.sell(Product.Flour, farm.surplus(Product.Flour))',
+          'print(farm.surplus(Product.Flour))',
+          'print(farm.price(Product.Flour))',
+          'print(farm.price(Product.Flour, 0))',
+          'print(farm.price(Product.Flour, 1))',
+        ].join('\n'),
+        { language },
+      )
+      const full = marketPrice('flour', farm.day)
+      const discounted = Math.round(full * 0.65)
+      assert.deepEqual(
+        steps.filter((s) => s.kind === 'print').map((s) => Number(s.message)),
+        [quota, 0, discounted, discounted, marketPrice('flour', farm.day + 1)],
+      )
+      const sold = steps.at(-1).state
+      assert.equal(sold.balance, farm.balance + quota * full)
+      assert.ok(canDeliver(sold))
+    },
+  )
+
   test(language + ' manager postpones an excess harvest until the next depot pickup', () => {
     const contract = accept(build(fleet(), 'flour'), 'port')
     const farm = setRoute(storeCrop(contract, 'soybean', depotCapacity, 3), 0, true)

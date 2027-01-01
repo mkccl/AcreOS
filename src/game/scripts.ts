@@ -407,7 +407,7 @@ function plantScript(seeds: (Crop | null)[], wide: boolean, language: Language, 
     ...prepareTool('seeder'),
     drill
       ? 'rows = [r for r in field.rows if r.is_empty and (r.seed or not r.completed)]'
-      : 'rows = [r for r in field.rows if r.state == RowState.Tilled]',
+      : 'rows = [r for r in field.rows if r.state == RowState.Tilled and not r.care]',
     ...(wide
       ? [
           'for i, row in enumerate(rows[:len(crops)]):',

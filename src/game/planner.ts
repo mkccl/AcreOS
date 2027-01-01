@@ -42,7 +42,7 @@ import {
   filled,
   stored,
 } from './market.ts'
-import { allocation, OUTLOOK_DAYS, priceOutlook } from './storage.ts'
+import { allocation, OUTLOOK_DAYS, outlookPrice } from './storage.ts'
 import type { Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
 import { prepare, waitError } from './prepare.ts'
@@ -288,7 +288,7 @@ export function compilePlan(
             if (!Number.isInteger(daysAhead) || daysAhead < 0 || daysAhead >= OUTLOOK_DAYS) {
               throw Error(`Days ahead must be a whole number from 0 to ${OUTLOOK_DAYS - 1}.`)
             }
-            return priceOutlook(asItem(String(key)), state.day, state).days[daysAhead].price
+            return outlookPrice(asItem(String(key)), state.day + daysAhead, state)
           case 'need':
             return outstanding(state, asItem(String(key)))
           case 'shortage':

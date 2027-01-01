@@ -71,7 +71,7 @@ export function tsPlantScript(seeds: (Crop | null)[], wide: boolean, drill = fal
   return `// ${drill ? 'Sow bare and cultivated rows in one pass' : 'Split the prepared rows between crops'}
 const crops = [${seeds.map((c) => (c ? 'Crop.' + member(c) : 'null')).join(', ')}];
 ${prepareTool('seeder')}
-const rows = field.rows.filter(row => ${drill ? 'row.isEmpty && (row.seed || !row.completed)' : 'row.state === RowState.Tilled'});
+const rows = field.rows.filter(row => ${drill ? 'row.isEmpty && (row.seed || !row.completed)' : 'row.state === RowState.Tilled && !row.care'});
 for (let i = 0; i < crops.length && i < rows.length; i++) {
   const row = rows[i];
   if (${drill ? '!row.isEmpty' : 'row.state !== RowState.Tilled'} || !crops[i]) continue;
