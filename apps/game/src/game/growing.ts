@@ -8,6 +8,7 @@ import {
   type Soil,
 } from './crops.ts'
 import { FROST_DELAY, FROST_MOISTURE } from './events.ts'
+import { harvesterBlock } from './harvesters.ts'
 import type { Farm, Field } from './farm.ts'
 import { buyerGoal, saleValue } from './market.ts'
 import { hasRule, type SeasonState } from './seasons.ts'
@@ -59,6 +60,8 @@ export function plantingBlock(farm: Farm, field: Field, crop: Crop) {
   const { name, unlock, header } = cropInfo[crop]
   if (farm.served.length < unlock)
     return buyerGoal(unlock) + ' to unlock ' + name.toLowerCase() + '.'
+  const machine = harvesterBlock(farm.ownedHarvesters, crop)
+  if (machine) return machine
   if (header && !field[header])
     return (
       'Buy the ' + headerNames[header].toLowerCase() + ' for ' + field.name + ' before planting.'

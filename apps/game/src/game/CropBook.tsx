@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { harvesterFor, harvesterNames, harvesterPrices } from './harvesters'
 import { ArrowRight, CloudRain, LockKeyhole, Sprout, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CropIcon, type BusinessProps } from './Business'
@@ -75,6 +76,9 @@ export function CropBook({
     initialCrop ?? field.rows.find((row) => row.crop)?.crop ?? 'wheat',
   )
   const info = cropInfo[crop]
+  const machine = harvesterFor[crop]
+  const needsMachine = !farm.ownedHarvesters.includes(machine)
+  const locked = farm.served.length < info.unlock
   const paid = field.rows.filter((row) => row.progress?.seed)
   const reason = plantingBlock(farm, field, crop)
   const price = saleValue(farm, crop, 1)
@@ -142,7 +146,10 @@ export function CropBook({
         <small>
           {info.group} · {info.seasons.length === 4 ? 'All seasons' : info.seasons.join(' / ')}
           {info.soil && ' · prefers ' + info.soil}
-          {info.header && ' · ' + headerNames[info.header]}
+          {' · ' +
+            harvesterNames[machine] +
+            (needsMachine ? ' · ' + money(harvesterPrices[machine]) : ' (owned)')}
+          {info.header && ' · requires ' + headerNames[info.header]}
         </small>
         <dl className="metrics">
           <div>
@@ -204,9 +211,21 @@ export function CropBook({
             reason && (
               <button
                 className="smallButton"
-                onClick={() => open(farm.served.length < info.unlock ? 'contracts' : 'shop')}
+                onClick={() =>
+                  locked
+                    ? open('contracts')
+                    : open(
+                        'shop',
+                        needsMachine
+                          ? machine
+                          : info.header && !field[info.header]
+                            ? info.header
+                            : 'greenhouse',
+                      )
+                }
               >
-                {farm.served.length < info.unlock ? 'Contracts' : 'Equipment shop'} <ArrowRight />
+                {locked ? 'Contracts' : needsMachine ? 'View harvester' : 'Equipment shop'}{' '}
+                <ArrowRight />
               </button>
             )
           )}

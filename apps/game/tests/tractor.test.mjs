@@ -24,7 +24,7 @@ import {
   entrance,
   fromEntrance,
   fromGarage,
-  harvestHeader,
+  harvestMachine,
   toGarage,
   gap,
   length,
@@ -34,19 +34,19 @@ import {
   tractorPose,
 } from '../src/game/fieldWorld.ts'
 
-test('the idle harvester uses the current crop and keeps its header just after picking', () => {
+test('the idle harvester uses the current crop and keeps its machine just after picking', () => {
   const field = initial().fields[0]
   field.last = 0
   Object.assign(field.rows[0], { previous: 'potato', crop: 'wheat', state: 'ripe' })
   Object.assign(field.rows[1], { previous: 'sugarcane', crop: 'cotton', state: 'ripe' })
-  assert.equal(harvestHeader(field), undefined)
-  assert.equal(harvestHeader(field, 1), 'picker')
+  assert.equal(harvestMachine(field), 'grain')
+  assert.equal(harvestMachine(field, 1), 'cotton')
   field.last = 1
-  assert.equal(harvestHeader(field), 'picker')
+  assert.equal(harvestMachine(field), 'cotton')
   Object.assign(field.rows[1], { previous: 'cotton', crop: null, state: 'soil' })
-  assert.equal(harvestHeader(field), 'picker')
+  assert.equal(harvestMachine(field), 'cotton')
   field.last = -1
-  assert.equal(harvestHeader(field), undefined)
+  assert.equal(harvestMachine(field), 'grain')
 })
 
 test('the meadow fills the camera at maximum zoom out, including the near and far edges', () => {

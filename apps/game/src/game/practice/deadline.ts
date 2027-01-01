@@ -6,6 +6,7 @@ const DUE = 5
 
 function start(): Farm {
   let farm = initial()
+  farm.ownedHarvesters.push('carrot')
   farm.balance = 2000
   farm.deliveries = 1
   farm.served = ['bakery']

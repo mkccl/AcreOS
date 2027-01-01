@@ -7,6 +7,7 @@ import {
   equipTractor,
   tractorName,
   forecast,
+  buyHarvester,
   initial,
   needsWater,
   purchase,
@@ -43,6 +44,7 @@ const sow = (index, crop) =>
   ].join('\n')
 const ready = () => ({
   ...initial(),
+  ownedHarvesters: ['grain', 'carrot', 'corn'],
   deliveries: 4,
   served: ['bakery', 'stand', 'grocer', 'bistro'],
   balance: 30_000,
@@ -56,6 +58,7 @@ const pass = (action = 'tractor.work()') =>
 test('the in-game hints can complete the first three orders from scratch, including mixed crops', () => {
   let farm = initial()
   for (const id of ['bakery', 'grocer', 'bistro']) {
+    if (id === 'grocer') farm = buyHarvester(farm, 'carrot')
     if (!farm.contract) farm = accept(farm, id)
     for (let i = 0; i < 18 && !canDeliver(farm); i++) {
       const job = mission(farm)
@@ -273,12 +276,13 @@ test('a farm funded by playing can meet the 100-crate deadline and supply the se
   }
   // Start with the same four orders and suggested scripts available in the UI.
   for (const id of ['bakery', 'grocer', 'bistro', 'stand']) {
+    if (id === 'grocer') farm = buyHarvester(farm, 'carrot')
     if (!farm.contract) farm = accept(farm, id)
     for (let i = 0; i < 18 && !canDeliver(farm); i++) farm = play(farm, mission(farm).code)
     farm = deliver(farm)
   }
   assert.equal(farm.day, 9)
-  assert.equal(farm.balance, 4814)
+  assert.equal(farm.balance, 4214)
   assert.throws(() => purchase(initial(), 0, 'field'), /2 different buyers/)
   for (const item of ['silo', 'wide', 'expand']) farm = purchase(farm, 0, item)
 
@@ -300,13 +304,14 @@ test('a farm funded by playing can meet the 100-crate deadline and supply the se
     farm = purchase(farm, farm.fields.length - 1, item)
   }
   programs[0].code = sellSurplus(40)
+  farm = buyHarvester(farm, 'corn')
   farm = accept(farm, 'distributor')
   const due = farm.contract.due
   for (let day = 1; day < 14; day++) next()
   assert.equal(farm.day, due)
   assert.equal(farm.contract, null)
   assert.equal(farm.deliveries, 13)
-  assert.equal(farm.balance, 25584)
+  assert.equal(farm.balance, 24289)
   assert.deepEqual(farm.stock, { ...emptyStock(), carrot: 6, corn: 2 })
 
   // The new fleet can also sustain an automatic pickup every three days.

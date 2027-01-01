@@ -1,3 +1,4 @@
+import { harvesterIds } from '../src/game/harvesters.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CompletionContext } from '@codemirror/autocomplete'
@@ -6,7 +7,7 @@ import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 
 import { gameCompletions } from '../src/game/gameCompletions.ts'
 import { farmCompletions } from '../src/game/completions.ts'
-import { equipTractor, initial, purchase, routeMinutes, SHIFT_MINUTES, tractors } from '../src/game/farm.ts'
+import { equipTractor, buyHarvester, initial, purchase, routeMinutes, SHIFT_MINUTES, tractors } from '../src/game/farm.ts'
 import { accept, canDeliver, offers } from '../src/game/market.ts'
 import { priceOutlook } from '../src/game/storage.ts'
 import { timeline } from '../src/game/playback.ts'
@@ -35,6 +36,7 @@ const run = (code, farm = initial(), options = {}) =>
   compilePlan(runners, code, farm, { language: 'typescript', ...options })
 const unlocked = () => ({
   ...initial(),
+  ownedHarvesters: [...harvesterIds],
   deliveries: 2,
   served: ['bakery', 'grocer'],
   contract: null,
@@ -710,6 +712,7 @@ test('the example libraries plan the same farm actions in both languages', () =>
 test('TypeScript next scripts complete the first three orders, including mixed wide passes', () => {
   let farm = initial()
   for (const id of ['bakery', 'grocer', 'bistro']) {
+    if (id === 'grocer') farm = buyHarvester(farm, 'carrot')
     if (!farm.contract) farm = accept(farm, id)
     if (id === 'bistro') farm = purchase(farm, 0, 'wide')
     for (let turn = 0; turn < 18 && !canDeliver(farm); turn++) {

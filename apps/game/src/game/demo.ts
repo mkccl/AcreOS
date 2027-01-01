@@ -1,3 +1,4 @@
+import { harvesterIds } from './harvesters.ts'
 import { cashStatement } from './cashFlow.ts'
 import { bareRow } from './growing.ts'
 import { fieldNames, initial, type Field } from './farm.ts'
@@ -29,6 +30,7 @@ console.log("Next deadline", farm.due);`
 
 export function demoProgress(): Progress {
   const farm = initial()
+  farm.ownedHarvesters = [...harvesterIds]
   function plot(
     id: number,
     count: number,

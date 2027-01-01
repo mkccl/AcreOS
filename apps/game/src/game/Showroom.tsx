@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Orbit, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
+import { isHarvester } from './harvesters'
 import type { ShopItem } from './shopScenes'
 import type { createShopViewer } from './shopViewer'
 
@@ -88,7 +89,12 @@ function ModelPreview({ item, name }: { item: Exclude<ShopItem, 'workspace'>; na
 
   return (
     <>
-      {!ready && <img src={'/shop/' + item + '.webp'} alt={name} />}
+      {!ready && (
+        <img
+          src={(isHarvester(item) ? '/farm/harvesters/' : '/shop/') + item + '.webp'}
+          alt={name}
+        />
+      )}
       <canvas
         ref={canvas}
         aria-label={

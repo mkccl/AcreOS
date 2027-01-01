@@ -155,6 +155,7 @@ export function useSimulation(
           ? ('gale' as const)
           : undefined,
       silo: f.silo,
+      ownedHarvesters: f.ownedHarvesters,
       plants: Object.keys(f.plants),
       shipping: Object.values(f.plants).some((plant) => plant.incoming > 0),
     }

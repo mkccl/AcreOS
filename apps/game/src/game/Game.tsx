@@ -69,6 +69,7 @@ import { NewScriptFile, ScriptFiles } from './ScriptFiles'
 import { Programs } from './Programs'
 import { Production } from './ProductionPanel'
 import { Farms } from './Farms'
+import type { ShopItem } from './shopScenes'
 import { CropBook } from './CropBook'
 import { NewSeasonDialog } from './NewSeasonDialog'
 import { DeveloperTools } from './DeveloperTools'
@@ -256,6 +257,7 @@ export default function Game(props: GameProps) {
   const [panel, setPanel] = useState<Menu | 'shop' | 'silo'>(
     !demo && props.tutorial ? 'tutorial' : null,
   )
+  const [shopItem, setShopItem] = useState<ShopItem>()
   const shopping = panel === 'shop' || panel === 'silo'
   const menu = shopping || !ready ? null : panel
   const shopTrigger = useRef<HTMLButtonElement>(null)
@@ -364,7 +366,8 @@ export default function Game(props: GameProps) {
     wasSchedulePreview.current = schedulePreview
   }, [menu, schedulePreview])
 
-  function show(next: typeof panel) {
+  function show(next: typeof panel, item?: ShopItem) {
+    setShopItem(item)
     if (checking && next !== 'gemini') clearReply()
     if ((menu === 'preview' || sim.preview) && running) sim.stop(true)
     if (next !== 'crops') setSelectedCrop(undefined)
@@ -661,7 +664,7 @@ export default function Game(props: GameProps) {
       if (!offer) return
       show('contracts')
       trade(deliver, offer.name + ' delivered · +' + money(offer.reward))
-    } else if (objective.action) show(objective.action)
+    } else if (objective.action) show(objective.action, objective.machine)
     else if (code === objective.code) run()
     else replace(objective.code)
   }
@@ -1352,6 +1355,8 @@ export default function Game(props: GameProps) {
                 <b>2. Deliver and reinvest</b>
                 <p>
                   Six crates go into storage. Deliver them by day 3 to earn $800 and unlock carrots.
+                  The grain combine comes with your farm. Buy the carrot top-lifter in Shop →
+                  Harvesters before planting carrots. Each machine works on all your fields.
                   Supply different buyers to unlock land and crops. Each buyer pays once per pickup
                   window.
                 </p>
@@ -1739,7 +1744,7 @@ export default function Game(props: GameProps) {
       {shopping && (
         <Shop
           {...business}
-          initialItem={panel === 'silo' ? 'silo' : undefined}
+          initialItem={panel === 'silo' ? 'silo' : shopItem}
           choose={choose}
           back={() => show(null)}
           notice={notice}

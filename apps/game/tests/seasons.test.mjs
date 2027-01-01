@@ -1,3 +1,4 @@
+import { harvesterPrices } from '../src/game/harvesters.ts'
 import assert from 'node:assert/strict'
 import { after, beforeEach, test } from 'node:test'
 import { createElement } from 'react'
@@ -9,7 +10,7 @@ import { codeSize } from '../src/game/challenges/codeSize.ts'
 import { coachReport } from '../src/game/coachReport.ts'
 import { calendar } from '../src/game/crops.ts'
 import { DEFAULT_EVENTS, MAX_EVENTS } from '../src/game/events.ts'
-import { forecast, initial, purchase, quote, resetFarm, tomorrow } from '../src/game/farm.ts'
+import { forecast, buyHarvester, initial, purchase, quote, resetFarm, tomorrow } from '../src/game/farm.ts'
 import { rowReport, rowStatus } from '../src/game/fieldReport.ts'
 import {
   cropPlan,
@@ -609,6 +610,12 @@ test('Hardest combination (all 5 rules together) is winnable with real compact s
     for (let i = 0; farm.balance < cash && i < 120; i++) morning()
     assert.ok(farm.balance >= cash, `Expected $${cash}, had $${farm.balance} on day ${farm.day}`)
   }
+  function machines(...kinds) {
+    for (const kind of kinds) {
+      earn(harvesterPrices[kind] + (farm.fields.length === 1 ? 900 : 2500))
+      farm = buyHarvester(farm, kind)
+    }
+  }
   function order(id) {
     const offer = offers.find((o) => o.id === id)
     for (let i = 0; unavailable(farm, offer) && i < 40; i++) morning()
@@ -616,7 +623,7 @@ test('Hardest combination (all 5 rules together) is winnable with real compact s
     const due = farm.contract.due
     const before = farm.deliveries
     while (farm.deliveries === before && farm.day <= due) {
-      if (farm.contract && farm.served.includes(id)) break
+      if (id === 'supermarket' && farm.contract && farm.served.includes(id)) break
       morning()
     }
     if (id === 'supermarket' && farm.served.includes(id) && farm.contract) farm = cancel(farm)
@@ -630,6 +637,7 @@ test('Hardest combination (all 5 rules together) is winnable with real compact s
   farm = run(farm, worker, { language: 'python' }).at(-1).state
   while (!farm.served.includes('bakery')) morning()
   order('stand')
+  machines('carrot')
   order('bistro')
   earn(2000)
   buy(0, 'silo')
@@ -657,11 +665,14 @@ test('Hardest combination (all 5 rules together) is winnable with real compact s
   }
   earn(4500)
   buy(0, 'greenhouse')
+  machines('sunflower', 'corn')
   order('cooperative')
   order('maltster')
-  earn(1600)
+  machines('sieve', 'pea')
+  earn(2500)
   buy(0, 'lifter')
   order('kitchen')
+  machines('tomato', 'lettuce')
   order('salad')
   order('paddy')
   const cornCode = worker.replace(
@@ -674,16 +685,20 @@ test('Hardest combination (all 5 rules together) is winnable with real compact s
   earn(4500)
   buy(1, 'greenhouse')
   order('distributor')
+  buy(0, 'warehouse')
+  order('distributor')
+  machines('beet')
   earn(7000)
   farm = build(farm, 'oil')
   farm = build(farm, 'sugar')
   order('pantry')
+  machines('cotton')
   earn(7000)
   buy(0, 'picker')
   farm = build(farm, 'fabric')
   order('tailor')
-  earn(30000)
-  buy(0, 'warehouse')
+  if (farm.balance < 22800) order('distributor')
+  earn(22800)
   buy(0, 'farm')
   for (const f of farm.fields) buy(f.id, 'wide', 'turbo')
   while (calendar(farm.day, farm.seed).season !== 'spring') morning()
@@ -694,7 +709,10 @@ test('Hardest combination (all 5 rules together) is winnable with real compact s
   for (const f of farm.fields) buy(f.id, 'wide', 'turbo')
   buy(1, 'lifter')
   buy(1, 'picker')
+  // Start in summer so the oats and barley windows overlap the order.
+  while (calendar(farm.day, farm.seed).season !== 'summer') morning()
   order('network')
+  machines('apple', 'grape', 'strawberry')
   earn(7000)
   farm = build(farm, 'wine')
   while (calendar(farm.day, farm.seed).season !== 'spring') morning()

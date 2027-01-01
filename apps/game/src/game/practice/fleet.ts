@@ -56,6 +56,7 @@ const eastPrograms: Record<Language, Program[]> = {
 
 function start(): Farm {
   let farm = initial()
+  farm.ownedHarvesters.push('carrot')
   farm.day = START_DAY
   farm.balance = 5000
   farm.deliveries = 2

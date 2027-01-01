@@ -135,7 +135,7 @@ The local bakery has already ordered six crates of wheat for $800, due by the en
 2. Select **Load next script** in the console, then run it. The tractor attaches the seeder in the garage and drives back out. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
 3. Choose **Next day** or run the suggested `farm.wait(1)` script. The wheat ripens on day 2.
 4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
-5. Choose another buyer in **Contracts**. The village grocer wants ten carrots in five days. With six rows, you’ll need two harvests. Plant the first batch today.
+5. Buy the **Carrot top-lifter** for $600 in **Shop → Harvesters**. Then choose the village grocer in **Contracts**. The grocer wants ten carrots in five days. With six rows, you’ll need two harvests. Plant the first batch today.
 
 The folder button opens example scripts. Search the **API** tab by name or description, filter by function, property or enum, and copy a command without replacing your draft. The **Guide** explains the farm controls. Drag to orbit, scroll to zoom, or use the map to inspect the full field. Ctrl or ⌘ + Enter runs or pauses a script.
 
@@ -407,7 +407,8 @@ Both languages expose `field.drill`. Load the **Direct drill** example for a sin
 - Rain adds 50 moisture before the night’s water use. Rice needs 45 each night, sunflower and canola 20. A dry row keeps its progress. Check `weather.rain_expected` before using the sprayer.
 - Each row has loam, sand or clay. A preferred soil earns one extra crate. Fertility of at least 85 gains one, below 35 loses one. Harvest costs 10 fertility, or 20 for the same crop again. Peas and soybeans restore 30 instead. Fertilizing adds 40 for $20 before ripening.
 - A specialty crop gets weeds when it repeats or the soil is a poor match. Weeds cost one crate. The minimum harvest is one crate before the greenhouse multiplier. Inspect `row.crates` in a script or open **Fields & tractors**. Care scripts in **Crops** use time and fuel.
-- Buy the root lifter for potatoes and sugar beets, the picker for cotton or the cutter for sugarcane. These fit the field’s harvester automatically.
+- The grain combine comes with the farm. Buy the other 13 machines once per farm under **Shop → Harvesters** before planting their crops. The shop keeps enough cash for wheat seed on every row. **Crops → View harvester** opens the matching listing.
+- Some machines also need a field upgrade. Buy the root lifter for potatoes and sugar beets, the picker for cotton or the cutter for sugarcane. Keep using `Attachment.Harvester` for every crop. The game selects the [harvesting machine](docs/harvesters.md) for each row automatically.
 - Pick lettuce and strawberries within two days of ripening, tomatoes within three, onions within six. Stored crates last the same number of days from harvest. A lot expiring on day 8 must leave by the end of day 7. Sales and deliveries take the oldest first. Planting perishables or perennial fruit keeps $25 for wheat in case a crop spoils or you clear it.
 - Strawberries, grapes and apples regrow in two, three and four nights respectively. Clearing those rows removes the plants and any remaining fruit.
 
@@ -511,7 +512,7 @@ To share a script as a URL, use the link button in the editor toolbar (in a farm
 
 The schedule runs when you advance game time. Closing the tab pauses the farm. Each morning resets shifts and grows crops before running assigned scripts. Runs of up to seven mornings animate passes and stop for deliveries, deadlines, full home storage or script errors. Fast runs of 14 or 28 mornings save one complete morning at a time and continue through deliveries and due dates. They stop after a missed order or script error. A manual `farm.wait(n)` advances the number of days you specify, including any scheduled work, so check the deadline first. Keep `farm.wait()` out of a daily routine.
 
-Choose **Schedules → Load Farm manager**, save it and assign it to your home field. This Python or TypeScript starter grows wheat and carrots for the bakery, stand and grocer. Then it compares `farm.margin` to rotate corn, carrots and wheat, and sells surplus immediately. Crops needed for an active order come first. Try adding soybeans or peas to restore fertility, waiting for price recovery or adding a production line. You’ll need your own strategy for later orders and remote farms.
+Choose **Schedules → Load Farm manager**, save it and assign it to your home field. This Python or TypeScript starter grows wheat for the bakery and stand. Buy the carrot top-lifter for the grocer and the corn combine to add corn to the rotation. Then it compares `farm.margin` to rotate corn, carrots and wheat, and sells surplus immediately. Crops needed for an active order come first. Try adding soybeans or peas to restore fertility, waiting for price recovery or adding a production line. You’ll need your own strategy for later orders and remote farms.
 
 If six days of crops barely cover their seed and upkeep while one item sells at least 40% below its usual price, the field view shows **Income has stalled**. Select it to see which price fell and to load the current Farm manager. Saved scripts never change on their own, so choose **Update** on your saved copy to use it.
 
@@ -573,7 +574,7 @@ Use the arrow keys and Enter to choose an option, or click or tap it. Escape goe
 
 ### Model gallery
 
-Choose **Model Gallery** on the main menu or visit [the gallery](http://localhost:3100/models) without opening a save. Filter by category and select a preview. Drag or use the arrow keys to rotate, scroll or pinch to zoom, and right-drag or use two fingers to pan. Escape closes the viewer.
+Choose **Model Gallery** on the main menu or visit [the gallery](http://localhost:3100/models) without opening a save. Choose **Harvesters** to see all 14 self-propelled variants. Select a preview to inspect it. Drag or use the arrow keys to rotate, scroll or pinch to zoom, and right-drag or use two fingers to pan. Escape closes the viewer.
 
 The gallery discovers `.glb` and `.gltf` files under `apps/game/public/models` at build time. New files appear under **Other**. For a custom label, a bundled scene with multiple machines, or a model generated in code, add an entry in [the catalog](apps/game/src/components/models/catalog.ts).
 

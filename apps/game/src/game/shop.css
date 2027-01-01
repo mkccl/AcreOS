@@ -140,6 +140,10 @@
       height: 100%;
       object-fit: cover;
     }
+    img[src^='/farm/harvesters/'] {
+      object-fit: contain;
+      padding: 8%;
+    }
     .workspaceArt {
       object-fit: contain;
       background: radial-gradient(ellipse at 50% 45%, #46564d, #172120 75%);
@@ -378,6 +382,7 @@
     row-gap: clamp(24px, 4vh, 50px);
     padding: clamp(24px, 4vh, 50px) clamp(24px, 4vw, 86px);
     align-content: start;
+    section.harvesterCatalog,
     section:last-child {
       grid-column: 1/-1;
     }
@@ -528,6 +533,10 @@
     }
   }
   @media (min-width: 1121px) {
+    .harvesterCatalog .shopItems {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    }
     .shopCatalog section:only-child .shopItems {
       grid-auto-columns: minmax(0, min(25%, 340px));
     }

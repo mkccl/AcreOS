@@ -35,6 +35,8 @@ import {
   needsFuel,
   REFILL_MINUTES,
 } from './farm'
+import { harvesterNames } from './harvesters'
+import { harvestMachine } from './fieldWorld'
 import { siteName } from './logistics'
 import { FieldTable } from './FieldMap'
 import { IncomeStallNotice } from './IncomeStall.tsx'
@@ -87,6 +89,12 @@ export function FieldView({
   const working = activities.find((a) => a.step.field === field.id)
   const { offer, count, total, ready: packed } = orderProgress(farm)
   const task = working?.step
+  const harvester =
+    field.tool === 'harvester' && task?.kind !== 'shuttle'
+      ? harvestMachine(field, task?.worked?.[0], farm.ownedHarvesters)
+      : undefined
+  const machine = harvester && harvesterNames[harvester]
+  const preview = harvester ? '/farm/harvesters/' + harvester + '.webp' : model.preview
   let label = field.last === -1 ? 'Parked' : 'In field'
   let operation = task?.program ?? 'Running…'
   if (mode === 'loading') {
@@ -110,7 +118,8 @@ export function FieldView({
     operation = 'Garage · ' + names[task.state.fields[field.id].tool]
   } else if (task?.kind === 'work') {
     label = 'Working'
-    operation = names[field.tool] + ' · Row ' + task.worked?.map((i) => i + 1).join('–')
+    operation =
+      (machine ?? names[field.tool]) + ' · Row ' + task.worked?.map((i) => i + 1).join('–')
   } else if (task) {
     label = 'Running'
   }
@@ -126,14 +135,17 @@ export function FieldView({
     >
       <canvas
         ref={sim.canvas}
-        aria-label={field.name + ' and ' + tractorName(field)}
+        aria-label={field.name + ' and ' + (machine ?? tractorName(field))}
         className={cn(ready && !fallback && 'shown')}
         {...tiles.controls}
       />
       {fallback && (
         <div className="substitute">
           <div className="soilpic" />
-          <img src={field.tractor === 'a84' ? '/farm/rig.png' : model.preview} alt={model.code} />
+          <img
+            src={!harvester && field.tractor === 'a84' ? '/farm/rig.png' : preview}
+            alt={machine ?? model.code}
+          />
         </div>
       )}
       <div className="vignette" />
@@ -281,7 +293,7 @@ export function FieldView({
           </div>
         )}
         <button className="machine glass" onClick={() => open('fields')}>
-          <img alt="" src={model.preview} />
+          <img alt="" src={preview} />
           <span>
             <b>
               {field.name}
@@ -302,7 +314,7 @@ export function FieldView({
             </b>
             <span className="attachedTool" aria-live="polite" aria-atomic="true">
               <Link2 size={15} aria-hidden="true" />
-              Attached <strong>{names[field.tool]}</strong>
+              {machine ? 'Machine' : 'Attached'} <strong>{machine ?? names[field.tool]}</strong>
             </span>
             <span className="muted">
               {tractorName(field)} · Fuel {field.fuel} L ·{' '}

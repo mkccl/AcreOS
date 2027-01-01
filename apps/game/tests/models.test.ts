@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 import { loadModels } from '../src/components/models/catalog.ts'
 import { fieldNames, names, tools } from '../src/game/farm.ts'
+import { harvesterNames } from '../src/game/harvesters.ts'
 import { industryModels, plantIds, plantNames } from '../src/game/industryModels.ts'
 import { cropInfo, crops } from '../src/game/market.ts'
 
@@ -21,6 +22,10 @@ test('the gallery separates bundled machines and keeps their moving parts attach
     return (await new GLTFLoader().parseAsync(Uint8Array.from(data).buffer, '')).scene
   })
   assert.deepEqual(failed, [])
+  assert.deepEqual(
+    models.filter((m) => m.category === 'Harvesters').map((m) => m.name),
+    Object.values(harvesterNames),
+  )
   const byName = new Map(models.map((model) => [model.name, model.object]))
   for (const code of ['A84', 'C65', 'H180']) {
     const body = byName.get(code + ' tractor')

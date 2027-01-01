@@ -1,3 +1,10 @@
+import {
+  harvesterBlock,
+  harvesterNames,
+  harvesterPrices,
+  isHarvester,
+  type Harvester,
+} from './harvesters.ts'
 import { updateMemory, type Memory } from './memory.ts'
 import {
   asItem,
@@ -197,6 +204,7 @@ export interface Farm extends Market {
   memory?: Memory
   workspace?: boolean
   ownedTractors: TractorModel[]
+  ownedHarvesters: Harvester[]
   fields: Field[]
   harvests: number
 }
@@ -326,6 +334,7 @@ export function initial(seed?: Seed, eventsPerSeason?: FarmEvents['perSeason']):
     ...(seed && { seed }),
     ...(eventsPerSeason && { events: { perSeason: eventsPerSeason } }),
     ownedTractors: ['a84'],
+    ownedHarvesters: ['grain'],
     fields: [newField(0, seed)],
     harvests: 0,
   }
@@ -373,10 +382,18 @@ export const gear = {
   lifter: {
     name: headerNames.lifter,
     price: 750,
-    detail: 'Plant and harvest potatoes and sugar beets on this field.',
+    detail: 'Field kit for potatoes and sugar beets. Buy the matching machine in Harvesters.',
   },
-  picker: { name: headerNames.picker, price: 1600, detail: 'Equip the harvester for cotton.' },
-  cutter: { name: headerNames.cutter, price: 1900, detail: 'Equip the harvester for sugarcane.' },
+  picker: {
+    name: headerNames.picker,
+    price: 1600,
+    detail: 'Field kit for the cotton module picker. Buy the machine in Harvesters.',
+  },
+  cutter: {
+    name: headerNames.cutter,
+    price: 1900,
+    detail: 'Field kit for the sugarcane harvester. Buy the machine in Harvesters.',
+  },
   silo: { name: 'Grain silo', price: 1400, detail: 'Store up to 150 raw crates at home.' },
   workspace: {
     name: 'Script workspace',
@@ -415,6 +432,23 @@ function budgetWarning(farm: Farm, price: number, added = 0) {
   const reserve = seedReserve(farm, added)
   const short = price + reserve - farm.balance
   return short > 0 ? 'Keep ' + money(reserve) + ' for seed. Need ' + money(short) + ' more.' : ''
+}
+
+export function harvesterQuote(farm: Farm, kind: Harvester) {
+  if (!isHarvester(kind)) throw Error('Choose a harvester from the shop.')
+  const owned = farm.ownedHarvesters.includes(kind)
+  const price = harvesterPrices[kind]
+  const reason = owned ? 'Already owned' : budgetWarning(farm, price)
+  return { name: harvesterNames[kind], price, reason, owned }
+}
+
+export function buyHarvester(farm: Farm, kind: Harvester): Farm {
+  const { price, reason } = harvesterQuote(farm, kind)
+  if (reason) throw Error(reason)
+  return {
+    ...postCash(farm, 'purchases', price),
+    ownedHarvesters: [...farm.ownedHarvesters, kind],
+  }
 }
 
 export function tractorQuote(farm: Farm, model: TractorModel) {
@@ -734,6 +768,10 @@ export function workRows(
       throw new IneligibleRow(
         'Finish the current task on row ' + (i + 1) + ' before starting another.',
       )
+    if (field.tool === 'harvester' && row.state === 'ripe' && row.crop) {
+      const reason = harvesterBlock(farm.ownedHarvesters, row.crop)
+      if (reason) throw Error(reason)
+    }
     const header = row.crop && cropInfo[row.crop].header
     if (header && field.tool === 'harvester' && !field[header])
       throw Error('Buy the ' + headerNames[header].toLowerCase() + ' before harvest.')
@@ -1132,7 +1170,8 @@ export function plan(
       }
     }
     case 'shuttle': {
-      if (siteIndex(fieldId) < 0) throw Error('Choose a tractor on an outlying farm to shuttle crops.')
+      if (siteIndex(fieldId) < 0)
+        throw Error('Choose a tractor on an outlying farm to shuttle crops.')
       if (field.last !== -1) throw Error('Call tractor.park() before a shuttle trip.')
       checkTime(field, shuttleMinutes)
       const cargo = asCrop(crop)

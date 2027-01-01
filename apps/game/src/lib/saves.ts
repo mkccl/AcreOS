@@ -1,3 +1,4 @@
+import { harvesterFor, isHarvester, type Harvester } from '../game/harvesters.ts'
 import { checkMemory } from '../game/memory.ts'
 import { isLanguage } from '../game/language.ts'
 import { validCashFlow, cashStatement } from '../game/cashFlow.ts'
@@ -25,7 +26,7 @@ import { dailyLimit, isProduct, productInfo, products, space, truckLeft } from '
 import { bareRow, careBlock, careTools, pickBy } from '../game/growing.ts'
 import { depotCapacity, estates, haulCapacity, homeFields, type Store } from '../game/logistics.ts'
 import { items, type Item } from '../game/industry.ts'
-import { cropInfo, emptyStock, soils, yearDays } from '../game/crops.ts'
+import { cropInfo, emptyStock, soils, yearDays, type Crop } from '../game/crops.ts'
 import { DEFAULT_EVENTS, MAX_EVENTS, validEvents, validFrequency } from '../game/events.ts'
 import { parseSeed } from '../game/seeds.ts'
 import {
@@ -92,7 +93,7 @@ function isCount(n: number) {
   return Number.isSafeInteger(n) && n >= 0
 }
 
-function validField(f: Field, id: number, day: number, buyers: number) {
+function validField(f: Field, id: number, day: number, buyers: number, machines: Harvester[]) {
   return (
     f?.id === id &&
     typeof f.name === 'string' &&
@@ -127,6 +128,7 @@ function validField(f: Field, id: number, day: number, buyers: number) {
           (row.state === 'tilled' || (row.state === 'soil' && f.drill && seed !== undefined))
             ? !seed ||
               !crops.includes(seed) ||
+              !machines.includes(harvesterFor[seed]) ||
               cropInfo[seed].unlock > buyers ||
               (cropInfo[seed].header && !f[cropInfo[seed].header!])
             : seed !== undefined)
@@ -138,6 +140,7 @@ function validField(f: Field, id: number, day: number, buyers: number) {
       return (
         row.crop !== null &&
         crops.includes(row.crop) &&
+        machines.includes(harvesterFor[row.crop]) &&
         (!cropInfo[row.crop].header || f[cropInfo[row.crop].header!]) &&
         row.readyDay > 0 &&
         (row.state === 'ripe'
@@ -271,13 +274,18 @@ function validProgress(data: Progress) {
     !Object.hasOwn(f, 'stubble') &&
     f.fields.length >= 1 &&
     f.fields.length <= fieldNames.length &&
+    Array.isArray(f.ownedHarvesters) &&
+    f.ownedHarvesters.includes('grain') &&
+    new Set(f.ownedHarvesters).size === f.ownedHarvesters.length &&
+    f.ownedHarvesters.every((id) => typeof id === 'string' && isHarvester(id)) &&
     Array.isArray(f.ownedTractors) &&
     f.ownedTractors.includes('a84') &&
     new Set(f.ownedTractors).size === f.ownedTractors.length &&
     f.ownedTractors.every((model) => tractorModels.includes(model)) &&
     f.fields.every(
       (field, id) =>
-        validField(field, id, f.day, f.served?.length) && f.ownedTractors.includes(field.tractor),
+        validField(field, id, f.day, f.served?.length, f.ownedHarvesters) &&
+        f.ownedTractors.includes(field.tractor),
     ) &&
     [f.day, f.balance, f.harvests, f.deliveries, f.missed].every(isCount) &&
     validCashFlow(f) &&
@@ -437,6 +445,18 @@ export function parseFarm(raw: string): Farm {
               .days.slice(0, -1)
               .map((d) => d.net)
           : []
+    }
+    // Keep crops already growing and partly paid seed usable after an upgrade.
+    if (!Object.hasOwn(field, 'ownedHarvesters')) {
+      const owned = new Set<Harvester>(['grain'])
+      for (const plot of field.fields) {
+        if (!Array.isArray(plot?.rows)) continue
+        for (const row of plot.rows) {
+          const crop = row?.crop ?? row?.progress?.seed
+          if (crops.includes(crop)) owned.add(harvesterFor[crop as Crop])
+        }
+      }
+      field.ownedHarvesters = [...owned]
     }
     if (!Object.hasOwn(field, 'ownedTractors')) field.ownedTractors = ['a84']
     for (const plot of field.fields) {

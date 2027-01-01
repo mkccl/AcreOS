@@ -20,6 +20,7 @@ const DUE = 5
 // on its deadline, and with the four stored crates they fill the order exactly.
 function start(): Farm {
   let farm = purchase(initial(), 0, 'wide')
+  farm.ownedHarvesters.push('carrot')
   farm = accept(deliver({ ...farm, stock: { ...farm.stock, wheat: 6 } }), 'bistro')
   farm = tomorrow(tomorrow(farm))
   const rows = farm.fields[0].rows.map((row, i) =>

@@ -2,6 +2,7 @@ import { initial, needsWater, sectionResult, tomorrow, type Farm } from '../farm
 
 function start(): Farm {
   const farm = initial()
+  farm.ownedHarvesters.push('corn')
   farm.contract = null
   farm.deliveries = 2
   farm.served = ['bakery', 'grocer']

@@ -7,7 +7,7 @@ import type {
   PlaneGeometry,
   Vector3,
 } from 'three'
-import { cropInfo } from './crops.ts'
+import { harvesterFor, intake, type Harvester } from './harvesters.ts'
 import {
   facesRight,
   position,
@@ -19,11 +19,12 @@ import {
   type Row,
 } from './farm.ts'
 
-export function harvestHeader(field: Field, working?: number) {
+export function harvestMachine(field: Field, working?: number, owned?: readonly Harvester[]) {
   const index = working ?? field.last
   const row = typeof index === 'number' ? field.rows[index] : undefined
-  const crop = row?.crop ?? row?.previous
-  return crop ? cropInfo[crop].header : undefined
+  const crop = row?.crop ?? row?.previous ?? field.rows.find((r) => r.state === 'ripe')?.crop
+  const kind = harvesterFor[crop ?? 'wheat']
+  return !owned || owned.includes(kind) ? kind : 'grain'
 }
 
 export const gap = 7.3,
@@ -211,15 +212,17 @@ export function fromEntrance(rowZ: number) {
   return through(entrance, { x: -1, z: rowZ, angle: 0 }, { x: 4, z: rowZ, angle: 0 })
 }
 
-// The implement trails the tractor by four metres. A row change ends with
-// the implement at the edge, ready to start a straight pass on the next command.
+// A tractor tows its implement four metres behind it. Harvesters cut in
+// front or pick alongside, with one vehicle per row on a paired pass.
 export function tractorPose(field: Field): Pose {
   if (field.last === -1) return garage
   if (field.last === 'entrance') return entrance
   const forward = facesRight(field)
+  const harvesting = field.tool === 'harvester'
+  const offset = harvesting ? -intake(harvestMachine(field)) : 4
   return {
-    x: position(field) * STEP_LENGTH + (forward ? 4 : -4),
-    z: (currentRow(field) + (field.lastPair ? 0.5 : 0)) * gap,
+    x: position(field) * STEP_LENGTH + (forward ? offset : -offset),
+    z: (currentRow(field) + (field.lastPair && !harvesting ? 0.5 : 0)) * gap,
     angle: forward ? 0 : Math.PI,
   }
 }
@@ -246,7 +249,9 @@ export function drivePath(before: Field, after: Field, shuttle = false) {
       : before.last === -1
         ? fromGarage()
         : before.last === 'entrance'
-          ? fromEntrance(entry.z)
+          ? before.tool === 'harvester'
+            ? route(entrance, entry)
+            : fromEntrance(entry.z)
           : undefined
   const back = !trip && start.angle === entry.angle && start.z !== entry.z ? 8 : 0
   const reverse = (s: number) => ({ ...start, x: start.x - Math.cos(start.angle) * s })

@@ -1,3 +1,4 @@
+import { harvesterIds } from '../src/game/harvesters.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
@@ -13,6 +14,7 @@ const mp = await loadMicroPython()
 const play = (farm, script, options) => compile(mp, script, farm, options).at(-1)?.state ?? farm
 const advanced = () => ({
   ...initial(),
+  ownedHarvesters: [...harvesterIds],
   contract: null,
   served: ['bakery', 'stand', 'grocer', 'bistro', 'grain', 'distributor'],
   deliveries: 6,

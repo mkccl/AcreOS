@@ -1,3 +1,4 @@
+import { harvesterFor, harvesterNames } from './harvesters.ts'
 import { OUTLOOK_DAYS } from './storage.ts'
 import type { Language } from './language.ts'
 import { member, pythonValues } from './pythonValues.ts'
@@ -103,7 +104,7 @@ function makeApi(language: Language) {
       ts
         ? 'farm.inSeason(Crop.Rice) · farm.canPlant(Crop.Rice)'
         : 'farm.in_season(Crop.Rice) · farm.can_plant(Crop.Rice)',
-      'Check the natural planting window, or check season, greenhouse, buyer and attachment requirements on this field. Check shift, cash and row eligibility separately.',
+      'Check the natural planting window, or check season, greenhouse, buyer, harvester and attachment requirements on this field. Check shift, cash and row eligibility separately.',
     ],
     [
       ts ? 'farm.affordableRows(Crop.Tomato)' : 'farm.affordable_rows(Crop.Tomato)',
@@ -217,6 +218,7 @@ function makeApi(language: Language) {
           (c === 'corn'
             ? ' Water before the third night unless rain or irrigation covers it.'
             : '') +
+          ' Machine: ' + harvesterNames[harvesterFor[c]] + '.' +
           (header ? ' Requires Gear.' + member(header) + ' from the shop.' : ''),
       ]
     }),

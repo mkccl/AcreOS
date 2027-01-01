@@ -1,3 +1,4 @@
+import type { ShopItem } from './shopScenes'
 import type { Language } from './language'
 import { useState } from 'react'
 import { ArrowRight, Check, CircleAlert, RefreshCw, Sprout, Truck, Warehouse } from 'lucide-react'
@@ -57,7 +58,7 @@ export type BusinessProps = {
   field: Field
   busy: boolean
   trade: Trade
-  open: (tab: Department | 'programs' | 'silo') => void
+  open: (tab: Department | 'programs' | 'silo', item?: ShopItem) => void
 }
 
 export function CropIcon({ crop }: { crop: Item }) {

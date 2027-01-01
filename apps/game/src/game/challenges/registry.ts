@@ -1,3 +1,4 @@
+import { harvesterIds } from '../harvesters.ts'
 import { initial, needsWater, type Farm, type Field } from '../farm.ts'
 import { bareRow, type Row } from '../growing.ts'
 import { cropInfo, type Crop } from '../crops.ts'
@@ -16,6 +17,7 @@ export function farmWith(
   const rows = Array.from({ length: count }, (_, i) => ({ ...bareRow(0, i, seed), ...row(i) }))
   return {
     ...farm,
+    ownedHarvesters: [...harvesterIds],
     balance: 20000,
     silo: true,
     contract: null,

@@ -1,7 +1,10 @@
 // Plays a farm with the real rules, without a script runtime. Every pass goes through
 // plan(), so shifts, fuel, storage, seed money and unlocks apply as they do to a player.
 import { calendar, cropInfo, crops, inSeason } from '../src/game/crops.ts'
+import { harvesterFor } from '../src/game/harvesters.ts'
 import {
+  buyHarvester,
+  harvesterQuote,
   canSow,
   currentRow,
   hasWide,
@@ -156,6 +159,10 @@ export function playMorning(farm) {
   // Shopping
   const buy = (id, item) => {
     if (!quote(farm, farm.fields[id], item).reason) farm = purchase(farm, id, item)
+  }
+  for (const crop of Object.keys(need)) {
+    const kind = harvesterFor[crop]
+    if (!harvesterQuote(farm, kind).reason) farm = buyHarvester(farm, kind)
   }
   const late = Object.keys(target?.needs ?? {}).some((c) =>
     farm.fields.every((f) => cropInfo[c]?.header && !f[cropInfo[c].header]),

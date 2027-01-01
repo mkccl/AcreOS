@@ -20,6 +20,7 @@ for (const [language, template] of Object.entries(legacyDaily)) {
       const program = { name: 'Morning shift', language, code, fields: [0] }
       const farm = {
         ...initial(),
+        ownedHarvesters: ['grain', 'carrot', 'corn'],
         served: ['bakery', 'grocer'],
         deliveries: 2,
         balance: 20000,

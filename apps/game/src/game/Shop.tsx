@@ -18,12 +18,15 @@ import {
   Sprout,
   Tractor,
   Warehouse,
+  Wheat,
   Wrench,
   type LucideIcon,
 } from 'lucide-react'
 import type { Trade } from './Business'
 import {
   gear,
+  buyHarvester,
+  harvesterQuote,
   MAX_PROGRAMS,
   hasWide,
   tractorOrder,
@@ -42,6 +45,9 @@ import {
   type Field,
   type TractorModel,
 } from './farm'
+import { harvesterCrops, harvesterIds, isHarvester } from './harvesters'
+import { cropInfo } from './crops'
+import { headerNames } from './growing'
 import { capacity, stored } from './market'
 import { outdoors, type ShopItem as Item } from './shopScenes'
 import { Showroom } from './Showroom'
@@ -52,6 +58,7 @@ const all = { title: 'All equipment', icon: LayoutGrid }
 const categories = [
   { title: 'Tractors', icon: Tractor, items: tractorModels },
   { title: 'Farm', icon: Warehouse, items: ['field', 'workspace', 'silo', 'farm', 'warehouse'] },
+  { title: 'Harvesters', icon: Wheat, items: harvesterIds },
   {
     title: 'Field upgrades',
     icon: Wrench,
@@ -89,6 +96,33 @@ function listing(farm: Farm, field: Field, item: Item) {
       price,
       status: equipped ? 'Equipped' : item === 'a84' ? 'Starter' : owned ? 'Owned' : '',
       action: equipped ? '' : owned ? 'Equip' : 'Buy & equip',
+    }
+  }
+  if (isHarvester(item)) {
+    const { name, price, owned, reason } = harvesterQuote(farm, item)
+    const crops = harvesterCrops(item).map((c) => cropInfo[c])
+    const upgrades = crops.flatMap((c) =>
+      c.header
+        ? [
+            'For ' +
+              c.name.toLowerCase() +
+              ', install the ' +
+              headerNames[c.header].toLowerCase() +
+              ' on each field as well.',
+          ]
+        : [],
+    )
+    return {
+      name,
+      price,
+      preview: '/farm/harvesters/' + item + '.webp',
+      status: item === 'grain' ? 'Starter' : owned ? 'Owned' : '',
+      action: owned ? '' : 'Buy',
+      detail:
+        'Harvests ' + crops.map((c) => c.name.toLowerCase()).join(', ') + '. ' + upgrades.join(' '),
+      reason: owned ? '' : reason,
+      change: (f: Farm) => buyHarvester(f, item),
+      receipt: name + ' purchased · −' + money(price),
     }
   }
   const { name, price, detail, reason, owned } = quote(farm, field, item)
@@ -197,7 +231,8 @@ function Workshop({
     ? 'Finish or stop the script to make changes.'
     : (order?.reason ?? entry.reason)
   const group = categoryOf(item)
-  const farmWide = group.title === 'Farm'
+  const harvester = isHarvester(item)
+  const farmWide = group.title === 'Farm' || harvester
   function buy() {
     if (order) {
       trade(order.change, entry.name + ' on ' + field.name + (total ? ' · −' + money(total) : ''))
@@ -209,7 +244,13 @@ function Workshop({
         <div className="shopType">
           <group.icon />
           {entry.role ??
-            (item === 'workspace' ? 'Software' : farmWide ? 'Farm expansion' : 'Field upgrade')}
+            (harvester
+              ? 'Self-propelled harvester'
+              : item === 'workspace'
+                ? 'Software'
+                : farmWide
+                  ? 'Farm expansion'
+                  : 'Field upgrade')}
         </div>
         <h2 aria-live="polite">{entry.name}</h2>
         {order && isTractor(item) ? (
@@ -249,7 +290,16 @@ function Workshop({
           <>
             <p>{entry.detail}</p>
             <dl>
-              {item === 'workspace' ? (
+              {harvester ? (
+                <>
+                  <Stat icon={LandPlot} label="Access">
+                    All fields
+                  </Stat>
+                  <Stat icon={Wheat} label="Selection">
+                    Automatic by crop
+                  </Stat>
+                </>
+              ) : item === 'workspace' ? (
                 <>
                   <Stat icon={LayoutGrid} label="Files">
                     {MAX_PROGRAMS}
@@ -285,6 +335,11 @@ function Workshop({
         )}
       </div>
       <div className="shopCheckout">
+        {harvester && (
+          <p className="shopNote">
+            Use Attachment.Harvester in scripts. Each machine unlocks once for the whole farm.
+          </p>
+        )}
         {order && <p className="shopNote">{tractorTip}</p>}
         {order && action && (
           <dl className="cost">
@@ -349,7 +404,9 @@ export function Shop(props: ShopProps) {
   const { farm, field, back, initialItem, choose, clearNotice } = props
   const [selected, setSelected] = useState<Item>(initialItem ?? field.tractor)
   const [details, setDetails] = useState(!!initialItem)
-  const [filter, setFilter] = useState(0)
+  const [filter, setFilter] = useState(() =>
+    initialItem && isHarvester(initialItem) ? filters.indexOf(categoryOf(initialItem)) : 0,
+  )
   const current = useRef<HTMLButtonElement>(null)
   const backButton = useRef<HTMLButtonElement>(null)
   const visible = filter ? [categories[filter - 1]] : categories
@@ -470,7 +527,10 @@ export function Shop(props: ShopProps) {
           </nav>
           <section className="shopCatalog" aria-label="Equipment catalog">
             {visible.map((g) => (
-              <section key={g.title}>
+              <section
+                key={g.title}
+                className={g.items === harvesterIds ? 'harvesterCatalog' : undefined}
+              >
                 <h2>
                   <g.icon />
                   {g.title}

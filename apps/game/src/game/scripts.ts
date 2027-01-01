@@ -1,3 +1,4 @@
+import { harvesterFor, harvesterNames, type Harvester } from './harvesters.ts'
 import type { Language } from './language.ts'
 import { drillHeading, tsCareScript, tsPlantScript, tsSamples, tsScriptFor } from './tsScripts.ts'
 import { items, products, productInfo } from './industry.ts'
@@ -472,7 +473,8 @@ export type Mission = {
   description: string
   code: string
   stage: Stage
-  action?: 'contracts' | 'stock' | 'deliver' | 'crops' | 'production' | 'farms'
+  machine?: Harvester
+  action?: 'shop' | 'contracts' | 'stock' | 'deliver' | 'crops' | 'production' | 'farms'
   target?: number
   count: number
   total: number
@@ -714,6 +716,16 @@ export function mission(farm: Farm, fieldId = 0, language: Language = 'python'):
     if (!seeds.length) seeds.push('wheat')
     const blocked = !resuming && seeds.find((c) => c && plantingBlock(farm, field, c))
     if (blocked) {
+      const machine = harvesterFor[blocked]
+      if (farm.served.length >= cropInfo[blocked].unlock && !farm.ownedHarvesters.includes(machine))
+        return {
+          ...base,
+          title: 'Shop · ' + harvesterNames[machine],
+          description: plantingBlock(farm, field, blocked),
+          action: 'shop',
+          machine,
+          code: log('balance'),
+        }
       const other = farm.fields.find(
         (f) =>
           !plantingBlock(farm, f, blocked) &&
