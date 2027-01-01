@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from '
 import { ArrowLeft } from 'lucide-react'
 import { GameScreen } from '@/components/ui/game-screen'
 import { cn } from '@/lib/utils'
+import './simulation.css'
 import './gameMenu.css'
 
 export function GameMenu({
@@ -58,10 +59,12 @@ export function GameMenu({
         </h1>
         {context}
       </header>
-      {navigation}
-      <section className="menuContent" ref={scroll} inert={busy} aria-labelledby={heading}>
-        <article>{children}</article>
-      </section>
+      <div className="menuBody">
+        {navigation}
+        <section className="menuContent" ref={scroll} inert={busy} aria-labelledby={heading}>
+          <article>{children}</article>
+        </section>
+      </div>
     </GameScreen>
   )
 }

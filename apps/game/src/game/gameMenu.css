@@ -1,37 +1,52 @@
-main.app.gameMenu {
-  --gutter: clamp(16px, 2.4vw, 48px);
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  grid-template-columns: minmax(0, 1fr);
-  overflow: hidden;
-  background: var(--panel);
+/* The shop has its own catalog and showroom but shares the farm menu controls. */
+main.gameMenu,
+main.shopScreen {
+  --gutter: clamp(16px, 2.2vw, 36px);
+  --nav-width: clamp(164px, 15vw, 202px);
+  background:
+    linear-gradient(#10132d85, #10132d52 55%, #10132da1),
+    url('/menu/sunset.png') center / cover var(--game-ink);
   font-variant-numeric: tabular-nums;
 
-  &:has(> .menuNav) {
-    grid-template-columns: 108px minmax(0, 1fr);
-  }
-
   .menuHeader {
-    grid-column: 1 / -1;
     display: flex;
     align-items: center;
     gap: var(--gutter);
-    min-height: 76px;
-    padding: 10px var(--gutter);
-    background: #131918;
-    border-bottom: 1px solid var(--border);
+    min-height: 72px;
+    padding: 8px var(--gutter);
+    background: #13152ded;
+    border-bottom: 4px solid var(--game-ink);
+  }
+  .menuReturn,
+  .menuNav button,
+  .smallButton,
+  .primary,
+  .shopBuy {
+    border: 3px solid var(--game-ink);
+    border-radius: 0;
+    clip-path: var(--pixel-corners);
+    background: var(--raised);
+    box-shadow: var(--rim);
+    color: var(--game-light);
+    font: var(--label);
+    padding: 6px 14px 10px;
+    min-height: 44px;
+    &:enabled:hover {
+      background: #414568;
+      color: white;
+      box-shadow: inset 0 0 0 2px var(--game-gold);
+    }
+    &:focus-visible {
+      outline: 2px solid white;
+      outline-offset: -3px;
+    }
   }
   .menuReturn {
-    min-height: 40px;
-    color: #d3ded7;
     flex-shrink: 0;
   }
   h1 {
-    font-size: 23px;
-    line-height: 1.15;
-    font-weight: 670;
-    border-left: 1px solid #39403d;
-    padding-left: var(--gutter);
+    font: 400 clamp(32px, 3vw, 44px) / 1 var(--font-heading);
+    text-shadow: 0 3px var(--game-ink);
     margin-right: auto;
     text-wrap: balance;
     overflow-wrap: anywhere;
@@ -40,49 +55,115 @@ main.app.gameMenu {
     display: flex;
     align-items: center;
     gap: 8px;
-    color: #ffda84;
-    font-size: 18px;
-    font-weight: 640;
+    color: var(--game-gold);
+    font: 400 28px/1 var(--font-heading);
   }
-  .menuNav {
-    background: #111516;
-    padding-block: 12px;
-    overflow: auto;
-    scrollbar-width: thin;
-    button {
-      width: 100%;
-      min-height: clamp(68px, 10dvh, 98px);
-      flex-direction: column;
-      padding: 8px;
-      color: #b0beb9;
-      font-size: 12px;
-      gap: 6px;
-    }
-    button[aria-current='page'] {
-      color: #16220f;
-      background: var(--leaf);
-    }
-    svg {
-      width: 26px;
-      height: 26px;
-      stroke-width: 1.55;
-    }
-  }
+  .menuNav,
   .menuContent {
     overflow: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    scrollbar-color: var(--leaf) #161e1c;
+    scrollbar-color: var(--game-gold) var(--game-ink);
+  }
+  .menuNav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    button {
+      flex-shrink: 0;
+      min-height: clamp(46px, 7dvh, 60px);
+      justify-content: flex-start;
+      gap: 12px;
+      background: var(--panel);
+    }
+    svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+  }
+  .menuNav button:is([aria-current='page'], [aria-pressed='true']),
+  button.primary,
+  .shopBuy:enabled {
+    background: var(--game-gold);
+    color: var(--game-ink);
+    box-shadow: var(--gold-rim);
+    &:enabled:hover {
+      background: var(--game-gold);
+      color: var(--game-ink);
+      box-shadow: var(--gold-rim);
+      filter: brightness(1.12);
+    }
+    &:focus-visible {
+      outline-color: var(--game-ink);
+      outline-offset: -6px;
+    }
+  }
+
+  @media (max-width: 760px) {
+    --gutter: 12px;
+    .menuHeader {
+      min-height: 58px;
+      padding-block: 5px;
+      gap: 8px;
+    }
+    .menuReturn {
+      font-size: 19px;
+      padding-inline: 9px;
+      gap: 4px;
+    }
+    h1 {
+      font-size: clamp(24px, 5.5vw, 32px);
+    }
+    .menuNav {
+      flex-direction: row;
+      gap: 2px;
+      button {
+        min-height: 44px;
+        padding-inline: 10px;
+        font-size: 19px;
+        gap: 6px;
+      }
+      svg {
+        width: 16px;
+        height: 16px;
+      }
+    }
+  }
+}
+
+main.app.gameMenu {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+
+  .menuBody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+    width: min(100%, 840px);
+    margin-inline: auto;
+    padding: clamp(12px, 3dvh, 36px) var(--gutter);
+  }
+  .menuBody:has(.menuNav) {
+    width: min(100%, 1312px);
+    grid-template-columns: var(--nav-width) minmax(0, 1fr);
+  }
+  .menuBody > * {
+    max-height: 100%;
+  }
+  .menuContent {
     container-type: inline-size;
+    background: var(--panel);
+    border: 4px solid var(--game-ink);
+    box-shadow: var(--rim);
+    clip-path: var(--pixel-corners);
   }
   .menuContent > article {
-    width: 100%;
-    max-width: 780px;
-    margin-inline: auto;
-    padding: clamp(20px, 4dvh, 48px) var(--gutter);
-  }
-  .menuContent > article:has(.fleetLayout) {
-    max-width: 1280px;
+    padding: clamp(18px, 3dvh, 32px) var(--gutter);
   }
   .menuContent > article:has(.previewActions) {
     padding-bottom: 0;
@@ -90,32 +171,51 @@ main.app.gameMenu {
   article > :first-child {
     margin-top: 0;
   }
-
+  article h2,
+  article h3 {
+    font: 400 27px/1.05 var(--font-heading);
+    letter-spacing: normal;
+  }
+  article h2 {
+    font-size: 32px;
+  }
+  .link {
+    font: 400 21px/1.1 var(--font-heading);
+  }
+  .smallButton {
+    font-size: 20px;
+    padding: 5px 11px 9px;
+    min-height: 39px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .smallButton.danger {
+    color: var(--game-danger);
+  }
+  .primary {
+    height: auto;
+    white-space: normal;
+  }
+  @media (max-height: 920px) {
+    .menuBody {
+      padding-block: 12px;
+    }
+    .menuContent > article {
+      padding-block: 16px;
+    }
+  }
   @media (max-width: 760px) {
-    &:has(> .menuNav) {
+    .menuBody {
+      padding: 8px;
+    }
+    .menuBody:has(.menuNav) {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 6px;
     }
-    .menuHeader {
-      min-height: 58px;
-      padding-block: 6px;
-    }
-    h1 {
-      font-size: 19px;
-    }
-    .menuNav {
-      display: flex;
-      padding: 0;
-      button {
-        min-width: max-content;
-        flex-direction: row;
-        min-height: 44px;
-        padding-inline: 12px;
-      }
-      svg {
-        width: 16px;
-        height: 16px;
-      }
+    .menuContent > article {
+      padding-top: 14px;
     }
   }
   @media (max-width: 560px) {

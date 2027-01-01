@@ -50,6 +50,7 @@ import { cropInfo } from './crops'
 import { capacity, stored } from './market'
 import { outdoors, type ShopItem as Item } from './shopScenes'
 import { Showroom } from './Showroom'
+import './gameMenu.css'
 import './shop.css'
 
 const tractorTip = 'Models unlock for all fields. Upgrades stay with the selected field.'
@@ -448,10 +449,10 @@ export function Shop(props: ShopProps) {
   const title = !details ? 'Equipment shop' : outdoors(selected) ? 'Farmyard' : 'Workshop'
   return (
     <main className="shopScreen" data-details={details} aria-labelledby="shop-title">
-      <header className="shopHeader">
+      <header className="menuHeader">
         <button
           ref={backButton}
-          className="shopBack"
+          className="menuReturn"
           onClick={leave}
           aria-label={details ? 'Back to catalog' : 'Back to farm'}
         >
@@ -496,7 +497,7 @@ export function Shop(props: ShopProps) {
         </>
       ) : (
         <>
-          <nav aria-label="Equipment categories">
+          <nav className="menuNav" aria-label="Equipment categories">
             {filters.map((g, i) => (
               <button key={g.title} aria-pressed={i === filter} onClick={() => browse(i)}>
                 <g.icon />

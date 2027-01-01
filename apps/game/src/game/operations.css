@@ -279,7 +279,7 @@
   article small {
     display: block;
     font-size: 12.5px;
-    color: #aab8b2;
+    color: var(--game-muted);
     line-height: 1.45;
   }
   .ledger,
@@ -296,10 +296,11 @@
     justify-content: space-between;
   }
   .ledger {
+    flex-wrap: wrap;
     padding-bottom: 14px;
     border-bottom: 1px solid var(--border);
-    font-size: 13px;
-    color: #becac3;
+    font: 500 13px/1.5 var(--mono);
+    color: var(--game-muted);
   }
   .ledger svg,
   .actions svg,
@@ -326,7 +327,7 @@
   }
   .listing b {
     font-weight: 600;
-    color: #eff5f0;
+    color: var(--game-light);
   }
   .listingBody,
   .listingEnd {
@@ -341,11 +342,11 @@
   .listingEnd {
     align-items: flex-end;
     white-space: nowrap;
-    color: #b3c0b9;
+    color: var(--game-muted);
     gap: 7px;
   }
   .listingEnd b {
-    color: #ffda84;
+    color: var(--game-gold);
   }
   .listing small svg,
   .warning svg {
@@ -356,7 +357,7 @@
     vertical-align: -2px;
   }
   .listing .cargo {
-    color: #d4dfd8;
+    color: #deddeb;
     font-size: 13px;
   }
   .listing .cropIcon {
@@ -364,8 +365,7 @@
     height: 17px;
   }
   .currentOrder {
-    background: #202c24;
-    border-radius: 12px;
+    background: var(--screen);
     padding: 16px;
     margin: 16px 0 20px;
   }
@@ -385,12 +385,12 @@
     color: #e0e9e3;
   }
   .currentOrder strong {
-    color: #ffda84;
+    color: var(--game-gold);
     font-size: 16px;
     font-weight: 600;
   }
   .orderDate {
-    color: #bdc9bf;
+    color: var(--game-muted);
     font-size: 13px;
   }
   .actions {
@@ -401,10 +401,6 @@
   .actions .primary {
     margin: 0;
     width: auto;
-    min-height: 36px;
-    height: auto;
-    white-space: normal;
-    font-size: 13px;
   }
   .scheduleActions {
     margin-bottom: 8px;
@@ -438,22 +434,20 @@
     height: 15px;
     vertical-align: -2px;
   }
-  .quiet,
-  .smallButton {
+  .quiet {
     min-height: 34px;
     font-size: 13px;
-    border-radius: 7px;
-    color: #c6d1ca;
+    color: var(--game-muted);
     padding: 6px 9px;
   }
-  .smallButton {
+  &:not(.gameMenu) .smallButton {
     border: 1px solid #44504a;
+    border-radius: 7px;
     background: #242d29;
     color: #f0f7f1;
-    padding: 6px 12px;
     white-space: nowrap;
   }
-  .smallButton:hover:not(:disabled) {
+  &:not(.gameMenu) .smallButton:hover:not(:disabled) {
     background: #334138;
     border-color: #74966d;
   }
@@ -463,9 +457,8 @@
   .receipt {
     font-size: 13px;
     padding: 10px 12px;
-    background: #a6ff7c0c;
+    background: var(--selected);
     border-left: 2px solid currentColor;
-    border-radius: 2px 6px 6px 2px;
     margin-bottom: 14px;
     overflow-wrap: anywhere;
   }
@@ -475,12 +468,11 @@
   }
   &.operationsMenu input,
   &.operationsMenu select {
-    background: #0e1412;
-    border: 1px solid #3c4942;
-    border-radius: 7px;
+    background: var(--screen);
+    border: 1px solid var(--game-line);
     min-height: 36px;
     padding: 5px 10px;
-    color: #e6eee7;
+    color: var(--game-light);
     min-width: 0;
     font-size: 13px;
   }

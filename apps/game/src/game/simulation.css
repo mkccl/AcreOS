@@ -14,6 +14,24 @@
   font-size: 14px;
 }
 
+/* The farm shares the title screen's ink, stepped edges and gold selection.
+   Keep the code, times and readings in a monospace face. */
+.app.farmHud,
+.app.gameMenu,
+.shopScreen {
+  --leaf: var(--game-gold);
+  --faint: var(--game-muted);
+  --border: #414461;
+  --panel: var(--game-panel);
+  --screen: #13152d;
+  --raised: #303354;
+  --selected: #ffd0641a;
+  --gold-rim: inset 0 0 0 2px #fff2a1, inset 0 -6px #de8731;
+  --rim: inset 0 0 0 2px var(--game-line), inset 0 4px #ffffff20, inset 0 -6px #101128;
+  --label: 400 23px/1 var(--font-heading);
+  color: var(--game-light);
+}
+
 .save-error {
   position: fixed;
   top: 65px;
@@ -802,7 +820,7 @@
     letter-spacing: -0.5px;
   }
   article p {
-    color: #aab8b2;
+    color: var(--game-muted);
     margin: 13px 0;
     line-height: 1.55;
   }
@@ -834,7 +852,7 @@
   .example span:last-child,
   .detail span {
     margin-left: auto;
-    color: #99aa9f;
+    color: var(--game-muted);
   }
   .developerTools {
     overflow-wrap: anywhere;
@@ -855,8 +873,7 @@
     min-width: 0;
   }
   .devActions button, .devSections button {
-    background: #222b29;
-    border-radius: 7px;
+    background: var(--raised);
     padding: 8px 10px;
     min-height: 38px;
     font-size: 13px;
@@ -869,16 +886,15 @@
   }
   .devSections {
     gap: 2px;
-    background: #0e1313;
+    background: var(--screen);
     padding: 3px;
-    border-radius: 9px;
   }
   .devSections button {
     padding-inline: 5px;
     background: transparent;
   }
   .devSections button[aria-pressed='true'] {
-    background: #31432b;
+    background: var(--selected);
     color: var(--leaf);
   }
   .developerTools .link {

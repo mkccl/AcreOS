@@ -134,7 +134,7 @@ export function RunPreview({ farm, fieldId, clips, error, mornings = 0, play, cl
       <PlannedActions farm={farm} clips={clips} />
       <div className="previewActions">
         <button onClick={close}>{mornings ? 'Back' : 'Edit'}</button>
-        <button className="square inspectScript" onClick={() => play(true)}>
+        <button className="smallButton inspectScript" onClick={() => play(true)}>
           <StepForward /> Run one step
         </button>
         <Button className="primary" onClick={() => play(false)}>
