@@ -58,25 +58,39 @@ The demo runs in memory, even with all three slots occupied. You can edit and te
 
 ## Run locally
 
-From the repository root, use Node.js 24 and pnpm 10.
+This pnpm workspace contains two independently buildable apps. Use Node.js 24 and pnpm 10 from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [localhost:3000](http://localhost:3000) in a browser with WebGL 2. Both languages and local debugging hints work without an API key. Guest farms and settings stay in your browser. You can also enable [Google sign-in and cloud saves](#google-sign-in-and-cloud-saves). If 3D playback is slow, see [graphics settings](#graphics-settings).
+| App | Local URL | Start one app | Build one app |
+| --- | --- | --- | --- |
+| [Game](apps/game) | [localhost:3100](http://localhost:3100) | `pnpm dev:game` | `pnpm build:game` |
+| [Landing page](apps/landing) | [localhost:3101](http://localhost:3101) | `pnpm dev:landing` | `pnpm build:landing` |
+
+`pnpm dev` starts both apps. The game uses WebGL 2. Both languages and local debugging hints work without an API key. The browser stores your guest [saves and settings](#main-menu) per origin, including the port. If you have saves on port 3000, run `pnpm --filter @acreos/game exec vite --port 3000 --strictPort` to access them and download a backup before moving. If 3D playback is slow, see [graphics settings](#graphics-settings).
 
 ### Google sign-in and cloud saves
 
 AcreOS works without Google credentials. To enable **Sign in with Google** on the main menu, use Node.js 24 and a persistent SQLite file on the server.
 
-1. Follow [Google’s web setup guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) to configure the consent screen and create a **Web application** OAuth client. Under **Authorized JavaScript origins**, add `http://localhost`, `http://localhost:3000` and the public HTTPS origin for each deployment you use. Add test users if the Google project is in testing.
-2. Copy [`.env.example`](.env.example) to `.env.local`, set `GOOGLE_CLIENT_ID` to the web client ID and restart the dev server. The Google button uses a popup and JavaScript callback. It needs no client secret, redirect URI, Gemini key or Drive permissions.
+1. Follow [Google’s web setup guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) to configure the consent screen and create a **Web application** OAuth client. Under **Authorized JavaScript origins**, add `http://localhost`, `http://localhost:3100` and the public HTTPS origin for each deployment you use. Add test users if the Google project is in testing.
+2. Copy [`.env.example`](apps/game/.env.example) to `apps/game/.env.local`, set `GOOGLE_CLIENT_ID` to the web client ID and restart the dev server. The Google button uses a popup and JavaScript callback. It needs no client secret, redirect URI, Gemini key or Drive permissions.
 3. For a hosted build, set `GOOGLE_CLIENT_ID`, `ACREOS_ORIGIN` (for example `https://acreos.hivedale.com`) and `ACREOS_DB_PATH` in the server process. Use a private writable directory outside the web root on a persistent volume. The default database is `~/.local/share/acreos/farms.sqlite`. AcreOS creates the tables on first use. All requests must reach the same database. Separate ephemeral instances will lose or split sessions and saves.
 4. Sign in, create a farm and choose **Settings → Manage save & exit**. In a separate browser sign in with the same account and check **Continue**. Sign out from **Cloud saves** to return to the original browser slots.
 
 The server [verifies Google ID tokens](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) and keys farms by the verified Google subject and slot. The database holds each farm, including its scripts and drafts. Sessions last 30 days and use an HTTP-only cookie. AcreOS stores the email for display during the session and discards the Google credential after verification. Sign-out revokes the current session and keeps the farms.
+
+### Deployment
+
+Install once from the workspace root with `pnpm install --frozen-lockfile`. Use the same lockfile for both apps.
+
+- **Game** — Run `pnpm build:game` and deploy the TanStack Start server and client from `apps/game/dist`. Keep the game on its existing origin so browser saves and shared links continue to work. Move any existing game `.env.local` into `apps/game`.
+- **Landing page** — Run `pnpm build:landing` and publish `apps/landing/dist` at the root of a static site. The trailer and field example are included. Game links default to `https://acreos.hivedale.com` in production and `http://localhost:3100` in development. To change the destination, set `VITE_GAME_URL` to the game origin before starting Vite or building the page. The landing site needs no game server or keys to render.
+
+`pnpm preview` serves both built apps on ports 4173 (game) and 4174 (landing). For a fully local preview, build with `VITE_GAME_URL=http://localhost:4173 pnpm build`.
 
 ## First delivery
 
@@ -436,7 +450,7 @@ To try the built-in help instead, select **Diagnose with Gemini** in the console
 
 ### Optional Gemini setup
 
-For live advice, copy [.env.example](.env.example) to `.env.local`, set `GEMINI_API_KEY` and restart the server. Override `GEMINI_MODEL` with a multimodal model supporting structured output as needed. For a hosted build, supply those values to the server process. Do not expose the provider key in client code. Add access and usage limits before sharing a key-backed deployment publicly.
+For live advice, copy [.env.example](apps/game/.env.example) to `apps/game/.env.local`, set `GEMINI_API_KEY` and restart the server. Override `GEMINI_MODEL` with a multimodal model supporting structured output as needed. For a hosted build, supply those values to the server process. Do not expose the provider key in client code. Add access and usage limits before sharing a key-backed deployment publicly.
 
 Analysis sends the current field image (when WebGL is available), script, question and game report to the server. When configured, the server forwards them to Gemini. With a missing key or unavailable provider, labeled local hints use the game state and script. No suggestion runs automatically.
 
@@ -458,9 +472,9 @@ Use the arrow keys and Enter to choose an option, or click or tap it. Escape goe
 
 ### Model gallery
 
-Choose **Model Gallery** on the main menu or visit [the gallery](http://localhost:3000/models) without opening a save. Filter by category and select a preview. Drag or use the arrow keys to rotate, scroll or pinch to zoom, and right-drag or use two fingers to pan. Escape closes the viewer.
+Choose **Model Gallery** on the main menu or visit [the gallery](http://localhost:3100/models) without opening a save. Filter by category and select a preview. Drag or use the arrow keys to rotate, scroll or pinch to zoom, and right-drag or use two fingers to pan. Escape closes the viewer.
 
-The gallery discovers `.glb` and `.gltf` files under `public/models` at build time. New files appear under **Other**. For a custom label, a bundled scene with multiple machines, or a model generated in code, add an entry in [the catalog](src/components/models/catalog.ts).
+The gallery discovers `.glb` and `.gltf` files under `apps/game/public/models` at build time. New files appear under **Other**. For a custom label, a bundled scene with multiple machines, or a model generated in code, add an entry in [the catalog](apps/game/src/components/models/catalog.ts).
 
 ## Graphics settings
 
@@ -485,12 +499,12 @@ pnpm build
 pnpm preview
 ```
 
-Challenges live in `src/game/challenges`. `registry.ts` holds the farms, goals and medal limits, and `scoreRun` in `score.ts` scores planned steps without React or a browser. `tests/fixtures/challenge-solutions.mjs` keeps a script for every medal in both languages. If a rule or limit changes, `pnpm test` shows whether each medal is still reachable. `daily.ts` builds the daily challenge and its limits from the UTC date. The tests earn every medal in both languages on the first 120 days. Set `DAYS=2000` to check further ahead. Changing a job in `daily.ts` also changes past days.
+Challenges live in `apps/game/src/game/challenges`. `registry.ts` holds the farms, goals and medal limits, and `scoreRun` in `score.ts` scores planned steps without React or a browser. `apps/game/tests/fixtures/challenge-solutions.mjs` keeps a script for every medal in both languages. If a rule or limit changes, `pnpm test` shows whether each medal is still reachable. `daily.ts` builds the daily challenge and its limits from the UTC date. The tests earn every medal in both languages on the first 120 days. Set `DAYS=2000` to check further ahead. Changing a job in `daily.ts` also changes past days.
 
-Editable scenes for the root lifter, cotton picker, cane cutter, farm and warehouse previews are in [crop-shop.blend](art/crop-shop.blend). The shop loads the rendered WebP files from `public/shop`.
+Editable scenes for the root lifter, cotton picker, cane cutter, farm and warehouse previews are in [crop-shop.blend](apps/game/art/crop-shop.blend). The shop loads the rendered WebP files from `apps/game/public/shop`.
 
 Tests compare both runtimes across all examples, exercise mixed-language schedules and play from a new save through both large supply orders. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, seeded farms, farm events, skipped-row recovery and the Gemini adapter with a simulated response.
 
-Each seed's weather, soil, prices and orders are calculated from its text in `src/game/seeds.ts` and `src/game/seededMarket.ts`. Saves store only the seed, so changing those formulas changes farms in progress. The tests play the first orders on 250 seeds and the full campaign on 20 to check that every sampled farm can be won.
+Each seed's weather, soil, prices and orders are calculated from its text in `apps/game/src/game/seeds.ts` and `apps/game/src/game/seededMarket.ts`. Saves store only the seed, so changing those formulas changes farms in progress. The tests play the first orders on 250 seeds and the full campaign on 20 to check that every sampled farm can be won.
 
-New Season rules live in `src/game/seasons.ts`. `tests/seasons.test.mjs` verifies each rule, both language APIs, legacy saves, backups and the full five-rule playthrough. Run `node benchmarks/seasons.mjs` to check every single rule and the five-rule combination in both Python and TypeScript.
+New Season rules live in `apps/game/src/game/seasons.ts`. `apps/game/tests/seasons.test.mjs` verifies each rule, both language APIs, legacy saves, backups and the full five-rule playthrough. Run `node apps/game/benchmarks/seasons.mjs` to check every single rule and the five-rule combination in both Python and TypeScript.
