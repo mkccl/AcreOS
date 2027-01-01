@@ -17,9 +17,21 @@ Open http://localhost:3000 in a WebGL 2 browser. The simulation, Python interpre
 
 Software rendering starts with fewer plants, lower resolution and contact shadows. If playback stays slow, the game reduces detail in steps for the current session. This leaves the editor, controls and simulation rules unchanged. If Settings shows software rendering, check whether your browser offers graphics acceleration, enable it if available and restart the browser.
 
+## Main menu
+
+**Continue** returns to the farm you last played. **Load Game** opens the save picker to resume, rename or delete a farm. Both appear once you have a save. **New Game** uses an empty slot and never overwrites an existing farm.
+
+Use the arrow keys and Enter to choose an option, or click or tap it. Escape goes back. **Settings** controls sound, in-game music and fullscreen on supported browsers.
+
+## Model gallery
+
+Choose **Model Gallery** on the main menu or visit [the gallery](http://localhost:3000/models) without opening a save. Filter by category and select a preview. Drag or use the arrow keys to rotate, scroll or pinch to zoom, and right-drag or use two fingers to pan. Escape closes the viewer.
+
+The gallery discovers `.glb` and `.gltf` files under `public/models` at build time. New files appear under **Other**. For a custom label, a bundled scene with multiple machines, or a model generated in code, add an entry in [the catalog](src/components/models/catalog.ts).
+
 ## First delivery
 
-Choose a save slot, name your farm and select **Start Game**. The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
+Choose **New Game**, pick an empty slot, name your farm and select **Start Game**. The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
 
 1. Select **Run script** in **farm.py**. The cultivator prepares six rows on North Field.
 2. Select **Load next script** in the console, then run it. Planting costs $25 per row. The balance falls from $1,250 to $1,100.

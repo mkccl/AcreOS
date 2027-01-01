@@ -247,3 +247,21 @@ export function writeFarm(slot: Slot, previous: Farm | null, next: Farm | null) 
     localStorage.setItem(key(slot), JSON.stringify(next))
   } else localStorage.removeItem(key(slot))
 }
+
+export type SavedFarm = { slot: Slot; farm: Farm }
+
+export function readMenuSaves() {
+  let latest: SavedFarm | undefined
+  const entries = slots.map((slot) => {
+    try {
+      const farm = readFarm(slot)
+      if (farm && (!latest || farm.lastPlayedAt > latest.farm.lastPlayedAt)) {
+        latest = { slot, farm }
+      }
+      return { slot, farm }
+    } catch {
+      return { slot, farm: 'unavailable' as const }
+    }
+  })
+  return { entries, latest }
+}
