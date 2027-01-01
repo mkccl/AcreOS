@@ -620,6 +620,7 @@ function work(farm: Farm, field: Field, worked: number[], crop: Crop) {
   let result = farm
   const label = (worked.length === 2 ? 'Rows ' : 'Row ') + worked.map((i) => i + 1).join('–')
   let message = label + ' · Section ' + (section + 1) + ' already worked'
+  const harvested = new Map<Crop, number>()
   for (const index of worked) {
     const row = rows[index]
     const done = row.progress?.sections ?? []
@@ -650,7 +651,7 @@ function work(farm: Farm, field: Field, worked: number[], crop: Crop) {
         result = storeCrop(result, row.crop!, count)
         result.harvests++
         if (row.crop !== 'carrot') stubble = [...stubble, index]
-        message = label + ' · +' + count * worked.length + ' ' + cropInfo[row.crop!].name
+        harvested.set(row.crop!, (harvested.get(row.crop!) ?? 0) + count)
         break
       }
       case 'sprayer':
@@ -658,6 +659,11 @@ function work(farm: Farm, field: Field, worked: number[], crop: Crop) {
         break
     }
   }
+  if (harvested.size)
+    message =
+      label +
+      ' · ' +
+      Array.from(harvested, ([item, count]) => '+' + count + ' ' + cropInfo[item].name).join(', ')
   const state = updateField(result, {
     ...field,
     pendingSection: undefined,
