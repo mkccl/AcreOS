@@ -1,0 +1,71 @@
+import { DRILL_BUYERS, fieldBuyers, fieldNames, gear } from './farm.ts'
+import {
+  activeOffer,
+  cropInfo,
+  crops,
+  offers,
+  unavailable,
+  type Crop,
+  type Market,
+  type Offer,
+} from './market.ts'
+
+export type Unlock = { name: string; kind: 'crop' | 'land' | 'equipment' | 'order'; crop?: Crop }
+type Milestone = { buyers: number; unlocks: Unlock[] }
+
+// Built from the same numbers that gate seeds, shop purchases and orders.
+const gates: (Unlock & { buyers: number })[] = [
+  ...crops.map((crop) => ({
+    buyers: cropInfo[crop].unlock,
+    kind: 'crop' as const,
+    name: cropInfo[crop].name,
+    crop,
+  })),
+  ...fieldNames.map((name, owned) => ({ buyers: fieldBuyers(owned), kind: 'land' as const, name })),
+  { buyers: DRILL_BUYERS, kind: 'equipment', name: gear.drill.name },
+  ...offers.map(({ unlock, name }) => ({ buyers: unlock, kind: 'order' as const, name })),
+]
+
+export const milestones: Milestone[] = [...new Set([...gates.map((g) => g.buyers), offers.length])]
+  .filter((buyers) => buyers > 0)
+  .sort((a, b) => a - b)
+  .map((buyers) => ({
+    buyers,
+    unlocks: gates.filter((g) => g.buyers === buyers).map(({ buyers: _, ...unlock }) => unlock),
+  }))
+
+const list = new Intl.ListFormat('en-GB')
+
+function headline(unlocks: Unlock[]) {
+  const orders = unlocks.filter((u) => u.kind === 'order')
+  const names = unlocks.filter((u) => u.kind !== 'order').map((u) => u.name)
+  if (orders.length === 1) names.push(orders[0].name)
+  else if (orders.length) names.push(orders.length + ' new orders')
+  return list.format(names)
+}
+
+function status(farm: Market, offer: Offer) {
+  return activeOffer(farm) === offer ? 'Current order' : unavailable(farm, offer) || 'Available'
+}
+
+export function buyerProgress(farm: Market) {
+  const count = farm.served.length
+  const left = offers
+    .filter((o) => !farm.served.includes(o.id))
+    .map((offer) => ({ offer, status: status(farm, offer) }))
+  const next = milestones.find((m) => m.buyers > count)
+  let hint = 'Every crop, field and order is unlocked. Keep growing and supplying buyers.'
+  if (next) {
+    const more = next.buyers - count
+    const buyers = count ? more + ' more ' + (more === 1 ? 'buyer' : 'buyers') : 'Your first buyer'
+    hint = next.unlocks.length
+      ? buyers + (more === 1 ? ' unlocks ' : ' unlock ') + headline(next.unlocks)
+      : 'Supply ' + list.format(left.map((l) => l.offer.name)) + ' to finish.'
+  }
+  return { count, total: offers.length, left, next, hint, complete: count === offers.length }
+}
+
+// Only the delivery that adds the last buyer counts. Saves that load complete and
+// repeat orders never cross this line.
+export const justCompleted = (before: number, after: number) =>
+  before < offers.length && after === offers.length

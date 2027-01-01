@@ -12,7 +12,7 @@ const contexts = [
   ['Direction', /\btractor\.move\(\s*\w*$/],
   ['Attachment', /(?:\btractor\.attach\(\s*|\btractor\.tool\s*[!=]==?\s*)\w*$/],
   ['Crop', /\.(?:crop|seed)\s*[!=]==?\s*\w*$/],
-  ['Crop', /\bfarm\.(?:stock|price|need|unlocked|sell)\(\s*\w*$/],
+  ['Crop', /\bfarm\.(?:stock|price|need|shortage|sow_by|sowBy|unlocked|sell)\(\s*\w*$/],
   ['Crop', /\btractor\.(?:work|work_pair|workPair|can_work|canWork|plant)\(\s*[^,()]+,\s*\w*$/],
   ['TractorModel', /\btractor\.model\s*[!=]==?\s*\w*$/],
   ['Gear', /\bfarm\.buy\(\s*\w*$/],

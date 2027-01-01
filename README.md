@@ -120,11 +120,17 @@ Update older scripts to include these trips and explicit tool changes. Helpers l
 
 Each row yields one crate, or two with a greenhouse. A dry row pauses growth until watered. Check `row.needs_water`, use `tractor.water(row)`, or install drip irrigation. A moisture sensor unlocks `row.moisture`. The field report shows individual rows, expected harvest days and tractor assignments.
 
-- **Contracts** shows how many crates are stored, growing and ready to harvest. Each buyer takes one shipment per pickup window. A late order closes and the crops stay yours. A supermarket order includes a planting day and renews every three days after the first pickup window.
+- **Contracts** shows how many crates are stored, growing and ready to harvest. Expand the progress bar to see unlocks, your delivery record and the buyers still waiting for their first shipment. Supply all seven for a gold trophy in Contracts. Each buyer takes one shipment per pickup window. A late order closes and the crops stay yours. A supermarket order includes a planting day and renews every three days after the first pickup window.
 - **Storage** holds 24 crates, or 150 with a silo. Expand a crop’s seven-day price outlook to plan a sale. **Sell surplus** keeps the crates reserved for the current order. Selling those by hand requires confirmation. Scripted sales still use the quantity you specify.
 - **Storage → Cash flow** shows the last seven game days of deliveries, market sales, seed costs and purchases. Select a day to see its closing balance. Older farms start recording with the next transaction. The upgrade budget leaves enough cash to plant wheat across all owned rows.
 - **Shop** sells tractors, two-row expansions, equipment and new fields. Purchases leave enough cash for a full planting of wheat.
 - **Fields & tractors** opens from the tractor panel. East Field unlocks after supplying two different buyers, South Field after four. Each includes its own tractor. Switch fields during playback to follow another tractor.
+
+### Plan an order from code
+
+**Example scripts → Check demand** compares every crop with your current order. `farm.need(Crop.Wheat)` counts crates still missing from storage. `farm.shortage(Crop.Wheat)` also credits ripe crops and growing rows projected to be ready on time, across every field. Thirsty crops can fall behind if you leave them dry. Incomplete planting counts only after the row is finished.
+
+Use `farm.sow_by(Crop.Wheat)` in Python or `farm.sowBy(Crop.Wheat)` in TypeScript to check the last planting day. It can be in the past. Crops outside the order return `None` or `null`. Divide the shortage by `field.crates_per_row` or `field.cratesPerRow` and round up to get the number of rows needed on this field.
 
 ### Sow in one pass
 

@@ -35,6 +35,7 @@ import {
 import { allocation, priceOutlook, storageSale } from './storage'
 import './storage.css'
 import { FieldMap } from './FieldMap'
+import { BuyerPath } from './BuyerPath'
 import { CashFlow } from './CashFlowPanel'
 import { mission } from './scripts'
 
@@ -157,14 +158,7 @@ export function Contracts({ farm, busy, trade, open }: BusinessProps) {
   }
   return (
     <>
-      <div className="ledger">
-        <span>
-          Day {farm.day} · {farm.served.length}/{offers.length} buyers supplied
-        </span>
-        <span>
-          {farm.deliveries} delivered · {farm.missed} missed
-        </span>
-      </div>
+      <BuyerPath farm={farm} />
       {active ? (
         <section className="currentOrder">
           <div className="lineTitle">
