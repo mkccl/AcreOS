@@ -29,6 +29,11 @@ test('breakpoints follow inserted lines and stay attached through a text edit', 
     assert.deepEqual(state.field(points), [3])
   }
 })
+test('deleting a line removes its breakpoint', () => {
+  let state = EditorState.create({ doc: 'first\nsecond\nthird', extensions: [points] })
+  state = state.update({ effects: setPoints.of([2]) }).state
+  assert.deepEqual(state.update({ changes: { from: 6, to: 13 } }).state.field(points), [])
+})
 for (const language of Object.keys(runners)) {
   const py = language === 'python'
   test(language + ' · trace preserves challenge plans, costs and scores', () => {
@@ -96,3 +101,59 @@ for (const language of Object.keys(runners)) {
     assert.equal(trace.frames.length, 2000)
   })
 }
+
+test('Python captures annotated assignments and both enumerate targets', () => {
+  for (const target of ['i, row', '(i, row)']) {
+    const trace = { frames: [] }
+    const source = `x: int = 1
+for ${target} in enumerate(field.rows):
+    print(i)`
+    compilePlan(runners, source, initial(), {}, trace)
+    assert.deepEqual(Object.fromEntries(trace.frames.at(-1).variables), {
+      x: '1',
+      i: '5',
+      row: 'Row(5)',
+    })
+  }
+})
+
+test('TypeScript probes nested expressions before closing a braceless return', () => {
+  const source = `function pick(ok) {
+  if (ok) return (r) => r.index
+}
+print(pick(true)(field.rows[0]))`
+  const trace = { frames: [] }
+  const steps = compilePlan(runners, source, initial(), { language: 'typescript' }, trace)
+  assert.equal(steps[0].value, '0')
+  assert.equal(Object.fromEntries(trace.frames.at(-1).variables).r, 'Row(0)')
+})
+
+test('TypeScript reports the failing while condition on the correct iteration', () => {
+  const source = 'let i=0; const rows=[{ready:true}];\nwhile (rows[i].ready) i++;'
+  const trace = { frames: [], failure: 'Line 2 · error' }
+  assert.throws(
+    () => compilePlan(runners, source, initial(), { language: 'typescript' }, trace),
+    /Line 2/,
+  )
+  assert.equal(Object.fromEntries(trace.frames.at(-1).variables).i, '1')
+})
+
+test('only breakpoints in reachable helpers trigger replay', () => {
+  const programs = [
+    { name: 'Leaf', code: 'print(1)', helper: true, fields: [] },
+    { name: 'Parent', code: 'use("Leaf")', helper: true, fields: [] },
+  ]
+  for (const [source, expected] of [
+    ['print(2)', false],
+    ['use("Parent")', true],
+  ]) {
+    let debug
+    compilePlan(runners, source, initial(), {
+      programs,
+      onBundle(script) {
+        debug = ['Leaf'].some(script.uses)
+      },
+    })
+    assert.equal(debug, expected)
+  }
+})

@@ -57,7 +57,12 @@ import { legacySeed } from './legacyDaily.ts'
 import { instrument, type Trace } from './debug.ts'
 import { bundle, waitError } from './prepare.ts'
 
-export type RunOptions = { language?: Language; fieldId?: number; programs?: Program[] }
+export type RunOptions = {
+  language?: Language
+  fieldId?: number
+  programs?: Program[]
+  onBundle?: (script: ReturnType<typeof bundle>) => void
+}
 export type Bridge = {
   trace?: (line: number, fn: string, values: string) => boolean
   read: (what: string, key: number | string, daysAhead?: number) => string | number | boolean | null
@@ -441,7 +446,9 @@ export function compilePlan(
     }
   }
   try {
-    execute(bundle(source, false, options.language, options.programs), options.language)
+    const script = bundle(source, false, options.language, options.programs)
+    options.onBundle?.(script)
+    execute(script, options.language)
   } catch (error) {
     if (exceeded) throw Error(commandLimit)
     throw error

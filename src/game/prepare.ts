@@ -149,6 +149,7 @@ export function bundle(
   parts.reverse()
   return {
     code,
+    uses: (name: string) => parts.some((p) => p.name === name),
     location(line: number) {
       const part = parts.find((p) => line >= p.start)
       const local = line - (part?.start ?? 1) + 1

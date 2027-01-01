@@ -14,6 +14,7 @@ type Job = RunOptions & {
   code: string
   farm: Farm
   debug?: boolean
+  debugHelpers?: string[]
   manual?: boolean
 }
 
@@ -35,13 +36,19 @@ self.onmessage = async ({ data }: MessageEvent<Job>) => {
       runners.typescript = await typescript
     }
     self.postMessage({ id, ready: true })
+    let debug = data.debug
+    const helpers = data.debugHelpers
+    if (helpers?.length)
+      data.onBundle = (script) => {
+        debug = helpers.some(script.uses)
+      }
     let steps, error
     try {
       steps = compilePlan(runners, code, farm, data)
     } catch (e) {
       error = (e as Error).message
     }
-    const tracing = data.debug || (data.manual && error?.includes('Line '))
+    const tracing = debug || (data.manual && error?.includes('Line '))
     self.postMessage({ id, steps, error, tracing })
     if (!tracing) return
 
@@ -55,12 +62,18 @@ self.onmessage = async ({ data }: MessageEvent<Job>) => {
         replay.length !== steps.length ||
         steps.some((s, i) => {
           const r = replay[i]
+          // MicroPython includes heap addresses in default object displays.
+          // Compare printed text without those volatile addresses.
+          const stable = (text: string) =>
+            s.kind === 'print' && language === 'python'
+              ? text.replace(/ object at (?:0x)?[0-9a-f]+>/gi, ' object>')
+              : text
           return (
             s.kind !== r.kind ||
-            s.value !== r.value ||
+            stable(s.value) !== stable(r.value) ||
             s.field !== r.field ||
             s.line !== r.line ||
-            s.message !== r.message ||
+            stable(s.message) !== stable(r.message) ||
             s.crop !== r.crop ||
             s.care !== r.care
           )
