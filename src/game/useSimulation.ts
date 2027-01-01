@@ -250,7 +250,7 @@ export function useSimulation(
       )
     function fail(message: string) {
       stop(true)
-      if (!days) setLine(Number(message.match(/Line (\d+)/)?.[1]) || 0)
+      if (!days) setLine(Number(message.match(/^Line (\d+)/)?.[1]) || 0)
       append(message, 'error')
       onFailure(message)
     }
