@@ -15,6 +15,13 @@
   .top .spacer {
     min-width: 0;
   }
+  .exitDemo {
+    justify-self: start;
+    color: var(--leaf);
+    gap: 5px;
+    min-height: 36px;
+    border-radius: 6px;
+  }
   .farmNav,
   .clock,
   .machine b,
@@ -718,6 +725,7 @@
   }
   @media (max-width: 385px) {
     .top .brand svg,
+    .exitDemo svg,
     .tomorrow span {
       display: none;
     }

@@ -13,7 +13,17 @@ const key = [
   ['ripe', 'Ripe'],
 ]
 
-export function FieldMap({ farm, field, busy }: { farm: Farm; field: Field; busy: boolean }) {
+export function FieldMap({
+  farm,
+  field,
+  busy,
+  paused,
+}: {
+  farm: Farm
+  field: Field
+  busy: boolean
+  paused?: boolean
+}) {
   const name = useId()
   // Show the tractor's row until the player picks one, including while a script runs.
   const [picked, setPicked] = useState<number>()
@@ -162,7 +172,10 @@ export function FieldMap({ farm, field, busy }: { farm: Farm; field: Field; busy
           </p>
         )}
         {busy && report.steps.length > 0 && (
-          <p>A script is running. These steps update after each section.</p>
+          <p>
+            {paused ? 'Playback is paused.' : 'A script is running.'} These directions update after
+            each completed section.
+          </p>
         )}
       </section>
     </div>
