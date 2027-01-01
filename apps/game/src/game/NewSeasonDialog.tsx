@@ -115,7 +115,7 @@ export function NewSeasonDialog({
 
   if (confirming && replacing) {
     return (
-      <section className="seasonSetup" role="alertdialog" aria-labelledby="confirm-season-replace">
+      <section className="seasonSetup" aria-labelledby="confirm-season-replace">
         <div className="seasonWarn">
           <TriangleAlert size={18} aria-hidden="true" />
           <div>

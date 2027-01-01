@@ -148,16 +148,15 @@ function PlannedActions({ farm, clips }: { farm: Farm; clips: Clip[] }) {
     const row = list.current.children[index]
     row.scrollIntoView({ block: 'nearest' })
     // Bring the details above the sticky buttons, but never push the chosen row out of view.
-    const dialog = panel.current.closest('dialog')
-    const header = dialog?.querySelector('header')
-    const actions = dialog?.querySelector('.previewActions')
-    if (!dialog || !header || !actions) return
+    const content = panel.current.closest('.menuContent')
+    const actions = content?.querySelector('.previewActions')
+    if (!content || !actions) return
     const hidden =
       panel.current.getBoundingClientRect().bottom - actions.getBoundingClientRect().top
-    const room = () => row.getBoundingClientRect().top - header.getBoundingClientRect().bottom
-    // Scroll the list first when the sticky header covers the row, so the details stay put.
+    const room = () => row.getBoundingClientRect().top - content.getBoundingClientRect().top
+    // Scroll the list first when the row is above the viewport, so the details stay put.
     list.current.scrollTop += Math.min(0, room())
-    dialog.scrollTop += Math.min(Math.max(0, hidden), room())
+    content.scrollTop += Math.min(Math.max(0, hidden), room())
   }, [index])
 
   function focus(i: number) {

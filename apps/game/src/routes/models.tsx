@@ -1,3 +1,4 @@
+import { GameScreen } from '@/components/ui/game-screen'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
   ArrowLeft,
@@ -7,7 +8,6 @@ import {
   Minus,
   Plus,
   RotateCcw,
-  X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -90,7 +90,6 @@ function Gallery() {
                 <PixelButton
                   className="model-card"
                   key={model.group.uuid}
-                  aria-haspopup="dialog"
                   onClick={() => setSelected(index)}
                 >
                   <img className="model-stage" src={model.image} alt="" />
@@ -125,15 +124,8 @@ interface InspectorProps {
 }
 
 function Inspector({ viewer, model, onStep, onClose }: InspectorProps) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const controls = useRef<ReturnType<Viewer['inspect']>>(null)
-
-  useEffect(() => {
-    const element = dialog.current!
-    element.showModal()
-    return () => element.close()
-  }, [])
 
   useEffect(() => {
     const view = viewer.inspect(model, stage.current!)
@@ -142,11 +134,10 @@ function Inspector({ viewer, model, onStep, onClose }: InspectorProps) {
   }, [model, viewer])
 
   return (
-    <dialog
-      className="model-dialog"
-      ref={dialog}
+    <GameScreen
+      className="gallery modelView"
       aria-labelledby="model-title"
-      onCancel={onClose}
+      back={onClose}
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey) return
         switch (event.key) {
@@ -170,15 +161,15 @@ function Inspector({ viewer, model, onStep, onClose }: InspectorProps) {
     >
       <div className="game-panel">
         <header>
+          <PixelButton onClick={onClose}>
+            <ArrowLeft size={18} /> Back
+          </PixelButton>
           <div aria-live="polite">
             <span className="pixel-label">
               {model.category} · {model.triangles.toLocaleString()} triangles
             </span>
             <h2 id="model-title">{model.name}</h2>
           </div>
-          <PixelButton aria-label="Close preview" onClick={onClose}>
-            <X />
-          </PixelButton>
         </header>
         <div className="model-stage" ref={stage} />
         <footer>
@@ -202,6 +193,6 @@ function Inspector({ viewer, model, onStep, onClose }: InspectorProps) {
           </PixelButton>
         </footer>
       </div>
-    </dialog>
+    </GameScreen>
   )
 }

@@ -131,10 +131,6 @@
     padding: 6px 0;
     cursor: pointer;
   }
-  .exercisesDialog {
-    width: min(560px, 94vw);
-    max-width: min(560px, 94vw);
-  }
   .practiceSummary {
     justify-content: space-between;
     gap: 12px;

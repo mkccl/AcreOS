@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { SavePage } from '@/components/start-menu/save-page'
+import { GameMenu } from './GameMenu'
 import { Button } from '@/components/ui/button'
 import { PixelButton } from '@/components/ui/pixel-button'
 import type { FarmStore } from '@/lib/farmStore'
@@ -68,62 +69,40 @@ export function ManualCopyUrlDialog({
   label?: string
   onClose: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
-  const titleId = useId()
 
   useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    if (url) {
-      if (!element.open) element.showModal()
-      input.current?.focus()
-      input.current?.select()
-    } else if (element.open) {
-      element.close()
-    }
+    if (url) input.current?.focus()
   }, [url])
 
+  if (!url) return null
   return (
-    <dialog
-      ref={dialog}
-      className="sharedScriptDialog"
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault()
-        onClose()
-      }}
-      onClick={(e) => {
-        if (e.target === dialog.current) onClose()
-      }}
-    >
-      {url && (
-        <article>
-          <header>
-            <h2 id={titleId}>{title}</h2>
-            <button type="button" className="icon" aria-label="Close" onClick={onClose}>
-              <X />
-            </button>
-          </header>
-          <p className="sharedScriptNotice">{description}</p>
-          <input
-            ref={input}
-            className="sharedScriptUrl"
-            type="text"
-            readOnly
-            aria-label={label}
-            value={url}
-            onFocus={(e) => e.currentTarget.select()}
-          />
-          <div className="sharedScriptActions">
-            <button type="button" className="smallButton" onClick={onClose}>
-              Done
-            </button>
-          </div>
-        </article>
-      )}
-    </dialog>
+    <GameMenu title={title} className="sharedScriptDialog" back={onClose}>
+      <p className="sharedScriptNotice">{description}</p>
+      <input
+        ref={input}
+        className="sharedScriptUrl"
+        type="text"
+        readOnly
+        aria-label={label}
+        value={url}
+        onFocus={(e) => e.currentTarget.select()}
+      />
+      <div className="sharedScriptActions">
+        <button type="button" className="smallButton" onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </GameMenu>
   )
+}
+
+function reviewTitle(incoming: ParsedScriptShare) {
+  return incoming.ok
+    ? 'Review shared script'
+    : incoming.kind === 'too-long'
+      ? 'Script link is too long'
+      : 'Script link could not be opened'
 }
 
 export function GameSharedScriptDialog({
@@ -141,9 +120,7 @@ export function GameSharedScriptDialog({
   onLoadEditor: (code: string, language: Language) => void
   onClose: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
-  const titleId = useId()
   const formId = useId()
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -159,17 +136,6 @@ export function GameSharedScriptDialog({
     setName(suggestSharedScriptName(programsRef.current, script))
     setError('')
   }, [script])
-
-  useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    if (incoming) {
-      element.scrollTop = 0
-      if (!element.open) element.showModal()
-    } else if (element.open) {
-      element.close()
-    }
-  }, [incoming])
 
   function submitSave() {
     if (busy || !script) return
@@ -191,103 +157,75 @@ export function GameSharedScriptDialog({
 
   const lines = script ? countLines(script.code) : 0
 
+  if (!incoming) return null
   return (
-    <dialog
-      ref={dialog}
-      className="operations sharedScriptDialog"
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault()
-        onClose()
-      }}
-      onClick={(e) => {
-        if (e.target === dialog.current) onClose()
-      }}
+    <GameMenu
+      className="operationsMenu sharedScriptDialog"
+      title={reviewTitle(incoming)}
+      back={onClose}
     >
-      {incoming && (
-        <article>
-          <header>
-            <h2 id={titleId}>
-              {incoming.ok
-                ? 'Review shared script'
-                : incoming.kind === 'too-long'
-                  ? 'Script link is too long'
-                  : 'Script link could not be opened'}
-            </h2>
-            <button type="button" className="icon" aria-label="Close" onClick={onClose}>
-              <X />
+      {!incoming.ok ? (
+        <>
+          <p className="warning" role="alert">
+            {incoming.message}
+          </p>
+          <div className="sharedScriptActions">
+            <button type="button" className="smallButton" onClick={onClose}>
+              Dismiss
             </button>
-          </header>
-          {!incoming.ok ? (
-            <>
-              <p className="warning" role="alert">
-                {incoming.message}
-              </p>
-              <div className="sharedScriptActions">
-                <button type="button" className="smallButton" onClick={onClose}>
-                  Dismiss
-                </button>
-              </div>
-            </>
-          ) : (
-            script && (
-              <>
-                <p className="sharedScriptNotice">
-                  Review this shared {languages[script.language].name} script before using it.
-                  Nothing runs automatically, and your editor and saved scripts stay unchanged until
-                  you choose.
-                </p>
-                <ScriptImportReviewForm
-                  formId={formId}
-                  ariaLabel="Save shared script"
-                  title={script.name ?? 'Shared script'}
-                  subtitle={`${languages[script.language].name} · ${lines} ${
-                    lines === 1 ? 'line' : 'lines'
-                  } · ${script.code.length.toLocaleString()} chars`}
-                  code={script.code}
-                  language={script.language}
-                  previewLabel={`Shared ${languages[script.language].name} code preview`}
-                  name={name}
-                  onNameChange={(value) => {
-                    setName(value)
-                    setError('')
-                  }}
-                  nameDisabled={full}
-                  warning={
-                    syntaxWarning
-                      ? `Syntax check: ${syntaxWarning} You can still load it into the editor to edit it.`
-                      : null
-                  }
-                  error={full ? FULL_LIBRARY_IMPORT_ERROR : error}
-                  busy={busy}
-                  busyMessage="Finish or stop the current run before importing or loading this script."
-                  hint={`Adds an unassigned ${languages[script.language].name} script to Saved scripts (${programs.length} / ${MAX_PROGRAMS}). Nothing runs, and your editor stays unchanged.`}
-                  submitLabel="Add to saved scripts"
-                  submitDisabled={full}
-                  inputRef={nameInput}
-                  onSubmit={submitSave}
-                  onCancel={onClose}
-                />
-                <div className="sharedScriptEditorOption">
-                  <small>
-                    Or replace your {languages[script.language].name} editor draft without running
-                    it. You can restore your previous draft from the console.
-                  </small>
-                  <Button
-                    type="button"
-                    className="primary"
-                    disabled={busy}
-                    onClick={loadIntoEditor}
-                  >
-                    Load into editor
-                  </Button>
-                </div>
-              </>
-            )
-          )}
-        </article>
+          </div>
+        </>
+      ) : (
+        script && (
+          <>
+            <p className="sharedScriptNotice">
+              Review this shared {languages[script.language].name} script before using it. Nothing
+              runs automatically, and your editor and saved scripts stay unchanged until you choose.
+            </p>
+            <ScriptImportReviewForm
+              formId={formId}
+              ariaLabel="Save shared script"
+              title={script.name ?? 'Shared script'}
+              subtitle={`${languages[script.language].name} · ${lines} ${
+                lines === 1 ? 'line' : 'lines'
+              } · ${script.code.length.toLocaleString()} chars`}
+              code={script.code}
+              language={script.language}
+              previewLabel={`Shared ${languages[script.language].name} code preview`}
+              name={name}
+              onNameChange={(value) => {
+                setName(value)
+                setError('')
+              }}
+              nameDisabled={full}
+              warning={
+                syntaxWarning
+                  ? `Syntax check: ${syntaxWarning} You can still load it into the editor to edit it.`
+                  : null
+              }
+              error={full ? FULL_LIBRARY_IMPORT_ERROR : error}
+              busy={busy}
+              busyMessage="Finish or stop the current run before importing or loading this script."
+              hint={`Adds an unassigned ${languages[script.language].name} script to Saved scripts (${programs.length} / ${MAX_PROGRAMS}). Nothing runs, and your editor stays unchanged.`}
+              submitLabel="Add to saved scripts"
+              submitDisabled={full}
+              inputRef={nameInput}
+              onSubmit={submitSave}
+              onCancel={onClose}
+            />
+            <div className="sharedScriptEditorOption">
+              <small>
+                Or replace your {languages[script.language].name} editor draft without running it.
+                You can restore your previous draft from the console.
+              </small>
+              <Button type="button" className="primary" disabled={busy} onClick={loadIntoEditor}>
+                Load into editor
+              </Button>
+            </div>
+          </>
+        )
       )}
-    </dialog>
+    </GameMenu>
   )
 }
 
@@ -306,115 +244,78 @@ export function PracticeSharedScriptDialog({
   onLoadEditor: (code: string, language: Language) => void
   onClose: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
-
   const script = incoming?.ok ? incoming.script : null
   const syntaxWarning = script ? checkSharedScriptSyntax(script) : null
 
-  useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    if (incoming) {
-      element.scrollTop = 0
-      if (!element.open) element.showModal()
-    } else if (element.open) {
-      element.close()
-    }
-  }, [incoming])
-
+  if (!incoming) return null
   return (
-    <dialog
-      ref={dialog}
-      className="operations sharedScriptDialog"
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault()
-        onClose()
-      }}
-      onClick={(e) => {
-        if (e.target === dialog.current) onClose()
-      }}
+    <GameMenu
+      className="operationsMenu sharedScriptDialog"
+      title={reviewTitle(incoming)}
+      back={onClose}
     >
-      {incoming && (
-        <article>
-          <header>
-            <h2 id={titleId}>
-              {incoming.ok
-                ? 'Review shared script'
-                : incoming.kind === 'too-long'
-                  ? 'Script link is too long'
-                  : 'Script link could not be opened'}
-            </h2>
-            <button type="button" className="icon" aria-label="Close" onClick={onClose}>
-              <X />
+      {!incoming.ok ? (
+        <>
+          <p className="warning" role="alert">
+            {incoming.message}
+          </p>
+          <div className="sharedScriptActions">
+            <button type="button" className="smallButton" onClick={onClose}>
+              Dismiss
             </button>
-          </header>
-          {!incoming.ok ? (
-            <>
-              <p className="warning" role="alert">
-                {incoming.message}
+          </div>
+        </>
+      ) : (
+        script && (
+          <>
+            <p className="sharedScriptNotice">
+              Review this shared {languages[script.language].name} script before loading it. Nothing
+              runs automatically, and your drafts stay unchanged until you choose.
+            </p>
+            <ScriptCodePreview
+              code={script.code}
+              language={script.language}
+              label={`Shared ${languages[script.language].name} code preview`}
+              meta={`${script.name ?? languages[script.language].file} · ${languages[script.language].name}`}
+            />
+            {syntaxWarning && (
+              <p className="warning" role="status">
+                Syntax check: {syntaxWarning} You can still load it into the editor to edit it.
               </p>
-              <div className="sharedScriptActions">
-                <button type="button" className="smallButton" onClick={onClose}>
-                  Dismiss
-                </button>
-              </div>
-            </>
-          ) : (
-            script && (
-              <>
-                <p className="sharedScriptNotice">
-                  Review this shared {languages[script.language].name} script before loading it.
-                  Nothing runs automatically, and your drafts stay unchanged until you choose.
-                </p>
-                <ScriptCodePreview
-                  code={script.code}
-                  language={script.language}
-                  label={`Shared ${languages[script.language].name} code preview`}
-                  meta={`${script.name ?? languages[script.language].file} · ${languages[script.language].name}`}
-                />
-                {syntaxWarning && (
-                  <p className="warning" role="status">
-                    Syntax check: {syntaxWarning} You can still load it into the editor to edit it.
-                  </p>
-                )}
-                <p className="sharedScriptNotice">
-                  {contextHint ?? (
-                    <>
-                      Loading replaces your {languages[script.language].name} draft for{' '}
-                      <b>{lessonTitle}</b> without running it. Other exercises and drafts stay
-                      intact.
-                    </>
-                  )}
-                </p>
-                {busy && (
-                  <p className="warning" role="status">
-                    Finish or stop the current run before loading this script.
-                  </p>
-                )}
-                <div className="sharedScriptActions">
-                  <button type="button" className="smallButton" onClick={onClose}>
-                    Cancel
-                  </button>
-                  <Button
-                    type="button"
-                    className="primary"
-                    disabled={busy}
-                    onClick={() => {
-                      onLoadEditor(script.code, script.language)
-                      onClose()
-                    }}
-                  >
-                    Load into editor
-                  </Button>
-                </div>
-              </>
-            )
-          )}
-        </article>
+            )}
+            <p className="sharedScriptNotice">
+              {contextHint ?? (
+                <>
+                  Loading replaces your {languages[script.language].name} draft for{' '}
+                  <b>{lessonTitle}</b> without running it. Other exercises and drafts stay intact.
+                </>
+              )}
+            </p>
+            {busy && (
+              <p className="warning" role="status">
+                Finish or stop the current run before loading this script.
+              </p>
+            )}
+            <div className="sharedScriptActions">
+              <button type="button" className="smallButton" onClick={onClose}>
+                Cancel
+              </button>
+              <Button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={() => {
+                  onLoadEditor(script.code, script.language)
+                  onClose()
+                }}
+              >
+                Load into editor
+              </Button>
+            </div>
+          </>
+        )
       )}
-    </dialog>
+    </GameMenu>
   )
 }
 
@@ -435,8 +336,6 @@ export function TitleSharedScriptDialog({
   onTryDemo: (script: SharedScript) => void
   onClose: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
   const titleId = useId()
   const nameInputId = useId()
 
@@ -460,13 +359,6 @@ export function TitleSharedScriptDialog({
     setError(null)
     setName(script ? suggestSharedScriptName(targetProgramsRef.current, script) : '')
   }, [incoming, script])
-
-  useLayoutEffect(() => {
-    const element = dialog.current!
-    element.showModal()
-    heading.current?.focus()
-    return () => element.close()
-  }, [])
 
   function selectFarm(slot: Slot) {
     setSelectedSlot(slot)
@@ -504,23 +396,9 @@ export function TitleSharedScriptDialog({
   const syntaxWarning = script ? checkSharedScriptSyntax(script) : null
 
   return (
-    <dialog
-      ref={dialog}
-      className="farm-dialog restore-dialog"
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault()
-        if (!saving) onClose()
-      }}
-    >
+    <SavePage heading={titleId} back={onClose} busy={saving} className="saveReview">
       <div className="game-panel">
-        <h2 id={titleId} ref={heading} tabIndex={-1}>
-          {incoming.ok
-            ? 'Review shared script'
-            : incoming.kind === 'too-long'
-              ? 'Script link is too long'
-              : 'Script link could not be opened'}
-        </h2>
+        <h2 id={titleId}>{reviewTitle(incoming)}</h2>
         {!incoming.ok ? (
           <>
             <p role="alert">{incoming.message}</p>
@@ -640,9 +518,8 @@ export function TitleSharedScriptDialog({
                   </label>
                   <p className="shared-script-hint">
                     Adds an unassigned {languages[script.language].name} script to Saved scripts.
-                    Your editor drafts and schedules stay untouched. If this farm is open in
-                    another tab, close it there first or open this link in that tab so it can keep
-                    saving.
+                    Your editor drafts and schedules stay untouched. If this farm is open in another
+                    tab, close it there first or open this link in that tab so it can keep saving.
                   </p>
                   {targetFull && <p role="alert">{FULL_LIBRARY_IMPORT_ERROR}</p>}
                   {error && <p role="alert">{error}</p>}
@@ -668,11 +545,7 @@ export function TitleSharedScriptDialog({
                     <PixelButton type="button" onClick={onClose}>
                       Cancel
                     </PixelButton>
-                    <PixelButton
-                      type="button"
-                      tone="primary"
-                      onClick={() => onTryDemo(script)}
-                    >
+                    <PixelButton type="button" tone="primary" onClick={() => onTryDemo(script)}>
                       Open in demo editor
                     </PixelButton>
                   </div>
@@ -682,7 +555,7 @@ export function TitleSharedScriptDialog({
           )
         )}
       </div>
-    </dialog>
+    </SavePage>
   )
 }
 
@@ -699,34 +572,17 @@ export function ChallengeListSharedScriptDialog({
   onOpenChallenge: (challengeId: string, script: SharedScript) => void
   onClose: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
   const titleId = useId()
   const [selectedId, setSelectedId] = useState(options[0]?.id ?? '')
-
-  useLayoutEffect(() => {
-    const element = dialog.current!
-    element.showModal()
-    heading.current?.focus()
-    return () => element.close()
-  }, [])
 
   const script = incoming.ok ? incoming.script : null
   const lines = script ? countLines(script.code) : 0
   const syntaxWarning = script ? checkSharedScriptSyntax(script) : null
 
   return (
-    <dialog
-      ref={dialog}
-      className="farm-dialog restore-dialog"
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault()
-        onClose()
-      }}
-    >
+    <SavePage heading={titleId} back={onClose} className="saveReview">
       <div className="game-panel">
-        <h2 id={titleId} ref={heading} tabIndex={-1}>
+        <h2 id={titleId}>
           {incoming.ok
             ? 'Review shared challenge script'
             : incoming.kind === 'too-long'
@@ -827,6 +683,6 @@ export function ChallengeListSharedScriptDialog({
           )
         )}
       </div>
-    </dialog>
+    </SavePage>
   )
 }

@@ -222,16 +222,10 @@
   .mapReport .lineTitle {
     margin: 0 0 4px;
   }
-  .mapReport h4,
-  .mapReport h5 {
-    font-weight: 600;
-    color: #eff5f0;
-  }
   .mapReport h4 {
     font-size: 14px;
-  }
-  .mapReport h5 {
-    margin-top: 10px;
+    font-weight: 600;
+    color: #eff5f0;
   }
   .mapReport p {
     margin: 2px 0 0;
@@ -242,11 +236,6 @@
   .mapReport p.warning {
     margin-top: 8px;
     color: #ffc48d;
-  }
-  .mapReport ol {
-    margin: 2px 0 0;
-    padding-left: 20px;
-    list-style: decimal;
   }
 
   @container (max-width: 430px) {
@@ -260,6 +249,34 @@
     }
     .mapCrop {
       display: none;
+    }
+  }
+}
+
+.app .fleetLayout {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+
+  .fleetItem[aria-pressed='true'] {
+    background: #b2f36d0d;
+  }
+
+  @container (min-width: 900px) {
+    grid-template-columns: minmax(300px, 32%) minmax(0, 1fr);
+    gap: var(--gutter);
+    > section:first-child {
+      border-right: 1px solid var(--border);
+      padding-right: var(--gutter);
+    }
+    > section:last-child > .lineTitle:first-child {
+      margin-top: 0;
+    }
+    .fieldMap {
+      --height: 40px;
+    }
+    .mapRow [data-ground] {
+      height: 32px;
     }
   }
 }

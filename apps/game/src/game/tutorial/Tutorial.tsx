@@ -86,8 +86,8 @@ export function Tutorial({ level, setLevel, language, close }: Props) {
   const tutorial = useRef<HTMLDivElement>(null)
   function go(next: number) {
     setStep(next)
-    const dialog = tutorial.current?.closest('dialog')
-    if (dialog) dialog.scrollTop = 0
+    const content = tutorial.current?.closest('.menuContent')
+    if (content) content.scrollTop = 0
   }
 
   return (

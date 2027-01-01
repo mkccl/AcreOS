@@ -1,3 +1,4 @@
+import { GameScreen } from '@/components/ui/game-screen'
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ChevronDown, Search, X } from 'lucide-react'
 import { ApiGuide } from './ApiGuide'
@@ -102,7 +103,6 @@ export function ApiReference({
   field: Field
   onClose: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const reference = useRef<HTMLElement>(null)
@@ -122,12 +122,6 @@ export function ApiReference({
   )
   const filtered = topic !== 'all' || filter !== 'all'
   const showReference = filtered || results.length > 0 || !lessons.length
-
-  useLayoutEffect(() => {
-    const element = dialog.current!
-    element.showModal()
-    return () => element.close()
-  }, [])
 
   useLayoutEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0
@@ -150,20 +144,10 @@ export function ApiReference({
   }
 
   return (
-    <dialog
-      className="apiRef"
-      ref={dialog}
+    <GameScreen
+      className="app apiRef"
       aria-label="API guide"
-      onClose={(event) => {
-        // Ignore a stale close after a Strict Mode remount.
-        if (!event.currentTarget.open) onClose()
-      }}
-      onCancel={(event) => {
-        if (query) {
-          event.preventDefault()
-          updateSearch('')
-        }
-      }}
+      back={() => (query ? updateSearch('') : onClose())}
       onKeyDown={(event) => {
         if (
           event.key === '/' &&
@@ -310,6 +294,6 @@ export function ApiReference({
           </section>
         )}
       </div>
-    </dialog>
+    </GameScreen>
   )
 }

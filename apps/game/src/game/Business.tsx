@@ -159,7 +159,7 @@ export function Contracts({
   }
   if (confirm && active) {
     return (
-      <section role="alertdialog" aria-labelledby="change-order">
+      <section aria-labelledby="change-order">
         <h3 id="change-order">Cancel the {active.name} order?</h3>
         <p>
           All crops stay in storage. The buyer will be unavailable until day{' '}
@@ -572,91 +572,94 @@ export function Fields({
 }: FleetProps) {
   const goal = mission(farm, field.id, language)
   return (
-    <>
-      <div className="ledger">
-        <span>
-          Day {farm.day} · {farm.harvests} {farm.harvests === 1 ? 'row' : 'rows'} harvested
-        </span>
-        <span>{money(farm.balance)}</span>
-      </div>
-      <div className="actions">
-        <button className="link" onClick={() => open('farms')}>
-          Farms &amp; logistics <ArrowRight />
-        </button>
-        <small>Manage pickups and check cash flow</small>
-      </div>
-      {farm.fields.map((f) => {
-        const program = programs.find((p) => p.fields.includes(f.id))
-        return (
-          <button
-            key={f.id}
-            className="listing fleetItem"
-            onClick={() => choose(f.id)}
-            aria-pressed={field.id === f.id}
-          >
-            <img className="fleetPreview" src={tractors[f.tractor].preview} alt="" />
-            <span className="listingBody">
-              <b>
-                {f.name} · {tractorName(f)}
-              </b>
-              <small>
-                {siteName(f.id)} · {f.rows.length} rows ·{' '}
-                {program ? 'Daily · ' + program.name : 'Manual'}
-              </small>
-            </span>
-            <span className="listingEnd">
-              {clockTime(f.minutes)}
-              {field.id === f.id && <Check />}
-            </span>
+    <div className="fleetLayout">
+      <section aria-label="Fleet">
+        <div className="ledger">
+          <span>
+            Day {farm.day} · {farm.harvests} {farm.harvests === 1 ? 'row' : 'rows'} harvested
+          </span>
+        </div>
+        <div className="actions">
+          <button className="link" onClick={() => open('farms')}>
+            Farms &amp; logistics <ArrowRight />
           </button>
-        )
-      })}
-      <div className="lineTitle">
-        <h3>{field.name}</h3>
+          <small>Manage pickups and check cash flow</small>
+        </div>
+        {farm.fields.map((f) => {
+          const program = programs.find((p) => p.fields.includes(f.id))
+          return (
+            <button
+              key={f.id}
+              className="listing fleetItem"
+              onClick={() => choose(f.id)}
+              aria-pressed={field.id === f.id}
+            >
+              <img className="fleetPreview" src={tractors[f.tractor].preview} alt="" />
+              <span className="listingBody">
+                <b>
+                  {f.name} · {tractorName(f)}
+                </b>
+                <small>
+                  {siteName(f.id)} · {f.rows.length} rows ·{' '}
+                  {program ? 'Daily · ' + program.name : 'Manual'}
+                </small>
+              </span>
+              <span className="listingEnd">
+                {clockTime(f.minutes)}
+                {field.id === f.id && <Check />}
+              </span>
+            </button>
+          )
+        })}
+      </section>
+      <section aria-label="Selected field">
+        <div className="lineTitle">
+          <h3>{field.name}</h3>
+          <small>
+            {names[field.tool]} · {passMinutes(field)} min/pass
+          </small>
+        </div>
         <small>
-          {names[field.tool]} · {passMinutes(field)} min/pass
+          {field.fuel}/{TANK_LITRES} L · {tractors[field.tractor].fuel} L/pass ·{' '}
+          {tractors[field.tractor].travel} min/trip · {tractors[field.tractor].attach} min/hitch
         </small>
-      </div>
-      <small>
-        {field.fuel}/{TANK_LITRES} L · {tractors[field.tractor].fuel} L/pass ·{' '}
-        {tractors[field.tractor].travel} min/trip · {tractors[field.tractor].attach} min/hitch
-      </small>
-      <div className="actions">
-        <button className="smallButton" onClick={() => open('crops')}>
-          <Sprout /> Crop planner
-        </button>
-        <small>
-          {calendar(farm.day, farm.seed).rain
-            ? `Rain tonight · +${rainMoisture(farm)} moisture`
-            : 'Dry tonight'}
-        </small>
-      </div>
-      <FieldMap trip={trip} key={field.id} farm={farm} field={field} busy={busy} paused={paused} />
-      <p>{goal.description}</p>
-      <div className="actions">
-        {goal.target !== undefined ? (
-          <button className="smallButton" onClick={() => choose(goal.target!)}>
-            {goal.title}
+        <div className="actions">
+          <button className="smallButton" onClick={() => open('crops')}>
+            <Sprout /> Crop planner
           </button>
-        ) : goal.action ? (
-          <button
-            className="smallButton"
-            onClick={() => open(goal.action === 'deliver' ? 'contracts' : goal.action!)}
-          >
-            {goal.title}
+          <small>
+            {calendar(farm.day, farm.seed).rain
+              ? `Rain tonight · +${rainMoisture(farm)} moisture`
+              : 'Dry tonight'}
+          </small>
+        </div>
+        <FieldMap trip={trip} key={field.id} farm={farm} field={field} busy={busy} paused={paused} />
+        <p>{goal.description}</p>
+        <div className="actions">
+          {goal.target !== undefined ? (
+            <button className="smallButton" onClick={() => choose(goal.target!)}>
+              {goal.title}
+            </button>
+          ) : goal.action ? (
+            <button
+              className="smallButton"
+              onClick={() => open(goal.action === 'deliver' ? 'contracts' : goal.action!)}
+            >
+              {goal.title}
+            </button>
+          ) : (
+            <button className="smallButton" disabled={busy} onClick={() => load(goal.code)}>
+              Load · {goal.title}
+            </button>
+          )}
+          <button className="link" onClick={() => open('shop')}>
+            Shop <ArrowRight />
           </button>
-        ) : (
-          <button className="smallButton" disabled={busy} onClick={() => load(goal.code)}>
-            Load · {goal.title}
+          <button className="link" onClick={() => open('programs')}>
+            Schedule <ArrowRight />
           </button>
-        )}
-        <button className="link" onClick={() => open('shop')}>
-          Shop <ArrowRight />
-        </button>
-        <button className="link" onClick={() => open('programs')}>
-          Schedule <ArrowRight />
-        </button>
-      </div>
-    </>
+        </div>
+      </section>
+    </div>
   )
 }

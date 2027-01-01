@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { SavePage } from '@/components/start-menu/save-page'
+import { useState } from 'react'
 
 import { PixelButton } from '@/components/ui/pixel-button'
 import { DEFAULT_EVENTS } from '@/game/events'
@@ -27,7 +28,6 @@ type DialogProps = {
 }
 
 export function FarmDialog({ action, busy, onCancel, onConfirm, error }: DialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(action.farm?.name ?? '')
   const [events, setEvents] = useState(true)
   const [level, setLevel] = useState<TutorialLevel>('beginner')
@@ -38,18 +38,12 @@ export function FarmDialog({ action, busy, onCancel, onConfirm, error }: DialogP
   const creating = action.kind === 'create'
   const ready = deleting || (!!name.trim() && (!creating || !!seed))
 
-  useEffect(() => {
-    const element = dialog.current!
-    element.showModal()
-    return () => element.close()
-  }, [])
-
   return (
-    <dialog
-      ref={dialog}
-      className={creating ? 'farm-dialog new-farm-dialog' : 'farm-dialog'}
-      aria-labelledby="dialog-title"
-      onCancel={(e) => (busy ? e.preventDefault() : onCancel())}
+    <SavePage
+      heading="save-title"
+      back={onCancel}
+      busy={busy}
+      className={creating ? 'newFarm' : undefined}
     >
       <form
         className="game-panel"
@@ -67,7 +61,7 @@ export function FarmDialog({ action, busy, onCancel, onConfirm, error }: DialogP
         }}
       >
         <span className="pixel-label">{slotLabel(action.slot)}</span>
-        <h2 id="dialog-title">
+        <h2 id="save-title">
           {deleting ? 'Delete save?' : creating ? 'New Game' : 'Rename farm'}
         </h2>
         {deleting ? (
@@ -165,6 +159,6 @@ export function FarmDialog({ action, busy, onCancel, onConfirm, error }: DialogP
           </PixelButton>
         </div>
       </form>
-    </dialog>
+    </SavePage>
   )
 }

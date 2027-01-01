@@ -376,6 +376,7 @@ export function Shop(props: ShopProps) {
   }, [details, filter])
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (document.querySelector('.gamePage')) return
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') e.preventDefault()
       if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
       if (e.key === 'Escape') {

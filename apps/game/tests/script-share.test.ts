@@ -351,7 +351,7 @@ test('demo script handoff stages and clears cleanly by id without breaking Stric
   assert.equal(peekReviewedDemoScript(), null)
 })
 
-test('review dialogs render untrusted script text safely as escaped plain text without HTML injection', async () => {
+test('review screens render untrusted script text safely as escaped plain text without HTML injection', async () => {
   const vite = await createServer({
     configFile: false,
     logLevel: 'error',
@@ -439,6 +439,11 @@ test('review dialogs render untrusted script text safely as escaped plain text w
         onClose() {},
       }),
     )
+    for (const screen of [gameHtml, practiceHtml, titleHtml]) {
+      assert.match(screen, /<main [^>]*aria-labelledby=/)
+      assert.match(screen, /Back<\/button>/)
+      assert.doesNotMatch(screen, /<dialog|role="(?:alert)?dialog"/)
+    }
     assert.ok(titleHtml.includes('Review shared script'))
     assert.ok(titleHtml.includes('Open in demo editor'))
     assert.ok(titleHtml.includes('Script library is full'))

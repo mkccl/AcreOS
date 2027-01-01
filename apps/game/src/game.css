@@ -95,15 +95,24 @@
   transform: translateY(2px);
 }
 
-.farm-dialog {
-  background: transparent;
-  margin: auto;
-  width: min(420px, 92vw);
+.gamePage.savePage {
   color: var(--game-light);
+  background: var(--game-panel);
 }
 
-.farm-dialog::backdrop {
-  background: #080a20a6;
+.savePage > header {
+  padding: 12px clamp(16px, 3vw, 36px);
+  background: var(--game-ink);
+}
+
+.savePage > .game-panel,
+.modelView > .game-panel {
+  width: min(100%, 700px);
+  margin-inline: auto;
+  border: none;
+  box-shadow: none;
+  clip-path: none;
+  background: transparent;
 }
 
 .game-panel {
@@ -161,15 +170,7 @@
   accent-color: var(--game-light);
 }
 
-.restore-dialog {
-  width: min(560px, 94vw);
-}
-
-.restore-dialog h2:focus {
-  outline: none;
-}
-
-.restore-dialog :is(h3, legend) {
+.saveReview :is(h3, legend) {
   font: 400 1.65rem/1 var(--font-heading);
   color: var(--game-gold);
 }
@@ -190,29 +191,29 @@
 }
 
 .backup-scripts,
-.restore-dialog fieldset {
+.saveReview fieldset {
   display: grid;
   gap: 8px;
   min-width: 0;
 }
 
-.restore-dialog legend {
+.saveReview legend {
   margin-bottom: 8px;
 }
 
-.restore-dialog .schedule-warning {
+.saveReview .schedule-warning {
   padding: 10px 12px;
   background: var(--game-ink);
   color: var(--game-danger);
 }
 
-.restore-dialog .backup-slots {
+.saveReview .backup-slots {
   display: flex;
   flex-wrap: wrap;
   gap: 0 24px;
 }
 
-.restore-dialog fieldset label {
+.saveReview fieldset label {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -220,7 +221,7 @@
   cursor: pointer;
 }
 
-.restore-dialog input[type='radio'] {
+.saveReview input[type='radio'] {
   flex: none;
   width: 20px;
   height: 20px;

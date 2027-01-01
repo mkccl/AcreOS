@@ -261,25 +261,6 @@
     margin: 6px 0;
   }
 
-  dialog {
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    max-height: min(88dvh, 840px);
-  }
-  dialog.operations {
-    max-width: min(530px, 94vw);
-  }
-  dialog article {
-    padding-top: 0;
-  }
-  article header {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--panel);
-    padding: 16px 0 12px;
-    margin-bottom: 5px;
-  }
   article h2,
   article h3 {
     text-wrap: balance;
@@ -492,8 +473,8 @@
   article .warning {
     color: #ffc48d;
   }
-  .operations input,
-  .operations select {
+  &.operationsMenu input,
+  &.operationsMenu select {
     background: #0e1412;
     border: 1px solid #3c4942;
     border-radius: 7px;
@@ -503,11 +484,11 @@
     min-width: 0;
     font-size: 13px;
   }
-  .operations input:focus-visible {
+  &.operationsMenu input:focus-visible {
     outline: 2px solid var(--leaf);
     outline-offset: -2px;
   }
-  .operations .lineTitle:not(.currentOrder *) {
+  &.operationsMenu .lineTitle:not(.currentOrder *) {
     margin-top: 20px;
   }
   .lineTitle h3 {
@@ -706,9 +687,6 @@
     }
     .machine b {
       font-size: 13px;
-    }
-    article {
-      padding: 16px 17px 20px;
     }
   }
   @media (max-width: 460px) {

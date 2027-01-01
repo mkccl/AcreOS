@@ -57,7 +57,7 @@ export function useRunKeys(blocked: boolean, run: () => void, leaveFullView: () 
   useEffect(() => {
     function key(event: KeyboardEvent) {
       if (event.defaultPrevented || controls.current.blocked) return
-      if (document.querySelector('dialog[open]')) return
+      if (document.querySelector('.gamePage')) return
       if (event.key === 'Escape') controls.current.leaveFullView()
       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault()
@@ -138,7 +138,7 @@ export function ScriptPane({
       const method = await copySnippet(url)
       if (method === 'manual') {
         setManualUrl(url)
-        share.onStatus?.('Clipboard unavailable. Copy the script link from the dialog.')
+        share.onStatus?.('Clipboard unavailable. Copy the script link manually.')
       } else {
         setCopiedLink(true)
         window.clearTimeout(copyTimer.current)
@@ -182,7 +182,7 @@ export function ScriptPane({
             {fileBar ? languages[language].name : file}
           </button>
         )}
-        <button aria-haspopup="dialog" aria-expanded={reference} onClick={() => setReference(true)}>
+        <button aria-expanded={reference} onClick={() => setReference(true)}>
           <Code2 />
           API
         </button>
@@ -385,7 +385,7 @@ export function RunBar({
   }, [])
   useEffect(() => {
     // The preview trigger disappears on Play, leaving the browser no focus
-    // target. Wait for the native dialog to close and respect other controls.
+    // target. Wait for the preview to close and respect other controls.
     if (wasOpen.current && !previewing) {
       queueMicrotask(() => {
         if (document.activeElement !== document.body) return

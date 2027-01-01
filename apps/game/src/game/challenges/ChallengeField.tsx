@@ -13,12 +13,12 @@ import {
   Terminal,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react'
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { clockTime } from '../farm'
+import { GameMenu } from '../GameMenu'
 import { FieldMap } from '../FieldMap'
 import { FieldView } from '../FieldView'
 import { type Language, languages } from '../language'
@@ -86,7 +86,6 @@ export function ChallengeField({
   const [error, setError] = useState('')
   const [panel, show] = useState<keyof typeof titles | null>(null)
   const shared = useSharedScriptHash()
-  const dialog = useRef<HTMLDialogElement>(null)
   const consoleArea = useRef<HTMLDivElement>(null)
   const scoreTab = useRef<HTMLButtonElement>(null)
   const log = useRef<HTMLDivElement>(null)
@@ -101,13 +100,6 @@ export function ChallengeField({
     if (editorReady && sim.sceneReady) setReady(true)
   }, [editorReady, sim.sceneReady])
   useEffect(() => setSpeed(sim.speed), [sim.speed])
-  useEffect(() => {
-    const current = dialog.current!
-    if (panel) {
-      current.showModal()
-      current.scrollTop = 0
-    } else current.close()
-  }, [panel])
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
   }, [sim.logs, outcome, scores])
@@ -374,22 +366,13 @@ export function ChallengeField({
             )}
           </div>
         </Workspace>
-        <dialog
-          ref={dialog}
-          className={cn(panel === 'preview' && 'previewDialog', panel === 'map' && 'operations')}
-          aria-labelledby="challenge-dialog"
-          onCancel={close}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) close()
-          }}
-        >
-          <article>
-            <header>
-              <h2 id="challenge-dialog">{panel && titles[panel]}</h2>
-              <button className="icon" aria-label="Close" onClick={close}>
-                <X />
-              </button>
-            </header>
+        {panel && (
+          <GameMenu
+            title={titles[panel]}
+            back={close}
+            backLabel="Back to challenge"
+            className={cn('practice', panel === 'preview' && 'previewMenu')}
+          >
             {panel === 'preview' && (
               <>
                 <small>A preview is not scored. Play it to the end for a medal.</small>
@@ -434,8 +417,8 @@ export function ChallengeField({
                 </button>
               </>
             )}
-          </article>
-        </dialog>
+          </GameMenu>
+        )}
         <PracticeSharedScriptDialog
           incoming={ready ? shared.incoming : null}
           lessonTitle={challenge.title}

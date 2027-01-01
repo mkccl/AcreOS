@@ -1,0 +1,126 @@
+main.app.gameMenu {
+  --gutter: clamp(16px, 2.4vw, 48px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  background: var(--panel);
+  font-variant-numeric: tabular-nums;
+
+  &:has(> .menuNav) {
+    grid-template-columns: 108px minmax(0, 1fr);
+  }
+
+  .menuHeader {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: var(--gutter);
+    min-height: 76px;
+    padding: 10px var(--gutter);
+    background: #131918;
+    border-bottom: 1px solid var(--border);
+  }
+  .menuReturn {
+    min-height: 40px;
+    color: #d3ded7;
+    flex-shrink: 0;
+  }
+  h1 {
+    font-size: 23px;
+    line-height: 1.15;
+    font-weight: 670;
+    border-left: 1px solid #39403d;
+    padding-left: var(--gutter);
+    margin-right: auto;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .menuBalance {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #ffda84;
+    font-size: 18px;
+    font-weight: 640;
+  }
+  .menuNav {
+    background: #111516;
+    padding-block: 12px;
+    overflow: auto;
+    scrollbar-width: thin;
+    button {
+      width: 100%;
+      min-height: clamp(68px, 10dvh, 98px);
+      flex-direction: column;
+      padding: 8px;
+      color: #b0beb9;
+      font-size: 12px;
+      gap: 6px;
+    }
+    button[aria-current='page'] {
+      color: #16220f;
+      background: var(--leaf);
+    }
+    svg {
+      width: 26px;
+      height: 26px;
+      stroke-width: 1.55;
+    }
+  }
+  .menuContent {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--leaf) #161e1c;
+    container-type: inline-size;
+  }
+  .menuContent > article {
+    width: 100%;
+    max-width: 780px;
+    margin-inline: auto;
+    padding: clamp(20px, 4dvh, 48px) var(--gutter);
+  }
+  .menuContent > article:has(.fleetLayout) {
+    max-width: 1280px;
+  }
+  .menuContent > article:has(.previewActions) {
+    padding-bottom: 0;
+  }
+  article > :first-child {
+    margin-top: 0;
+  }
+
+  @media (max-width: 760px) {
+    &:has(> .menuNav) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+    .menuHeader {
+      min-height: 58px;
+      padding-block: 6px;
+    }
+    h1 {
+      font-size: 19px;
+    }
+    .menuNav {
+      display: flex;
+      padding: 0;
+      button {
+        min-width: max-content;
+        flex-direction: row;
+        min-height: 44px;
+        padding-inline: 12px;
+      }
+      svg {
+        width: 16px;
+        height: 16px;
+      }
+    }
+  }
+  @media (max-width: 560px) {
+    .menuBalance {
+      display: none;
+    }
+  }
+}

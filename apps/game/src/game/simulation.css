@@ -796,30 +796,6 @@
   .wideRun svg {
     width: 16px;
   }
-  dialog {
-    background: var(--panel);
-    color: white;
-    margin: auto;
-    max-height: 88dvh;
-    max-width: min(445px, 94vw);
-    width: 100%;
-    border: 1px solid #39423d;
-    border-radius: 17px;
-    box-shadow: 0 22px 100px #0006;
-  }
-  dialog::backdrop {
-    background: #060d0dc4;
-    backdrop-filter: blur(5px);
-  }
-  article {
-    padding: 22px 25px 26px;
-  }
-  article header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 15px;
-  }
   article h2 {
     font-size: 22px;
     font-weight: 640;
