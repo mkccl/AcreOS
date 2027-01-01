@@ -33,6 +33,7 @@ import {
 } from './farm'
 import { siteName } from './logistics'
 import { FieldTable } from './FieldMap'
+import { IncomeStallNotice } from './IncomeStall'
 import { EventNotices } from './Events'
 import { useTileGrid } from './TileGrid'
 import type { useSimulation } from './useSimulation'
@@ -48,7 +49,7 @@ type Props = {
   choose: (id: number) => void
   advance?: () => void
   mission?: ReactNode
-  open: (tab: 'fields' | 'contracts') => void
+  open: (tab: 'fields' | 'contracts' | 'programs') => void
 }
 
 export function FieldView({
@@ -165,6 +166,7 @@ export function FieldView({
           </button>
         )}
         {!mission && <EventNotices farm={farm} open={open} />}
+        {!mission && <IncomeStallNotice farm={farm} open={open} />}
         {!mission && <BuyerWin farm={farm} demo={sim.demo} open={() => open('contracts')} />}
       </div>
       {fallback && <FieldTable field={field} farm={farm} task={task} />}
