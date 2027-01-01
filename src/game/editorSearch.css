@@ -1,0 +1,200 @@
+.app .tabs .icon[aria-pressed='true'] {
+  color: var(--leaf);
+  background: #b2f36d1a;
+}
+
+.app .cm-editor .cm-panels {
+  background: transparent;
+  color: #eff5f0;
+  border: 0;
+}
+
+.app .cm-editor .cm-panels-top {
+  border-bottom: 1px solid var(--border);
+}
+
+.app .cm-editor .cm-panel.editorSearch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #14191a;
+  color: #eff5f0;
+  font-family: 'Geist Variable', sans-serif;
+  font-size: 12.5px;
+}
+
+.app .cm-editor .cm-panel.editorSearch [hidden] {
+  display: none;
+}
+
+.app .cm-editor .cm-panel.editorSearch input,
+.app .cm-editor .cm-panel.editorSearch button {
+  margin: 0;
+}
+
+.app .cm-editor .editorSearchRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.app .cm-editor .editorSearchField {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #0e1412;
+  border: 1px solid #3c4942;
+  border-radius: 7px;
+  padding: 0 7px;
+  min-height: 30px;
+  transition: border-color 0.14s;
+}
+
+.app .cm-editor .editorSearchField:focus-within {
+  border-color: var(--leaf);
+  box-shadow: 0 0 0 1px var(--leaf);
+}
+
+.app .cm-editor .editorSearchInput {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  color: #eff5f0;
+  font: 12.5px/1.35 var(--mono);
+  padding: 4px 0;
+  outline: none;
+}
+
+.app .cm-editor .editorSearchInput::placeholder {
+  color: #82928c;
+  font-family: 'Geist Variable', sans-serif;
+}
+
+.app .cm-editor .editorSearchReplaceInput {
+  flex: 1 1 0;
+  min-width: 0;
+  background: #0e1412;
+  border: 1px solid #3c4942;
+  border-radius: 7px;
+  padding: 4px 8px;
+  min-height: 30px;
+  transition: border-color 0.14s;
+}
+
+.app .cm-editor .editorSearchReplaceInput:focus {
+  border-color: var(--leaf);
+  box-shadow: 0 0 0 1px var(--leaf);
+}
+
+.app .cm-editor .editorSearchCount {
+  flex-shrink: 0;
+  font: 11px/1 var(--mono);
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.app .cm-editor .editorSearchCount[data-empty='true'] {
+  color: #ff998b;
+}
+
+.app .cm-editor .cm-panel.editorSearch .editorSearchBtn {
+  position: static;
+  top: auto;
+  right: auto;
+  flex-shrink: 0;
+  height: 30px;
+  border: 1px solid #323c38;
+  border-radius: 6px;
+  background: #1a2120;
+  color: #c8d5cf;
+  font-size: 12px;
+  font-weight: 540;
+  padding: 0 6px;
+  gap: 0;
+}
+
+.app .cm-editor .cm-panel.editorSearch .editorSearchIconBtn,
+.app .cm-editor .cm-panel.editorSearch .editorSearchToggle {
+  width: 28px;
+  padding: 0;
+}
+
+.app .cm-editor .cm-panel.editorSearch .editorSearchToggle {
+  font: 600 11.5px/1 var(--mono);
+}
+
+.app .cm-editor .cm-panel.editorSearch .editorSearchWord {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.app .cm-editor .cm-panel.editorSearch .editorSearchAction {
+  padding: 0 9px;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .app .cm-editor .cm-panel.editorSearch .editorSearchBtn:hover:not(:disabled) {
+    background: #232d29;
+    border-color: #4f5f58;
+    color: #f0f6f2;
+  }
+}
+
+.app .cm-editor .cm-panel.editorSearch .editorSearchToggle[aria-pressed='true'] {
+  background: #b2f36d1f;
+  border-color: #b2f36d70;
+  color: var(--leaf);
+}
+
+.app .cm-editor .cm-panel.editorSearch .editorSearchBtn:focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: -2px;
+}
+
+.app .cm-editor .editorSearchReadOnly {
+  font-size: 11.5px;
+  color: var(--faint);
+  line-height: 1.3;
+}
+
+.app .cm-editor .cm-searchMatch {
+  background-color: #ffd06433;
+  outline: 1px solid #ffd06466;
+  border-radius: 2px;
+}
+
+.app .cm-editor .cm-searchMatch.cm-searchMatch-selected {
+  background-color: #b2f36d45;
+  outline: 1px solid var(--leaf);
+  border-radius: 2px;
+}
+
+@media (max-width: 390px) {
+  .app .tabs .icon {
+    width: 28px;
+    height: 30px;
+  }
+
+  .app .tabs .language {
+    max-width: 82px;
+    font-size: 12px;
+  }
+
+  .app .cm-editor .cm-panel.editorSearch {
+    padding: 6px;
+    gap: 5px;
+  }
+
+  .app .cm-editor .editorSearchAction {
+    padding: 0 7px;
+    font-size: 11.5px;
+  }
+}
