@@ -1074,9 +1074,11 @@ export default function Game(props: GameProps) {
               <p>
                 Drag to orbit, scroll to zoom, or use the map to check coverage. Press Ctrl or ⌘ +
                 Enter to run or pause, and Ctrl or ⌘ + F inside the editor (or the search button
-                above the script) to find and replace. Stop keeps completed sections. Five
-                horizontal moves count as one of the 300 commands per tractor per run. Working
-                immediately after a move is included.
+                above the script) to find and replace. Click a dot beside a line or press F9 to
+                pause before it runs. Line steps through code, including calculations. Continue runs
+                to the next breakpoint. Step in an ordinary pause advances one action. Stop keeps
+                completed sections. Five horizontal moves count as one of the 300 commands per
+                tractor per run. Working immediately after a move is included.
               </p>
               <Button className="primary" onClick={() => show('examples')} disabled={running}>
                 <FolderOpen /> Example scripts

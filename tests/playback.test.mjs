@@ -6,7 +6,7 @@ import { createPlayer, scheduleStop } from '../src/game/playback.ts'
 import { build, ship } from '../src/game/production.ts'
 
 // Drive the real player with a controlled worker reply and animation clock.
-function harness(t, farm = initial(), preview = true, previewMornings = 0) {
+function harness(t, farm = initial(), preview = true, previewMornings = 0, debug = {}) {
   const frames = new Map()
   const requests = []
   let serial = 0
@@ -44,6 +44,7 @@ function harness(t, farm = initial(), preview = true, previewMornings = 0) {
   const player = createPlayer()
   const events = { committed: [], pauses: 0, finished: 0, frames }
   const job = player.play({
+    ...debug,
     language: 'python',
     code: previewMornings ? 'farm.wait(1)' : 'print(1)',
     farm,
@@ -330,4 +331,61 @@ test('an empty preview stays open until dismissed', (t) => {
   assert.equal(events.finished, 0)
   job.stop()
   assert.equal(events.frames.size, 0)
+})
+
+test('line playback stops between move and work, steps calculations and pauses after the final action', (t) => {
+  const farm = initial()
+  const seen = []
+  const { worker, job, tick, events } = harness(t, farm, false, 0, {
+    breakpoint: (s) => s.line === 3 || s.line === 5,
+    inspectLine: (s) => seen.push(s.line),
+  })
+  const drive = plan(farm, 'drive', '', 1)
+  const move = plan(drive.state, 'move', 'right', 2)
+  const work = plan(move.state, 'work', '0', 4)
+  worker.onmessage({
+    data: { id: worker.id, steps: [drive, move, work], tracing: true },
+  })
+  assert.equal(events.frames.size, 0)
+  worker.onmessage({
+    data: {
+      id: worker.id,
+      trace: {
+        frames: [
+          { line: 3, actions: 2 },
+          { line: 4, actions: 2 },
+          { line: 5, actions: 3 },
+        ],
+      },
+    },
+  })
+  for (let i = 0; i < 20; i++) tick()
+  assert.deepEqual(events.committed, [drive, move])
+  assert.deepEqual(seen, [3])
+  job.step()
+  tick()
+  assert.deepEqual(seen, [3, 4])
+  assert.deepEqual(events.committed, [drive, move])
+  job.pause()
+  for (let i = 0; i < 20; i++) tick()
+  assert.deepEqual(events.committed, [drive, move, work])
+  assert.deepEqual(seen, [3, 4, 5])
+  assert.equal(events.finished, 0)
+  job.pause()
+  tick()
+  assert.equal(events.finished, 1)
+})
+
+test('a failed inspector worker cannot discard or double-play a valid plan', (t) => {
+  const farm = initial()
+  const { worker, tick, events } = harness(t, farm, false)
+  const step = plan(farm, 'print', 'Done', 1)
+  const reply = worker.onmessage
+  reply({ data: { id: worker.id, steps: [step], tracing: true } })
+  worker.onerror()
+  reply({ data: { id: worker.id, trace: { frames: [] } } })
+  tick()
+  assert.deepEqual(events.committed, [step])
+  assert.equal(events.error, undefined)
+  assert.equal(events.finished, 1)
 })

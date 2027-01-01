@@ -153,6 +153,8 @@ export function bundle(
       const part = parts.find((p) => line >= p.start)
       const local = line - (part?.start ?? 1) + 1
       return {
+        script: part?.name,
+        line: local,
         label: (part?.name ? part.name + ' · ' : '') + 'Line ' + local,
         editorLine: part?.name ? 0 : local,
       }

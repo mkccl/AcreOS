@@ -1,3 +1,4 @@
+import type { Snapshot, Trace } from './debug.ts'
 import { cropInfo } from './crops.ts'
 import type { Language } from './language.ts'
 import { canDeliver, capacity, stored } from './market.ts'
@@ -63,7 +64,7 @@ function mergeClip(state: Farm, { step, move }: Clip) {
 
 // The planner reserves shared resources in tractor order. Replay independent passes together,
 // joining at transactions and day boundaries. Each end time is a valid save/stop point.
-export function timeline(initial: Farm, steps: Step[]) {
+export function timeline(initial: Farm, steps: Step[], debug = false) {
   const clips: Clip[] = []
   let time = 0
   let state = initial
@@ -88,7 +89,7 @@ export function timeline(initial: Farm, steps: Step[]) {
     let step = steps[i]
     let move: Step | undefined
     const next = steps[i + 1]
-    if (worksDuringMove(step, next)) {
+    if ((!debug || step.program) && worksDuringMove(step, next)) {
       move = step
       step = steps[++i]
       if (move.state.fields[move.field].fuel > before.fields[move.field].fuel)
@@ -136,7 +137,11 @@ type Playback = {
   frame: (activities: Activity[]) => void
   commit: (step: Step) => void
   done: (steps: Step[]) => void
-  fail: (message: string) => void
+  fail: (message: string, snapshot?: Snapshot) => void
+  manual?: boolean
+  breakpoint?: (snapshot: Snapshot) => boolean
+  inspectLine?: (snapshot: Snapshot) => void
+  incomplete?: () => void
 }
 
 // Reuse the loaded worker between jobs, with a fresh interpreter for each plan.
@@ -166,6 +171,8 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
     timer = window.setTimeout(() => fail('Script runtime failed to load. Try again.'), 15000)
     worker.postMessage({
       id,
+      manual: options.manual,
+      debug: !!options.breakpoint,
       language: options.language,
       code,
       farm: state,
@@ -177,12 +184,22 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
   let stopped = false
   let paused = !!options.preview
   let singleStep = false
+  let nextLine = false
+  let inspecting = false
+  let planned: { steps: Step[]; error?: string } | undefined
   let resume: () => void
+  function abandonTrace() {
+    clearTimeout(timer)
+    dispose()
+    accept(planned!, { frames: [], truncated: true })
+  }
   worker.onerror = () => {
-    if (!stopped) fail('Script runtime could not start. Reload the page and try again.')
+    if (stopped || !compiling) return
+    if (planned) return abandonTrace()
+    fail('Script runtime could not start. Reload the page and try again.')
   }
   worker.onmessage = ({ data }) => {
-    if (stopped || data.id !== id) return
+    if (stopped || !compiling || data.id !== id) return
     clearTimeout(timer)
     if (data.ready) {
       timer = window.setTimeout(
@@ -191,7 +208,17 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
       )
       return
     }
-    if (data.error) return fail(data.error)
+    if (data.tracing) {
+      planned = data
+      timer = window.setTimeout(abandonTrace, 2200)
+      return
+    }
+    accept(planned ?? data, data.trace)
+  }
+  function accept(data: { steps: Step[]; error?: string }, trace?: Trace) {
+    if (data.error) return fail(data.error, trace?.frames.at(-1))
+    if (trace?.truncated) options.incomplete?.()
+    const snapshots = trace?.frames ?? []
     const batch: Step[] = data.steps
     steps.push(...batch)
     // Give each morning the same time and command budget as Run schedule. Keep the
@@ -210,10 +237,12 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
       clips =
         options.fast && steps.length
           ? [{ step: steps.at(-1)!, start: 0, end: 320 }]
-          : timeline(farm, steps)
+          : timeline(farm, steps, snapshots.length > 0)
     } catch (e) {
       return fail((e as Error).message)
     }
+    let cursor = 0
+    let actions = 0
     let i = 0
     let time = 0
     let previous: number
@@ -230,7 +259,24 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
       // Simultaneous tractors complete together at the same instant.
       const reached = singleStep && i < clips.length && time >= clips[i].end
       if (reached) time = clips[i].end
-      while (i < clips.length && clips[i].end <= time) options.commit(clips[i++].step)
+      // Each snapshot precedes a statement. Stop before crossing its
+      // action boundary, including zero-action lines and the final tail.
+      for (;;) {
+        while (cursor < snapshots.length && snapshots[cursor].actions <= actions) {
+          const snapshot = snapshots[cursor++]
+          if (!nextLine && !options.breakpoint?.(snapshot)) continue
+          time = i ? clips[i - 1].end : 0
+          paused = inspecting = true
+          singleStep = nextLine = false
+          options.frame([])
+          options.inspectLine?.(snapshot)
+          return
+        }
+        if (i === clips.length || clips[i].end > time) break
+        const clip = clips[i++]
+        actions += clip.move ? 2 : 1
+        options.commit(clip.step)
+      }
       if (i === clips.length) {
         options.done(steps)
         return
@@ -261,6 +307,7 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
   return {
     pause() {
       if (compiling || stopped) return paused
+      inspecting = nextLine = false
       paused = !paused
       singleStep = false
       if (paused) cancelAnimationFrame(frame)
@@ -269,7 +316,9 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
     },
     step() {
       if (compiling || stopped || !paused) return
-      singleStep = true
+      nextLine = inspecting
+      singleStep = !nextLine
+      inspecting = false
       paused = false
       resume()
     },
