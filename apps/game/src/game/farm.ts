@@ -503,6 +503,12 @@ function updateField(farm: Farm, field: Field): Farm {
   if (farm.runLimits?.fuel) field = { ...field, fuel: TANK_LITRES }
   return { ...farm, fields: farm.fields.map((f) => (f.id === field.id ? field : f)) }
 }
+export function irrigatedRow(row: Row): Row {
+  return row.state === 'growing'
+    ? { ...row, moisture: 100, progress: row.progress?.care ? row.progress : undefined }
+    : row
+}
+
 export function purchase(farm: Farm, fieldId: number, item: Purchase): Farm {
   const field = farm.fields[fieldId]
   if (!field || !Object.hasOwn(gear, item))
@@ -531,12 +537,7 @@ export function purchase(farm: Farm, fieldId: number, item: Purchase): Farm {
       bareRow(fieldId, field.rows.length + 1, farm.seed),
     ]
   else upgraded[item] = true
-  if (item === 'irrigation')
-    upgraded.rows = field.rows.map((r) =>
-      r.state === 'growing'
-        ? { ...r, moisture: 100, progress: r.progress?.care ? r.progress : undefined }
-        : r,
-    )
+  if (item === 'irrigation') upgraded.rows = field.rows.map(irrigatedRow)
   return updateField(next, upgraded)
 }
 

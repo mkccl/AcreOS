@@ -70,6 +70,17 @@ test('all buyers can take orders without completing the campaign or replacing th
   assert.equal(tomorrow(done).plants.flour.stock, 4)
 })
 
+test('unlocking irrigation completes watering and keeps unrelated care progress', () => {
+  const state = start()
+  const rows = state.farm.fields[0].rows
+  rows[0] = { ...sown(rows[0], 'wheat', 1, false), progress: { sections: [0] } }
+  rows[1] = { ...sown(rows[1], 'wheat', 1, false), progress: { sections: [1], care: 'fertilize' } }
+  const upgraded = edit('unlock', state).farm.fields[0].rows
+  assert.equal(upgraded[0].moisture, 100)
+  assert.equal(upgraded[0].progress, undefined)
+  assert.deepEqual(upgraded[1].progress, rows[1].progress)
+})
+
 test('stress preset harvests on all seven tractors in real scheduled playback', async () => {
   const { farm, programs } = edit({ preset: 'stress' }, edit({ preset: 'stress' }))
   assert.equal(programs.length, 1)
