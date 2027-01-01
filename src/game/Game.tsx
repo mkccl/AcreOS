@@ -911,6 +911,10 @@ export default function Game(props: GameProps) {
           {modal === 'fields' && (
             <Fields
               {...business}
+              trip={
+                sim.activities.find((a) => a.step.field === field.id && a.step.kind === 'shuttle')
+                  ?.step.message
+              }
               paused={mode === 'paused'}
               language={language}
               programs={programs}
@@ -1082,13 +1086,15 @@ export default function Game(props: GameProps) {
           {modal === 'examples' && (
             <>
               <p>Load an example into {file}. Edit it before running or save it under Schedules.</p>
-              {Object.entries(samples).map(([k, v]) => (
-                <button key={k} className="example" disabled={running} onClick={() => replace(v)}>
-                  <ScriptIcon language={language} />
-                  {k}
-                  <ChevronRight />
-                </button>
-              ))}
+              {Object.entries(samples)
+                .filter(([name]) => name !== 'Shuttle wheat' || farm.depots.length)
+                .map(([k, v]) => (
+                  <button key={k} className="example" disabled={running} onClick={() => replace(v)}>
+                    <ScriptIcon language={language} />
+                    {k}
+                    <ChevronRight />
+                  </button>
+                ))}
             </>
           )}
           {modal === 'settings' && (

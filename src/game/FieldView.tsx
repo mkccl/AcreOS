@@ -78,6 +78,9 @@ export function FieldView({
   } else if (task?.kind === 'move') {
     label = 'Driving'
     operation = task.message
+  } else if (task?.kind === 'shuttle') {
+    label = 'Hauling'
+    operation = task.message
   } else if (task?.kind === 'drive') {
     label = 'Driving'
     operation = 'Driving to ' + field.name
@@ -244,7 +247,12 @@ export function FieldView({
                 ' · Row ' + (currentRow(field) + 1) + ' · ' + position(field) * STEP_LENGTH + ' m'}
               {(field.last === -1 || field.last === 'entrance') && (
                 <span className="compactLocation">
-                  · {field.last === -1 ? 'Garage' : 'Entrance'}
+                  ·{' '}
+                  {task?.kind === 'shuttle'
+                    ? 'Shuttle route'
+                    : field.last === -1
+                      ? 'Garage'
+                      : 'Entrance'}
                 </span>
               )}
               <ChevronDown size={14} />

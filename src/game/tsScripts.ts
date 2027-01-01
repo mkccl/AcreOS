@@ -129,6 +129,15 @@ tractor.work();
   Grow: wait,
   Harvest: harvest,
   'Full season': [cultivate, plant, wait, harvest].join('\n\n'),
+  'Shuttle wheat': `// Schedule on Marsh or Vale after its neighbour harvests.
+if (field.remote) {
+  farm.collect();
+  const load = Math.min(6, farm.localStock(Crop.Wheat), farm.storageLeft);
+  if (load && farm.minutesLeft >= 120 + (tractor.inGarage ? 0 : tractor.travelMinutes)) {
+    tractor.park();
+    tractor.shuttle(Crop.Wheat, load);
+  }
+}`,
   'Check demand': `let short = false;
 for (const crop of [${cropList}]) {
   const missing = farm.shortage(crop);

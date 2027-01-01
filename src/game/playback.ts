@@ -37,6 +37,8 @@ function duration(step: Step, before: Farm) {
     }
     case 'work':
       return Math.max(300, (step.state.fields[step.field].minutes - field.minutes) * 100)
+    case 'shuttle':
+      return 6000
     case 'drive':
     case 'park':
       return 4000

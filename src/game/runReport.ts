@@ -96,6 +96,7 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
       'ship',
       'process',
       'haul',
+      'shuttle',
       'collect',
       'route',
     ].includes(step.kind) &&

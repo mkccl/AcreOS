@@ -108,6 +108,7 @@ export function useSimulation(
       : active?.kind === 'move' ||
           active?.kind === 'drive' ||
           active?.kind === 'park' ||
+          active?.kind === 'shuttle' ||
           (active?.kind === 'work' && driving)
         ? 'drive'
         : active?.kind === 'work'
@@ -288,7 +289,7 @@ export function useSimulation(
               actions.some(
                 (a) =>
                   a.step.field === selected.current &&
-                  ['work', 'move', 'drive', 'park'].includes(a.step.kind),
+                  ['work', 'move', 'drive', 'park', 'shuttle'].includes(a.step.kind),
               )
             ) {
               draw()
@@ -312,7 +313,9 @@ export function useSimulation(
             if (
               fast ||
               (step.field === selected.current &&
-                ['work', 'move', 'drive', 'park', 'attach', 'buy'].includes(step.kind)) ||
+                ['work', 'move', 'drive', 'park', 'shuttle', 'attach', 'buy'].includes(
+                  step.kind,
+                )) ||
               step.kind === 'wait' ||
               prior.silo !== f.silo ||
               ['build', 'ship'].includes(step.kind)

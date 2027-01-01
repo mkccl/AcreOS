@@ -279,13 +279,21 @@ Buy East Field and South Field, then open **Shop** to expand. Each new farm adds
 | Riverbend | Brook, Marsh | 6 | $12,000 |
 | Highmoor | Ridge, Vale | 9 | $22,000 |
 
-**Storage → Farms & logistics** shows assignments, the past 28 days of cash changes and each depot. Haul a crop or collect whatever fits. Each depot can send 36 crates home daily, separately from the processing truck. Automatic routes run after spoilage and before scripts at dawn. They move the earliest expiries first. A transfer keeps the original expiry day. Only home storage and finished goods can fill an order.
+**Storage → Farms & logistics** shows assignments, the past 28 days of cash changes and each depot. Haul a crop or collect whatever fits. Regular pickup can send 36 crates home daily from each depot, separately from the processing truck. Automatic routes run after spoilage and before scripts at dawn. They move the earliest expiries first. A transfer keeps the original expiry day. Only home storage and finished goods can fill an order.
 
 - Open **Crops** to compare the estimated return per night on this field’s open rows, after seed and standard upkeep for those rows, at today’s demand. Prices change daily. Each raw crop has 12–22 full-price slots per day. Each finished product has 4–9. Additional crates sell for 65% of that day’s price, rounded per crate. Contract payouts are fixed.
 - Each spot sale cuts tomorrow’s price for that item by 5 percentage points per raw crate or 10 per finished product, up to 60%. A day without selling that item restores 12 points. For example, selling six wheat crates cuts tomorrow’s wheat price by 30%, while carrots are unaffected. Check **Storage** for the seven-day outlook.
 - Once you supply three different buyers, upkeep costs $16 per row each night, plus $35 for greenhouse heating and $8 for irrigation on equipped rows. **Storage → Cash flow** shows tonight’s charge and records it under operating costs. Upkeep leaves enough cash to plant wheat on every row and any shortfall is waived. If you have less than $25 and no crops or paid seed in the ground, wait one night for seed aid to bring you back to $25.
 - Build the warehouse for $7,200 after six buyers and a silo. The port authority needs Riverbend, a flour mill and 232 crates within 21 days for $45,500. The national retailers need Highmoor, the oil press, sugar factory and textile mill. Deliver 320 crates within 28 days for $63,000. Plan for seasonal inputs and processing time before accepting.
 - In scripts, `farm.stock(item)` reads home or finished stock. `farm.local_stock(crop)` reads the store that receives this field’s harvest. `farm.sowing_need(crop)` estimates remaining sowing needs including depots, growing rows and planned production. Check travel and processing separately. A remote script can use `farm.set_route(True)` or `farm.collect()`. TypeScript uses `farm.sowingNeed(crop)`, `farm.localStock(crop)`, `farm.setRoute(true)` and `farm.collect()`.
+
+### Team up at a depot
+
+Schedule **Harvest** on Brook Field and **Shuttle wheat** on Marsh Field, in either language. With 36 wheat crates at Riverbend, six ripe wheat rows on Brook and plenty of home space, regular pickup alone brings home 36. Marsh calls `farm.collect()` first, then carries the extra six for **42 crates home today**. Try the same pairing on Ridge and Vale at Highmoor.
+
+In Python and TypeScript, call `tractor.park()` then `tractor.shuttle(Crop.Wheat, 6)`. Either tractor at that depot can carry 1–6 crates of one crop. A round trip costs 120 shift minutes even for one crate, plus any time needed to park. Save those minutes for fieldwork if the next pickup can wait. The tractor returns to its garage with the same tool. Step commits the whole trip. Stop during the trip leaves the load and shift unchanged.
+
+Morning scripts reserve crates and home space in field order, even when fieldwork plays in parallel. Each trip waits for preceding work to finish. A request that no longer fits reports how many crates can move. A failed routine loses its own actions and memory writes. Later routines still run against the remaining stock. To require a successful harvest first, end the harvester script with `memory.set("brook", farm.day)` and check that `memory.get("brook")` equals today's day before sending Marsh.
 
 ## Choose a tractor
 

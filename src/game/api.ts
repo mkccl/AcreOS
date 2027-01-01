@@ -308,6 +308,10 @@ function makeApi(language: Language) {
       'Unused daily pickup capacity, and how much of a crop fits now at home. Each remote farm shares 36 pickups per day.',
     ],
     [
+      'tractor.shuttle(Crop.Wheat, 6)',
+      'From a remote garage, carry 1–6 crates from the shared depot to home and return in 120 shift minutes. Independent of daily pickup. Schedule the harvester on the first field and the shuttle on the second.',
+    ],
+    [
       'farm.haul(Crop.Wheat, 6) · farm.collect()',
       'Move a specific quantity from this depot or collect everything that fits, earliest expiry first.',
     ],

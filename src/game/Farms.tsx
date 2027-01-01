@@ -167,7 +167,7 @@ export function Farms(props: Props) {
             {fields(site)}
             <div className="lineTitle">
               <small>
-                {left} / {haulCapacity} crates left to haul today
+                {left} / {haulCapacity} daily pickup slots left
               </small>
               <label>
                 <input
