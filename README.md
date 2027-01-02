@@ -332,6 +332,7 @@ Each saved global file has its own draft alongside `farm.py` and `farm.ts`. Exam
 
 - **Run script** and **Preview** use the open draft on the selected field.
 - **Save** applies the changes to the file. Schedules and plans keep using the last saved version until then. Use the curved arrow beside Save to discard edits.
+- **Use this script** in the Gemini coach puts the suggested fix into the open file as an unsaved draft. If the fix replaced edits you had not saved, choose **Restore previous script** in the console to get them back before you save, discard or reload.
 - In **Schedules**, assign different files to each tractor or mark a file as **Helper**. Type `use(` in another file to see helpers in the same language.
 
 Open scripts appear in tabs above the code. A shared job can have a tab for each vehicle that runs it. An orange dot marks unsaved edits. Close a tab with × to return to the previous script without discarding edits. **Save** (Ctrl or ⌘ + S) updates the version used by helpers and scheduled tractors.
