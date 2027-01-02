@@ -1034,9 +1034,11 @@ export default function Game(props: GameProps) {
                 aria-description={key === 'stock' ? `${stored(farm)} stored` : undefined}
               >
                 <img src={`/menu/${key}.png`} alt="" />
-                <span>
-                  {text}
-                  {key === 'stock' && ` ${stored(farm)}`}
+                <span className="farmNavLabel">
+                  <span>
+                    {text}
+                    {key === 'stock' && ` ${stored(farm)}`}
+                  </span>
                 </span>
                 {((key === 'contracts' && canDeliver(farm)) ||
                   (key === 'programs' &&

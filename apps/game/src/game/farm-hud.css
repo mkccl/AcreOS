@@ -466,13 +466,29 @@
   }
   .farmNav button {
     --size: clamp(42px, 6.5cqi, 74px);
+    --nav-ease: cubic-bezier(0.35, 0, 0.2, 1);
+    --nav-duration: 0.28s;
+    --nav-fade-in: 0.22s;
+    --nav-fade-out: 0.14s;
+    --nav-fade-delay: 0.04s;
+    --nav-press: 0.12s;
     position: relative;
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     height: var(--size);
+    gap: 0;
     padding: 4px 6px 7px;
     font: var(--label);
     white-space: nowrap;
+    transition:
+      background-color var(--nav-duration) var(--nav-ease),
+      color var(--nav-duration) var(--nav-ease),
+      box-shadow var(--nav-duration) var(--nav-ease),
+      padding-inline var(--nav-duration) var(--nav-ease),
+      transform var(--nav-press) var(--nav-ease);
+  }
+  .farmNav button:active {
+    transform: translateY(1px);
   }
   .farmNav img {
     width: calc(var(--size) * 0.65);
@@ -488,18 +504,45 @@
     background: #b7ee76;
     box-shadow: 0 0 0 2px var(--game-ink);
   }
-  .farmNav span {
-    display: none;
+  .farmNav .farmNavLabel {
+    display: inline-grid;
+    grid-template-columns: 0fr;
+    margin-left: 0;
+    pointer-events: none;
+    transition:
+      grid-template-columns var(--nav-duration) var(--nav-ease),
+      margin-left var(--nav-duration) var(--nav-ease);
+  }
+  .farmNav .farmNavLabel > span {
+    display: block;
+    overflow: hidden;
+    min-width: 0;
+    opacity: 0;
+    transform: translateX(-4px);
+    transition:
+      opacity var(--nav-fade-out) var(--nav-ease),
+      transform var(--nav-duration) var(--nav-ease);
   }
   .farmNav button:hover,
   .farmNav:not(:has(button:hover)) button:focus-visible {
     color: var(--game-ink);
     background: var(--game-gold);
-    box-shadow: var(--gold-rim);
-    flex: 0 0 auto;
+    box-shadow:
+      inset 0 0 0 2px #fff2a1,
+      inset 0 4px #ffffff00,
+      inset 0 -6px #de8731;
+    flex-shrink: 0;
     padding-inline: 12px;
-    span {
-      display: block;
+    .farmNavLabel {
+      grid-template-columns: 1fr;
+      margin-left: 8px;
+    }
+    .farmNavLabel > span {
+      opacity: 1;
+      transform: translateX(0);
+      transition:
+        opacity var(--nav-fade-in) var(--nav-ease) var(--nav-fade-delay),
+        transform var(--nav-duration) var(--nav-ease);
     }
   }
   &:has(.plots) .mission {
@@ -639,27 +682,61 @@
     .farmDock .machine {
       height: 28px;
     }
-    .farmNav button:hover,
-    .farmNav:not(:has(button:hover)) button:focus-visible {
-      flex: 1;
-      padding-inline: 3px;
-      span {
-        position: absolute;
-        bottom: 100%;
-        background: var(--game-gold);
-        padding: 1px 5px;
-        font-size: 16px;
-        pointer-events: none;
-      }
-    }
     .farmNav button {
       clip-path: none;
     }
-    .farmNav button:first-child span {
+    .farmNav .farmNavLabel {
+      --tip-x: -50%;
+      position: absolute;
+      bottom: calc(100% + 4px);
+      left: 50%;
+      margin-left: 0;
+      display: block;
+      background: var(--game-gold);
+      color: var(--game-ink);
+      padding: 1px 5px;
+      font-size: 16px;
+      opacity: 0;
+      transform: translate(var(--tip-x), 4px);
+      transition:
+        opacity var(--nav-fade-in) var(--nav-ease),
+        transform var(--nav-fade-in) var(--nav-ease);
+    }
+    .farmNav .farmNavLabel > span {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+    .farmNav button:hover,
+    .farmNav:not(:has(button:hover)) button:focus-visible {
+      flex-shrink: 1;
+      padding-inline: 3px;
+      .farmNavLabel {
+        margin-left: 0;
+        opacity: 1;
+        transform: translate(var(--tip-x), 0);
+      }
+      .farmNavLabel > span {
+        transition: none;
+      }
+    }
+    .farmNav button:first-child .farmNavLabel {
+      --tip-x: 0;
       left: 0;
     }
-    .farmNav button:last-child span {
+    .farmNav button:last-child .farmNavLabel {
+      --tip-x: 0;
+      left: auto;
       right: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .farmNav button {
+      --nav-duration: 0s;
+      --nav-fade-in: 0s;
+      --nav-fade-out: 0s;
+      --nav-fade-delay: 0s;
+      --nav-press: 0s;
     }
   }
 }
