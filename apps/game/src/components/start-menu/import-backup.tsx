@@ -6,7 +6,10 @@ import { money } from '@/game/farm'
 import { offers } from '@/game/market'
 import { activeRules, formatRuleList, recordedSeasons, seasonNumber } from '@/game/seasons'
 import { backupScripts, readBackup } from '@/lib/backups'
-import { slotLabel, type Farm, type readMenuSaves, type Slot } from '@/lib/saves'
+import type { Farm } from '@/lib/saves'
+
+export const storageError =
+  'Couldn’t save this farm. Check that browser storage is available and has space, then try again.'
 
 export function downloadBackup(text: string, filename: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
@@ -19,10 +22,10 @@ export function downloadBackup(text: string, filename: string) {
 }
 
 export function ImportBackup({
-  full,
+  disabled,
   onImport,
 }: {
-  full: boolean
+  disabled: boolean
   onImport: (backup: Farm) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
@@ -63,10 +66,9 @@ export function ImportBackup({
           event.target.value = ''
         }}
       />
-      <PixelButton disabled={full} onClick={() => input.current?.click()}>
+      <PixelButton disabled={disabled} onClick={() => input.current?.click()}>
         Import backup
       </PixelButton>
-      {full && <p>Importing needs an empty slot. Download and delete a farm to make room.</p>}
       {error && <p role="alert">{error}</p>}
     </>
   )
@@ -76,9 +78,8 @@ type RestoreDialogProps = {
   busy: boolean
   copyTo?: string
   backup: Farm
-  entries: ReturnType<typeof readMenuSaves>['entries']
   onCancel: () => void
-  onRestore: (slot: Slot, keepSchedules: boolean) => void
+  onRestore: (keepSchedules: boolean) => void
   error: string | null
 }
 
@@ -86,16 +87,11 @@ export function RestoreDialog({
   backup,
   busy,
   copyTo,
-  entries,
   onCancel,
   onRestore,
   error,
 }: RestoreDialogProps) {
-  const empty = entries.filter(({ farm }) => farm === null).map(({ slot }) => slot)
-  const [choice, setChoice] = useState<Slot | undefined>(empty[0])
   const [keepSchedules, setKeepSchedules] = useState(false)
-  // Another tab can fill the chosen slot while this preview is open. Never pick a new one silently.
-  const slot = choice && empty.includes(choice) ? choice : undefined
   const game = backup.progress?.farm
   const season = game ? seasonNumber(game) : 1
   const rules = game ? activeRules(game) : []
@@ -111,16 +107,18 @@ export function RestoreDialog({
         inert={busy}
         onSubmit={(event) => {
           event.preventDefault()
-          if (slot) onRestore(slot, keepSchedules)
+          onRestore(keepSchedules)
         }}
       >
         <h2 id="restore-title">
           {copyTo ? 'Copy' : 'Restore'} {backup.name}?
         </h2>
-        {copyTo && (
+        {copyTo ? (
           <p>
             This will copy the farm and its scripts to <strong>{copyTo}</strong>.
           </p>
+        ) : (
+          <p>This adds a new farm. Your other farms stay unchanged.</p>
         )}
         <dl className="backup-summary">
           <div>
@@ -220,34 +218,12 @@ export function RestoreDialog({
           </section>
         )}
 
-        <fieldset className="backup-slots">
-          <legend>{copyTo ? 'Copy to cloud slot' : 'Restore to'}</legend>
-          {empty.map((id) => (
-            <label key={id}>
-              <input
-                type="radio"
-                name="slot"
-                checked={slot === id}
-                onChange={() => setChoice(id)}
-              />
-              {slotLabel(id)}
-            </label>
-          ))}
-          {!slot && !error && (
-            <p role="alert">
-              {empty.length
-                ? 'That slot was filled in another tab. Choose an empty slot.'
-                : 'All slots are full. Cancel, then delete a farm to make room.'}
-            </p>
-          )}
-        </fieldset>
-
         {error && <p role="alert">{error}</p>}
         <div className="panel-actions">
           <PixelButton type="button" onClick={onCancel}>
             Cancel
           </PixelButton>
-          <PixelButton type="submit" tone="primary" disabled={!slot}>
+          <PixelButton type="submit" tone="primary">
             {busy ? 'Saving…' : copyTo ? 'Copy farm' : 'Restore farm'}
           </PixelButton>
         </div>

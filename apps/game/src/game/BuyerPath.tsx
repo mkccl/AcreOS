@@ -192,7 +192,7 @@ export function BuyerPath({
             <b>Ready for Season {season + 1}?</b>
             <small>
               Keep your scripts and replay from Day 1 with harder rules. Your finished farm stays
-              safe when saved to an empty slot.
+              safe when you start the season in a new save.
             </small>
           </div>
           <Button className="primary" onClick={onStartSeason}>

@@ -28,7 +28,9 @@ import {
   suggestImportName,
 } from '../src/game/programFiles.ts'
 import { validateProgramName } from '../src/game/programLibrary.ts'
-import { readFarm, slots, writeFarm, type Farm } from '../src/lib/saves.ts'
+import { readFarm, writeFarm, type Farm } from '../src/lib/saves.ts'
+
+const slots = ['sprout', 'carrot', 'wheat']
 
 const storage = new Map<string, string>()
 

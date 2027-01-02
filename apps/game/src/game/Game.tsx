@@ -557,14 +557,16 @@ export default function Game(props: GameProps) {
       return false
     }
   }
-  async function startNewSeason(targetSlot: Slot, nextSave: Save) {
+  async function startNewSeason(replace: boolean, nextSave: Save) {
     if (props.slot === null || !autosave) return
     setCommitting(true)
     try {
       if (!(await persist())) {
         throw new Error('This tab could not save. Resolve the save conflict in Settings first.')
       }
-      await props.store.write(targetSlot, targetSlot === slot ? autosave.latest : null, nextSave)
+      let targetSlot = props.slot
+      if (replace) await props.store.write(targetSlot, autosave.latest, nextSave)
+      else targetSlot = await props.store.create(nextSave)
       // Another tab may have signed out and closed this game during the save.
       if (!app.current) return
       if (props.onSwitchSave) props.onSwitchSave({ slot: targetSlot, farm: nextSave })
@@ -578,7 +580,7 @@ export default function Game(props: GameProps) {
     try {
       const copy = { ...autosave.latest, progress: autosave.pending }
       downloadBackup(recoveryBackup(copy), 'recovery-' + backupFilename(copy))
-      report('Recovery download started. Use Import backup to restore it to an empty slot.')
+      report('Recovery download started. Use Import backup to restore it as a new farm.')
     } catch (e) {
       report((e as Error).message, true)
     }
@@ -1520,7 +1522,6 @@ export default function Game(props: GameProps) {
           {menu === 'newSeason' && props.slot !== null && autosave && (
             <NewSeasonDialog
               slot={props.slot}
-              store={props.store}
               save={autosave.latest}
               progress={{
                 farm,

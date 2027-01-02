@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Award, Check, Download, Flame, Sprout, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import type { FarmStore } from '@/lib/farmStore'
 import {
   MAX_FARM_NAME,
   createNewSeasonSave,
-  readMenuSaves,
   slotLabel,
   type Farm as Save,
   type Progress,
@@ -26,18 +24,16 @@ import { MAX_SEED, parseSeed, randomSeed } from './seeds'
 
 type Props = {
   slot: Slot
-  store: FarmStore
   save: Save
   progress: Progress
   busy: boolean
   onCancel: () => void
   onBackup: () => Promise<boolean>
-  onStart: (targetSlot: Slot, nextSave: Save) => Promise<void>
+  onStart: (replace: boolean, nextSave: Save) => Promise<void>
 }
 
 export function NewSeasonDialog({
   slot,
-  store,
   save,
   progress,
   busy,
@@ -50,36 +46,24 @@ export function NewSeasonDialog({
   const mastery = seasonMastery(history)
   const nextSeason = seasonNumber(farm) + 1
 
-  const [menuSaves, setMenuSaves] = useState(() => readMenuSaves(store.read))
-  useEffect(() => {
-    if (store.player) return
-    const refresh = () => setMenuSaves(readMenuSaves(store.read))
-    window.addEventListener('storage', refresh)
-    return () => window.removeEventListener('storage', refresh)
-  }, [store])
-
-  const emptySlots = menuSaves.entries.filter((e) => e.farm === null).map((e) => e.slot)
-
   const [rules, setRules] = useState<SeasonRule[]>(() => {
     const unmastered = seasonRuleIds.find((id) => !mastery.clearedRules.includes(id))
     return unmastered ? [unmastered] : [...seasonRuleIds]
   })
-  const [target, setTarget] = useState<Slot>(() => emptySlots[0] ?? slot)
+  const [replacing, setReplacing] = useState(false)
   const [name, setName] = useState(save.name)
   const [seedText, setSeedText] = useState(farm.seed ?? '')
   const [confirming, setConfirming] = useState(false)
   const [backedUp, setBackedUp] = useState(false)
   const [error, setError] = useState('')
 
-  const effectiveTarget = target === slot || emptySlots.includes(target) ? target : undefined
-  const replacing = effectiveTarget === slot
   const trimmedSeed = seedText.trim()
   const resolvedSeed = trimmedSeed ? parseSeed(trimmedSeed) : undefined
   const seedValid = !trimmedSeed || !!resolvedSeed
   const nameValid = !!name.trim() && name.trim().length <= MAX_FARM_NAME
   const orderedRules = normalizeRules(rules)
   const canSubmit =
-    !busy && orderedRules.length > 0 && !!effectiveTarget && nameValid && seedValid
+    !busy && orderedRules.length > 0 && nameValid && seedValid
 
   const newRulesCount = orderedRules.filter((r) => !mastery.clearedRules.includes(r)).length
   const beatsRecord = orderedRules.length > mastery.bestRuleCount
@@ -98,7 +82,7 @@ export function NewSeasonDialog({
   }
 
   async function launch() {
-    if (!effectiveTarget || !canSubmit) return
+    if (!canSubmit) return
     setError('')
     try {
       const nextSave = createNewSeasonSave(save, progress, {
@@ -107,7 +91,7 @@ export function NewSeasonDialog({
         seed: resolvedSeed,
         preserveCreatedAt: replacing,
       })
-      await onStart(effectiveTarget, nextSave)
+      await onStart(replacing, nextSave)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -244,47 +228,38 @@ export function NewSeasonDialog({
 
       <fieldset className="seasonSlotPicker">
         <legend>Where to save Season {nextSeason}</legend>
-        {emptySlots.map((id) => (
-          <label key={id} className="seasonSlotOption">
-            <input
-              type="radio"
-              name="season-slot"
-              checked={effectiveTarget === id}
-              onChange={() => {
-                setError('')
-                setTarget(id)
-              }}
-            />
-            <span>
-              <b>{slotLabel(id)} (Empty)</b>
-              <small>Keeps your finished farm untouched in {slotLabel(slot)}.</small>
-            </span>
-          </label>
-        ))}
         <label className="seasonSlotOption">
           <input
             type="radio"
             name="season-slot"
-            checked={effectiveTarget === slot}
+            checked={!replacing}
             onChange={() => {
               setError('')
-              setTarget(slot)
+              setReplacing(false)
+            }}
+          />
+          <span>
+            <b>New save</b>
+            <small>Keeps your finished farm untouched in {slotLabel(slot)}.</small>
+          </span>
+        </label>
+        <label className="seasonSlotOption">
+          <input
+            type="radio"
+            name="season-slot"
+            checked={replacing}
+            onChange={() => {
+              setError('')
+              setReplacing(true)
             }}
           />
           <span>
             <b>Replace {slotLabel(slot)} (this farm)</b>
             <small>
-              {emptySlots.length === 0
-                ? 'All 3 slots are full. Replacing asks for confirmation and lets you download a backup first.'
-                : 'Replaces your finished farm after confirmation. Download a backup first to keep it.'}
+              Replaces your finished farm after confirmation. Download a backup first to keep it.
             </small>
           </span>
         </label>
-        {!effectiveTarget && (
-          <p className="warning" role="alert">
-            That empty slot was used in another tab. Choose another slot below.
-          </p>
-        )}
       </fieldset>
 
       <div className="seasonMetaFields">
@@ -359,7 +334,7 @@ export function NewSeasonDialog({
           </Button>
         ) : (
           <Button className="primary" disabled={!canSubmit} onClick={launch}>
-            Start Season {nextSeason} in {effectiveTarget ? slotLabel(effectiveTarget) : ''}
+            Start Season {nextSeason} in a new save
           </Button>
         )}
       </div>

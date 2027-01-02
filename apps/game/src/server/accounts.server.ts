@@ -6,8 +6,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { parseCookie, serializeCookie } from 'cookie-es'
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose'
 import { developerEdit } from './developer.server.ts'
-import { guest, maxSaveBytes, type AccountState, type CloudSave } from '../lib/account.ts'
-import { MAX_FARM_NAME, parseFarm, slots, type Slot } from '../lib/saves.ts'
+import { guest, maxCloudBytes, maxSaveBytes, type AccountState, type CloudSave } from '../lib/account.ts'
+import { isSlot, MAX_FARM_NAME, parseFarm, type Slot } from '../lib/saves.ts'
 
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
 const sessionSeconds = 30 * 24 * 60 * 60
@@ -141,6 +141,8 @@ async function readJson(request: Request, limit: number) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
 
+const cloudBytes = `SELECT COALESCE(SUM(length(CAST(data AS BLOB))), 0) FROM farms WHERE subject = ?`
+
 function writeSlot(
   db: DatabaseSync,
   subject: string,
@@ -151,6 +153,7 @@ function writeSlot(
 ) {
   // Comparing the revision inside the write also protects against a deleted and recreated slot.
   const next = data === null ? null : randomUUID()
+  const size = data === null ? 0 : Buffer.byteLength(data)
   let result
   if (data === null) {
     result = db
@@ -158,16 +161,28 @@ function writeSlot(
       .run(subject, slot, revision)
   } else if (revision === null) {
     result = db
-      .prepare('INSERT OR IGNORE INTO farms (subject, slot, revision, data) VALUES (?, ?, ?, ?)')
-      .run(subject, slot, next, data)
+      .prepare(
+        `INSERT OR IGNORE INTO farms (subject, slot, revision, data)
+         SELECT ?, ?, ?, ? WHERE (${cloudBytes}) + ? <= ?`,
+      )
+      .run(subject, slot, next, data, subject, size, maxCloudBytes)
   } else {
+    // A write that adds nothing always fits, so a full account can still open its farms.
     result = db
       .prepare(
-        'UPDATE farms SET data = ?, revision = ? WHERE subject = ? AND slot = ? AND revision = ?',
+        `UPDATE farms SET data = ?, revision = ? WHERE subject = ? AND slot = ? AND revision = ?
+         AND (? <= length(CAST(data AS BLOB))
+           OR (${cloudBytes}) - length(CAST(data AS BLOB)) + ? <= ?)`,
       )
-      .run(data, next, subject, slot, revision)
+      .run(data, next, subject, slot, revision, size, subject, size, maxCloudBytes)
   }
-  if (!result.changes) return reply(null, 409)
+  if (!result.changes) {
+    const current = db
+      .prepare('SELECT revision FROM farms WHERE subject = ? AND slot = ?')
+      .get(subject, slot)
+    // The write matched the stored revision, so only the storage budget refused it.
+    return reply(null, data !== null && (current?.revision ?? null) === revision ? 413 : 409)
+  }
   return reply({ revision: next, ...(includeData && { data }) })
 }
 
@@ -311,7 +326,7 @@ export async function accountRequest(
 
   if (method === 'PATCH') {
     if (!isDeveloper(session.email, options.devEmail)) return reply(null, 403)
-    if (!slots.includes(body?.slot) || typeof body.revision !== 'string') return reply(null, 400)
+    if (!isSlot(body?.slot) || typeof body.revision !== 'string') return reply(null, 400)
     if (body.action === 'checkpoint') {
       const revision = randomUUID()
       const saved = db
@@ -344,7 +359,7 @@ export async function accountRequest(
   if (method === 'PUT') {
     if (
       !body ||
-      !slots.includes(body.slot) ||
+      !isSlot(body.slot) ||
       !(body.revision === null || typeof body.revision === 'string')
     )
       return reply(null, 400)

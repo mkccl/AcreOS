@@ -35,3 +35,5 @@ export type AccountState =
 
 export const guest: AccountState = { player: null, google: null }
 export const maxSaveBytes = 5 * 1024 * 1024
+// One budget for all of an account's farms. The number of farms is unlimited.
+export const maxCloudBytes = 20 * 1024 * 1024

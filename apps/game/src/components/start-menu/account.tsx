@@ -3,7 +3,7 @@ import { ChevronRight, CloudCheck, CloudUpload, LogOut, Monitor } from 'lucide-r
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { PixelButton } from '@/components/ui/pixel-button'
-import { accountChannel, guest, type AccountState, type Player } from '@/lib/account'
+import { accountChannel, guest, maxCloudBytes, type AccountState, type Player } from '@/lib/account'
 import { FarmStore, loadAccount, signIn, signOut } from '@/lib/farmStore'
 import { readMenuSaves, slotLabel, type Farm } from '@/lib/saves'
 
@@ -154,12 +154,10 @@ function AccountLogin({ auth }: { auth: ReturnType<typeof useAccount> }) {
 export function NewGameOptions({
   auth,
   canCreate,
-  unavailable,
   playOffline,
 }: {
   auth: ReturnType<typeof useAccount>
   canCreate: boolean
-  unavailable: boolean
   playOffline: () => void
 }) {
   return (
@@ -178,9 +176,7 @@ export function NewGameOptions({
           <small id="offline-info">
             {canCreate
               ? 'Your farm and scripts are saved only in this browser. Clearing site data deletes them.'
-              : unavailable
-                ? 'No browser slots are available. Check your browser storage settings.'
-                : 'All browser slots are full. Free a slot in Load Game to play offline.'}
+              : 'Browser storage is unavailable. Check your browser storage settings.'}
           </small>
         </span>
       </PixelButton>
@@ -190,18 +186,19 @@ export function NewGameOptions({
 
 export function AccountPanel({
   player,
-  full,
   onCopy,
   auth,
 }: {
   player: Player
-  full: boolean
   onCopy: (farm: Farm) => void
   auth: ReturnType<typeof useAccount>
 }) {
   const { changing, setChanging, changed } = auth
   const [error, setError] = useState('')
-  const local = readMenuSaves().entries
+  const local = readMenuSaves().entries.flatMap(({ slot, farm }) =>
+    farm === 'unavailable' ? [] : [{ slot, farm }],
+  )
+  const used = auth.store.cloudBytes() / (1024 * 1024)
 
   async function logout() {
     setChanging(true)
@@ -218,30 +215,25 @@ export function AccountPanel({
   return (
     <>
       <p>
-        Signed in as <strong>{player.email}</strong>. Your three farm slots, drafts and scripts are
-        saved on AcreOS.
+        Signed in as <strong>{player.email}</strong>. Your farms, drafts and scripts are saved on
+        AcreOS. You’re using {used > 0 && used < 0.1 ? 'less than 0.1' : used.toFixed(1)} of{' '}
+        {maxCloudBytes / (1024 * 1024)} MB.
       </p>
       <PixelButton disabled={changing} onClick={logout}>
         <LogOut size={18} /> {changing ? 'Signing out…' : 'Sign out'}
       </PixelButton>
       {error && <p role="alert">{error}</p>}
       <span className="pixel-label">Browser saves</span>
-      {local.some(({ farm }) => farm && farm !== 'unavailable') ? (
+      {local.length > 0 ? (
         <>
-          <p>
-            {full
-              ? 'Free a cloud slot to copy a farm from this browser.'
-              : 'Review a farm and copy it to an empty cloud slot. The original stays in this browser.'}
-          </p>
-          {local.map(
-            ({ slot, farm }) =>
-              farm &&
-              farm !== 'unavailable' && (
-                <PixelButton key={slot} disabled={changing || full} onClick={() => onCopy(farm)}>
-                  <CloudUpload size={20} /> Copy {farm.name} · {slotLabel(slot)}
-                </PixelButton>
-              ),
-          )}
+          <p>Review a farm and copy it to your account. The original stays in this browser.</p>
+          <div className="save-list">
+            {local.map(({ slot, farm }) => (
+              <PixelButton key={slot} disabled={changing} onClick={() => onCopy(farm)}>
+                <CloudUpload size={20} /> Copy {farm.name} · {slotLabel(slot)}
+              </PixelButton>
+            ))}
+          </div>
         </>
       ) : (
         <p>No browser saves available to copy.</p>

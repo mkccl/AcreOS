@@ -29,7 +29,9 @@ import {
   UNSUPPORTED_SHARE_ERROR,
 } from '../src/game/scriptShare.ts'
 import { FarmStore } from '../src/lib/farmStore.ts'
-import { readFarm, slots, writeFarm, type Farm } from '../src/lib/saves.ts'
+import { readFarm, writeFarm, type Farm } from '../src/lib/saves.ts'
+
+const slots = ['sprout', 'carrot', 'wheat']
 
 const storage = new Map<string, string>()
 

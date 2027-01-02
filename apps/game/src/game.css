@@ -207,12 +207,6 @@
   color: var(--game-danger);
 }
 
-.saveReview .backup-slots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 24px;
-}
-
 .saveReview fieldset label {
   display: flex;
   align-items: center;
@@ -537,13 +531,17 @@
 }
 
 .menu-panel > .pixel-button:not([data-tone]):not(:disabled):focus,
-.menu-panel:not(:has(:focus)) > .pixel-button:not([data-tone]):nth-child(1 of :enabled) {
+.save-list > .pixel-button:not(:disabled):focus,
+.menu-panel:not(:has(:focus)):not(:has(> .save-list > .pixel-button:enabled)) > .pixel-button:not([data-tone]):nth-child(1 of :enabled),
+.menu-panel:not(:has(:focus)):not(:has(> .pixel-button:enabled ~ .save-list)) > .save-list > .pixel-button:nth-child(1 of :enabled),
+.menu-panel:not(:has(:focus)) > .pixel-button:not([data-tone]):nth-child(1 of :enabled):has(~ .save-list) {
   --edge: var(--game-gold);
   --surface: #30304a;
 }
 
 /* Only the keyboard selection or the last pointer move sets the highlight. */
-.menu-panel > .pixel-button:not([data-tone]):hover:not(:focus) {
+.menu-panel > .pixel-button:not([data-tone]):hover:not(:focus),
+.save-list > .pixel-button:hover:not(:focus) {
   --edge: var(--game-line);
   --surface: var(--game-panel);
 }
@@ -583,6 +581,29 @@
     line-height: 1.4;
     gap: 8px;
   }
+}
+
+.menu-panel:has(> .save-list) {
+  grid-auto-rows: max-content;
+}
+
+.save-list {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  max-height: max(160px, calc(86svh - 300px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--game-line) transparent;
+}
+
+.save-list:where(:not(:has(.slot))) {
+  max-height: max(160px, calc(86svh - 420px));
+}
+
+.save-list > .pixel-button {
+  flex: none;
 }
 
 .slot {
@@ -706,6 +727,10 @@
 
   .menu-panel h1 {
     font-size: 2rem;
+  }
+
+  .save-list {
+    max-height: max(120px, calc(100svh - 230px));
   }
 
   .slot {

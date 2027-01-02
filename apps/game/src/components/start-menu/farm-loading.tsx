@@ -1,4 +1,4 @@
-import type { Slot } from '@/lib/saves'
+import { slotArt, type Slot } from '@/lib/saves'
 
 export function FarmLoading({
   slot,
@@ -14,7 +14,7 @@ export function FarmLoading({
       <div className="main-menu">
         <img className="wordmark" src="/menu/acreos.svg" alt="AcreOS" />
         <div className="game-panel" role="status">
-          <img className="slot-art" src={`/menu/${slot}.svg`} alt="" />
+          <img className="slot-art" src={slotArt(slot)} alt="" />
           <div className="slot-info">
             <span className="pixel-label">{status}</span>
             <span className="slot-title">{name}</span>

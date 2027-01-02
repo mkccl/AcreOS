@@ -54,9 +54,10 @@ import {
   createNewSeasonSave,
   parseFarm,
   readFarm,
-  slots,
   writeFarm,
 } from '../src/lib/saves.ts'
+
+const slots = ['sprout', 'carrot', 'wheat']
 import { playMorning } from './playFarm.mjs'
 import { compactScripts } from './seasonScripts.ts'
 

@@ -637,7 +637,7 @@ function PracticeField({
                 <p>
                   {storageWarning
                     ? 'Browser storage is blocked or full, so solved progress stays for this visit only. Drafts clear when you leave, so download any script you want to keep.'
-                    : 'Solved exercises stay saved in this browser without using a farm save slot. Drafts clear when you leave, so download any script you want to keep.'}
+                    : 'Solved exercises stay saved in this browser without changing your saved farms. Drafts clear when you leave, so download any script you want to keep.'}
                 </p>
                 <Link className="practiceLink" to="/demo">
                   Try automation demo <ArrowRight size={16} />

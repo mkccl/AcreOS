@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import { initial } from '../src/game/farm.ts'
 import { createBackup, parseBackup, prepareRestore, recoveryBackup } from '../src/lib/backups.ts'
 import { FarmAutosave, FarmStore, type SaveStatus } from '../src/lib/farmStore.ts'
-import { readMenuSaves, slots } from '../src/lib/saves.ts'
+import { readMenuSaves } from '../src/lib/saves.ts'
+
+const slots = ['sprout', 'carrot', 'wheat']
 
 const [slot, other] = slots
 const farm = { name: 'Meadow', createdAt: 12, lastPlayedAt: 23 }
@@ -61,8 +63,8 @@ test('an account reads only its own slots, including with browser storage blocke
     if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor)
     else Reflect.deleteProperty(globalThis, 'localStorage')
   })
-  assert.equal(readMenuSaves().entries[0].farm, 'unavailable')
-  assert.deepEqual(readMenuSaves(store.read).latest, { slot, farm })
+  assert.equal(readMenuSaves().blocked, true)
+  assert.deepEqual(readMenuSaves(store).latest, { slot, farm })
   const backup = parseBackup(createBackup(slot, farm, store.read))
   assert.deepEqual(backup, farm)
   const restored = prepareRestore(backup, false)
@@ -161,4 +163,26 @@ test('a failed autosave retains the draft for recovery, and retry uses the last 
   assert.equal(await autosave.flush(), true)
   assert.equal(autosave.pending, null)
   assert.deepEqual(store.read(slot)?.progress, progress)
+})
+
+test('creating a cloud farm moves past a slot another device just took', async (t) => {
+  const store = cloud()
+  const tried: string[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    if (init.method === 'GET')
+      return Response.json({
+        player,
+        saves: [{ slot: other, revision: 'elsewhere', data: JSON.stringify(farm) }],
+      })
+    const body = JSON.parse(String(init.body))
+    tried.push(body.slot)
+    return body.slot === other
+      ? Response.json(null, { status: 409 })
+      : Response.json({ revision: 'created' })
+  })
+  assert.equal(await store.create(farm), slots[2])
+  assert.deepEqual(tried, [other, slots[2]])
+  assert.equal(store.cloudBytes(), 2 * JSON.stringify(farm).length)
+  t.mock.method(globalThis, 'fetch', async () => Response.json(null, { status: 413 }))
+  await assert.rejects(store.create(farm), /20 MB of cloud storage is full/)
 })
