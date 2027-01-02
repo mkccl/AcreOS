@@ -1,5 +1,6 @@
 import { coachDemoProgress } from './coachDemo.ts'
 import { coachReport } from './coachReport.ts'
+import { isRetryToken } from './coachRetry.ts'
 import { crops, emptyStock, type Crop } from './crops.ts'
 import {
   rowNeedsWater,
@@ -272,4 +273,48 @@ export function guestContext(data: unknown): Context | undefined {
       rowsWorked: history.worked.map((row) => row + 1),
     }
   return { language, code, image: '', report: JSON.stringify(report) }
+}
+
+// A guest's report on a fix that failed. The server keeps the fix itself.
+export type GuestRetry = {
+  scenario: typeof guestScenario
+  retry: string
+  failure: { outcome: 'error' | 'unfinished'; error: string; crates: number }
+}
+
+export function guestRetry(retry: string, error: string, crates: number): GuestRetry {
+  const text = error.trim().slice(0, errorLimit)
+  return {
+    scenario: guestScenario,
+    retry,
+    failure: {
+      outcome: text ? 'error' : 'unfinished',
+      error: text,
+      crates: clamp(crates, 0, maxCrates),
+    },
+  }
+}
+
+const validRetry = shape<GuestRetry>({
+  scenario: oneOf([guestScenario]),
+  retry: isRetryToken,
+  failure: shape<GuestRetry['failure']>({
+    outcome: oneOf(['error', 'unfinished']),
+    error: text(errorLimit),
+    crates: int(0, maxCrates),
+  }),
+})
+
+// Builds the failure text for Gemini on the server.
+export function guestFailure(data: unknown) {
+  if (!validRetry(data)) return
+  const { outcome, error, crates } = data.failure
+  if ((outcome === 'error') !== !!error.trim()) return
+  return {
+    retry: data.retry,
+    failure:
+      outcome === 'error'
+        ? error
+        : `The fix ran but left ${crates} of ${rows} wheat crates in storage. The goal is ${rows} crates.`,
+  }
 }

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { cn } from '@/lib/utils'
-import { coachDemoProgress, harvestExample, starters } from './coachDemo'
+import { coachDemoProgress, harvestExample, harvestGoal, starters } from './coachDemo'
 import { CoachPanel, CoachTools, Star } from './CoachPanel'
 import { FieldMap } from './FieldMap'
 import { FieldView } from './FieldView'
@@ -60,7 +60,12 @@ function Harvest({ restart }: { restart: () => void }) {
   const needsHelp = attempted && !done && !running
   const example =
     needsHelp && !error && lastRun === code ? harvestExample(farm, language, code) : undefined
-  const tutor = useCoach(sim, code, language, error, { checkOnMount: true, demo: true, example })
+  const tutor = useCoach(sim, code, language, error, {
+    checkOnMount: true,
+    demo: true,
+    example,
+    goal: harvestGoal,
+  })
   const log = useRef<HTMLDivElement>(null)
   const edited = applied || tutor.stale || (lastRun !== undefined && lastRun !== code)
 

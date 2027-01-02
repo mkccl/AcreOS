@@ -3,9 +3,13 @@ import { createHash } from 'node:crypto'
 import { after, beforeEach, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-import { coachDemoProgress, starters } from '../src/game/coachDemo.ts'
+import { coachDemoProgress, harvestExample, harvestGoal, starters } from '../src/game/coachDemo.ts'
+import { newGame } from '../src/game/farm.ts'
+import { compilePlan } from '../src/game/planner.ts'
+import { freshScripts } from '../src/game/starterScripts.ts'
 import { openAccounts } from '../src/server/accounts.server.ts'
 import { coachRequest } from '../src/server/coach.server.ts'
+import { installScriptWorker, runners } from './fixtures/scriptWorker.mjs'
 
 const shim = fileURLToPath(new URL('./fixtures/hooks.mjs', import.meta.url))
 const server = await createServer({
@@ -23,17 +27,21 @@ const { confirmCoach } = await server.ssrLoadModule('/src/game/coach.ts')
 const { mount } = await server.ssrLoadModule(shim)
 
 const origin = 'https://acreos.example'
-const lesson = (note) => ({
+const worker = installScriptWorker()
+const fixed = starters.python.replace('[::2]', '')
+const lesson = (note, code = fixed) => ({
   note,
   line: 4,
   rows: [2, 4, 6],
   quiz: { question: 'Which?', choices: ['Some', 'All'], correct: 0, explanation: 'Fix it.' },
-  code: 'tractor.drive_to_field()',
+  code,
 })
 const example = lesson('Saved example')
 const { farm } = coachDemoProgress()
+const answer = (body) =>
+  Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(body) }] } }] })
 
-let db, options, calls, posts, captured, cookie, reply
+let db, options, calls, posts, captured, cookie, reply, sent
 const realFetch = globalThis.fetch
 after(() => {
   globalThis.fetch = realFetch
@@ -45,17 +53,19 @@ beforeEach(() => {
   posts = []
   captured = 0
   cookie = ''
-  reply = () =>
-    Response.json({
-      candidates: [{ content: { parts: [{ text: JSON.stringify(lesson('Live answer')) }] } }],
-    })
+  sent = []
+  worker.reset()
+  reply = () => answer(lesson('Live answer'))
   options = {
     enabled: true,
     clientId: 'client',
     key: 'key',
     db,
     gemini: { log() {}, retryDelay: 1 },
-    send: async () => reply(),
+    send: async (_, init) => {
+      sent.push(JSON.parse(JSON.parse(init.body).contents[0].parts[0].text))
+      return reply()
+    },
   }
   // A browser talking to the real server handler.
   globalThis.fetch = async (url, init) => {
@@ -84,11 +94,11 @@ function signIn(confirmed = false) {
   return 'account-session'
 }
 
-function coach(settings = {}, code = starters.python) {
+function coach(settings = {}, code = starters.python, start = farm) {
   const state = { code }
   const sim = {
-    farm,
-    field: farm.fields[0],
+    farm: start,
+    field: start.fields[0],
     fieldId: 0,
     logs: [],
     running: false,
@@ -96,9 +106,14 @@ function coach(settings = {}, code = starters.python) {
     changeView() {},
   }
   const host = mount(() => useCoach(sim, state.code, 'python', '', settings))
-  return Object.assign(host, { state })
+  return Object.assign(host, { state, sim })
 }
-const demo = { checkOnMount: true, demo: true, example }
+const demo = { checkOnMount: true, demo: true, example, goal: harvestGoal }
+const tested = (tutor) =>
+  tutor.until((now) => ['done', 'unavailable', 'stopped'].includes(now.answer?.test?.status))
+const answers = (...list) => {
+  reply = () => answer(list[Math.min(sent.length, list.length) - 1])
+}
 
 test('opening the coach sends nothing, even with access ready', async () => {
   signIn(true)
@@ -281,4 +296,197 @@ test('with live Gemini off, /debug offers no live diagnosis', async () => {
   await now.open(false, example)
   assert.equal(tutor.now.answer.label, 'Saved Gemini example')
   assert.deepEqual(calls, ['GET'])
+})
+
+const half = compilePlan(runners, starters.python, farm, { fromGarage: true }).at(-1).state
+
+test('a working fix is tested in the worker before it is offered', async () => {
+  signIn(true)
+  const tutor = coach(demo, starters.python, half)
+  worker.hold = true
+  await tutor.now.open(true)
+  assert.equal(tutor.now.answer.test.status, 'testing')
+  assert.match(worker.workers[0].url, /script\.worker\.ts$/)
+  worker.release()
+  const { test: outcome } = (await tested(tutor)).answer
+  assert.equal(outcome.result.passed, true)
+  assert.equal(outcome.result.progress, '3 of 6 crates → 6 of 6')
+  assert.equal(worker.jobs[0].code, fixed)
+  assert.equal(worker.jobs[0].fromGarage, true)
+  assert.equal(posts.length, 1)
+  assert.equal(tutor.sim.farm, half)
+  assert.equal(half.stock.wheat, 3)
+  assert.ok(worker.workers.every((w) => w.terminated))
+})
+
+test('saved examples are tested too and local hints are not', async () => {
+  options.enabled = false
+  const saved = harvestExample(half, 'python', starters.python)
+  const tutor = coach({ ...demo, example: saved }, starters.python, half)
+  await tutor.now.open(false, saved)
+  const now = await tested(tutor)
+  assert.equal(now.answer.label, 'Saved Gemini example')
+  assert.equal(now.answer.test.result.progress, '3 of 6 crates → 6 of 6')
+  now.hint()
+  assert.equal(tutor.now.answer.label, 'Local hint')
+  assert.equal(tutor.now.answer.test, undefined)
+  assert.equal(posts.length, 0)
+})
+
+test('a failed fix goes back to Gemini once and the second attempt is tested', async () => {
+  signIn(true)
+  answers(lesson('First', 'tractor.drive_to_field()'), lesson('Second'))
+  const tutor = coach(demo, starters.python, half)
+  await tutor.now.open(true)
+  const { answer: shown } = await tested(tutor)
+  assert.equal(posts.length, 2)
+  assert.deepEqual(Object.keys(posts[1].body), ['retry', 'failure'])
+  assert.equal(sent[1].script, starters.python)
+  assert.equal(sent[1].failedFix.code, 'tractor.drive_to_field()')
+  assert.match(sent[1].failedFix.failure, /3 of 6 crates/)
+  assert.equal(shown.lesson.note, 'Second')
+  assert.equal(shown.test.retried, true)
+  assert.equal(shown.test.result.progress, '3 of 6 crates → 6 of 6')
+})
+
+test('a fix that fails twice is reported as failed without a third request', async () => {
+  signIn(true)
+  answers(lesson('First', 'print(1 / 0)'), lesson('Second', 'missing()'))
+  const tutor = coach({}, 'print(undefined_name)' + '\n'.repeat(4))
+  await tutor.now.open(true)
+  const { test: outcome } = (await tested(tutor)).answer
+  assert.equal(posts.length, 2)
+  assert.match(sent[1].failedFix.failure, /ZeroDivisionError/)
+  assert.equal(outcome.retried, true)
+  assert.equal(outcome.result.passed, false)
+  assert.match(outcome.result.error, /missing/)
+})
+
+test('when no second attempt is possible the first failure stays', async () => {
+  signIn(true)
+  options.siteLimit = 1
+  answers(lesson('First', 'missing()'))
+  const tutor = coach()
+  await tutor.now.open(true)
+  const now = await tested(tutor)
+  assert.equal(now.answer.lesson.note, 'First')
+  assert.equal(now.answer.test.result.passed, false)
+  assert.match(now.answer.test.problem, /daily limit/)
+})
+
+test('a guest gets a second attempt without spending another diagnosis', async () => {
+  answers(lesson('First', 'tractor.drive_to_field()'), lesson('Second'))
+  const tutor = coach(demo, starters.python, half)
+  await tutor.now.open(true)
+  const { session } = tutor.now.gate.guest
+  await confirmCoach(session, true)
+  tutor.now.enable(session)
+  const now = await tested(tutor)
+  assert.equal(now.answer.test.result.passed, true)
+  assert.equal(posts[1].url, '/api/coach?scenario=debug')
+  assert.deepEqual(posts[1].body.failure, { outcome: 'unfinished', error: '', crates: 3 })
+  assert.equal(sent[1].failedFix.code, 'tractor.drive_to_field()')
+  assert.match(sent[1].failedFix.failure, /3 of 6 wheat crates/)
+  const { coachAccess } = await server.ssrLoadModule('/src/game/coach.ts')
+  assert.equal((await coachAccess(undefined, true)).guest.left, 2)
+})
+
+test('a fix for a called job is tested through its caller', async () => {
+  signIn(true)
+  const home = newGame()
+  const { editor, programs } = freshScripts(home, 'python')
+  const [job] = programs
+  const library = { programs: [{ ...job, code: 'tractor.attach()' }] }
+  const reply1 = { ...lesson('Job', job.code), line: 1, rows: [], file: 'file1' }
+  answers({ ...reply1, code: 'tractor.attach()\nmissing()' }, reply1)
+  const tutor = coach({ library }, editor.code, home)
+  await tutor.now.open(true)
+  const { answer: shown } = await tested(tutor)
+  assert.equal(shown.target.name, job.name)
+  assert.equal(sent[1].failedFix.file, 'file1')
+  assert.match(sent[1].failedFix.failure, new RegExp(job.name))
+  assert.equal(shown.test.result.passed, true)
+  assert.ok(shown.test.result.totals.rows > 0)
+  assert.ok(shown.test.result.own.error)
+  assert.ok(worker.jobs.every((j) => j.code === editor.code))
+  assert.equal(worker.jobs[1].programs[0].code, job.code)
+})
+
+test('stopping a test ends the worker and sends no retry', async () => {
+  signIn(true)
+  answers(lesson('First', 'missing()'))
+  const tutor = coach()
+  worker.hold = true
+  await tutor.now.open(true)
+  // Looking at the field keeps the test running.
+  tutor.now.close()
+  assert.equal(tutor.now.answer.test.status, 'testing')
+  tutor.now.stopTest()
+  assert.equal(tutor.now.answer.test.status, 'stopped')
+  assert.ok(worker.workers[0].terminated)
+  worker.release()
+  assert.equal((await tutor.settle()).answer.test.status, 'stopped')
+  assert.equal(posts.length, 1)
+
+  // Stopping during the second attempt keeps the first failure.
+  let finish
+  reply = () => new Promise((resolve) => (finish = () => resolve(answer(lesson('Second')))))
+  tutor.now.retest()
+  await tutor.until((now) => now.answer.test.status === 'retrying' && finish)
+  tutor.now.stopTest()
+  finish()
+  const now = await tutor.settle()
+  assert.equal(now.answer.lesson.note, 'First')
+  assert.equal(now.answer.test.result.passed, false)
+})
+
+test('a changed script or farm discards the test', async () => {
+  signIn(true)
+  answers(lesson('First', 'missing()'), lesson('Second'))
+  const tutor = coach()
+  worker.hold = true
+  await tutor.now.open(true)
+  tutor.state.code = 'print(2)'
+  assert.equal(tutor.update().outdated, true)
+  assert.ok(worker.workers[0].terminated)
+  worker.release()
+  await tutor.settle()
+  assert.equal(posts.length, 1)
+
+  // Back on the same script, a farm change during the retry discards its answer.
+  tutor.state.code = starters.python
+  let finish
+  reply = () => new Promise((resolve) => (finish = () => resolve(answer(lesson('Second')))))
+  tutor.update().retest()
+  await tutor.until(() => finish)
+  tutor.sim.farm = { ...farm, balance: 5 }
+  assert.equal(tutor.update().outdated, true)
+  finish()
+  assert.equal((await tutor.settle()).answer.lesson.note, 'First')
+
+  // A finished result is discarded the same way and can be tested again locally.
+  db.exec('UPDATE gemini_usage SET last_call = 0')
+  reply = () => answer(lesson('Third'))
+  await tutor.now.open(true)
+  assert.equal((await tested(tutor)).outdated, false)
+  tutor.sim.farm = { ...farm, balance: 7 }
+  assert.equal(tutor.update().outdated, true)
+  const count = posts.length
+  tutor.now.retest()
+  const now = await tested(tutor)
+  assert.equal(now.outdated, false)
+  assert.equal(worker.jobs.at(-1).farm.balance, 7)
+  assert.equal(posts.length, count)
+})
+
+test('an unavailable simulator is not blamed on the fix', async () => {
+  signIn(true)
+  const tutor = coach()
+  worker.broken = true
+  await tutor.now.open(true)
+  assert.equal((await tested(tutor)).answer.test.status, 'unavailable')
+  assert.equal(posts.length, 1)
+  worker.broken = false
+  tutor.now.retest()
+  assert.equal((await tested(tutor)).answer.test.result.passed, true)
 })

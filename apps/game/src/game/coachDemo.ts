@@ -1,5 +1,6 @@
 import { cashStatement } from './cashFlow.ts'
 import { bareRow } from './growing.ts'
+import type { FixGoal } from './fixCheck.ts'
 import type { Lesson } from './lesson.ts'
 import type { Language } from './language.ts'
 import { initial, type Farm, type Field } from './farm.ts'
@@ -79,6 +80,15 @@ export function harvestExample(farm: Farm, language: Language, code: string) {
   )
     return
   return examples[language]
+}
+
+// The fix continues on the same field, like the player's next run.
+export const harvestGoal: FixGoal = {
+  check: (farm) => ({
+    done: farm.stock.wheat >= 6,
+    progress: `${farm.stock.wheat} of 6 crates`,
+    feedback: 'The harvest needs six crates of wheat in storage.',
+  }),
 }
 
 export function coachDemoProgress(): Progress {

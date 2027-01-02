@@ -1,6 +1,13 @@
-import { guestContext, guestScenario } from '../game/guestCoach.ts'
+import { wantsRetry } from '../game/coachRetry.ts'
+import { guestContext, guestFailure, guestScenario } from '../game/guestCoach.ts'
 import { loginChallenge, reply, type readSession } from './accounts.server.ts'
-import { dispatch, guestAllowance, reserveGuest, type UsageOptions } from './geminiUsage.server.ts'
+import {
+  dispatch,
+  guestAllowance,
+  reserveGuest,
+  retry,
+  type UsageOptions,
+} from './geminiUsage.server.ts'
 
 type SessionContext = Exclude<Awaited<ReturnType<typeof readSession>>, Response>
 
@@ -63,9 +70,14 @@ export async function guestCoachRequest(
 
   if (method !== 'POST') return reply(null, 405)
   if (!confirmed) return reply(null, 403)
+  const asker = { db, session: tokenHash, guest: true }
+  if (wantsRetry(body)) {
+    const again = guestFailure(body)
+    return again ? retry(asker, again, key, options) : reply(null, 400)
+  }
   const context = guestContext(body)
   if (!context) return reply(null, 400)
   const refused = reserveGuest(db, tokenHash, options)
   if (refused) return reply(refused, 429)
-  return dispatch(context, key, options)
+  return dispatch(context, key, options, { asker })
 }

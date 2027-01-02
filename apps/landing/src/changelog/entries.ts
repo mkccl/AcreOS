@@ -35,6 +35,19 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'coach-tests-fixes',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'The Gemini coach now tests each suggested fix on a copy of your farm and shows what it does. If the fix fails, Gemini gets one more try.',
+        link: { label: 'How fixes are tested', doc: 'README.md#tested-fixes' },
+      },
+      {
+        text: 'The coach also warns you when a fix adds purchases, sales, contract changes, deliveries or time advances.',
+      },
+    ],
+  },
+  {
     id: 'automation-demo-fleet-plans',
     date: '2027-01-02',
     features: [

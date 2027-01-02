@@ -6,7 +6,7 @@ export const geminiTimeout = 45_000
 export const coachTimeout = geminiTimeout + 10_000
 
 export type CoachFailure = {
-  error: 'cooldown' | 'daily_limit' | 'site_limit' | 'timeout' | 'busy' | 'failed'
+  error: 'cooldown' | 'daily_limit' | 'site_limit' | 'timeout' | 'busy' | 'failed' | 'retry_expired'
   // Seconds until the cooldown ends.
   retryAfter?: number
 }
@@ -42,4 +42,5 @@ export function failureMessage(method: string, status: number, body: unknown) {
   if (error === 'timeout' || status === 504 || status === 408) return timeoutMessage
   if (error === 'busy') return busyMessage
   if (error === 'failed') return failedMessage
+  if (error === 'retry_expired') return 'This diagnosis can no longer get a second attempt.'
 }

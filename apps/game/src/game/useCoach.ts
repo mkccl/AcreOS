@@ -1,10 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { coach, coachAccess, CoachError, guestCoach, type CoachAccess } from './coach'
-import { targetState, type CalledTarget, type CoachLibrary } from './coachFiles'
+import {
+  coach,
+  coachAccess,
+  CoachError,
+  guestCoach,
+  retryCoach,
+  retryGuestCoach,
+  type CoachAccess,
+} from './coach'
+import { historyFor, targetState, type CalledTarget, type CoachLibrary } from './coachFiles'
 import { coachHint, diagnosis } from './coachRequest'
-import { guestCodeLimit, guestRequest } from './guestCoach'
+import { retryFailureLimit } from './coachRetry'
+import type { Farm, Program, RunLimits } from './farm'
+import { createFixCheck, type FixCheck, type FixGoal } from './fixCheck'
+import { guestCodeLimit, guestRequest, guestRetry } from './guestCoach'
 import type { Language } from './language'
 import type { Lesson } from './lesson'
+import { runnable } from './planRequest'
+import { createPlanner } from './playback'
 import type { useSimulation } from './useSimulation'
 
 type Answer = {
@@ -14,7 +27,54 @@ type Answer = {
   target?: CalledTarget
   label: 'Gemini' | 'Local hint' | 'Saved Gemini example'
   id: number
+  // Absent for local hints, which come from game rules.
+  test?: FixTest
 }
+
+type Failure = Extract<FixCheck, { passed: false }>
+type Retry = (failure: Failure) => Promise<{ lesson: Lesson; target?: CalledTarget }>
+
+// What a test run depends on.
+type Basis = {
+  code: string
+  language: Language
+  farm: Farm
+  fieldId: number
+  file?: string
+  machineId?: string
+  programs?: Program[]
+  limits?: RunLimits
+}
+
+export type FixTest = {
+  basis: Basis
+  status: 'testing' | 'retrying' | 'stopped' | 'unavailable' | 'done'
+  result?: FixCheck
+  // True when this fix is Gemini's second attempt.
+  retried?: boolean
+  // Why the test or the second attempt didn't happen.
+  problem?: string
+  // Asks Gemini again. Dropped once used.
+  retry?: Retry
+}
+
+const sameLibrary = (a: Program[] = [], b: Program[] = []) =>
+  a === b ||
+  (a.length === b.length &&
+    a.every((p, i) => p === b[i] || (p.name === b[i].name && p.role === b[i].role)) &&
+    JSON.stringify(runnable(a)) === JSON.stringify(runnable(b)))
+
+const sameBasis = (a: Basis, b: Basis) =>
+  a.code === b.code &&
+  a.language === b.language &&
+  a.farm === b.farm &&
+  a.fieldId === b.fieldId &&
+  a.file === b.file &&
+  a.machineId === b.machineId &&
+  a.limits === b.limits &&
+  sameLibrary(a.programs, b.programs)
+
+const busy = (test?: FixTest) => test?.status === 'testing' || test?.status === 'retrying'
 
 export function useCoach(
   sim: ReturnType<typeof useSimulation>,
@@ -28,6 +88,8 @@ export function useCoach(
     library,
     demo = false,
     example: saved,
+    limits,
+    goal,
   }: {
     playerSession?: string
     checkOnMount?: boolean
@@ -37,6 +99,10 @@ export function useCoach(
     demo?: boolean
     // Saved response shown when a live diagnosis on /debug doesn't happen.
     example?: Lesson
+    // Developer limits that real runs on this farm use.
+    limits?: RunLimits
+    // A pass/fail goal for suggested fixes. Without one a fix only has to run.
+    goal?: FixGoal
   } = {},
 ) {
   const [visible, setVisible] = useState(false)
@@ -71,37 +137,145 @@ export function useCoach(
   const request = useRef(0)
   // The run the player asked to diagnose before the gate opened. Used once.
   const pending = useRef<{ code: string; language: Language }>(undefined)
+  const testing = useRef<{ planner: ReturnType<typeof createPlanner> }>(undefined)
+  const basis: Basis = {
+    code,
+    language,
+    farm: sim.farm,
+    fieldId: sim.fieldId,
+    file: library?.file,
+    machineId: library?.machineId,
+    programs: library?.programs,
+    limits,
+  }
+  const latest = useRef(basis)
+  latest.current = basis
+  const halt = useCallback(() => {
+    testing.current?.planner.dispose()
+    testing.current = undefined
+  }, [])
   useEffect(
     () => () => {
       request.current++
+      halt()
     },
-    [],
+    [halt],
   )
 
-  const cancel = useCallback(() => {
+  const drop = useCallback(() => {
     request.current++
     pending.current = undefined
     setPhase(undefined)
   }, [])
 
+  const stopTest = useCallback(() => {
+    if (!testing.current) return
+    halt()
+    setAnswer((a) =>
+      a?.test && busy(a.test)
+        ? { ...a, test: { ...a.test, status: a.test.result ? 'done' : 'stopped' } }
+        : a,
+    )
+  }, [halt])
+
+  const cancel = useCallback(() => {
+    drop()
+    stopTest()
+  }, [drop, stopTest])
+
+  // A test keeps running while the player looks at the field.
   function close() {
     if (gate && demo) setDeclined(true)
-    cancel()
+    drop()
     setGate(undefined)
     setVisible(false)
   }
 
   function clear() {
+    halt()
     close()
     setAnswer(undefined)
     setMessage('')
     setDeclined(false)
   }
 
-  function display(lesson: Lesson, label: Answer['label'], target?: CalledTarget) {
+  // Tests the fix of `shown` on a copy of the farm. A failed fix gets one more
+  // attempt from Gemini when `retry` is given.
+  async function test(shown: Answer, retry?: Retry) {
+    halt()
+    const job = { planner: createPlanner() }
+    testing.current = job
+    const live = () => testing.current === job && sameBasis(basis, latest.current)
+    let current = shown
+    const update = (next: Omit<FixTest, 'basis'>) => {
+      current = { ...current, test: { basis, ...next } }
+      setAnswer(current)
+    }
+    const root = library?.programs.find((p) => p.name === library.file)
+    if (root?.role === 'machine' && !library?.machineId) {
+      halt()
+      return update({
+        status: 'unavailable',
+        problem: `Link “${root.name}” to a machine to test this fix.`,
+      })
+    }
+    update({ status: 'testing', retry })
+    const check = createFixCheck(
+      { ...basis, lastRun: historyFor(sim.lastRun?.(), library) },
+      job.planner.plan,
+      goal,
+    )
+    try {
+      const first = await check(current.lesson)
+      if (!live()) return
+      if (first.passed || !retry) return update({ status: 'done', result: first })
+      update({ status: 'retrying', result: first })
+      let second
+      try {
+        second = await retry(first)
+      } catch (e) {
+        if (live())
+          update({
+            status: 'done',
+            result: first,
+            problem: e instanceof CoachError ? e.message : 'Gemini is unavailable.',
+          })
+        return
+      }
+      if (!live()) return
+      const { target: _, ...rest } = current
+      current = {
+        ...rest,
+        lesson: second.lesson,
+        id: ++request.current,
+        ...(second.target && { target: second.target }),
+      }
+      update({ status: 'testing', retried: true })
+      const result = await check(second.lesson)
+      if (live()) update({ status: 'done', result, retried: true })
+    } catch {
+      if (live())
+        update({
+          status: 'unavailable',
+          retried: current.test?.retried,
+          retry: current.test?.retry,
+        })
+    } finally {
+      if (testing.current === job) {
+        if (live()) halt()
+        else stopTest()
+      }
+    }
+  }
+
+  function display(lesson: Lesson, label: Answer['label'], target?: CalledTarget, retry?: Retry) {
     setHidden(false)
     setMessage('')
-    setAnswer({ lesson, label, source: code, id: request.current, ...(target && { target }) })
+    const shown = { lesson, label, source: code, id: request.current, ...(target && { target }) }
+    if (label === 'Local hint') {
+      halt()
+      setAnswer(shown)
+    } else void test(shown, retry)
   }
 
   function hint(example?: Lesson) {
@@ -137,6 +311,7 @@ export function useCoach(
     // /debug holds its example back until a live diagnosis falls through.
     if (!answer && !(demo && diagnose)) hint(example ?? saved)
     if (!diagnose && checkOnMount) return
+    if (diagnose) stopTest()
     const id = ++request.current
     setPhase('checking')
     setMessage('')
@@ -159,13 +334,28 @@ export function useCoach(
         if (!diagnose) return
         asGuest = true
         setPhase('thinking')
+        let again: string | undefined
         const lesson = await guestCoach(
           visitor.session,
           guestRequest(sim.farm, language, code, error, sim.logs, sim.lastRun?.()),
+          (token) => (again = token),
         )
         if (id === request.current) {
           setDeclined(false)
-          display(lesson, 'Gemini')
+          const once = again
+          display(
+            lesson,
+            'Gemini',
+            undefined,
+            once
+              ? async ({ error = '', after }) => ({
+                  lesson: await retryGuestCoach(
+                    visitor.session,
+                    guestRetry(once, error, after.stock.wheat),
+                  ),
+                })
+              : undefined,
+          )
         }
         return
       }
@@ -186,12 +376,31 @@ export function useCoach(
         sim.capture(),
         library,
       )
-      const lesson = await coach(token, body)
-      const target = targets.find((t) => t.name === lesson.file)
-      if (lesson.file !== undefined && !target) throw Error('Unknown file')
+      let again: string | undefined
+      const lesson = await coach(token, body, (offered) => (again = offered))
+      const place = (lesson: Lesson) => {
+        const target = targets.find((t) => t.name === lesson.file)
+        if (lesson.file !== undefined && !target) throw Error('Unknown file')
+        return { lesson, target }
+      }
+      const { target } = place(lesson)
       if (id === request.current) {
         setDeclined(false)
-        display(lesson, 'Gemini', target)
+        const once = again
+        display(
+          lesson,
+          'Gemini',
+          target,
+          once
+            ? async ({ failure }) =>
+                place(
+                  await retryCoach(token, {
+                    retry: once,
+                    failure: failure.slice(0, retryFailureLimit),
+                  }),
+                )
+            : undefined,
+        )
       }
     } catch (e) {
       if (id !== request.current) return
@@ -224,12 +433,16 @@ export function useCoach(
   const called =
     answer?.target && targetState(answer.target, library?.programs ?? [], answer.lesson.code)
   const stale = answer && (answer.source !== code || !!called?.stale)
+  const outdated = !!answer?.test && (sim.running || !sameBasis(answer.test.basis, basis))
+  useEffect(() => {
+    if (outdated) stopTest()
+  }, [outdated, stopTest])
   const active = !sim.running && !stale && phase !== 'thinking' ? answer?.lesson : undefined
   const showRows = !!active?.rows.length && !hidden
   const { changeView } = sim
   useEffect(() => {
     if (showRows) changeView('rows')
-  }, [showRows, answer, changeView])
+  }, [showRows, answer?.id, changeView])
   return {
     visible,
     show: () => setVisible(true),
@@ -271,6 +484,13 @@ export function useCoach(
       }
     },
     cancel,
+    outdated,
+    stopTest,
+    // Tests the shown fix again on the farm as it is now.
+    retest() {
+      if (answer?.test && !stale && !sim.running && !phase)
+        void test(answer, outdated ? undefined : answer.test.retry)
+    },
     stop() {
       fallBack()
       cancel()

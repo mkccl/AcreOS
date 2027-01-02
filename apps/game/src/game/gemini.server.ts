@@ -1,6 +1,7 @@
 import type { Lesson } from './lesson.ts'
 import type { CoachContext } from './coachContext.ts'
 import { coachInput, coachPrompt, fileKey, mainFile } from './coachPrompt.ts'
+import type { FailedFix } from './coachRetry.ts'
 import type { Language } from './language.ts'
 import { generate, thinkingSettings, type GeminiOptions } from './geminiTransport.server.ts'
 
@@ -88,12 +89,13 @@ export async function getAdvice(
   model: string,
   send = fetch,
   options?: GeminiOptions,
+  failed?: FailedFix,
 ) {
   const language = data.language ?? 'python'
-  const prompt = coachPrompt(language, data.report, data.context)
+  const prompt = coachPrompt(language, data.report, data.context, undefined, !!failed)
   const schema = schemaFor(data)
   const parts: object[] = [
-    { text: JSON.stringify(coachInput(data.code, data.report, data.context)) },
+    { text: JSON.stringify(coachInput(data.code, data.report, data.context, failed)) },
   ]
   if (data.image) parts.push({ inlineData: { mimeType: 'image/jpeg', data: data.image } })
   const body = {
