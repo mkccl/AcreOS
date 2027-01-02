@@ -100,6 +100,10 @@ const sameBasis = (a: Basis, b: Basis) =>
   a.limits === b.limits &&
   sameLibrary(a.programs, b.programs)
 
+// Diagnoses this browser can still get today without signing in.
+const guestsLeft = (access: CoachAccess | null) =>
+  access && !access.player ? (access.guest?.left ?? 0) : 0
+
 const busy = (test?: FixTest) => test?.status === 'testing' || test?.status === 'retrying'
 
 export function useCoach(
@@ -150,7 +154,7 @@ export function useCoach(
       (access) => {
         if (cancelled) return
         setOffered(!!access)
-        setGuestOffered(!!access && !access.player && (access.guest?.left ?? 0) > 0)
+        setGuestOffered(guestsLeft(access) > 0)
       },
       () => {
         if (!cancelled) setOffered(false)
@@ -241,6 +245,8 @@ export function useCoach(
     testing.current = job
     const live = () => testing.current === job && sameBasis(basis, latest.current)
     let current = shown
+    // Testing a second attempt again doesn't make it the first one.
+    const again = shown.test?.retried && { retried: true }
     const update = (next: Omit<FixTest, 'basis'>) => {
       current = { ...current, test: { basis, ...next } }
       setAnswer(current)
@@ -249,11 +255,12 @@ export function useCoach(
     if (root?.role === 'machine' && !library?.machineId) {
       halt()
       return update({
+        ...again,
         status: 'unavailable',
         problem: `Link “${root.name}” to a machine to test this fix.`,
       })
     }
-    update({ status: 'testing', retry })
+    update({ ...again, status: 'testing', retry })
     const check = createFixCheck(
       { ...basis, lastRun: historyFor(sim.lastRun?.(), library) },
       job.planner.plan,
@@ -262,7 +269,7 @@ export function useCoach(
     try {
       const first = await check(current.lesson)
       if (!live()) return
-      if (first.passed || !retry) return update({ status: 'done', result: first })
+      if (first.passed || !retry) return update({ ...again, status: 'done', result: first })
       update({ status: 'retrying', result: first })
       let second
       try {
@@ -425,11 +432,16 @@ export function useCoach(
     let asGuest = false
     try {
       // Guest scenarios have no cloud farm. Read the browser's current access.
-      const access = await coachAccess(
-        playerSession ?? granted ?? (scenario ? undefined : (session ?? undefined)),
-        scenario,
-      )
+      const known = playerSession ?? granted ?? (scenario ? undefined : (session ?? undefined))
+      const access = await coachAccess(known, scenario).catch((e) => {
+        // Another tab signed out. Only an open cloud farm depends on that login,
+        // so elsewhere ask for the browser's current access instead.
+        const signedOut = e instanceof CoachError && e.status === 401
+        if (playerSession || !known || !signedOut || request.current !== id) throw e
+        return coachAccess(undefined, scenario)
+      })
       if (request.current !== id) return
+      setGuestOffered(guestsLeft(access) > 0)
       if (!access) {
         setSession(null)
         if (diagnose) fallBack()
@@ -446,6 +458,7 @@ export function useCoach(
         let again: string | undefined
         const lesson = await guestCoach(visitor.session, body, (token) => (again = token))
         if (id === request.current) {
+          setGuestOffered(visitor.left > 1)
           setDeclined(false)
           const once = again
           display(lesson, 'Gemini', {
@@ -509,6 +522,7 @@ export function useCoach(
         e instanceof CoachError &&
         (e.reason === 'daily_limit' || e.reason === 'site_limit')
       ) {
+        setGuestOffered(false)
         const access = await coachAccess(undefined, scenario).catch(() => null)
         if (id !== request.current) return
         if (access && !access.player && access.guest?.left === 0) return askForAccess(access)
@@ -575,6 +589,8 @@ export function useCoach(
       pending.current = undefined
       setGate(undefined)
       setSession(token)
+      // Guests confirm with their own session. Any other one is an account.
+      if (!gate || gate.player || gate.guest?.session !== token) setGuestOffered(false)
       if (asked && asked.code === code && asked.language === language && !sim.running)
         void open(true, saved, token)
       else {
@@ -591,8 +607,9 @@ export function useCoach(
         void test(answer, outdated ? undefined : answer.test.retry)
     },
     stop() {
-      fallBack()
+      // Cancelling also stops a running test, so the example's has to start after.
       cancel()
+      fallBack()
     },
     clear,
     hint,

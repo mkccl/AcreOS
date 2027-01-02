@@ -244,6 +244,54 @@ test('an allowance used up elsewhere also leads to sign-in', async () => {
   assert.equal(tutor.now.gate.guest.left, 0)
 })
 
+test('guest access stops being offered once the allowance is gone', async () => {
+  // The last diagnosis uses it up.
+  const tutor = coach(demo)
+  await tutor.now.open(true, example)
+  const { session } = tutor.now.gate.guest
+  await confirmCoach(session, 'debug')
+  tutor.now.enable(session)
+  assert.equal((await tested(tutor)).guestOffered, true)
+  db.exec(`UPDATE gemini_usage SET last_call = 0, calls = ${guestDailyLimit - 1}`)
+  await tutor.now.open(true, example)
+  assert.equal(tutor.now.answer.label, 'Gemini')
+  assert.equal(tutor.now.guestOffered, false)
+
+  // Another tab used it up before the access check.
+  db.exec('UPDATE gemini_usage SET calls = 0')
+  const second = coach(demo)
+  assert.equal((await second.settle()).guestOffered, true)
+  db.exec(`UPDATE gemini_usage SET calls = ${guestDailyLimit}`)
+  await second.now.open(true, example)
+  assert.equal(second.now.gate.guest.left, 0)
+  assert.equal(second.now.guestOffered, false)
+
+  // Another tab used it up between the access check and the diagnosis.
+  db.exec('UPDATE gemini_usage SET calls = 0')
+  const third = coach(demo)
+  assert.equal((await third.settle()).guestOffered, true)
+  const forward = globalThis.fetch
+  globalThis.fetch = (url, init) => {
+    if (init.method === 'POST') db.exec(`UPDATE gemini_usage SET calls = ${guestDailyLimit}`)
+    return forward(url, init)
+  }
+  await third.now.open(true, example)
+  assert.equal(third.now.gate.guest.left, 0)
+  assert.equal(third.now.guestOffered, false)
+})
+
+test('signing in ends the guest offer even when the run changed meanwhile', async () => {
+  const tutor = coach(demo)
+  await tutor.settle()
+  await tutor.now.open(true, example)
+  assert.equal(tutor.now.guestOffered, true)
+  tutor.state.code = 'print(1)'
+  tutor.update().enable(signIn(true))
+  assert.equal(tutor.now.guestOffered, false)
+  assert.match(tutor.now.message, /Gemini is ready/)
+  assert.equal(posts.length, 0)
+})
+
 test('/debug falls back to the saved example', async () => {
   const tutor = coach(demo)
   await tutor.now.open(true, example)
@@ -335,6 +383,27 @@ test('saved examples are tested too and local hints are not', async () => {
   assert.equal(tutor.now.answer.label, 'Local hint')
   assert.equal(tutor.now.answer.test, undefined)
   assert.equal(posts.length, 0)
+})
+
+test('stopping the wait on /debug still tests the saved example', async () => {
+  signIn(true)
+  let finish
+  reply = () => new Promise((resolve) => (finish = () => resolve(answer(lesson('Too late')))))
+  const tutor = coach(demo, starters.python, half)
+  const asked = tutor.now.open(true, example)
+  await tutor.until(() => finish)
+  assert.equal(tutor.now.phase, 'thinking')
+  tutor.now.stop()
+  assert.equal(tutor.now.phase, undefined)
+  assert.equal(tutor.now.answer.label, 'Saved Gemini example')
+  assert.equal(tutor.now.answer.test.status, 'testing')
+  finish()
+  await asked
+  const now = await tested(tutor)
+  assert.equal(now.answer.lesson.note, 'Saved example')
+  assert.equal(now.answer.test.status, 'done')
+  assert.equal(now.answer.test.result.passed, true)
+  assert.equal(now.declined, true)
 })
 
 test('a failed fix goes back to Gemini once and the second attempt is tested', async () => {
@@ -441,6 +510,41 @@ test('stopping a test ends the worker and sends no retry', async () => {
   const now = await tutor.settle()
   assert.equal(now.answer.lesson.note, 'First')
   assert.equal(now.answer.test.result.passed, false)
+})
+
+test('testing a second attempt again still calls it the second attempt', async () => {
+  signIn(true)
+  answers(lesson('First', 'tractor.drive_to_field()'), lesson('Second'))
+  const tutor = coach(demo, starters.python, half)
+  await tutor.now.open(true)
+  assert.equal((await tested(tutor)).answer.test.retried, true)
+  const again = async (status) => {
+    tutor.now.retest()
+    assert.equal(tutor.now.answer.test.retried, true)
+    const { answer } = await tested(tutor)
+    assert.equal(answer.lesson.note, 'Second')
+    assert.deepEqual([answer.test.status, answer.test.retried], [status, true])
+  }
+
+  // Outdated by a farm change, then stopped.
+  tutor.sim.farm = { ...half, balance: 7 }
+  assert.equal(tutor.update().outdated, true)
+  worker.hold = true
+  tutor.now.retest()
+  assert.equal(tutor.now.answer.test.status, 'testing')
+  tutor.now.stopTest()
+  assert.deepEqual(
+    [tutor.now.answer.test.status, tutor.now.answer.test.retried],
+    ['stopped', true],
+  )
+  worker.hold = false
+
+  worker.broken = true
+  await again('unavailable')
+  worker.broken = false
+  await again('done')
+  assert.equal(tutor.now.answer.test.result.passed, true)
+  assert.equal(posts.length, 2)
 })
 
 test('a changed script or farm discards the test', async () => {
@@ -618,6 +722,69 @@ test('practice shows the exercise’s hints and asks for sign-in without guest a
   assert.equal(posts.length, 0)
   tutor.now.dismissGate()
   assert.equal(tutor.now.answer.label, 'Local hint')
+})
+
+test('signing out in another tab leads straight back to sign-in', async () => {
+  const signOut = () => {
+    cookie = ''
+    db.exec('DELETE FROM sessions; UPDATE gemini_usage SET last_call = 0')
+  }
+  for (const start of [() => practice().tutor, () => coach()]) {
+    db.exec('DELETE FROM gemini_confirmations; DELETE FROM gemini_usage')
+    signIn(true)
+    const tutor = start()
+    await tutor.now.open(true)
+    assert.equal((await tested(tutor)).answer.label, 'Gemini')
+    const count = posts.length
+    signOut()
+    await tutor.now.open(true)
+    assert.equal(tutor.now.gate.player, null)
+    assert.equal(tutor.now.message, '')
+    assert.equal(tutor.now.phase, undefined)
+    assert.equal(posts.length, count)
+    // Signing in again continues the same request.
+    db.exec('DELETE FROM gemini_confirmations')
+    tutor.now.enable(signIn(true))
+    await tutor.until((now) => !now.phase)
+    await tested(tutor)
+    assert.equal(tutor.now.gate, undefined)
+    assert.ok(posts.length > count)
+  }
+
+  // An open cloud farm belongs to one login, so it stops instead.
+  signOut()
+  const cloud = coach({ playerSession: 'account-session' })
+  calls = []
+  await cloud.now.open(true)
+  assert.equal(cloud.now.gate, undefined)
+  assert.match(cloud.now.message, /^Your sign-in changed\. Back up unsaved changes/)
+  assert.deepEqual(calls, ['GET'])
+})
+
+test('a login that ended before the diagnosis continues as a confirmed guest', async () => {
+  const { guest } = await coachAccess(undefined, 'debug')
+  const tutor = coach(demo)
+  await tutor.now.open(true, example)
+  await confirmCoach(guest.session, 'debug')
+  tutor.now.enable('ended-session')
+  const now = await tested(tutor)
+  assert.equal(now.answer.label, 'Gemini')
+  assert.equal(now.message, '')
+  assert.deepEqual(
+    posts.map((p) => p.url),
+    ['/api/coach?scenario=debug'],
+  )
+})
+
+test('a cooldown longer than a minute shows its exact length', async () => {
+  signIn(true)
+  options.cooldownSeconds = '300'
+  const tutor = coach()
+  await tutor.now.open(true)
+  await tested(tutor)
+  await tutor.now.open(true)
+  const [, seconds] = tutor.now.message.match(/^Wait (\d+) seconds before asking Gemini again\.$/)
+  assert.ok(seconds > 60 && seconds <= 300)
 })
 
 test('practice tests a fix against the exercise and retries once', async () => {

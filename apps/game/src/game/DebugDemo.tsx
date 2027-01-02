@@ -190,6 +190,7 @@ function Harvest({
     setApplied(false)
     sim.setLine(0)
     sim.setLogs([])
+    sim.clearReport()
     setLastRun(undefined)
     sim.commit(start.farm)
     sim.changeView('rows')
@@ -205,6 +206,7 @@ function Harvest({
     setReference(false)
     sim.setLine(0)
     sim.setLogs([])
+    sim.clearReport()
     setLastRun(undefined)
     sim.commit(start.farm)
     sim.changeView('rows')
@@ -465,8 +467,10 @@ function Harvest({
           <>
             <h3>Six crates in storage</h3>
             <p>
-              Every row is harvested. Switch to {language === 'python' ? 'TypeScript' : 'Python'} to
-              find a different cause for the same bug, or try the next bug scenario.
+              Every row is harvested. Switch to {language === 'python' ? 'TypeScript' : 'Python'} to{' '}
+              {presetId === 'skipped'
+                ? 'find a different cause for the same bug, or try the next bug scenario.'
+                : `fix the same bug in the other language, or try ${nextPreset.label} next.`}
             </p>
             <button type="button" className="coachLink" onClick={() => switchPreset(nextPreset.id)}>
               Try {nextPreset.label} <ArrowRight size={16} />
