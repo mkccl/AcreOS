@@ -722,7 +722,7 @@
   clip-path: var(--pixel-corners);
 }
 
-/* Keep sign-in and cloud saves in the menu, directly below Settings. */
+/* Keep the account controls directly below Settings on the main menu. */
 .account-badge {
   justify-self: start;
   margin-top: 16px;
@@ -780,6 +780,30 @@
 
 .menu-panel .pixel-button:has(svg) {
   gap: 10px;
+}
+
+.menu-panel .account-login {
+  justify-self: stretch;
+  max-width: none;
+  margin: 0;
+  min-height: 100px;
+}
+
+.offline-choice {
+  text-align: left;
+  padding: 16px 20px 20px;
+}
+
+.offline-choice svg {
+  flex: none;
+  color: var(--game-gold);
+}
+
+.offline-choice small {
+  display: block;
+  margin-top: 5px;
+  color: var(--game-muted);
+  font: 500 0.875rem/1.4 var(--font-sans);
 }
 
 @media (width > 740px) and (aspect-ratio > 4/5) {

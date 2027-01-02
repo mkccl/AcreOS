@@ -350,7 +350,7 @@
   .stat {
     padding: 2px 3px;
   }
-  .farmStatus :is(.guide, .icon) {
+  .farmStatus .guide {
     flex-shrink: 0;
     width: 44px;
     padding-inline: 0;
@@ -497,6 +497,15 @@
     object-fit: contain;
     image-rendering: pixelated;
   }
+  .farmNav .farmSettings {
+    margin-inline-start: clamp(6px, 1.4cqi, 18px);
+    color: var(--game-gold);
+  }
+  .farmSettings svg {
+    width: calc(var(--size) * 0.52);
+    height: calc(var(--size) * 0.52);
+    min-width: 0;
+  }
   .farmNav i {
     position: absolute;
     top: 5px;
@@ -603,7 +612,7 @@
       height: 38px;
       padding-inline: 6px;
     }
-    .farmStatus :is(.guide, .icon) {
+    .farmStatus .guide {
       width: 36px;
     }
     .farmDock {

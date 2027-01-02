@@ -121,7 +121,7 @@ Install once from the workspace root with `pnpm install --frozen-lockfile`. Use 
 
 ## First delivery
 
-Choose **New Game**, pick an empty slot, name your farm and select **Start Game**. You can keep the suggested [farm seed](#farm-seeds).
+Choose **New Game**. If you’re signed out, sign in with Google for cloud saves when available or choose **Play offline** to save in this browser. Pick an empty slot, name your farm and select **Start Game**. You can keep the suggested [farm seed](#farm-seeds).
 
 The four-step tutorial introduces the tractor, lets you run the first row script, offers a practice engine upgrade and explains the first delivery. The practice field and budget are separate from your save. Choose **View code** to see the starter in your editor’s language and **Explain this code** for a walkthrough.
 
@@ -540,7 +540,9 @@ if surplus > 0:
     farm.sell(Crop.Wheat, surplus)
 ```
 
-**Stop** keeps completed sections and skips the rest of the run. To finish an interrupted morning, load a state-aware saved routine and run it manually. Each of the three slots keeps its own farm, draft, program library, assignments, field selection, speed and camera preference. **Settings → Manage save & exit** opens the rename, delete and main menu controls. Existing single-field saves retain their crops, upgrades, finances and editor contents.
+**Stop** keeps completed sections and skips the rest of the run. To finish an interrupted morning, load a state-aware saved routine and run it manually. Each of the three slots keeps its own farm, draft, program library, assignments, field selection, speed and camera preference. Existing single-field saves retain their crops, upgrades, finances and editor contents.
+
+Open **Settings** with the gear at the right end of the bottom bar. Choose **Quit to main menu** to save and return to the title screen. During a run, **Stop run & quit to main menu** saves completed sections and skips the rest. Choose **Manage save & exit** to open the farm’s save details, where you can rename or delete it.
 
 ## Visual debugging demo
 
@@ -578,7 +580,7 @@ With **Sign in with Google**, you get three separate cloud slots. Use the same G
 
 To move a farm using a file, open **Load Game**, select the farm and choose **Download backup**. On the other browser choose **Load Game → Import backup**. Review the progress and scripts, choose an empty slot and select **Restore farm**. The JSON file can be up to 5 MB. Restoring keeps the scripts in your library and clears their assignments by default. Keep schedules on only for scripts you trust. Nothing runs during import.
 
-When playing with cloud saves, wait for the save confirmation in **Settings** or use **Manage save & exit** before switching devices. If a save fails, keep the tab open and choose **Settings → Download recovery copy** to keep your farm, assignments and drafts. Retry after reconnecting. If the slot changed elsewhere or your sign-in expired, download the recovery copy before reloading. You can import the file into an empty slot without overwriting newer progress.
+Before switching devices, choose **Settings → Quit to main menu** and wait for the menu to appear. If a save fails, keep the tab open and choose **Settings → Download recovery copy** to keep your farm, assignments and drafts. Retry after reconnecting. If the slot changed elsewhere or your sign-in expired, download the recovery copy before reloading. You can import the file into an empty slot without overwriting newer progress.
 
 Use the arrow keys and Enter to choose an option, or click or tap it. Escape goes back. **Settings** controls sound, in-game music and fullscreen on supported browsers.
 

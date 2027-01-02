@@ -10,19 +10,11 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import {
   ArrowLeft,
   BookOpen,
-  Bug,
   ChevronDown,
   ChevronRight,
-  Check,
   Coins,
-  Monitor,
-  Volume2,
-  VolumeX,
-  Music,
-  Crosshair,
   RotateCcw,
-  Settings2,
-  Snowflake,
+  Settings,
   Sun,
   Sprout,
   CloudRain,
@@ -31,7 +23,6 @@ import {
   FolderOpen,
   ArrowRight,
   MapPin,
-  RotateCw,
   Copy,
   Truck,
   Route,
@@ -46,9 +37,8 @@ import {
 } from 'lucide-react'
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
-import { useCopy } from '@/lib/useCopy'
 import { cn } from '@/lib/utils'
-import { addEvents, DEFAULT_EVENTS, EVENT_BUYERS } from './events'
+import { addEvents } from './events'
 import { cashChange, clockTime, money, resetFarm, type Program } from './farm'
 import { depotCapacity, estates, siteIndex } from './logistics'
 import { activeOffer, canDeliver, capacity, deliver, stored, surplusPercent } from './market'
@@ -63,6 +53,7 @@ import { coach, coachAccess, CoachError, type CoachAccess } from './coach'
 import { GeminiAccess } from './GeminiAccess'
 import { coachReport } from './coachReport'
 import { GameMenu } from './GameMenu'
+import { GameSettings, type ExitDestination } from './GameSettings'
 import { Shop } from './Shop'
 import { Tutorial } from './tutorial/Tutorial'
 import { Contracts, Fields, Storage, type Trade } from './Business'
@@ -91,12 +82,6 @@ import { RunPreview } from './RunPreview'
 import { GameSharedScriptDialog, useSharedScriptHash } from './SharedScriptDialog'
 import { unlocks, useSimulation, welcome, type RunResult } from './useSimulation'
 
-const graphicsLabels = {
-  unavailable: '3D unavailable',
-  software: 'Software rendering',
-  likely: 'Likely enabled',
-  unknown: 'Unknown',
-}
 const titles = {
   gemini: 'Enable Gemini assistance',
   guide: 'Field guide',
@@ -140,16 +125,6 @@ const management = [
   ...departments,
 ] as const
 
-function SeedLine({ seed }: { seed: string }) {
-  const [label, copy] = useCopy(seed, 'Copy')
-  return (
-    <button className="example" onClick={copy}>
-      <Sprout />
-      Farm seed {seed}
-      <span aria-live="polite">{label}</span>
-    </button>
-  )
-}
 function Star() {
   return (
     <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
@@ -173,7 +148,7 @@ type GameProps =
       store: FarmStore
       save: Save
       tutorial?: boolean
-      onExit: (latest: Save | null) => void
+      onExit: (destination: ExitDestination) => void
       onSwitchSave?: (next: SavedFarm) => void
     }
   | {
@@ -198,7 +173,6 @@ export default function Game(props: GameProps) {
     player?.developer ? save.progress?.developerLimits : undefined,
   )
   const saveError = typeof saveStatus === 'object' ? saveStatus.error : null
-  const savedMessage = player ? 'Saved to ' + player.email : 'Saved in this browser'
   const progress = save.progress
   const app = useRef<HTMLElement>(null)
   const [editorReady, setEditorReady] = useState(false)
@@ -412,7 +386,7 @@ export default function Game(props: GameProps) {
     channel.onmessage = async () => {
       // A sign-out in another tab closes a clean farm. Keep any unsaved
       // progress available for a recovery download if the session has ended.
-      if (await autosave.flush()) onExit(null)
+      if (await autosave.flush()) onExit('menu')
     }
     return () => channel.close()
   }, [player, autosave, onExit])
@@ -453,7 +427,7 @@ export default function Game(props: GameProps) {
       ) {
         // Recreate the editor, schedules, camera and simulation from the same revision.
         if (props.onSwitchSave) props.onSwitchSave({ slot: props.slot, farm: autosave.latest })
-        else onExit(autosave.latest)
+        else onExit('manage')
         return
       }
       setDeveloperLimits(autosave.latest.progress?.developerLimits)
@@ -467,11 +441,12 @@ export default function Game(props: GameProps) {
       setCommitting(false)
     }
   }
-  async function exitFarm() {
+  async function exitFarm(destination: ExitDestination) {
     if (demo) return onExit()
     if (saveError) return show('discard')
+    if (running) sim.stop()
     setCommitting(true)
-    if (autosave && (await persist())) onExit(autosave.latest)
+    if (await persist()) onExit(destination)
     else report('This tab could not save. Your changes are still here.', true)
     setCommitting(false)
   }
@@ -503,7 +478,7 @@ export default function Game(props: GameProps) {
       // Another tab may have signed out and closed this game during the save.
       if (!app.current) return
       if (props.onSwitchSave) props.onSwitchSave({ slot: targetSlot, farm: nextSave })
-      else onExit(nextSave)
+      else onExit('manage')
     } finally {
       setCommitting(false)
     }
@@ -1013,14 +988,6 @@ export default function Game(props: GameProps) {
             >
               <BookOpen size={17} />
             </button>
-            <button
-              className="icon glass"
-              aria-label="Settings"
-              title="Settings"
-              onClick={() => show('settings')}
-            >
-              <Settings2 />
-            </button>
           </header>
         }
         navigation={
@@ -1048,6 +1015,12 @@ export default function Game(props: GameProps) {
                       )))) && <i />}
               </button>
             ))}
+            <button className="farmSettings" aria-label="Settings" onClick={() => show('settings')}>
+              <Settings />
+              <span className="farmNavLabel">
+                <span>Settings</span>
+              </span>
+            </button>
           </nav>
         }
         sim={sim}
@@ -1376,6 +1349,7 @@ export default function Game(props: GameProps) {
               menu === 'newFleetScript') &&
               'operationsMenu',
             menu === 'preview' && 'previewMenu',
+            menu === 'settings' && 'settingsMenu',
           )}
           busy={committing}
           back={() => show(parentMenu)}
@@ -1835,146 +1809,24 @@ export default function Game(props: GameProps) {
             />
           )}
           {menu === 'settings' && (
-            <>
-              {!saveError ? (
-                <div className="detail" role="status">
-                  {saveStatus === 'saving' ? <RotateCw /> : <Check />}
-                  {demo
-                    ? 'Demo changes are temporary. Your saves stay untouched.'
-                    : saveStatus === 'saving'
-                      ? 'Saving…'
-                      : savedMessage}
-                </div>
-              ) : (
-                <>
-                  {!notice && (
-                    <div className="receipt warning" role="alert">
-                      {saveError} Download a copy before leaving.
-                    </div>
-                  )}
-                  <Button className="primary" onClick={recover}>
-                    Download recovery copy
-                  </Button>
-                  <button
-                    className="example"
-                    onClick={async () => {
-                      setNotice(undefined)
-                      if (await persist()) report(savedMessage + '.')
-                    }}
-                  >
-                    <RotateCw /> Retry save <ChevronRight />
-                  </button>
-                </>
-              )}
-              {player?.developer && (
-                <button className="example" disabled={running} onClick={() => show('developer')}>
-                  <Bug /> Developer tools
-                  {running ? <span>Stop the run first</span> : <ChevronRight />}
-                </button>
-              )}
-              {farm.seed && <SeedLine seed={farm.seed} />}
-              {!demo &&
-                (farm.events ? (
-                  <div className="detail">
-                    <Snowflake />
-                    Farm events
-                    <span>
-                      {farm.served.length < EVENT_BUYERS
-                        ? `After buyer ${EVENT_BUYERS}` +
-                          (farm.events.perSeason > DEFAULT_EVENTS
-                            ? ` · ${farm.events.perSeason}/week`
-                            : '')
-                        : farm.events.perSeason > DEFAULT_EVENTS
-                          ? `On · ${farm.events.perSeason}/week`
-                          : 'On'}
-                    </span>
-                  </div>
-                ) : (
-                  <button
-                    className="example"
-                    disabled={running}
-                    onClick={() => {
-                      sim.commit(addEvents(farm))
-                      report('Farm events are on. Each one is announced days ahead.')
-                    }}
-                  >
-                    <Snowflake />
-                    Turn on farm events
-                    <span>Can’t be undone</span>
-                  </button>
-                ))}
-              {activeSeason > 1 && (
-                <div className="detail">
-                  <Sprout />
-                  Season {activeSeason}
-                  <span>{formatRuleList(seasonRules)}</span>
-                </div>
-              )}
-              <div className="detail">
-                <Monitor />
-                GPU acceleration
-                <span>{sim.acceleration ? graphicsLabels[sim.acceleration] : 'Checking…'}</span>
-              </div>
-              {sim.acceleration === 'software' && (
-                <p>
-                  Reduced 3D detail is active. For smoother playback, enable graphics acceleration
-                  in your browser settings if available, then restart the browser.
-                </p>
-              )}
-              {sim.acceleration === 'unknown' && (
-                <p>
-                  The browser did not identify the graphics processor. Detail adjusts automatically
-                  during play.
-                </p>
-              )}
-              {sim.fallback && <p>Using the row view because the 3D scene could not load.</p>}
-              <button className="example" onClick={sim.toggleFollow} aria-pressed={sim.following}>
-                <Crosshair />
-                Follow vehicle<span>{sim.following ? 'On' : 'Off'}</span>
-              </button>
-              <button
-                className="example"
-                aria-pressed={!sound.muted}
-                onClick={() => sound.toggle('muted')}
-              >
-                {sound.muted ? <VolumeX /> : <Volume2 />}
-                Game sound<span>{sound.muted ? 'Off' : 'On'}</span>
-              </button>
-              <button
-                className="example"
-                disabled={sound.muted}
-                aria-pressed={sound.music}
-                onClick={() => sound.toggle('music')}
-              >
-                <Music />
-                Background music<span>{sound.music ? 'On' : 'Off'}</span>
-              </button>
-              <button className="example" disabled={running} onClick={exitFarm}>
-                <FolderOpen />
-                {demo
-                  ? 'Exit demo'
-                  : saveError
-                    ? 'Leave without saving'
-                    : committing
-                      ? 'Saving…'
-                      : 'Manage save & exit'}
-                <ChevronRight />
-              </button>
-              <button className="example" disabled={running} onClick={() => show('reset')}>
-                <RotateCw />
-                {demo ? 'Restart demo' : 'Reset farm'}
-                <ChevronRight />
-              </button>
-              <p>
-                {demo
-                  ? 'Copy any scripts you want to keep before leaving.'
-                  : player
-                    ? 'Your scripts and farm are saved to your AcreOS account.'
-                    : 'Your scripts and farm stay in this browser.'}{' '}
-                Local hints stay on this device. Requesting a Gemini diagnosis shares your script,
-                farm state, recent log and available field image with Google.
-              </p>
-            </>
+            <GameSettings
+              sim={sim}
+              slot={slot}
+              name={save.name}
+              saveStatus={saveStatus}
+              developer={player?.developer ? () => show('developer') : undefined}
+              enableEvents={() => {
+                sim.commit(addEvents(farm))
+                report('Farm events are on. Each one is announced days ahead.')
+              }}
+              reset={() => show('reset')}
+              retry={async () => {
+                setNotice(undefined)
+                if (await persist()) report('Progress saved.')
+              }}
+              recover={recover}
+              exit={exitFarm}
+            />
           )}
           {menu === 'discard' && !demo && (
             <>
@@ -1989,7 +1841,7 @@ export default function Game(props: GameProps) {
                 className="example"
                 onClick={() => {
                   if (autosave) autosave.pending = null
-                  onExit(null)
+                  onExit('menu')
                 }}
               >
                 Leave without saving <ChevronRight />
