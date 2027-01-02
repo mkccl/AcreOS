@@ -5,6 +5,7 @@ import { apiFor, COMPUTER_ONLY } from '../src/game/api.ts'
 import { apiReferenceFor, apiTopics, entriesForTopic } from '../src/game/apiSearch.ts'
 import { coachReport } from '../src/game/coachReport.ts'
 import { calendar } from '../src/game/crops.ts'
+import { getAdvice } from '../src/game/gemini.server.ts'
 import { initial, newField } from '../src/game/farm.ts'
 import { buyMachine, machines } from '../src/game/machines.ts'
 import { dueDay, offersFor } from '../src/game/market.ts'
@@ -195,8 +196,17 @@ for (const language of Object.keys(runners)) {
   })
 }
 
-test('the coach report mentions the Farm computer only when owned', () => {
-  const report = (farm) => JSON.parse(coachReport(farm, farm.fields[0], '', []))
-  assert.equal(report(ready()).computer, true)
-  assert.equal(report(ready(false)).computer, undefined)
+test('the coach sees the new commands only when the Farm computer is owned', async () => {
+  const prompt = async (farm) => {
+    let body = ''
+    const report = coachReport(farm, farm.fields[0], '', [])
+    await getAdvice({ code: 'print(1)', report, image: '' }, 'test', 'test', async (_, options) => {
+      body = options.body
+      return new Response(null, { status: 429 })
+    }).catch(() => {})
+    assert.match(body, /farm.has_computer/)
+    return body
+  }
+  assert.doesNotMatch(await prompt(ready(false)), /farm\.orders|weather\.forecast/)
+  assert.match(await prompt(ready()), /order\.buyer/)
 })

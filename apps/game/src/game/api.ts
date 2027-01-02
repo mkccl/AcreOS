@@ -343,7 +343,8 @@ function makeApi(language: Language) {
     ],
     [
       'order.buyer · order.needs · order.reward · order.due · order.available · order.recurring',
-      `Read these from each order in farm.orders. Needs maps each crop or product to its crates. Due is the deadline of the active order, or the one you would get by accepting today. Available matches ${ts ? 'farm.canAccept' : 'farm.can_accept'}.`,
+      COMPUTER_ONLY +
+        `Read these from each order in farm.orders. Needs maps each crop or product to its crates. Due is the deadline of the active order, or the one you would get by accepting today. Available matches ${ts ? 'farm.canAccept' : 'farm.can_accept'}.`,
     ],
     [
       'farm.accept(Buyer.Bakery)',
