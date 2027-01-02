@@ -53,6 +53,8 @@ type Props = {
   run: () => void
   next: () => void
   nextLabel: string
+  /** Replaces the next-step button while the farm is idle. */
+  objective?: ReactNode
   highlightAdvance?: boolean
   choose: (id: number) => void
   advance?: () => void
@@ -76,6 +78,7 @@ export function FieldView({
   run,
   next,
   nextLabel,
+  objective,
   highlightAdvance,
   choose,
   advance,
@@ -250,6 +253,8 @@ export function FieldView({
             <Sprout />
             {operation}
           </span>
+        ) : objective ? (
+          objective
         ) : (
           <button className="jobLink" onClick={next}>
             {packed ? <Check /> : highlightAdvance ? <Sunrise /> : <Sprout />}

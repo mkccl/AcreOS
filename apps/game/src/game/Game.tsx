@@ -21,6 +21,7 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
+  Code,
   Coins,
   RotateCcw,
   Settings,
@@ -57,7 +58,22 @@ import { forFarm } from './yardScripts'
 import { dayLesson, guidance } from './dayLesson'
 import { languages, type Language } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
-import { starterJobScripts, freshScripts, initialScripts, isStarterCaller } from './starterScripts'
+import {
+  starterJobScripts,
+  freshScripts,
+  initialScripts,
+  isStarterCaller,
+  starterDoes,
+} from './starterScripts'
+import {
+  ownCodeDraft,
+  ownCodeLesson,
+  ownCodeTask,
+  readReadyMade,
+  saveReadyMade,
+  writesOwnCode,
+} from './ownCode'
+import { SolutionLink, TaskCard, TaskHint, TaskSolution } from './OwnCodeTask'
 import { demoProgress } from './demo'
 import { ScriptIcon } from './ScriptIcon'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
@@ -148,6 +164,7 @@ const titles = {
   preview: 'Script preview',
   newSeason: 'Start a new season',
   rack: 'Seed rack',
+  solution: 'One solution',
 }
 type Menu = keyof typeof titles | null
 const departments = [
@@ -330,6 +347,24 @@ export default function Game(props: GameProps) {
     [farm, fieldId, language, teach],
   )
   const suggestNextDay = objective.lesson === 'nextDay'
+  const [readyMade, setReadyMade] = useState(readReadyMade)
+  const ownCode = !demo && !readyMade && writesOwnCode(farm)
+  const role = active?.role
+  const task = useMemo(
+    () =>
+      ownCode
+        ? ownCodeTask(
+            farm,
+            fieldId,
+            language,
+            objective,
+            role ? { role, machine: selectedMachine } : undefined,
+          )
+        : undefined,
+    [ownCode, farm, fieldId, language, objective, role, selectedMachine],
+  )
+  const [writing, setWriting] = useState(0)
+  const [taskPinned, setTaskPinned] = useState(false)
   const offer = activeOffer(farm)
   const { sound } = sim
   const saveTimer = useRef<number | undefined>(undefined)
@@ -486,7 +521,7 @@ export default function Game(props: GameProps) {
   }, [player, autosave, onExit])
   useEffect(() => {
     if (logArea.current) logArea.current.scrollTop = logArea.current.scrollHeight
-  }, [logs, finished, backup, beforeFix, openField, wide])
+  }, [logs, finished, backup, beforeFix, openField, wide, writing])
   useEffect(() => {
     if (menu === 'programs' && wasSchedulePreview.current)
       menuContent.current?.querySelector<HTMLElement>('[aria-label="Preview schedule"]')?.focus()
@@ -609,6 +644,7 @@ export default function Game(props: GameProps) {
       if (next.served.length > farm.served.length) sound.play('achievement')
       const reward = unlocks(farm, next)
       report(message + (reward ? ' · ' + reward : ''))
+      announceOwnCode(farm, next)
       invalidateHint()
       setFinished(true)
     } catch (e) {
@@ -629,7 +665,9 @@ export default function Game(props: GameProps) {
     [activeFile, cancelCoachRequest],
   )
   function scratchDraft(target: Language) {
-    return selectDraft(editor, target, guidance(farm, fieldId, target, teach).code)
+    const goal = guidance(farm, fieldId, target, teach)
+    const own = ownCode ? ownCodeTask(farm, fieldId, target, goal) : undefined
+    return selectDraft(editor, target, own ? ownCodeDraft(own, target) : goal.code)
   }
   function openFile(name?: string, unitId?: string, files = programs, at = fieldId) {
     invalidateHint()
@@ -794,8 +832,16 @@ export default function Game(props: GameProps) {
     }
   }
 
+  function announceOwnCode(before: Farm, after: Farm) {
+    if (!demo && !readyMade && !writesOwnCode(before) && writesOwnCode(after))
+      append(
+        'From now on you write your own field scripts. Settings can bring back ready-made ones.',
+        'sub',
+      )
+  }
   function complete({ before, after, fieldId: source, steps, days }: RunResult) {
     setFinished(true)
+    announceOwnCode(before, after)
     const problems = steps.filter((s) => s.error && s.kind === 'notice')
     if (problems.length) {
       const last = problems.at(-1)!
@@ -994,6 +1040,51 @@ export default function Game(props: GameProps) {
     }
     if (!running) invalidateHint()
   }
+  const starterReady = useMemo(
+    () =>
+      !demo &&
+      !running &&
+      !setup &&
+      starterDoes(
+        objective,
+        farm,
+        fieldId,
+        programs,
+        language,
+        code,
+        active && { file: active, machineId },
+      ),
+    [demo, running, setup, objective, farm, fieldId, programs, language, code, active, machineId],
+  )
+  const objectiveLoaded = !setup && (code === objective.code || starterReady)
+  const own =
+    task && !objectiveLoaded
+      ? {
+          task,
+          write() {
+            if (task.elsewhere) openDraft(scratchDraft(language))
+            else if (setup) setSetup(undefined)
+            show(null)
+            showWorkspace()
+            setReference(false)
+            setWriting((n) => n + 1)
+            setTaskPinned(true)
+          },
+          solve: () => show('solution'),
+        }
+      : undefined
+  useEffect(() => {
+    if (!writing) return
+    // Let a closing menu hand focus back before the editor takes it.
+    const timer = window.setTimeout(() => {
+      const workspace = app.current?.querySelector<HTMLElement>('.workspace')
+      workspace?.scrollIntoView({ block: 'nearest' })
+      workspace
+        ?.querySelector<HTMLElement>('.monaco-editor [role="textbox"], .cm-content')
+        ?.focus({ preventScroll: true })
+    }, 50)
+    return () => window.clearTimeout(timer)
+  }, [writing])
   function next() {
     if (running) return
     if (objective.target !== undefined) {
@@ -1005,7 +1096,7 @@ export default function Game(props: GameProps) {
       show('contracts')
       trade(deliver, offer.name + ' delivered · +' + money(offer.reward))
     } else if (objective.action) show(objective.action, objective.machine)
-    else if (!setup && code === objective.code) run()
+    else if (objectiveLoaded) run()
     else replace(objective.code)
   }
   useEffect(() => {
@@ -1038,7 +1129,7 @@ export default function Game(props: GameProps) {
       ? 'Next day · ' + objective.title
       : navigation
         ? objective.title
-        : (!setup && code === objective.code ? 'Run · ' : 'Load · ') + objective.title
+        : (objectiveLoaded ? 'Run · ' : 'Load · ') + objective.title
   const weather = calendar(farm.day, farm.seed)
   const compactMax = codeLimit(farm, language)
   const tokenBudget =
@@ -1059,6 +1150,15 @@ export default function Game(props: GameProps) {
         : menu === 'newSeason'
           ? 'contracts'
           : null
+  const taskInConsole = !!own && !running && !missed && (finished || (taskPinned && !err))
+  const answer = tutor.answer
+  const coach =
+    task && answer?.label === 'Local hint'
+      ? {
+          ...tutor,
+          answer: { ...answer, lesson: ownCodeLesson(answer.lesson, objective, task) },
+        }
+      : tutor
   const game = (
     <main
       ref={app}
@@ -1182,6 +1282,7 @@ export default function Game(props: GameProps) {
         run={() => run()}
         next={firstPreview ? () => run(0, true) : next}
         nextLabel={nextLabel}
+        objective={own && <TaskCard {...own} />}
         highlightAdvance={suggestNextDay && farm.contract?.due !== farm.day}
         choose={choose}
         advance={nextDay}
@@ -1400,6 +1501,7 @@ export default function Game(props: GameProps) {
               onClick={() => {
                 sim.setLogs([])
                 setFinished(false)
+                setTaskPinned(false)
                 setErr('')
               }}
             >
@@ -1419,9 +1521,23 @@ export default function Game(props: GameProps) {
                 <span>{objective.description}</span>
               </div>
             )}
-            {!running && (finished || lessonShown) && !missed && (
+            {taskInConsole && (
+              <>
+                <div className="taskLog">
+                  <Code size={14} />
+                  <span>
+                    Next · {own.task.title}. {own.task.goal}
+                    <span className="taskHint">
+                      <TaskHint text={own.task.hint} />
+                    </span>
+                  </span>
+                </div>
+                <SolutionLink solve={own.solve} />
+              </>
+            )}
+            {!own && !running && (finished || lessonShown) && !missed && (
               <button className="link" onClick={next}>
-                {navigation || code === objective.code
+                {navigation || objectiveLoaded || code === objective.code
                   ? nextLabel
                   : 'Load next script · ' + objective.title}
                 <ArrowRight />
@@ -1464,7 +1580,7 @@ export default function Game(props: GameProps) {
                 Restore previous script
               </button>
             )}
-            {!running && !finished && !lessonShown && !err && (
+            {!running && !finished && !lessonShown && !err && !taskInConsole && (
               <div className="prompt">
                 <ChevronRight />
                 <i />
@@ -1527,6 +1643,14 @@ export default function Game(props: GameProps) {
             </div>
           )}
           {menu === 'report' && sim.report && <RunReportPanel report={sim.report} />}
+          {menu === 'solution' && task && (
+            <TaskSolution
+              task={task}
+              code={objective.code}
+              language={language}
+              load={() => replace(objective.code)}
+            />
+          )}
           {menu === 'preview' && (
             <RunPreview
               farm={farm}
@@ -1710,6 +1834,7 @@ export default function Game(props: GameProps) {
               load={replace}
               teach={teach}
               advance={nextDay}
+              own={own}
             />
           )}
           {(menu === 'programs' || (schedulePreview && previewParent === 'programs')) && (
@@ -1826,6 +1951,19 @@ export default function Game(props: GameProps) {
                   </>
                 )}
               </div>
+              {!demo && (
+                <div className="entry">
+                  <b>Write your own scripts</b>
+                  <p>
+                    Ready-made scripts guide you through your first two buyers. After that, and
+                    from the start of every later season, each field task states its goal and one
+                    or two commands that help. Choose Write the script to jump to the editor, or
+                    Show a solution to see a finished script. Deliveries, menus and waiting still
+                    take one click. Turn on Ready-made scripts at every step in Settings to get
+                    finished scripts back.
+                  </p>
+                </div>
+              )}
               <div className="entry">
                 <b>3. Plan the shift</b>
                 <p>
@@ -2024,6 +2162,11 @@ export default function Game(props: GameProps) {
               name={save.name}
               saveStatus={saveStatus}
               developer={player?.developer ? () => show('developer') : undefined}
+              readyMade={readyMade}
+              toggleReadyMade={() => {
+                saveReadyMade(!readyMade)
+                setReadyMade(!readyMade)
+              }}
               enableEvents={() => {
                 sim.commit(addEvents(farm))
                 report('Farm events are on. Each one is announced days ahead.')
@@ -2144,7 +2287,7 @@ export default function Game(props: GameProps) {
   return (
     <>
       {game}
-      <CoachPanel tutor={tutor} apply={applyFix} localFarm={!demo && !player} />
+      <CoachPanel tutor={coach} apply={applyFix} localFarm={!demo && !player} />
       {menu === 'advance' && (
         <AdvanceDialog
           farm={farm}

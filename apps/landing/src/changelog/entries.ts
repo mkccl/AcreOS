@@ -35,6 +35,22 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'write-your-own-scripts',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'After you supply two buyers, objectives for field work give you the goal and a hint and leave the script to you. Show a solution still reveals a finished script.',
+        link: { label: 'Read about writing your own scripts', doc: 'README.md#write-your-own-scripts' },
+      },
+      {
+        text: 'Turn on Ready-made scripts at every step in the farm Settings to get finished scripts back for every objective.',
+      },
+      {
+        text: 'On a new farm, the objective button now runs the starter script that is already in your editor.',
+      },
+    ],
+  },
+  {
     id: 'share-script-bundles',
     date: '2027-01-02',
     features: [

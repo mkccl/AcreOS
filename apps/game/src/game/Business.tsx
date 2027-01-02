@@ -47,6 +47,7 @@ import { itemInfo, items, products, productInfo, processing, type Item } from '.
 import { siteName } from './logistics'
 import { primaryName } from './machines'
 import { guidance } from './dayLesson'
+import { SolutionLink, TaskHint, type TaskActions } from './OwnCodeTask'
 import { calendar } from './crops'
 import { plantingBlock, rainCovers, rainMoisture, rowNeedsWater } from './growing'
 
@@ -560,6 +561,7 @@ type FleetProps = BusinessProps & {
   load: (script: string) => void
   teach?: boolean
   advance?: () => void
+  own?: TaskActions
 }
 export function Fields({
   farm,
@@ -574,6 +576,7 @@ export function Fields({
   load,
   teach,
   advance,
+  own,
 }: FleetProps) {
   const goal = guidance(farm, field.id, language, teach)
   return (
@@ -639,9 +642,26 @@ export function Fields({
           {tractors[field.tractor].travel} min/trip · {tractors[field.tractor].attach} min/hitch
         </small>
         <FieldMap trip={trip} key={field.id} farm={farm} field={field} busy={busy} paused={paused} />
-        <p>{goal.description}</p>
+        {own ? (
+          <div className="fieldTask">
+            <h3>{own.task.title}</h3>
+            <p>{own.task.goal}</p>
+            <p className="taskHint">
+              <TaskHint text={own.task.hint} />
+            </p>
+          </div>
+        ) : (
+          <p>{goal.description}</p>
+        )}
         <div className="actions">
-          {goal.target !== undefined ? (
+          {own ? (
+            <>
+              <button className="smallButton" disabled={busy} onClick={own.write}>
+                Write the script
+              </button>
+              <SolutionLink solve={own.solve} disabled={busy} />
+            </>
+          ) : goal.target !== undefined ? (
             <button className="smallButton" onClick={() => choose(goal.target!)}>
               {goal.title}
             </button>

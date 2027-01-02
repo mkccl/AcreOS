@@ -289,8 +289,13 @@ function LessonPanel({ tutor, apply, localFarm = false }: Props) {
                 <Lightbulb /> Local hint
               </button>
             )}
+            {!stale && lesson.solution && (
+              <button className="coachLink" onClick={() => setReview(true)}>
+                Show a solution
+              </button>
+            )}
             <PixelButton onClick={tutor.close}>Back to field</PixelButton>
-            {!stale && !lesson.nextDay && (
+            {!stale && !lesson.nextDay && !lesson.solution && (
               <PixelButton tone="primary" onClick={() => setReview(true)}>
                 Review fix <ArrowRight />
               </PixelButton>
