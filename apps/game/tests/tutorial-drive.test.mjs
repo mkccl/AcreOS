@@ -15,9 +15,9 @@ const runners = {
 }
 
 for (const language of ['python', 'typescript']) {
-  test(`${language} first row playback shows every tile before returning home`, () => {
+  test(`${language} starter playback shows every tile of the field before returning home`, () => {
     const start = initial()
-    const steps = compilePlan(runners, samplesFor(language)['First row'], start, {
+    const steps = compilePlan(runners, samplesFor(language)['Whole field'], start, {
       language,
       fromGarage: true,
     })
@@ -31,7 +31,11 @@ for (const language of ['python', 'typescript']) {
     }
     const end = fields.at(-1)
     assert.equal(end.last, -1)
-    assert.equal(end.rows[0].state, 'tilled')
-    assert.deepEqual(end.rows.slice(1), start.fields[0].rows.slice(1))
+    const passes = timeline(start, steps).filter(({ step }) => step.kind === 'work')
+    assert.deepEqual(
+      passes.map(({ step }) => step.worked),
+      start.fields[0].rows.flatMap((_, row) => Array(SECTIONS).fill([row])),
+    )
+    assert.ok(end.rows.every((row) => row.state === 'tilled'))
   })
 }

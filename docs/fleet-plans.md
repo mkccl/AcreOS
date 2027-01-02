@@ -21,7 +21,7 @@ To add a job, use the new script button beside the picker. If the machine has no
 
 ## See which vehicles you own
 
-The global starter lists the fleet, then calls the **First row** job saved on the starting tractor. Click that tractor to edit the driving code. Choose **Save** before running the global script again. The examples below use `#K7NP2X` as a sample ID. Copy the ID from your own job.
+The global starter lists the fleet, then calls the **Whole field** job saved on the starting tractor. Click that tractor to edit the driving code. Choose **Save** before running the global script again. The examples below use `#K7NP2X` as a sample ID. Copy the ID from your own job.
 
 ```python
 for unit in machines.all:
@@ -40,7 +40,7 @@ machines.tractor("tractor-1").run("#K7NP2X");
 
 Use `machines.tractors` or `machines.harvesters` to list one kind of vehicle. Each entry gives you `id`, `name`, `kind`, `model`, `field`, and `scripts`. A tractor’s field is its assigned field name. Shared harvesters have no assigned field (`None` in Python, `null` in TypeScript).
 
-You can call `unit.run("First row")` directly on a listed tractor that has that script. Run tractors on their assigned field. The ID stays the same when you rename a machine or move it to another garage.
+You can call `unit.run("Whole field")` directly on a listed tractor that has that script. Run tractors on their assigned field. The ID stays the same when you rename a machine or move it to another garage.
 
 ## Call a job from a global script
 

@@ -12,7 +12,7 @@ test('a new farm meets its tractor and combine, then finds its scripts, Next day
   assert.equal(machineById(farm, harvester.machine).kind, 'harvester')
   assert.match(harvester.text, /^Your grain combine .* its own scripts/)
   assert.equal(scripts.control, 'scripts')
-  assert.match(scripts.text, /Press Run script to till row 1/)
+  assert.match(scripts.text, /Press Run script to till every row/)
   assert.equal(nextDay.control, 'nextDay')
   assert.match(nextDay.text, /Next day/)
   assert.doesNotMatch(nextDay.text, /farm\.wait/)

@@ -16,7 +16,7 @@ import {
   readJobHash,
   withScriptIds,
 } from '../src/game/scriptReferences.ts'
-import { initialScripts, tractorStarter } from '../src/game/starterScripts.ts'
+import { firstRowStarter, initialScripts, tractorStarter } from '../src/game/starterScripts.ts'
 import { parseFarm } from '../src/lib/saves.ts'
 
 const unit = { kind: 'tractor', id: 'tractor-1' } as const
@@ -82,7 +82,7 @@ test('save validation refuses duplicate, ambiguous or malformed script IDs', () 
 })
 
 test('old starters adopt one ID for both languages without rewriting user calls', () => {
-  const old = { ...job, name: 'First row', scriptId: undefined, code: tractorStarter('python') }
+  const old = { ...job, name: 'First row', scriptId: undefined, code: firstRowStarter.python + '\ntractor.park()' }
   const call = machineCall(unit, old.name)
   const code =
     '# Click a vehicle to edit its scripts.\nfor unit in machines.all:\n    print(unit.name, unit.id, unit.scripts)\n\n' +
@@ -101,6 +101,8 @@ test('old starters adopt one ID for both languages without rewriting user calls'
   }
   const { editor, programs } = initialScripts(farm, progress)
   assert.ok(editor.code.includes(programs[0].scriptId!))
+  assert.equal(programs[0].code, tractorStarter('python'))
+  assert.equal(programs[0].name, 'Whole field')
   assert.ok(editor.otherDrafts!.typescript!.code.includes(programs[0].scriptId!))
   assert.equal(withScriptIds(programs), programs)
   assert.equal(initialScripts(farm, { ...progress, code: call }).editor.code, call)

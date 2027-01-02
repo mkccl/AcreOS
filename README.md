@@ -149,7 +149,7 @@ Choose **Skip tutorial** or press Escape to leave it at any point. To see it aga
 
 The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
 
-1. Select **Run script** in the editor. Your only tractor, the A84, drives out of the garage with its cultivator, cultivates row 1 and returns. Select **Load next script** and run the loop to finish all six rows on North Field.
+1. Select **Run script** in the editor. Your only tractor, the A84, drives out of the garage with its cultivator, cultivates all six rows on North Field and returns.
 2. Select **Load next script** in the console, then run it. The tractor attaches the seeder in the garage and drives back out. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
 3. Choose **Next day** above the field. The button lights up when it’s time, and the wheat ripens on day 2.
 4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
@@ -211,7 +211,7 @@ Pyright and the TypeScript language service check the active script locally with
 
 To edit a long routine, use the magnifying glass or press Ctrl or ⌘ + F inside the editor. Enter and Shift + Enter move between matches. Replace one or all matches, then press Escape to return to the code. Ctrl or ⌘ + Z undoes the replacement. During manual playback you can still search the locked draft.
 
-The global starter lists your vehicles with `machines.all` and runs the tractor’s **First row** job by its short ID. Click the tractor to open **First row**. This job loops over `tractor.route` to cultivate row 1. Each step moves 8 m and works one section. You can also write the steps yourself. Pair each horizontal move with a work call to use the tool as the tractor moves. Leave out the work call to skip that section. You can run the starter again on a cultivated row. The pass costs time and fuel but leaves the row ready to plant.
+The global starter lists your vehicles with `machines.all` and runs the tractor’s **Whole field** job by its short ID. Click the tractor to open **Whole field**. This job visits every row in `field.rows` and loops over `tractor.route` to cultivate it. Each step moves 8 m and works one section. You can also write the steps yourself. Pair each horizontal move with a work call to use the tool as the tractor moves. Leave out the work call to skip that section. You can run the starter again. `tractor.can_work()` skips rows that are already cultivated, so the tractor finishes only the bare ones.
 
 ```python
 tractor.attach(Attachment.Cultivator)

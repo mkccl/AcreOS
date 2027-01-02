@@ -119,11 +119,16 @@ const plant = tsScriptFor('tilled', 'wheat', false)
 const harvest = tsScriptFor('ripe', 'wheat', false)
 
 export const tsSamples = {
-  'First row': `// Cultivate row 1, one 8 m section at a time.
+  'Whole field': `// Cultivate every row, one 8 m section at a time.
 ${prepareTool('cultivator')}
-for (const direction of tractor.route) {
-  tractor.move(direction);
-  tractor.work();
+for (const row of field.rows) {
+  tractor.move(row);
+  if (tractor.canWork()) {
+    for (const direction of tractor.route) {
+      tractor.move(direction);
+      tractor.work();
+    }
+  }
 }`,
   'Back and forth': `// Cultivate each row and print its last tile.
 ${prepareTool('cultivator')}

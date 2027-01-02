@@ -33,8 +33,8 @@ export type Log = { text: string; tone?: 'success' | 'error' | 'sub' }
 export type RunResult = { before: Farm; after: Farm; fieldId: number; steps: Step[]; days: number }
 export const welcome: Log[] = [
   { text: 'Local bakery · 6 wheat by day 3 · $800', tone: 'success' },
-  { text: 'Run the global script to list your vehicles and start First row.' },
-  { text: 'Click the tractor to edit First row. Click again to return to Global scripts.', tone: 'sub' },
+  { text: 'Run the global script to list your vehicles and start Whole field.' },
+  { text: 'Click the tractor to edit Whole field. Click again to return to Global scripts.', tone: 'sub' },
 ]
 
 const milestones: Record<number, string> = {

@@ -7,7 +7,7 @@ import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { initial } from '../src/game/farm.ts'
-import { firstRowScripts } from '../src/game/starterScripts.ts'
+import { starterJobScripts } from '../src/game/starterScripts.ts'
 import { helperSources } from '../src/game/prepare.ts'
 import { scriptTypes } from '../src/game/scriptTypes.ts'
 import { lessons } from '../src/game/practice/lessons.ts'
@@ -42,7 +42,7 @@ test('TypeScript checks samples and practice starters in independent tabs', () =
   }
   const files = {
     'acre.d.ts': scriptTypes('typescript', 'global'),
-    'starter.ts': firstRowScripts(initial(), 0, 'typescript', []).code + '\nfarm.wait(1);',
+    'starter.ts': starterJobScripts(initial(), 0, 'typescript', []).code + '\nfarm.wait(1);',
     'first.ts':
       'const row = field.rows[0]; tractor.plant(row, Crop.Corn); console.log(row.index); tractor.move("right")',
     'second.ts':
@@ -73,7 +73,7 @@ test('Pyright checks samples, practice starters and fleet examples', (t) => {
   writeFileSync(
     join(dir, 'starter.py'),
     'from globalapi import *\n' +
-      firstRowScripts(initial(), 0, 'python', []).code +
+      starterJobScripts(initial(), 0, 'python', []).code +
       '\nfarm.wait(1)\ntractor.move("right")',
   )
   for (const lesson of lessons)

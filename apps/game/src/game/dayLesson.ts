@@ -33,7 +33,7 @@ function morningDraft(farm: Farm, fieldId: number, language: Language) {
     const goal = mission(ahead, fieldId, language)
     if (!waits(goal, language)) return goal.code
   }
-  return samplesFor(language)['First row']
+  return samplesFor(language)['Whole field']
 }
 
 // Follow the usual suggestions ahead until the first crops can be harvested.

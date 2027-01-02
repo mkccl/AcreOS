@@ -194,11 +194,14 @@ export function careScript(care: Care, language: Language = 'python', resume = f
     '            tractor.' + care + '(row)',
   ].join('\n')
 }
-export const starter = `# Cultivate row 1, one 8 m section at a time.
+export const starter = `# Cultivate every row, one 8 m section at a time.
 ${prepareTool('cultivator').join('\n')}
-for direction in tractor.route:
-    tractor.move(direction)
-    tractor.work()`
+for row in field.rows:
+    tractor.move(row)
+    if tractor.can_work():
+        for direction in tractor.route:
+            tractor.move(direction)
+            tractor.work()`
 const cultivate = scriptFor('soil')
 const plant = scriptFor('tilled')
 const harvest = scriptFor('ripe')
@@ -232,7 +235,7 @@ export const daily = [
 ].join('\n')
 
 export const samples = {
-  'First row': starter,
+  'Whole field': starter,
   'Back and forth': `# Cultivate each row and print its last tile.
 ${prepareTool('cultivator').join('\n')}
 tractor.move(field.rows[0])
