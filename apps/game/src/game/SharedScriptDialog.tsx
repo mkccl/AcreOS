@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { SavePage } from '@/components/start-menu/save-page'
 import { GameMenu } from './GameMenu'
 import { Button } from '@/components/ui/button'
@@ -10,13 +10,16 @@ import { languages, type Language } from './language'
 import { FULL_LIBRARY_IMPORT_ERROR, importProgram } from './programFiles'
 import { countLines } from './programLibrary'
 import { ScriptCodePreview, ScriptImportReviewForm } from './SavedScriptsImport'
+import { addBundleLabel, bundleHint, BundlePicker, BundleReview, useBundlePlan } from './BundleReview'
+import { bundleRoomError, type BundleTarget } from './scriptBundle'
 import {
   addSharedScriptToSave,
   checkSharedScriptSyntax,
   clearScriptShareHash,
   parseScriptShareHash,
   replaceBrowserHash,
-  suggestSharedScriptName,
+  saveTarget,
+  suggestSharedName,
   type ParsedScriptShare,
   type SharedScript,
 } from './scriptShare'
@@ -108,6 +111,7 @@ function reviewTitle(incoming: ParsedScriptShare) {
 export function GameSharedScriptDialog({
   incoming,
   programs,
+  target,
   busy,
   onSaveProgram,
   onLoadEditor,
@@ -115,8 +119,9 @@ export function GameSharedScriptDialog({
 }: {
   incoming: ParsedScriptShare | null
   programs: Program[]
+  target?: BundleTarget
   busy: boolean
-  onSaveProgram: (programs: Program[], message: string) => void
+  onSaveProgram: (programs: Program[], message: string, open?: string) => void
   onLoadEditor: (code: string, language: Language) => void
   onClose: () => void
 }) {
@@ -126,23 +131,28 @@ export function GameSharedScriptDialog({
   const [error, setError] = useState('')
   const programsRef = useRef(programs)
   programsRef.current = programs
+  const targetRef = useRef(target)
+  targetRef.current = target
 
   const script = incoming?.ok ? incoming.script : null
-  const syntaxWarning = script ? checkSharedScriptSyntax(script) : null
-  const full = programs.length >= MAX_PROGRAMS
+  const bundle = script?.bundle
+  const syntaxWarning = script && !bundle ? checkSharedScriptSyntax(script) : null
+  const noRoom = bundle ? bundleRoomError(programs, bundle) : ''
+  const full = bundle ? !!noRoom : programs.length >= MAX_PROGRAMS
+  const plan = useBundlePlan(programs, bundle, target, name)
 
   useEffect(() => {
     if (!script) return
-    setName(suggestSharedScriptName(programsRef.current, script))
+    setName(suggestSharedName(programsRef.current, script, targetRef.current?.drafts))
     setError('')
   }, [script])
 
   function submitSave() {
     if (busy || !script) return
     try {
-      const result = importProgram(programs, script, name)
+      const result = importProgram(programs, script, name, target)
       setError('')
-      onSaveProgram(result.programs, result.message)
+      onSaveProgram(result.programs, result.message, bundle ? result.program.name : undefined)
       onClose()
     } catch (e) {
       setError((e as Error).message)
@@ -174,6 +184,37 @@ export function GameSharedScriptDialog({
               Dismiss
             </button>
           </div>
+        </>
+      ) : bundle ? (
+        <>
+          <p className="sharedScriptNotice">
+            Review every included script before adding {bundle.scripts.length === 1 ? 'it' : 'them'}.
+            Nothing runs automatically, and your editor and saved scripts stay unchanged until you
+            choose.
+          </p>
+          <ScriptImportReviewForm
+            formId={formId}
+            ariaLabel="Save shared scripts"
+            title=""
+            code={bundle.scripts[0].code}
+            language={bundle.scripts[0].language}
+            review={<BundleReview bundle={bundle} plan={plan} />}
+            name={name}
+            onNameChange={(value) => {
+              setName(value)
+              setError('')
+            }}
+            nameDisabled={full}
+            error={noRoom || error}
+            busy={busy}
+            busyMessage="Finish or stop the current run before importing these scripts."
+            hint={`${bundleHint(bundle)} The first script opens in the editor. Saved scripts: ${programs.length} / ${MAX_PROGRAMS}.`}
+            submitLabel={addBundleLabel(bundle)}
+            submitDisabled={full}
+            inputRef={nameInput}
+            onSubmit={submitSave}
+            onCancel={onClose}
+          />
         </>
       ) : (
         script && (
@@ -239,13 +280,17 @@ export function PracticeSharedScriptDialog({
 }: {
   incoming: ParsedScriptShare | null
   lessonTitle: string
-  contextHint?: string
+  contextHint?: (language: Language) => string
   busy: boolean
   onLoadEditor: (code: string, language: Language) => void
   onClose: () => void
 }) {
-  const script = incoming?.ok ? incoming.script : null
-  const syntaxWarning = script ? checkSharedScriptSyntax(script) : null
+  const shared = incoming?.ok ? incoming.script : null
+  const bundle = shared?.bundle
+  const [picked, setPicked] = useState({ bundle, index: 0 })
+  const index = picked.bundle === bundle ? picked.index : 0
+  const script = bundle ? bundle.scripts[index] : shared
+  const syntaxWarning = script && !bundle ? checkSharedScriptSyntax(script) : null
 
   if (!incoming) return null
   return (
@@ -272,19 +317,27 @@ export function PracticeSharedScriptDialog({
               Review this shared {languages[script.language].name} script before loading it. Nothing
               runs automatically, and your drafts stay unchanged until you choose.
             </p>
-            <ScriptCodePreview
-              code={script.code}
-              language={script.language}
-              label={`Shared ${languages[script.language].name} code preview`}
-              meta={`${script.name ?? languages[script.language].file} · ${languages[script.language].name}`}
-            />
+            {bundle ? (
+              <BundlePicker
+                bundle={bundle}
+                index={index}
+                onChange={(next) => setPicked({ bundle, index: next })}
+              />
+            ) : (
+              <ScriptCodePreview
+                code={script.code}
+                language={script.language}
+                label={`Shared ${languages[script.language].name} code preview`}
+                meta={`${script.name ?? languages[script.language].file} · ${languages[script.language].name}`}
+              />
+            )}
             {syntaxWarning && (
               <p className="warning" role="status">
                 Syntax check: {syntaxWarning} You can still load it into the editor to edit it.
               </p>
             )}
             <p className="sharedScriptNotice">
-              {contextHint ?? (
+              {contextHint?.(script.language) ?? (
                 <>
                   Loading replaces your {languages[script.language].name} draft for{' '}
                   <b>{lessonTitle}</b> without running it. Other exercises and drafts stay intact.
@@ -319,6 +372,8 @@ export function PracticeSharedScriptDialog({
   )
 }
 
+const noPrograms: Program[] = []
+
 export function TitleSharedScriptDialog({
   incoming,
   saves,
@@ -342,22 +397,31 @@ export function TitleSharedScriptDialog({
   const script = incoming.ok ? incoming.script : null
   const [selectedSlot, setSelectedSlot] = useState<Slot | undefined>(saves[0]?.slot)
   const target = saves.find((entry) => entry.slot === selectedSlot) ?? saves[0]
-  const targetPrograms = target?.farm.progress?.programs ?? []
-  const targetFull = target ? targetPrograms.length >= MAX_PROGRAMS : false
+  const bundle = script?.bundle
+  const destination = useMemo(
+    () => (bundle && target ? saveTarget(target.farm) : undefined),
+    [bundle, target?.farm],
+  )
+  const targetPrograms = (destination?.progress ?? target?.farm.progress)?.programs ?? noPrograms
+  const noRoom = bundle && target ? bundleRoomError(targetPrograms, bundle) : ''
+  const targetFull = bundle ? !!noRoom : target ? targetPrograms.length >= MAX_PROGRAMS : false
 
   const [name, setName] = useState(() =>
-    script ? suggestSharedScriptName(targetPrograms, script) : '',
+    script ? suggestSharedName(targetPrograms, script, destination?.target.drafts) : '',
   )
+  const plan = useBundlePlan(targetPrograms, bundle, destination?.target, name)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [added, setAdded] = useState<{ savedFarm: SavedFarm; message: string } | null>(null)
   const targetProgramsRef = useRef(targetPrograms)
   targetProgramsRef.current = targetPrograms
+  const draftsRef = useRef(destination?.target.drafts)
+  draftsRef.current = destination?.target.drafts
 
   useEffect(() => {
     setAdded(null)
     setError(null)
-    setName(script ? suggestSharedScriptName(targetProgramsRef.current, script) : '')
+    setName(script ? suggestSharedName(targetProgramsRef.current, script, draftsRef.current) : '')
   }, [incoming, script])
 
   function selectFarm(slot: Slot) {
@@ -365,7 +429,14 @@ export function TitleSharedScriptDialog({
     setError(null)
     const next = saves.find((entry) => entry.slot === slot)
     if (script && next) {
-      setName(suggestSharedScriptName(next.farm.progress?.programs ?? [], script))
+      const chosen = script.bundle && saveTarget(next.farm)
+      setName(
+        suggestSharedName(
+          (chosen?.progress ?? next.farm.progress)?.programs ?? [],
+          script,
+          chosen?.target.drafts,
+        ),
+      )
     }
   }
 
@@ -393,7 +464,7 @@ export function TitleSharedScriptDialog({
   }
 
   const lines = script ? countLines(script.code) : 0
-  const syntaxWarning = script ? checkSharedScriptSyntax(script) : null
+  const syntaxWarning = script && !bundle ? checkSharedScriptSyntax(script) : null
 
   return (
     <SavePage heading={titleId} back={onClose} busy={saving} className="saveReview">
@@ -410,10 +481,17 @@ export function TitleSharedScriptDialog({
           </>
         ) : added ? (
           <>
-            <p className="shared-script-status" role="status">
-              {added.message} in {added.savedFarm.farm.name}. Added as an unassigned script —
-              nothing ran, and your drafts and schedules stayed unchanged.
-            </p>
+            {bundle ? (
+              <p className="shared-script-status" role="status">
+                {added.message} in {added.savedFarm.farm.name}. Nothing ran, and your drafts and
+                schedules stayed unchanged.
+              </p>
+            ) : (
+              <p className="shared-script-status" role="status">
+                {added.message} in {added.savedFarm.farm.name}. Added as an unassigned script —
+                nothing ran, and your drafts and schedules stayed unchanged.
+              </p>
+            )}
             <div className="panel-actions">
               <PixelButton type="button" onClick={onClose}>
                 Done
@@ -444,14 +522,18 @@ export function TitleSharedScriptDialog({
                   <dt>Language</dt>
                   <dd>{languages[script.language].name}</dd>
                 </div>
-                <div>
-                  <dt>Lines</dt>
-                  <dd>{lines}</dd>
-                </div>
-                <div>
-                  <dt>Characters</dt>
-                  <dd>{script.code.length.toLocaleString()}</dd>
-                </div>
+                {!bundle && (
+                  <>
+                    <div>
+                      <dt>Lines</dt>
+                      <dd>{lines}</dd>
+                    </div>
+                    <div>
+                      <dt>Characters</dt>
+                      <dd>{script.code.length.toLocaleString()}</dd>
+                    </div>
+                  </>
+                )}
               </dl>
 
               <p>
@@ -459,13 +541,17 @@ export function TitleSharedScriptDialog({
                 stay unchanged until you choose.
               </p>
 
-              <pre
-                className="shared-script-code"
-                tabIndex={0}
-                aria-label={`Shared ${languages[script.language].name} code preview`}
-              >
-                <code>{script.code}</code>
-              </pre>
+              {bundle ? (
+                <BundleReview bundle={bundle} plan={plan} />
+              ) : (
+                <pre
+                  className="shared-script-code"
+                  tabIndex={0}
+                  aria-label={`Shared ${languages[script.language].name} code preview`}
+                >
+                  <code>{script.code}</code>
+                </pre>
+              )}
 
               {syntaxWarning && (
                 <p className="schedule-warning" role="status">
@@ -516,12 +602,21 @@ export function TitleSharedScriptDialog({
                       }}
                     />
                   </label>
-                  <p className="shared-script-hint">
-                    Adds an unassigned {languages[script.language].name} script to Saved scripts.
-                    Your editor drafts and schedules stay untouched. If this farm is open in another
-                    tab, close it there first or open this link in that tab so it can keep saving.
-                  </p>
-                  {targetFull && <p role="alert">{FULL_LIBRARY_IMPORT_ERROR}</p>}
+                  {bundle ? (
+                    <p className="shared-script-hint">
+                      Adds every listed script to Saved scripts on {target.farm.name}.{' '}
+                      {bundleHint(bundle)} Your editor drafts stay untouched. If this farm is open
+                      in another tab, close it there first or open this link in that tab so it can
+                      keep saving.
+                    </p>
+                  ) : (
+                    <p className="shared-script-hint">
+                      Adds an unassigned {languages[script.language].name} script to Saved scripts.
+                      Your editor drafts and schedules stay untouched. If this farm is open in another
+                      tab, close it there first or open this link in that tab so it can keep saving.
+                    </p>
+                  )}
+                  {targetFull && <p role="alert">{noRoom || FULL_LIBRARY_IMPORT_ERROR}</p>}
                   {error && <p role="alert">{error}</p>}
                   <div className="panel-actions">
                     <PixelButton type="button" onClick={onClose}>
@@ -531,15 +626,20 @@ export function TitleSharedScriptDialog({
                       Open in demo editor
                     </PixelButton>
                     <PixelButton type="submit" tone="primary" disabled={targetFull}>
-                      {saving ? 'Saving…' : 'Add to saved scripts'}
+                      {saving
+                        ? 'Saving…'
+                        : bundle
+                          ? addBundleLabel(bundle)
+                          : 'Add to saved scripts'}
                     </PixelButton>
                   </div>
                 </form>
               ) : (
                 <>
                   <p className="shared-script-hint">
-                    No saved farms yet. Open this script in the in-memory automation demo to inspect
-                    or try it without creating a save.
+                    {bundle
+                      ? 'No saved farms yet. Open these scripts in the in-memory automation demo to inspect or try them without creating a save. The demo links machine scripts to its own machines.'
+                      : 'No saved farms yet. Open this script in the in-memory automation demo to inspect or try it without creating a save.'}
                   </p>
                   <div className="panel-actions">
                     <PixelButton type="button" onClick={onClose}>
@@ -575,9 +675,13 @@ export function ChallengeListSharedScriptDialog({
   const titleId = useId()
   const [selectedId, setSelectedId] = useState(options[0]?.id ?? '')
 
-  const script = incoming.ok ? incoming.script : null
+  const shared = incoming.ok ? incoming.script : null
+  const bundle = shared?.bundle
+  const [picked, setPicked] = useState({ bundle, index: 0 })
+  const index = picked.bundle === bundle ? picked.index : 0
+  const script: SharedScript | null = bundle ? bundle.scripts[index] : shared
   const lines = script ? countLines(script.code) : 0
-  const syntaxWarning = script ? checkSharedScriptSyntax(script) : null
+  const syntaxWarning = script && !bundle ? checkSharedScriptSyntax(script) : null
 
   return (
     <SavePage heading={titleId} back={onClose} className="saveReview">
@@ -635,13 +739,21 @@ export function ChallengeListSharedScriptDialog({
                 score—if it beats your best, it replaces your best score and script.
               </p>
 
-              <pre
-                className="shared-script-code"
-                tabIndex={0}
-                aria-label={`Shared ${languages[script.language].name} code preview`}
-              >
-                <code>{script.code}</code>
-              </pre>
+              {bundle ? (
+                <BundlePicker
+                  bundle={bundle}
+                  index={index}
+                  onChange={(next) => setPicked({ bundle, index: next })}
+                />
+              ) : (
+                <pre
+                  className="shared-script-code"
+                  tabIndex={0}
+                  aria-label={`Shared ${languages[script.language].name} code preview`}
+                >
+                  <code>{script.code}</code>
+                </pre>
+              )}
 
               {syntaxWarning && (
                 <p className="schedule-warning" role="status">
@@ -653,7 +765,13 @@ export function ChallengeListSharedScriptDialog({
                 className="backup-scripts"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  if (selectedId) onOpenChallenge(selectedId, script)
+                  if (selectedId)
+                    onOpenChallenge(
+                      selectedId,
+                      bundle
+                        ? { code: script.code, language: script.language, name: script.name }
+                        : script,
+                    )
                 }}
               >
                 <fieldset>

@@ -48,7 +48,7 @@ Click the short ID in a machine script’s toolbar and choose **Copy run call**.
 
 **Copy script ID** copies only the ID, including the leading `#`. You can also look up IDs by name with `unit.script_ids` in Python or `unit.scriptIds` in TypeScript. Renaming a job keeps its ID, linking the job to another vehicle shares it, and duplicating it creates a new ID.
 
-Hover over a call’s ID to see the job name. Click the underlined ID to open the job in a tab. Click the caller’s tab to go back, or close the job tab to return to the previous script. Closing a tab keeps its draft. **Copy link to script** opens that job on the selected vehicle in the original farm slot. It requires access to the saved farm and never runs code. Use **Copy shareable script link** for a separate copy of the source.
+Hover over a call’s ID to see the job name. Click the underlined ID to open the job in a tab. Click the caller’s tab to go back, or close the job tab to return to the previous script. Closing a tab keeps its draft. **Copy link to script** opens that job on the selected vehicle in the original farm slot. It requires access to the saved farm and never runs code. Use **Copy shareable script link** for a separate copy that keeps the script’s role and includes the jobs it calls.
 
 Choose **Run job** to run the open machine script directly. To control when it runs, save the job and switch to **Global scripts**. For a job named Cultivate on the primary tractor, both Python and TypeScript accept `machines.tractor().run("Cultivate")`. A global script can also choose a shared harvester with `machines.harvester("grain").run("Harvest")`. Neither creating nor linking a job schedules it.
 

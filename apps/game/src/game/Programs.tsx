@@ -23,10 +23,10 @@ import { harvesterId, machines, tractorId } from './machines'
 import { languages, type Language } from './language'
 import { bundledCodeSize, prepare } from './prepare'
 import { codeLimit } from './seasons'
-import { downloadProgram, programFilename } from './programFiles'
+import { downloadSavedProgram, exportFilename } from './programFiles'
 import { SavedScriptsImport } from './SavedScriptsImport'
 import { newScriptId } from './scriptReferences'
-import { buildScriptShareUrl } from './scriptShare'
+import { buildScriptShareUrl, shareInput } from './scriptShare'
 import {
   assignProgram,
   checkMachineCallers,
@@ -51,6 +51,7 @@ type Props = {
   language: Language
   code: string
   programs: Program[]
+  drafts?: string[]
   save: (programs: Program[], message: string, renamed?: string) => void
   activeFile?: string
   openFile?: (name: string) => void
@@ -77,6 +78,7 @@ export function Programs({
   language,
   code,
   programs,
+  drafts,
   save,
   activeFile,
   openFile,
@@ -124,11 +126,10 @@ export function Programs({
     const lang = programLanguage(program)
     try {
       const base = window.location.origin + window.location.pathname
-      const url = await buildScriptShareUrl(base, {
-        code: program.code,
-        language: lang,
-        name: program.name,
-      })
+      const url = await buildScriptShareUrl(
+        base,
+        shareInput(farm, programs, { code: program.code, language: lang, name: program.name }, program),
+      )
       const method = await copySnippet(url)
       setCardError(undefined)
       if (method === 'manual') {
@@ -596,6 +597,7 @@ export function Programs({
       )}
       <SavedScriptsImport
         programs={programs}
+        target={{ farm, fieldId: field.id, drafts }}
         busy={busy}
         activeCardEdit={edit !== undefined}
         save={save}
@@ -887,10 +889,10 @@ export function Programs({
                         <button
                           type="button"
                           className="quiet programCodeDownload"
-                          aria-label={`Download ${p.name} as ${programFilename(p)}`}
+                          aria-label={`Download ${p.name} as ${exportFilename(p, programs)}`}
                           onClick={() => {
                             try {
-                              downloadProgram(p)
+                              downloadSavedProgram(p, { farm, programs })
                               setCardError(undefined)
                             } catch (e) {
                               setCardError({ source: p.name, text: (e as Error).message })

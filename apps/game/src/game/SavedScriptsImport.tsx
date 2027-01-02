@@ -4,7 +4,14 @@ import { cn } from '@/lib/utils'
 import { MAX_NAME, MAX_PROGRAMS, type Program } from './farm'
 import { languages, type Language } from './language'
 import { countLines } from './programLibrary'
+import { addBundleLabel, bundleHint, BundleReview, useBundlePlan } from './BundleReview'
 import {
+  bundleRoomError,
+  suggestBundleName,
+  type BundleTarget,
+} from './scriptBundle'
+import {
+  BUNDLE_EXTENSION,
   FULL_LIBRARY_IMPORT_ERROR,
   importProgram,
   readProgramFile,
@@ -53,6 +60,7 @@ export type ScriptImportReviewFormProps = {
   code: string
   language: Language
   previewLabel?: string
+  review?: ReactNode
   name: string
   onNameChange: (value: string) => void
   nameDisabled?: boolean
@@ -79,6 +87,7 @@ export function ScriptImportReviewForm({
   code,
   language,
   previewLabel,
+  review,
   name,
   onNameChange,
   nameDisabled = false,
@@ -123,11 +132,13 @@ export function ScriptImportReviewForm({
           {subtitle && <small>{subtitle}</small>}
         </div>
       )}
-      <ScriptCodePreview
-        code={code}
-        language={language}
-        label={previewLabel ?? `Imported ${languages[language].name} code preview`}
-      />
+      {review ?? (
+        <ScriptCodePreview
+          code={code}
+          language={language}
+          label={previewLabel ?? `Imported ${languages[language].name} code preview`}
+        />
+      )}
       {warning && (
         <p className="warning" role="status">
           {warning}
@@ -177,6 +188,7 @@ type PendingImport = ImportedProgramDraft & {
 
 type SavedScriptsImportProps = {
   programs: Program[]
+  target: BundleTarget
   busy: boolean
   activeCardEdit: boolean
   save: (programs: Program[], message: string) => void
@@ -185,6 +197,7 @@ type SavedScriptsImportProps = {
 
 export function SavedScriptsImport({
   programs,
+  target,
   busy,
   activeCardEdit,
   save,
@@ -199,6 +212,11 @@ export function SavedScriptsImport({
   const request = useRef(0)
   const programsRef = useRef(programs)
   programsRef.current = programs
+  const targetRef = useRef(target)
+  targetRef.current = target
+  const bundle = pending?.bundle
+  const plan = useBundlePlan(programs, bundle, target, pending?.name ?? '')
+  const noRoom = bundle ? bundleRoomError(programs, bundle) : ''
 
   useEffect(
     () => () => {
@@ -261,7 +279,9 @@ export function SavedScriptsImport({
       setPending({
         id,
         ...draft,
-        name: suggestImportName(programsRef.current, draft.filename),
+        name: draft.bundle
+          ? suggestBundleName(programsRef.current, draft.bundle, targetRef.current.drafts)
+          : suggestImportName(programsRef.current, draft.filename),
         error: '',
       })
     } catch (e) {
@@ -281,7 +301,7 @@ export function SavedScriptsImport({
   function submitImport() {
     if (busy || !pending) return
     try {
-      const result = importProgram(programs, pending, pending.name)
+      const result = importProgram(programs, pending, pending.name, target)
       setPending(undefined)
       setError('')
       save(result.programs, result.message)
@@ -318,8 +338,8 @@ export function SavedScriptsImport({
         <input
           ref={fileInput}
           type="file"
-          accept=".py,.ts"
-          aria-label="Import .py or .ts script file"
+          accept={'.py,.ts,' + BUNDLE_EXTENSION}
+          aria-label="Import .py, .ts or .acreos.json script file"
           disabled={busy}
           hidden
           onChange={(e) => {
@@ -339,18 +359,29 @@ export function SavedScriptsImport({
         <ScriptImportReviewForm
           formId={formId}
           title="Import script"
-          subtitle={`${pending.filename} · ${languages[pending.language].name} · ${lines} ${
-            lines === 1 ? 'line' : 'lines'
-          }`}
+          subtitle={
+            bundle
+              ? pending.filename
+              : `${pending.filename} · ${languages[pending.language].name} · ${lines} ${
+                  lines === 1 ? 'line' : 'lines'
+                }`
+          }
           code={pending.code}
           language={pending.language}
+          review={bundle && <BundleReview bundle={bundle} plan={plan} />}
+          submitLabel={bundle && addBundleLabel(bundle)}
+          submitDisabled={!!noRoom}
           name={pending.name}
           onNameChange={(value) =>
             setPending((current) => (current ? { ...current, name: value, error: '' } : current))
           }
-          error={pending.error}
+          error={noRoom || pending.error}
           busy={busy}
-          hint={`Adds an unassigned ${languages[pending.language].name} script. Nothing runs, and your editor stays unchanged.`}
+          hint={
+            bundle
+              ? bundleHint(bundle) + ' Your editor stays unchanged.'
+              : `Adds an unassigned ${languages[pending.language].name} script. Nothing runs, and your editor stays unchanged.`
+          }
           inputRef={nameInput}
           onSubmit={submitImport}
           onCancel={cancelImport}

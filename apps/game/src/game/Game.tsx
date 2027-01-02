@@ -74,6 +74,7 @@ import { editFile, programLanguage } from './programLibrary'
 import { ScriptReference } from './ScriptReference'
 import { linkedScript, readJobHash } from './scriptReferences'
 import { replaceBrowserHash } from './scriptShare'
+import { draftSources } from './scriptBundle'
 import { ScriptTabs } from './ScriptTabs'
 import { visitScript, reconcileTabs, lastVisited, type ScriptTab } from './openScripts'
 import { ScriptFiles } from './ScriptFiles'
@@ -1729,6 +1730,7 @@ export default function Game(props: GameProps) {
                 advance={advance}
                 preview={(days) => run(days, true)}
                 activeFile={activeFile}
+                drafts={draftSources(editor)}
                 openFile={openFile}
                 onOpenMachines={() => show('machines')}
                 onOpenOperations={() => show('operations')}
@@ -2120,9 +2122,11 @@ export default function Game(props: GameProps) {
       <GameSharedScriptDialog
         incoming={ready ? shared.incoming : null}
         programs={programs}
+        target={shared.incoming ? { farm, fieldId, drafts: draftSources(editor) } : undefined}
         busy={running}
-        onSaveProgram={(next, message) => {
+        onSaveProgram={(next, message, open) => {
           setPrograms(next)
+          if (open) openFile(open, undefined, next)
           report(message)
         }}
         onLoadEditor={(sharedCode, sharedLanguage) => {

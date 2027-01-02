@@ -1,13 +1,26 @@
 import type { Farm, Progress } from '../lib/saves.ts'
-import { newGame, MAX_CODE, MAX_NAME, type Program } from './farm.ts'
+import { newGame, MAX_CODE, MAX_NAME, type Farm as FieldFarm, type Program } from './farm.ts'
 import { isLanguage, type Language } from './language.ts'
 import { prepare } from './prepare.ts'
 import { importProgram } from './programFiles.ts'
 import { suggestCopyName } from './programLibrary.ts'
-import { freshScripts } from './starterScripts.ts'
+import {
+  BundleError,
+  collectBundle,
+  draftSources,
+  importBundle,
+  MAX_BUNDLE_BYTES,
+  readBundle,
+  suggestBundleName,
+  TOO_LARGE_BUNDLE_ERROR,
+  type BundleTarget,
+  type ScriptBundle,
+} from './scriptBundle.ts'
+import { freshScripts, initialScripts } from './starterScripts.ts'
 
 export const SCRIPT_SHARE_PARAM = 'script'
 export const SCRIPT_SHARE_VERSION = '1'
+export const BUNDLE_SHARE_VERSION = '2'
 
 // Worst-case JSON UTF-8 size for a 12,000-UTF-16-unit script plus envelope metadata.
 // Caps decompressed output to prevent decompression bombs on untrusted links.
@@ -29,7 +42,11 @@ export type SharedScript = {
   language: Language
   code: string
   name?: string
+  // Present when the script has a role or dependencies. The fields above describe its main file.
+  bundle?: ScriptBundle
 }
+
+type ShareInput = { code: string; language: Language; name?: string; bundle?: ScriptBundle }
 
 export type ParsedScriptShare =
   | { ok: true; script: SharedScript }
@@ -133,10 +150,29 @@ async function runStream(
   }
 }
 
-export async function encodeScriptShareToken(
+// Adds the role and saved dependencies of a farm script. Plain scripts pass through unchanged.
+export function shareInput(
+  farm: FieldFarm,
+  programs: Program[],
   input: { code: string; language: Language; name?: string },
+  file?: Program,
+): ShareInput {
+  const bundle = collectBundle(farm, programs, { ...input, file })
+  return bundle ? { ...input, bundle } : input
+}
+
+export async function encodeScriptShareToken(
+  input: ShareInput,
   options?: { compress?: boolean },
 ): Promise<string> {
+  if (input.bundle) {
+    const raw = encoder.encode(JSON.stringify(readBundle(input.bundle)))
+    if (raw.byteLength > MAX_BUNDLE_BYTES) throw new Error(TOO_LARGE_BUNDLE_ERROR)
+    const token = await packToken(BUNDLE_SHARE_VERSION, raw, options)
+    if (token.length > MAX_SHARE_ENCODED_CHARS)
+      throw new Error('These scripts are too large for a link. Download them from Saved scripts.')
+    return token
+  }
   if (!isLanguage(input.language)) {
     throw new Error('Unsupported script language.')
   }
@@ -154,24 +190,26 @@ export async function encodeScriptShareToken(
   const payload: SharePayloadV1 = name
     ? { l: input.language, c: code, n: name }
     : { l: input.language, c: code }
-  const raw = encoder.encode(JSON.stringify(payload))
+  return packToken(SCRIPT_SHARE_VERSION, encoder.encode(JSON.stringify(payload)), options)
+}
 
+async function packToken(version: string, raw: Uint8Array, options?: { compress?: boolean }) {
   if (options?.compress !== false && typeof CompressionStream === 'function') {
     try {
       const compressed = await runStream(raw, new CompressionStream('deflate-raw'))
       if (compressed.byteLength < raw.byteLength) {
-        return `${SCRIPT_SHARE_VERSION}.z.${toBase64Url(compressed)}`
+        return `${version}.z.${toBase64Url(compressed)}`
       }
     } catch {
       // Fall back to raw encoding if stream compression fails.
     }
   }
-  return `${SCRIPT_SHARE_VERSION}.r.${toBase64Url(raw)}`
+  return `${version}.r.${toBase64Url(raw)}`
 }
 
 export async function buildScriptShareUrl(
   baseUrl: string,
-  input: { code: string; language: Language; name?: string },
+  input: ShareInput,
   options?: { compress?: boolean },
 ): Promise<string> {
   const token = await encodeScriptShareToken(input, options)
@@ -219,8 +257,15 @@ export async function decodeScriptShareToken(token: string): Promise<ParsedScrip
     return { ok: false, kind: 'damaged', message: DAMAGED_SHARE_LINK_ERROR }
   }
   const [version, mode, encoded] = parts
-  if (version !== SCRIPT_SHARE_VERSION || (mode !== 'z' && mode !== 'r')) {
+  const bundled = version === BUNDLE_SHARE_VERSION
+  if ((version !== SCRIPT_SHARE_VERSION && !bundled) || (mode !== 'z' && mode !== 'r')) {
     return { ok: false, kind: 'damaged', message: DAMAGED_SHARE_LINK_ERROR }
+  }
+  const maxBytes = bundled ? MAX_BUNDLE_BYTES : MAX_SHARE_DECOMPRESSED_BYTES
+  const tooLong: ParsedScriptShare = {
+    ok: false,
+    kind: 'too-long',
+    message: bundled ? 'This script link is too large. ' + TOO_LARGE_BUNDLE_ERROR : TOO_LONG_SHARE_LINK_ERROR,
   }
 
   let bytes: Uint8Array
@@ -232,9 +277,7 @@ export async function decodeScriptShareToken(token: string): Promise<ParsedScrip
 
   let payloadBytes: Uint8Array
   if (mode === 'r') {
-    if (bytes.byteLength > MAX_SHARE_DECOMPRESSED_BYTES) {
-      return { ok: false, kind: 'too-long', message: TOO_LONG_SHARE_LINK_ERROR }
-    }
+    if (bytes.byteLength > maxBytes) return tooLong
     payloadBytes = bytes
   } else {
     if (typeof DecompressionStream !== 'function') {
@@ -244,12 +287,10 @@ export async function decodeScriptShareToken(token: string): Promise<ParsedScrip
       payloadBytes = await runStream(
         bytes,
         new DecompressionStream('deflate-raw'),
-        MAX_SHARE_DECOMPRESSED_BYTES,
+        maxBytes,
       )
     } catch (error) {
-      if (error instanceof PayloadTooLongError) {
-        return { ok: false, kind: 'too-long', message: TOO_LONG_SHARE_LINK_ERROR }
-      }
+      if (error instanceof PayloadTooLongError) return tooLong
       return { ok: false, kind: 'damaged', message: DAMAGED_SHARE_LINK_ERROR }
     }
   }
@@ -259,6 +300,23 @@ export async function decodeScriptShareToken(token: string): Promise<ParsedScrip
     parsed = JSON.parse(decoder.decode(payloadBytes))
   } catch {
     return { ok: false, kind: 'damaged', message: DAMAGED_SHARE_LINK_ERROR }
+  }
+
+  if (bundled) {
+    try {
+      const bundle = readBundle(parsed)
+      const [{ name, language, code }] = bundle.scripts
+      return { ok: true, script: { language, code, name, bundle } }
+    } catch (error) {
+      if (error instanceof BundleError && error.kind === 'too-long') return tooLong
+      if (error instanceof BundleError && error.kind === 'syntax')
+        return {
+          ok: false,
+          kind: 'damaged',
+          message: 'A script in this link cannot be imported. ' + error.message,
+        }
+      return { ok: false, kind: 'damaged', message: DAMAGED_SHARE_LINK_ERROR }
+    }
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -311,11 +369,44 @@ export function suggestSharedScriptName(
   return suggestCopyName(programs, candidate)
 }
 
+export function suggestSharedName(
+  programs: Program[],
+  shared: Pick<SharedScript, 'name' | 'bundle'>,
+  drafts?: string[],
+): string {
+  return shared.bundle
+    ? suggestBundleName(programs, shared.bundle, drafts)
+    : suggestSharedScriptName(programs, shared)
+}
+
+// An unplayed farm gets its own starter first, so the review matches the result.
+export function saveTarget(save: Farm): { progress: Progress; target: BundleTarget } {
+  let progress = save.progress
+  if (!progress) {
+    const farm = newGame(save.seed, save.events)
+    const { editor, programs } = freshScripts(farm)
+    progress = { farm, fieldId: 0, ...editor, programs, speed: 5, follow: true }
+  }
+  return {
+    progress,
+    target: { farm: progress.farm, fieldId: progress.fieldId ?? 0, drafts: draftSources(progress) },
+  }
+}
+
 export function addSharedScriptToSave(
   save: Farm,
-  shared: Pick<SharedScript, 'code' | 'language'>,
+  shared: Pick<SharedScript, 'code' | 'language' | 'bundle'>,
   rawName: string,
 ): { save: Farm; program: Program; message: string } {
+  if (shared.bundle) {
+    const { progress, target } = saveTarget(save)
+    const imported = importBundle(progress.programs ?? [], shared.bundle, rawName, target)
+    return {
+      save: { ...save, progress: { ...progress, programs: imported.programs } },
+      program: imported.program,
+      message: imported.message,
+    }
+  }
   const imported = importProgram(save.progress?.programs ?? [], shared, rawName)
   let progress: Progress
   if (save.progress) {
@@ -329,6 +420,24 @@ export function addSharedScriptToSave(
     save: { ...save, progress },
     program: imported.program,
     message: imported.message,
+  }
+}
+
+// The demo has a full script library, so every reviewed file comes along.
+export function addBundleToDemo(base: Progress, bundle: ScriptBundle): Progress {
+  const { programs } = initialScripts(base.farm, base)
+  const drafts = draftSources(base)
+  const imported = importBundle(programs, bundle, suggestBundleName(programs, bundle, drafts), {
+    farm: base.farm,
+    fieldId: base.fieldId ?? 0,
+    drafts,
+  })
+  const machineId = imported.program.machines?.[0]
+  return {
+    ...base,
+    programs: imported.programs,
+    activeFile: imported.program.name,
+    machineId,
   }
 }
 
