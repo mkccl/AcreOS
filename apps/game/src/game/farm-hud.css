@@ -533,7 +533,7 @@
       transform var(--nav-duration) var(--nav-ease);
   }
   .farmNav button:hover,
-  .farmNav:not(:has(button:hover)) button:focus-visible {
+  .farmNav:not(:has(button:hover)) button:is(:focus-visible, [data-hint]) {
     color: var(--game-ink);
     background: var(--game-gold);
     box-shadow:
@@ -717,7 +717,7 @@
       transition: none;
     }
     .farmNav button:hover,
-    .farmNav:not(:has(button:hover)) button:focus-visible {
+    .farmNav:not(:has(button:hover)) button:is(:focus-visible, [data-hint]) {
       flex-shrink: 1;
       padding-inline: 3px;
       .farmNavLabel {
@@ -728,6 +728,10 @@
       .farmNavLabel > span {
         transition: none;
       }
+    }
+    /* The tutorial's arrow points here, and its card names the button. */
+    .farmNav:not(:has(button:hover)) button[data-hint] .farmNavLabel {
+      opacity: 0;
     }
     .farmNav button:first-child .farmNavLabel {
       --tip-x: 0;

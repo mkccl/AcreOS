@@ -26,7 +26,7 @@ import { workCue } from './farmAudio'
 import { useFarmAudio } from './useFarmAudio'
 import type { Acceleration } from './graphics'
 import type { World } from './world'
-import type { CameraMode, View } from './fieldCamera'
+import type { CameraMode, Showcase, View } from './fieldCamera'
 
 type PlaybackPhase = 'idle' | 'loading' | 'running' | 'paused' | 'stepping'
 export type Log = { text: string; tone?: 'success' | 'error' | 'sub' }
@@ -612,6 +612,7 @@ export function useSimulation(
     sound,
     clock,
     changeView,
+    showcase: (id?: string, options?: Showcase) => world.current?.showcase(id, options),
     capture: () => world.current?.capture() ?? '',
     running: mode !== 'idle',
     pause() {

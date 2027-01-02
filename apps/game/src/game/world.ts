@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { NightFrame } from './overnight'
 import { sunriseView } from './sunrise'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { fieldCamera, vehicleAt, type CameraMode, type View } from './fieldCamera'
+import { fieldCamera, vehicleAt, type CameraMode, type Showcase, type View } from './fieldCamera'
 import { cropInfo } from './crops'
 import { frostSafe } from './growing'
 import { farmModels } from './farmModels'
@@ -47,6 +47,8 @@ export interface World {
   acceleration: Acceleration
   draw: (field: SceneField, step?: Step, t?: number, activities?: Activity[]) => void
   view: (mode: View) => void
+  // Fly to a machine, or back to the player's own view.
+  showcase: (id?: string, options?: Showcase) => void
   pickVehicle: (x: number, y: number) => boolean
   overnight: (frame?: NightFrame) => void
   grid: (project?: (transform: number[]) => void) => void
@@ -802,6 +804,14 @@ export async function makeWorld(
     draw,
     view(mode) {
       controls.view(mode)
+      render()
+    },
+    showcase(id, options) {
+      const machine = [...vehicles.roots].find(([, key]) => key === id)?.[0]
+      if (id && !machine) return
+      // After a turned phone this can run before the observer reports the new size.
+      resize()
+      controls.showcase(machine, options)
       render()
     },
     pickVehicle,

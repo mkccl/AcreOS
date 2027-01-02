@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BoxGeometry, Group, Mesh, Texture, Vector2, Vector3 } from 'three'
+import { Box3, BoxGeometry, Group, Mesh, Texture, Vector2, Vector3 } from 'three'
 import { fieldCamera, vehicleAt } from '../src/game/fieldCamera.ts'
 import { sunriseCamera } from '../src/game/sunrise.ts'
 
@@ -276,4 +276,152 @@ test('presets frame the active harvester while a direct click can still follow t
   controls.update(1, false, false, harvester)
   assert.deepEqual(controls.orbit.target, parked)
   assert.ok(Math.abs(parked.x - tractor.position.x) < 2)
+})
+
+// The combine waits in the yard, facing the other way.
+function tour(...args) {
+  const scene = setup(...args)
+  const { controls, tractor } = scene
+  const harvester = new Group()
+  harvester.position.set(-14, 0, 16)
+  for (const [machine, size, x] of [
+    [tractor, [6.4, 3.1, 2.8], -1.42],
+    [harvester, [7, 3.9, 4.6], 0],
+  ]) {
+    const body = new Mesh(new BoxGeometry(...size))
+    body.position.set(x, size[1] / 2, 0)
+    machine.add(body)
+    machine.updateMatrixWorld()
+  }
+  const { camera, orbit } = controls
+  return {
+    ...scene,
+    harvester,
+    land() {
+      controls.animate(0)
+      assert.equal(controls.animate(60_000), false)
+    },
+    shot: () =>
+      [
+        ...camera.position.toArray(),
+        ...orbit.target.toArray(),
+        camera.zoom,
+        camera.view?.enabled ? camera.view.offsetY : 0,
+      ].map((n) => Math.round(n * 1e6) / 1e6),
+  }
+}
+
+test('the tour fits each machine between the panels on desktop, laptop and phone', () => {
+  for (const [width, height, clear] of [
+    [936, 900, [0.06, 0.57]],
+    [832, 720, [0.08, 0.48]],
+    [390, 502, [0.36, 0.78]],
+  ]) {
+    const { controls, tractor, harvester, land } = tour(false, width, height)
+    const sky = sunriseCamera(new Texture())
+    for (const machine of [tractor, harvester]) {
+      controls.showcase(machine, { clear, opening: machine === tractor })
+      land()
+      const lens = controls.perspective(sky)
+      lens.updateMatrixWorld()
+      const { min, max } = new Box3().setFromObject(machine)
+      for (const x of [min.x, max.x])
+        for (const y of [min.y, max.y])
+          for (const z of [min.z, max.z]) {
+            const corner = new Vector3(x, y, z).project(lens)
+            const down = (1 - corner.y) / 2
+            assert.ok(Math.abs(corner.x) < 1, `too wide for ${width}×${height}`)
+            assert.ok(down > clear[0] && down < clear[1], `${down} at ${width}×${height}`)
+          }
+    }
+  }
+})
+
+test('the tour returns to the view the player had before', () => {
+  for (const mode of ['free', 'follow', 'overview', 'overhead']) {
+    const { controls, tractor, harvester, land, shot } = tour()
+    controls.view(mode)
+    controls.orbit.rotateLeft(0.3)
+    controls.view('in')
+    const before = shot()
+    const { orthographic } = controls
+    controls.showcase(tractor, { clear: [0.1, 0.5], opening: true })
+    controls.animate(0)
+    controls.animate(300)
+    controls.showcase(harvester, { clear: [0.1, 0.5] })
+    land()
+    assert.notDeepEqual(shot(), before)
+    controls.showcase(tractor, { follow: true })
+    land()
+    controls.showcase()
+    land()
+    assert.deepEqual(shot(), before, mode)
+    assert.equal(controls.mode, mode)
+    assert.equal(controls.orthographic, orthographic)
+  }
+})
+
+test('the player can take the camera back at any point in the tour', () => {
+  for (const move of [
+    ({ orbit }) => orbit.pan(40, 30),
+    ({ orbit }) => orbit.rotateLeft(0.4) ?? orbit.update(),
+    ({ view }) => view('in'),
+    ({ view }) => view('overview'),
+    ({ update }) => update(1, false, true),
+  ]) {
+    const { controls, tractor, shot } = tour()
+    controls.showcase(tractor, { clear: [0.1, 0.5] })
+    controls.animate(0)
+    controls.animate(300)
+    move(controls)
+    const chosen = shot()
+    assert.equal(controls.animate(900), false)
+    assert.deepEqual(shot(), chosen)
+  }
+})
+
+test('taking over on the way back keeps the view and straightens the lens', () => {
+  for (const move of [
+    ({ orbit }) => orbit.pan(40, 30),
+    ({ view }) => view('in'),
+    ({ select }, machine) => select(machine, 300),
+  ]) {
+    const { controls, tractor, harvester, land } = tour()
+    const { camera } = controls
+    controls.showcase(tractor, { clear: [0.1, 0.5] })
+    land()
+    assert.ok(camera.view.offsetY > 0.1)
+    controls.showcase()
+    controls.animate(0)
+    controls.animate(300)
+    move(controls, harvester)
+    const { zoom } = camera
+    for (let now = 316; controls.animate(now); now += 16) assert.ok(now < 1200)
+    assert.equal(camera.view.enabled, false)
+    assert.equal(camera.zoom, zoom)
+  }
+})
+
+test('a preset or another field chosen during the tour stays when it ends', () => {
+  for (const choose of [({ view }) => view('overview'), ({ update }) => update(1, false, true)]) {
+    const { controls, tractor, land, shot } = tour()
+    controls.showcase(tractor, { clear: [0.1, 0.5] })
+    land()
+    choose(controls)
+    const chosen = shot()
+    controls.showcase()
+    land()
+    assert.deepEqual(shot(), chosen)
+  }
+})
+
+test('the tour stays with a tractor that drives off and skips its flights for reduced motion', () => {
+  const { controls, tractor, canvas } = tour()
+  canvas.ownerDocument.defaultView = { matchMedia: () => ({ matches: true }) }
+  controls.showcase(tractor, { follow: true })
+  assert.equal(controls.animate(0), false)
+  const start = controls.orbit.target.x
+  tractor.position.x += 12
+  controls.update(0, false, false)
+  assert.ok(Math.abs(controls.orbit.target.x - start - 12) < 1e-8)
 })

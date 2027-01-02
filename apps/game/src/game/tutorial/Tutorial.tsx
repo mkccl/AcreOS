@@ -1,196 +1,257 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, ChevronLeft, CodeXml, Play, ScanEye, ShieldCheck, Wheat } from 'lucide-react'
-import { GameScreen } from '@/components/ui/game-screen'
+import { Popover } from '@base-ui/react/popover'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { ArrowRight } from 'lucide-react'
 import { PixelButton } from '@/components/ui/pixel-button'
-import { STEP_LENGTH } from '../farm'
-import { languages, type Language } from '../language'
-import { samplesFor } from '../scripts'
-import { DriveLesson } from './DriveLesson'
-import { ShopLesson } from './ShopLesson'
+import type { useSimulation } from '../useSimulation'
+import { lessons, type Lesson } from './lessons'
 import './tutorial.css'
 
-const steps = [
-  { title: 'Meet your tractor', next: 'Work your first field' },
-  { title: 'Work your first field', next: 'Visit shop' },
-  { title: 'Shop for upgrades', next: 'First delivery' },
-  { title: 'Your first delivery', next: 'Go to farm' },
-]
+// Space between the card and what it points at, and around the edge of the screen.
+const gap = 18
+const margin = 10
+const controls = { scripts: '.fleetControls', shop: '.farmNav [aria-label="Shop"]' }
 
-const scenes = [
-  {
-    image: '/guide/drive.webp',
-    title: 'Drive to row 1',
-    detail: 'Your tractor starts in the garage with a cultivator ready to till the soil.',
-  },
-  {
-    image: '/guide/till.webp',
-    title: 'Work five tiles',
-    detail: `Move ${STEP_LENGTH} m and till the soil. Repeat until the whole row is ready for planting.`,
-  },
-  {
-    image: '/shop/a84.webp',
-    title: 'Park the tractor',
-    detail: 'Park to change tools. Manual runs park automatically at the end.',
-  },
-]
-
-function Storyboard() {
-  return (
-    <ol className="storyboard">
-      {scenes.map(({ image, title, detail }) => (
-        <li key={title}>
-          <img src={image} alt="" />
-          <div className="sceneCopy">
-            <h2>{title}</h2>
-            {detail}
-          </div>
-        </li>
-      ))}
-    </ol>
-  )
+type Props = {
+  sim: ReturnType<typeof useSimulation>
+  app: RefObject<HTMLElement | null>
+  // Begin above the farm the first time a player sees it.
+  opening: boolean
+  // The machine the open script drives, if it isn't the field's tractor.
+  worker?: string
+  // The editor holds the script recommended for this field.
+  starterLoaded: boolean
+  // The last script stopped with an error.
+  failed: boolean
+  // A menu or the shop is open on top of the farm.
+  covered: boolean
+  // Full view hides the scripts.
+  wide: boolean
+  showWorkspace: () => void
+  close: () => void
 }
 
-function CodeGuide({ language, code }: { language: Language; code: string }) {
-  return (
-    <div className="codeGuide">
-      <pre>
-        <code>{code}</code>
-      </pre>
-      <div>
-        <h2>First row · {languages[language].name}</h2>
-        <details>
-          <summary>Explain this code</summary>
-          <ol>
-            <li>
-              <code>if</code> checks the tool. The tractor parks and switches to the cultivator if
-              needed.
-            </li>
-            <li>If the tractor is in the garage, it drives out.</li>
-            <li>
-              <code>for</code> repeats two commands for each tile on <code>tractor.route</code>.
-            </li>
-            <li>
-              <code>move</code> crosses a tile. <code>work</code> tills that tile.
-            </li>
-          </ol>
-        </details>
-      </div>
-    </div>
-  )
-}
+// Introduces the machines, scripts and shop in the running game. Every control
+// stays usable, and nothing here changes the farm or its scripts.
+export function Tutorial({
+  sim,
+  app,
+  opening,
+  worker,
+  starterLoaded,
+  failed,
+  covered,
+  wide,
+  showWorkspace,
+  close,
+}: Props) {
+  const { farm, fieldId, running } = sim
+  const [step, setStep] = useState(0)
+  const steps = lessons(farm, fieldId, starterLoaded)
+  const lesson = steps[step]
+  const last = step === steps.length - 1
+  const open = !covered && !running
+  const nextButton = useRef<HTMLButtonElement>(null)
+  const [card, setCard] = useState<HTMLElement | null>(null)
+  const [selection] = useState(sim.focusedId)
+  const selected = useRef<string>(undefined)
+  const [width, setWidth] = useState(innerWidth)
+  // Narrow screens put the workspace below the field. Keep in step with farm-hud.css.
+  const stacked = width <= 850
+  const find = (selector: string) => app.current!.querySelector<HTMLElement>(selector)!
+  const anchor = find(lesson.control ? controls[lesson.control] : '.farmDock')
 
-function FirstDelivery() {
+  useEffect(() => {
+    const resize = () => setWidth(innerWidth)
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+
+  function finish() {
+    sim.showcase()
+    // Keep a machine the player picked along the way.
+    if (sim.focusedId === selected.current) sim.focusMachine(selection)
+    close()
+  }
+
+  // Trying the first script completes its lesson. Opening the shop completes the last one.
+  const before = useRef(farm)
+  useEffect(() => {
+    if (running) before.current = farm
+    else if (lesson.control === 'scripts' && farm !== before.current && !failed) setStep(step + 1)
+  }, [running])
+  useEffect(() => {
+    if (covered && last) finish()
+  }, [covered])
+
+  // Show the scripts for their lesson. Going back to Full view moves on from it.
+  useLayoutEffect(() => {
+    if (lesson.control === 'scripts') showWorkspace()
+  }, [step])
+  useEffect(() => {
+    if (wide && lesson.control === 'scripts') setStep(step + 1)
+  }, [wide])
+
+  // Where the field and workspace share one column, scroll the control and card into view.
+  useLayoutEffect(() => {
+    if (!stacked || !card) return
+    const { top, bottom } = anchor.getBoundingClientRect()
+    const space = card.offsetHeight + gap + margin
+    const scrolled = app.current!.scrollTop
+    app.current!.scrollTop = !lesson.control
+      ? 0
+      : scrolled + (lesson.control === 'scripts' ? top - space : bottom + space - innerHeight)
+  }, [step, width, card, wide])
+
+  // Point the camera before the first frame so the usual opening view never shows.
+  // Turning a phone moves the panels, so it takes a new shot.
+  const shot = running || lesson.control ? 'work' : `${step} ${width}`
+  const framed = useRef<string>(undefined)
+  useLayoutEffect(() => {
+    // Machines need the card first, to fit in the space it leaves.
+    if (framed.current === shot || (shot !== 'work' && !card)) return
+    const machine = shot === 'work' ? (worker ?? steps[0].machine) : lesson.machine
+    if (sim.focusedId !== machine) sim.focusMachine(machine)
+    selected.current = machine
+    if (shot === 'work') sim.showcase(machine, { follow: true })
+    else {
+      const field = find('.field').getBoundingClientRect()
+      const dock = find('.farmDock').getBoundingClientRect().top
+      const status = find('.farmStatus').getBoundingClientRect().bottom
+      const order = find('.mission').getBoundingClientRect().bottom
+      const space = card!.offsetHeight + gap
+      // Stacked layouts show the card below the dock, or over the field on a short screen.
+      const bottom = stacked ? Math.min(dock, innerHeight - space) : dock - space
+      // The order covers the width of a narrow field.
+      const top = stacked && order < bottom - 100 ? order : status
+      const share = (y: number) => (y - field.top) / field.height
+      sim.showcase(machine, {
+        clear: [share(top), share(bottom)],
+        opening: opening && framed.current === undefined,
+      })
+    }
+    framed.current = shot
+  }, [shot, card])
+
   return (
     <>
-      <p>The local bakery wants six crates of wheat by day 3. Deliver them to earn $800.</p>
-      <ol className="tutorialTasks">
-        <li>
-          <ScanEye />
-          <span>
-            On a new farm, the first script is ready. Choose <b>Preview</b> to see what it will do
-            before you change your field.
-          </span>
-        </li>
-        <li>
-          <Play />
-          <span>
-            Choose <b>Run script</b> to cultivate row 1. Use <b>Load next script</b> in the Console
-            and run it to finish all six rows.
-          </span>
-        </li>
-        <li>
-          <Wheat />
-          <span>
-            Load and run the planting script. Choose <b>Next day</b> to let the wheat ripen, then
-            load and run the harvest script. Deliver the wheat in <b>Contracts</b>.
-          </span>
-        </li>
-      </ol>
-      <p>Replay this tutorial any time from the Field guide.</p>
+      {open && <Spotlight key={lesson.control ?? 'field'} lesson={lesson} find={find} />}
+      <Popover.Root
+        open={open}
+        onOpenChange={(_, details) => {
+          // Only Escape leaves. Clicks elsewhere belong to the game.
+          const { reason, event } = details
+          details.cancel()
+          if (reason === 'escape-key' && !event.defaultPrevented) {
+            event.preventDefault()
+            finish()
+          }
+        }}
+      >
+        <Popover.Portal>
+          <Popover.Positioner
+            className="tutorialPositioner"
+            anchor={anchor}
+            side={
+              lesson.control === 'scripts' ? (stacked ? 'top' : 'left') : stacked ? 'bottom' : 'top'
+            }
+            align={lesson.control === 'scripts' && !stacked ? 'start' : 'center'}
+            sideOffset={gap}
+            collisionPadding={margin}
+            collisionAvoidance={{
+              // The dock is at the bottom in Full view.
+              side: lesson.control === 'shop' ? 'flip' : 'shift',
+              align: 'shift',
+            }}
+            sticky
+          >
+            <Popover.Popup
+              ref={setCard}
+              className="tutorialCard"
+              aria-live="polite"
+              initialFocus={() =>
+                document.activeElement?.closest('input, select, textarea, [contenteditable]')
+                  ? false
+                  : nextButton.current
+              }
+              finalFocus={() =>
+                document.activeElement?.closest('.tutorialCard') ? find('.runbar .run') : false
+              }
+            >
+              <div className="tutorialPanel">
+                <header>
+                  <Popover.Title>{lesson.title}</Popover.Title>
+                  <span
+                    className="tutorialSteps"
+                    role="img"
+                    aria-label={`Step ${step + 1} of ${steps.length}`}
+                  >
+                    {steps.map(({ title }, i) => (
+                      <i key={title} data-done={i <= step || undefined} />
+                    ))}
+                  </span>
+                </header>
+                <Popover.Description>{lesson.text}</Popover.Description>
+                <footer>
+                  {!last && (
+                    <button type="button" className="tutorialSkip" onClick={finish}>
+                      Skip tutorial
+                    </button>
+                  )}
+                  {step > 0 && <PixelButton onClick={() => setStep(step - 1)}>Back</PixelButton>}
+                  <PixelButton
+                    ref={nextButton}
+                    tone="primary"
+                    onClick={() => (last ? finish() : setStep(step + 1))}
+                  >
+                    {last ? 'Start farming' : 'Next'}
+                    <ArrowRight aria-hidden />
+                  </PixelButton>
+                </footer>
+              </div>
+              {lesson.control ? (
+                <Popover.Arrow className="tutorialArrow" />
+              ) : (
+                <i className="tutorialArrow" data-side="bottom" aria-hidden />
+              )}
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
     </>
   )
 }
 
-export function Tutorial({ language, close }: { language: Language; close: () => void }) {
-  const [step, setStep] = useState(0)
-  const [showCode, setShowCode] = useState(false)
-  const heading = useRef<HTMLHeadingElement>(null)
-  const codeToggle = useRef<HTMLButtonElement>(null)
-  const code = samplesFor(language)['First row']
-  const codeView = showCode && step !== 1
-  const story = step === 0 && !showCode
-  const last = step === steps.length - 1
-
+// Dims everything but the part of the game the card describes.
+function Spotlight({ lesson, find }: { lesson: Lesson; find: (selector: string) => HTMLElement }) {
+  const light = useRef<HTMLDivElement>(null)
+  const { control } = lesson
   useLayoutEffect(() => {
-    const screen = heading.current?.closest('.tutorial')
-    if (screen) screen.scrollTop = 0
-    heading.current?.focus({ preventScroll: true })
-  }, [step, codeView])
-
-  // On the field step, code expands above the toggle without replacing the lesson.
-  useLayoutEffect(() => {
-    if (step === 1 && showCode) codeToggle.current?.scrollIntoView({ block: 'nearest' })
-  }, [step, showCode])
-
-  function go(next: number) {
-    setShowCode(false)
-    setStep(next)
-  }
-
-  return (
-    <GameScreen className="tutorial" data-story={story} aria-label="Farm tutorial" back={close}>
-      <div className="tutorialLayout">
-        <header className="tutorialMeta">
-          <span>
-            Step {step + 1} of {steps.length}
-            {steps.map(({ title }, i) => (
-              <i key={title} data-active={i <= step} />
-            ))}
-          </span>
-          <button onClick={close}>Skip tutorial</button>
-        </header>
-        <section className="tutorialLesson">
-          {!story && <span className="lessonTag">Field guide</span>}
-          <div className="lessonHeading">
-            <h1 ref={heading} tabIndex={-1}>
-              {codeView ? 'First row script' : steps[step].title}
-            </h1>
-            {!last && (
-              <span className="tutorialNote">
-                <ShieldCheck /> Practice only · No changes saved
-              </span>
-            )}
-          </div>
-          {story && <Storyboard />}
-          {step === 1 && <DriveLesson language={language} code={code} />}
-          {step === 2 && (
-            <div hidden={showCode}>
-              <ShopLesson />
-            </div>
-          )}
-          {last && !showCode && <FirstDelivery />}
-          {showCode && <CodeGuide language={language} code={code} />}
-          <footer>
-            <button
-              ref={codeToggle}
-              className="viewCode"
-              aria-expanded={showCode}
-              onClick={() => setShowCode(!showCode)}
-            >
-              <CodeXml /> {showCode ? 'Hide code' : 'View code'}
-            </button>
-            {step > 0 && (
-              <button onClick={() => go(step - 1)}>
-                <ChevronLeft /> Back
-              </button>
-            )}
-            <PixelButton tone="primary" onClick={() => (last ? close() : go(step + 1))}>
-              {steps[step].next}
-              <ArrowRight />
-            </PixelButton>
-          </footer>
-        </section>
-      </div>
-    </GameScreen>
-  )
+    const target = find(control === 'scripts' ? '.workspace' : control ? controls.shop : '.field')
+    const hint = control && find(controls[control])
+    hint?.toggleAttribute('data-hint', true)
+    function follow() {
+      const { left, top, width, height } = target.getBoundingClientRect()
+      const edge = control === 'shop' ? 4 : 0
+      Object.assign(light.current!.style, {
+        left: left - edge + 'px',
+        top: top - edge + 'px',
+        width: width + 2 * edge + 'px',
+        height: height + 2 * edge + 'px',
+      })
+    }
+    follow()
+    const observer = new ResizeObserver(follow)
+    observer.observe(target)
+    // The dock moves with the field, for example in Full view.
+    observer.observe(find('.field'))
+    window.addEventListener('resize', follow)
+    window.addEventListener('scroll', follow, true)
+    return () => {
+      hint?.toggleAttribute('data-hint', false)
+      observer.disconnect()
+      window.removeEventListener('resize', follow)
+      window.removeEventListener('scroll', follow, true)
+    }
+  }, [control])
+  return <div ref={light} className="tutorialLight" />
 }
