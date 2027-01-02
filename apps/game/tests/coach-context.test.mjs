@@ -717,3 +717,22 @@ test('tractor harvest rules apply only without a role and a parking yard', () =>
   const odd = JSON.stringify({ field: { tool: 'harvester' }, rows: 3, columns: 'crop', order: 1 })
   assert.match(coachPrompt('python', odd), reaping)
 })
+
+test('mixed-language called jobs receive their own comment rules, constants and example', () => {
+  const farm = newGame()
+  const prompt = coachPrompt('typescript', coachReport(farm, farm.fields[0], '', []), {
+    role: 'field',
+    files: [
+      {
+        name: 'Cultivate',
+        role: 'tractor',
+        language: 'python',
+        code: 'tractor.drive_to_field()',
+      },
+    ],
+  })
+  assert.match(prompt, /comment syntax \(# in Python, \/\/ in TypeScript\)/)
+  assert.match(prompt, /Always use [^\n]*Attachment[^\n]* constants/)
+  assert.match(prompt, /Always use [^\n]*Direction[^\n]* constants/)
+  assert.match(prompt, /Example for them:\n/)
+})
