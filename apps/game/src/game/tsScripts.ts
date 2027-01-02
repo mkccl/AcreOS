@@ -189,7 +189,7 @@ function visit() {
 // Remove this call before saving as a helper.
 visit()`,
   'Daily routine': `// Save and assign this to a tractor
-const crop: string = Crop.Wheat;
+const crop: Crop = Crop.Wheat;
 
 ${tendTypeScript()}
 
@@ -292,7 +292,7 @@ for (const row of field.rows) {
     '  if (row.index % 2 === 1) continue;\n  if (row.state',
   ),
   'Automate three seasons': `// Start with six bare rows and an empty store
-function work(tool: string, state: string) {
+function work(tool: Attachment, state: string) {
   if (tractor.tool !== tool) {
     tractor.park();
     tractor.attach(tool);

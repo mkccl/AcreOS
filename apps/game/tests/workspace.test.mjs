@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { suggestions } from './editor-language.ts'
+import { suggestions } from '../src/game/workspaceLanguage.ts'
 import { bundle } from '../src/game/prepare.ts'
 
 test('CodeMirror replaces paired quotes with one escaped helper name', async () => {

@@ -48,7 +48,7 @@ ${
                 tractor.move(direction)
                 tractor.work(row, seed)`
 
-export const tendTypeScript = (managed = false) => `function tend(tool: string, state: string) {
+export const tendTypeScript = (managed = false) => `function tend(tool: Attachment, state: string) {
   for (const row of field.rows) {
     if (row.state !== state || row.care) continue;
 ${managed ? '    if (tool === Attachment.Harvester && row.crates > farm.localLeft) continue;\n' : ''}    if (tool === Attachment.Sprayer && (!row.needsWater || (weather.rainExpected && !farm.hasRule(Rule.Dry)))) continue;
@@ -101,7 +101,7 @@ export const productList = list(products.map((p) => 'Product.' + member(p)))
 export function businessRoutine(language: Language) {
   if (language === 'typescript')
     return `// Start on the home field. Supplies three buyers, then rotates crops.
-let crop: string = Crop.Wheat;
+let crop: Crop = Crop.Wheat;
 ${tendTypeScript(true)}
 
 tend(Attachment.Harvester, RowState.Ripe);

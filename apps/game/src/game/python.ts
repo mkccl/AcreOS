@@ -451,6 +451,9 @@ def _execute(source, scope):
         exec(source, scope)
         entry = scope.get("run")
         if callable(entry) and _get("role") == "machine":
+            # The top-level script has returned. Its entry point starts a new stack.
+            if "_depth" in scope:
+                scope["_depth"][0] = -1
             entry(_get("job_crop"))
     finally:
         _mark(original)
@@ -489,7 +492,20 @@ def _show(x, depth=0):
         a,b = ("{","}") if t is dict else ("[","]")
         return (a + ", ".join(parts) + b)[:240]
     return "<object>"
-def _trace(line, fn, reads):
+def _inspector():
+    depth = [0]
+    def frame(fn):
+        def call(*args, **kwargs):
+            depth[0] += 1
+            try:
+                return fn(*args, **kwargs)
+            finally:
+                depth[0] -= 1
+        return call
+    def trace(line, fn, reads):
+        _trace(line, fn, reads, depth[0])
+    return {"_trace": trace, "_frame": frame, "_depth": depth}
+def _trace(line, fn, reads, depth):
     global _tracing
     if not _tracing:
         return
@@ -499,7 +515,7 @@ def _trace(line, fn, reads):
             pairs.append([key, _show(reads[key]())])
         except:
             pass
-    _tracing = _snapshot(line, fn, _json.dumps(pairs))
+    _tracing = _snapshot(line, fn, _json.dumps([depth, pairs]))
 `
 
 export interface Runtime {
@@ -508,9 +524,15 @@ export interface Runtime {
 }
 // The innermost user frame also identifies failures inside if/for conditions,
 // where no command has run yet. Skip the built-in farm helpers in <stdin>.
-function scriptError(trace: string) {
+function scriptError(trace: string, replay?: string) {
   const frame = [...trace.matchAll(/File "<string>", line (\d+)/g)].at(-1)
-  const line = frame?.[1]
+  let line = Number(frame?.[1])
+  if (line && replay) {
+    line -= replay
+      .split('\n')
+      .slice(0, line)
+      .filter((s) => s.trim() === '@_frame').length
+  }
   const message = trace.trim().split('\n').at(-1)?.slice(0, 200) || 'Script failed.'
   return (line ? 'Line ' + line + ' · ' : '') + message
 }
@@ -535,11 +557,11 @@ export function pythonRunner(mp: Runtime): Runner {
     try {
       mp.runPython(
         bridge.trace
-          ? '_execute(_source(), dict(_env(), _trace=_trace))'
+          ? '_execute(_source(), dict(_env(), **_inspector()))'
           : '_execute(_source(), _env())',
       )
     } catch (error) {
-      throw Error(scriptError(String(error)))
+      throw Error(scriptError(String(error), bridge.trace ? code : undefined))
     }
   }
 }

@@ -937,3 +937,13 @@ for (const language of languages) {
     assert.throws(() => plan(farm(), job('harvester', 'grain', '#C4M6RH'), { programs, language }), /Link “Second”/)
   })
 }
+
+test('machine entry starts a fresh call stack after top-level setup', () => {
+  const code = 'seen = job.crop\ndef run(crop):\n    print(seen, crop)'
+  const program = script('Setup', 'python', code, ['tractor-1'])
+  const trace = { frames: [] }
+  compilePlan(runners, code, farm(), manual(program, { machineId: 'tractor-1' }), trace)
+  const entry = trace.frames.at(-1)
+  assert.equal(entry.fn, 'run')
+  assert.deepEqual(entry.callers ?? [], [])
+})

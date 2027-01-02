@@ -263,7 +263,7 @@ for crop in [${cropList}]:
     if missing > 0:
         short = True
         deadline = farm.sow_by(crop)
-        if deadline < farm.day:
+        if deadline is not None and deadline < farm.day:
             print(crop, missing, "short, too late to plant")
         else:
             print(crop, missing, "short, plant by day", deadline)

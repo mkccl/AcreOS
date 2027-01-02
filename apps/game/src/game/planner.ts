@@ -86,7 +86,7 @@ import {
 import { allocation, OUTLOOK_DAYS, outlookPrice } from './storage.ts'
 import { languages, type Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
-import { instrument, type Trace } from './debug.ts'
+import { constantNames, instrument, type DebugFrame, type Trace } from './debug.ts'
 import { isScriptId } from './scriptReferences.ts'
 import { bundle, waitError } from './prepare.ts'
 
@@ -238,6 +238,10 @@ export function compilePlan(
     trace && !trace.failure && options.debugHelpers?.length
       ? new Set(options.debugHelpers)
       : undefined
+  // Suspended statements keep the values they had before entering a call.
+  // Nested plans have their own interpreter and start at relative depth zero.
+  const stack: DebugFrame[] = []
+  let base = 0
   let recording = !watched
   let bytes = 0
   let active: ReturnType<typeof bundle> | undefined
@@ -382,6 +386,8 @@ export function compilePlan(
     }
     const previous = active
     const previousLanguage = activeLanguage
+    const previousBase = base
+    base = stack.length
     active = script
     activeLanguage = language
     try {
@@ -390,17 +396,7 @@ export function compilePlan(
         const file = scope === root ? undefined : scope.name
         if (!trace) options.onBundle?.(script, file)
         else if (!trace.truncated) {
-          if (!instrumented.has(script))
-            instrumented.set(
-              script,
-              instrument(code, language, (n) => {
-                if (!trace.failure) return true
-                const label = script.location(n).label + ' · '
-                return file
-                  ? trace.failure.includes(file + ' · ' + label)
-                  : trace.failure.startsWith(label)
-              }),
-            )
+          if (!instrumented.has(script)) instrumented.set(script, instrument(code, language))
           code = instrumented.get(script)!
         }
       }
@@ -412,6 +408,8 @@ export function compilePlan(
     } finally {
       active = previous
       activeLanguage = previousLanguage
+      stack.length = base
+      base = previousBase
     }
   }
   function runSaved(program: Program) {
@@ -1071,19 +1069,11 @@ export function compilePlan(
       if (!inspectable() || trace.truncated) return false
       const { script: helper, line } = active!.location(n)
       const script = helper ?? (scope === root ? undefined : scope.name)
-      // Earlier jobs on other fields cannot pause here. Save the trace budget
-      // for the first watched file and for stepping back out into its caller.
-      if (!recording) {
-        if (!script || !watched?.has(script)) return true
-        recording = true
-      }
-      if (trace.failure) trace.frames.length = 0
-      bytes = (trace.failure ? 0 : bytes) + values.length + fn.length + 64
-      if (trace.frames.length >= 2000 || bytes > 1000000) {
-        trace.truncated = true
-        return false
-      }
-      const variables: unknown = JSON.parse(values)
+      if (values.length > 1000000) return false
+      const payload: unknown = JSON.parse(values)
+      if (!Array.isArray(payload)) return false
+      const [depth, variables] = payload
+      if (!Number.isSafeInteger(depth) || depth < 0 || depth > 128) return false
       if (
         !Array.isArray(variables) ||
         variables.length > 20 ||
@@ -1093,14 +1083,67 @@ export function compilePlan(
         )
       )
         return false
-      trace.frames.push({
+      const frame: DebugFrame = {
+        language: activeLanguage,
         script,
         ...(scope !== root && { fieldId }),
         line,
         fn,
-        actions: steps.length,
         variables,
-      })
+      }
+      // Keep row details tied to this point in the plan. Reading the field
+      // during playback would show a different row state for suspended callers.
+      const field = state.fields[fieldId]
+      let memberBytes = 0
+      for (const [name, value] of variables) {
+        const match = /^Row\((\d+)\)$/.exec(value)
+        if (!match) continue
+        const row = field.rows[Number(match[1])]
+        if (!row) continue
+        const details: Record<string, string> = {
+          index: match[1],
+          state: constantNames[row.state],
+          crop: row.crop ? constantNames[row.crop] : activeLanguage === 'python' ? 'None' : 'null',
+          fertility: String(row.fertility),
+          completed: String(row.progress?.sections.length ?? 0),
+          crates: String(rowYield(row, field)),
+        }
+        if (field.sensor) details.moisture = String(row.moisture)
+        frame.members ??= {}
+        for (const [key, display] of Object.entries(details)) {
+          frame.members[name + '.' + key] = display
+          memberBytes += name.length + key.length + display.length + 6
+        }
+      }
+      stack.length = Math.min(stack.length, base + depth)
+      const callers = stack.slice(-32).reverse()
+      stack.push(frame)
+      if (!recording) {
+        if (!script || !watched?.has(script)) return true
+        recording = true
+      }
+      if (trace.failure) {
+        const label = active!.location(n).label + ' · '
+        if (
+          scope === root
+            ? !trace.failure.startsWith(label)
+            : !trace.failure.includes(scope.name + ' · ' + label)
+        )
+          return true
+        trace.frames.length = 0
+      }
+      bytes =
+        (trace.failure ? 0 : bytes) +
+        values.length +
+        memberBytes +
+        fn.length +
+        64 +
+        callers.length * 8
+      if (trace.frames.length >= 2000 || bytes > 1000000) {
+        trace.truncated = true
+        return false
+      }
+      trace.frames.push({ ...frame, actions: steps.length, ...(callers.length && { callers }) })
       return true
     }
   }

@@ -185,17 +185,16 @@ export function bundle(
   }
 }
 
-// Live token count for the editor and saved script list, including transitively
-// referenced same-language helpers without failing on incomplete syntax mid-edit.
-export function bundledCodeSize(
+// Shared by token counts and editor language services. Return enabled helpers
+// in dependency order even when the draft has incomplete syntax mid-edit.
+export function helperSources(
   source: string,
   language: Language = 'python',
   programs: Program[] = [],
 ) {
   const seen = new Set<string>()
-  let total = 0
+  const sources: string[] = []
   function visit(text: string) {
-    total += codeSize(text, language)
     for (const line of text.split('\n')) {
       const match = /^\s*use\s*\(\s*("(?:[^"\\]|\\.)*")\s*\);?\s*(?:(?:#|\/\/).*)?$/.exec(line)
       if (!match) continue
@@ -210,8 +209,20 @@ export function bundledCodeSize(
       if (!helper?.helper || (helper.language ?? 'python') !== language) continue
       seen.add(title)
       visit(helper.code)
+      sources.push(helper.code)
     }
   }
   visit(source)
-  return total
+  return sources
+}
+
+export function bundledCodeSize(
+  source: string,
+  language: Language = 'python',
+  programs: Program[] = [],
+) {
+  return helperSources(source, language, programs).reduce(
+    (total, text) => total + codeSize(text, language),
+    codeSize(source, language),
+  )
 }
