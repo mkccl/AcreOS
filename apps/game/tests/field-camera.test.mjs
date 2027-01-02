@@ -4,7 +4,7 @@ import { Box3, BoxGeometry, Group, Mesh, Texture, Vector2, Vector3 } from 'three
 import { fieldCamera, vehicleAt } from '../src/game/fieldCamera.ts'
 import { sunriseCamera } from '../src/game/sunrise.ts'
 
-function setup(overview = false, clientWidth = 960, clientHeight = 800) {
+function setup(overview = false, clientWidth = 960, clientHeight = 800, release) {
   const canvas = Object.assign(new EventTarget(), {
     ownerDocument: new EventTarget(),
     style: {},
@@ -26,6 +26,7 @@ function setup(overview = false, clientWidth = 960, clientHeight = 800) {
       east: 61,
       south: 56,
     }),
+    release,
   )
   controls.resize()
   controls.update(0, false, false)
@@ -449,4 +450,19 @@ test('coach framing refits the six rows on resize until a player zooms', () => {
   canvas.clientWidth = 720
   controls.resize()
   assert.equal(controls.camera.zoom, chosen)
+})
+
+test('tapping again or panning releases the editor target, zooming keeps it', () => {
+  let released = 0
+  const { controls, tractor } = setup(false, 960, 800, () => released++)
+  controls.select(tractor, 0)
+  controls.animate(500)
+  controls.view('in')
+  assert.equal(released, 0)
+  controls.select(tractor)
+  assert.equal(released, 1)
+  controls.select(tractor, 0)
+  controls.animate(500)
+  controls.orbit.pan(45, 50)
+  assert.equal(released, 2)
 })

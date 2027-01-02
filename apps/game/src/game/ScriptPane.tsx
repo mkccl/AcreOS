@@ -1,16 +1,14 @@
 import {
-  useContext,
   lazy,
   Suspense,
   useCallback,
+  useMemo,
   useState,
   useEffect,
   useRef,
   type ReactNode,
 } from 'react'
 import {
-  PanelsTopLeft,
-  Command,
   Check,
   ChevronDown,
   ChevronsRight,
@@ -27,29 +25,20 @@ import {
 import { Button } from '@/components/ui/button'
 import { ApiReference } from './ApiReference'
 import { copySnippet } from './apiSearch'
-import type { EditorHandle } from './Editor'
+import { tabKey, type ScriptTab } from './openScripts'
+import type { EditorHandle, EditorViews } from './Editor'
 import { isLanguage, languages, type Language } from './language'
 import { buildScriptShareUrl } from './scriptShare'
 import { ManualCopyUrlDialog } from './SharedScriptDialog'
 import type { useSimulation } from './useSimulation'
 import { ScriptIcon } from './ScriptIcon'
-import { EditorMode } from './Workspace'
-import { AdvancedWorkspace } from './AdvancedWorkspace'
-import { programLanguage } from './programLibrary'
+import './scriptTabs.css'
+import { jobLinks } from './scriptCalls'
 import { machines } from './machines'
 import type { FleetContext } from './fleetCompletions'
 import type { Program } from './farm'
 
 const emptyPrograms: Program[] = []
-const MonacoEditor = lazy(() =>
-  import('./MonacoEditor').catch(() => ({
-    default: () => (
-      <p role="alert">
-        Couldn’t load Monaco. Switch back to the standard editor or reload to retry.
-      </p>
-    ),
-  })),
-)
 const Editor = lazy(() => import('./Editor'))
 type Simulation = ReturnType<typeof useSimulation>
 
@@ -76,12 +65,13 @@ export function ScriptPane({
   filename,
   machineId,
   fileBar,
+  openTabs,
+  setup,
+  cancelSetup,
+  setupTitle,
   helpers,
   openFile,
-  choose,
   save,
-  run,
-  preview,
   sim,
   language,
   code,
@@ -99,12 +89,13 @@ export function ScriptPane({
   filename?: string
   machineId?: string
   fileBar?: ReactNode
+  openTabs?: ScriptTab[]
+  setup?: ReactNode
+  cancelSetup?: () => void
+  setupTitle?: string
   helpers?: string[]
   openFile?: (name?: string, machineId?: string) => void
-  choose?: (id: number) => void
   save?: () => void
-  run: () => void
-  preview: () => void
   sim: Simulation
   language: Language
   code: string
@@ -124,31 +115,42 @@ export function ScriptPane({
 }) {
   const file = filename ?? languages[language].file
   const active = programs.find((p) => p.name === filename)
-  const hasFilePicker = fileBar && (active?.role || sim.farm.workspace)
+  const hasFilePicker = !!fileBar
   let fleet: FleetContext | undefined
-  if (active?.role) {
+  if (active?.role || hasFilePicker) {
     const units = machines(sim.farm)
     const unit =
-      units.find((m) => m.id === machineId) ?? units.find((m) => active.machines?.includes(m.id))
+      units.find((m) => m.id === machineId) ?? units.find((m) => active?.machines?.includes(m.id))
     fleet = {
-      role: active.role === 'machine' ? (unit?.kind ?? 'tractor') : active.role,
+      role: active?.role === 'machine' ? (unit?.kind ?? 'tractor') : (active?.role ?? 'global'),
       machines: units,
       field: sim.field,
       fields: sim.farm.fields,
       programs,
     }
   }
-  const { advanced, toggle } = useContext(EditorMode)
   const debug = sim.snapshot
   useEffect(() => {
     if (debug) setReference(false)
   }, [debug])
   const editorLocked = sim.running && !sim.automatic
+  const canOpenJob = !!openFile && !editorLocked
+  const links = useMemo(
+    () => (canOpenJob ? jobLinks(code.replace(/\r\n?/g, '\n'), language, programs) : []),
+    [canOpenJob, code, language, programs],
+  )
   const [searchOpen, setSearchOpen] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
   const [manualUrl, setManualUrl] = useState<string | null>(null)
   const copyTimer = useRef<number | undefined>(undefined)
   const editorRef = useRef<EditorHandle>(null)
+  const [views] = useState<EditorViews>(() => new Map())
+  const viewKey = tabKey(filename, machineId)
+  useEffect(() => {
+    if (!openTabs) return
+    const keys = new Set(openTabs.map((tab) => tabKey(tab.name, tab.machineId)))
+    for (const key of views.keys()) if (!keys.has(key)) views.delete(key)
+  }, [openTabs, views])
   useEffect(() => () => window.clearTimeout(copyTimer.current), [])
 
   async function copyShareLink() {
@@ -171,43 +173,35 @@ export function ScriptPane({
     }
   }
 
+  if (setup)
+    return (
+      <>
+        <nav className="tabs setupTabs">
+          <strong>{setupTitle}</strong>
+          <button onClick={cancelSetup} disabled={sim.running}>
+            Cancel
+          </button>
+        </nav>
+        <div className="editArea">
+          <div className="editorShell">
+            {fileBar}
+            {setup}
+          </div>
+        </div>
+      </>
+    )
   return (
     <>
       <nav className="tabs">
-        <button
-          className="icon workspaceToggle"
-          aria-label={advanced ? 'Standard editor' : 'Advanced workspace'}
-          title={advanced ? 'Standard editor' : 'Advanced workspace · Monaco'}
-          aria-pressed={advanced}
-          disabled={editorLocked}
-          onClick={() => {
-            setSearchOpen(false)
-            setReference(false)
-            toggle()
-          }}
-        >
-          <PanelsTopLeft />
+        <button aria-pressed={!reference} onClick={() => setReference(false)}>
+          <ScriptIcon language={language} />
+          {hasFilePicker ? languages[language].name : file}
         </button>
-        {advanced ? (
-          <button
-            className="paletteButton"
-            title="Command palette (F1)"
-            onClick={() => editorRef.current?.commands?.()}
-          >
-            <Command />
-            Commands
-          </button>
-        ) : (
-          <button aria-pressed={!reference} onClick={() => setReference(false)}>
-            <ScriptIcon language={language} />
-            {hasFilePicker ? languages[language].name : file}
-          </button>
-        )}
         <button aria-expanded={reference} onClick={() => setReference(true)}>
           <Code2 />
           API
         </button>
-        {!advanced && !hasFilePicker && (
+        {!hasFilePicker && (
           <select
             className="language"
             aria-label="Script language"
@@ -239,7 +233,7 @@ export function ScriptPane({
         <button
           title="Find and replace (Ctrl/⌘F)"
           aria-label={editorLocked ? 'Find in script' : 'Find and replace'}
-          aria-pressed={advanced ? undefined : searchOpen}
+          aria-pressed={searchOpen}
           disabled={!sim.ready}
           className="icon"
           onClick={() => editorRef.current?.toggleSearch()}
@@ -264,73 +258,31 @@ export function ScriptPane({
       <div className="editArea">
         <div className="editorShell">
           {fileBar}
-          {advanced ? (
-            <AdvancedWorkspace
-              farm={sim.farm}
-              machineId={machineId}
-              programs={programs}
-              filename={filename}
+          <Suspense fallback={null}>
+            <Editor
+              key={viewKey}
+              viewKey={viewKey}
+              views={openTabs ? views : undefined}
+              save={save}
+              links={links}
               openFile={openFile}
-              locked={editorLocked}
+              fleet={fleet}
+              filename={filename}
+              helpers={helpers}
+              ref={editorRef}
               language={language}
-              switchLanguage={switchLanguage}
-            >
-              <Suspense fallback={<p role="status">Loading Monaco…</p>}>
-                <MonacoEditor
-                  ref={editorRef}
-                  fleet={fleet}
-                  tab={filename ? language + ':' + filename : language}
-                  filename={filename}
-                  helpers={helpers}
-                  openTabs={[
-                    'python',
-                    'typescript',
-                    ...programs.map((p) => programLanguage(p) + ':' + p.name),
-                  ]}
-                  programs={programs}
-                  fields={choose ? sim.farm.fields : undefined}
-                  choose={choose}
-                  run={run}
-                  preview={() => {
-                    if (!sim.running) preview()
-                  }}
-                  save={save}
-                  showApi={() => setReference(true)}
-                  language={language}
-                  code={code}
-                  debug={debug}
-                  breakpoints={sim.breakpoints}
-                  change={(value) => {
-                    sim.setLine(0)
-                    change(value)
-                  }}
-                  locked={editorLocked}
-                  line={coachLine ?? sim.line}
-                />
-              </Suspense>
-            </AdvancedWorkspace>
-          ) : (
-            <Suspense fallback={null}>
-              <Editor
-                key={filename ?? ''}
-                fleet={fleet}
-                filename={filename}
-                helpers={helpers}
-                ref={editorRef}
-                language={language}
-                code={code}
-                breakpoints={sim.breakpoints}
-                change={(value) => {
-                  sim.setLine(0)
-                  change(value)
-                }}
-                locked={editorLocked}
-                line={coachLine ?? sim.line}
-                onReady={onReady}
-                onSearchOpenChange={setSearchOpen}
-              />
-            </Suspense>
-          )}
+              code={code}
+              breakpoints={sim.breakpoints}
+              change={(value) => {
+                sim.setLine(0)
+                change(value)
+              }}
+              locked={editorLocked}
+              line={coachLine ?? sim.line}
+              onReady={onReady}
+              onSearchOpenChange={setSearchOpen}
+            />
+          </Suspense>
           {debug && (
             <section className="debugPanel" aria-label="Debugger" tabIndex={0}>
               <header aria-live="polite">
@@ -386,6 +338,7 @@ export function runLabel(mode: Simulation['mode']) {
 export function RunBar({
   sim,
   runText,
+  disabled = false,
   previewing,
   canStep = true,
   run,
@@ -393,6 +346,7 @@ export function RunBar({
 }: {
   sim: Simulation
   runText?: string
+  disabled?: boolean
   previewing: boolean
   canStep?: boolean
   run: () => void
@@ -432,7 +386,7 @@ export function RunBar({
     <div className="runbar" ref={bar}>
       <Button
         className="run"
-        disabled={!ready || mode === 'loading'}
+        disabled={disabled || !ready || mode === 'loading'}
         focusableWhenDisabled
         onClick={run}
       >
@@ -455,7 +409,7 @@ export function RunBar({
           className="square inspectScript"
           aria-label="Preview script"
           title="Preview without changing the farm"
-          disabled={!ready || running}
+          disabled={disabled || !ready || running}
           onClick={preview}
         >
           <ScanEye />

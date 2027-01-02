@@ -1,4 +1,5 @@
 .app.farmHud .fleetControls {
+  position: relative;
   display: flex;
   align-items: center;
   flex: none;
@@ -37,11 +38,31 @@
     font: inherit;
     min-height: 28px;
   }
+
+  .scriptFiles {
+    display: contents;
+  }
+  .scriptFiles select {
+    flex: 1.6;
+    padding: 4px;
+    border-radius: 0;
+  }
+  .scriptFiles button {
+    background: transparent;
+    border: 0;
+  }
+  .fileError {
+    position: absolute;
+    top: 100%;
+    z-index: 1;
+    width: 100%;
+    left: 0;
+  }
   button:hover:not(:disabled) {
     color: var(--game-gold);
     background-color: var(--raised);
   }
-  @container editor-pane (width < 370px) {
+  @container editor-pane (width < 440px) {
     button span {
       display: none;
     }
@@ -50,7 +71,8 @@
     }
   }
 }
-.app.gameMenu .newFleetScript {
+.app.gameMenu .newFleetScript,
+.app.farmHud .newFleetScript {
   display: grid;
   gap: 18px;
   grid-template-columns: minmax(0, 1fr);
@@ -73,7 +95,10 @@
   .fleetFormRow {
     display: grid;
     gap: 12px;
-    grid-template-columns: minmax(130px, 1fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 2fr) minmax(130px, 1fr);
+    > :only-child {
+      grid-column: 1 / -1;
+    }
   }
   @container (width < 460px) {
     .fleetFormRow {
@@ -109,18 +134,6 @@
     line-height: 1.5;
     margin-top: 3px;
   }
-  summary {
-    color: var(--game-gold);
-    cursor: pointer;
-  }
-  pre {
-    overflow: auto;
-    max-height: 32dvh;
-    margin: 10px 0 0;
-    background: var(--game-ink);
-    padding: 12px;
-    font: 13px/1.6 var(--mono);
-  }
   .actions {
     flex-wrap: wrap;
   }
@@ -135,5 +148,142 @@
   small {
     color: var(--game-muted);
     flex: 1 1 195px;
+  }
+}
+
+.app.farmHud .scriptSetup {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 20px;
+  color: var(--game-light);
+  font-size: 14px;
+  line-height: 1.45;
+  container-type: inline-size;
+  input:not([type='checkbox']),
+  select {
+    width: 100%;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid #474967;
+    color: var(--game-light);
+    background-color: var(--game-ink);
+    font: inherit;
+  }
+  button[type='submit'] {
+    padding: 8px 14px;
+    background: var(--game-gold);
+    color: var(--game-ink);
+    font-weight: bold;
+  }
+  .warning {
+    color: #ffb799;
+  }
+}
+.app.farmHud .setupTabs {
+  justify-content: space-between;
+  padding-left: 18px;
+  color: var(--game-gold);
+}
+.app.farmHud .scriptSetup .newFleetScript {
+  gap: 16px;
+  .actions {
+    margin: 0;
+  }
+}
+
+/* Keep the editor's character widths and caret positions unchanged. */
+.app.farmHud .workspace .scriptJobLink {
+  color: var(--game-gold) !important;
+  background: #ffd06414;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  span {
+    color: inherit;
+  }
+  &:hover {
+    color: #fff3c6 !important;
+    background: #ffd06430;
+    text-decoration-thickness: 2px;
+  }
+}
+.app.farmHud .cm-editor .cm-tooltip:has(.scriptJobTip) {
+  padding: 6px 10px;
+  max-width: min(320px, 90vw);
+  overflow-wrap: anywhere;
+  background: var(--game-panel);
+  border: 1px solid var(--game-line);
+  color: var(--game-light);
+  font-size: 13px;
+  line-height: 1.4;
+  strong {
+    color: var(--game-gold);
+  }
+}
+.app.farmHud .workspace .tabs button.scriptId {
+  font: 600 12px var(--mono);
+  color: var(--game-gold);
+  height: 29px;
+  padding-inline: 7px;
+  gap: 4px;
+  margin-inline: 3px;
+  border: 1px solid #ffd06475;
+  border-radius: 4px;
+  background: var(--game-ink);
+  cursor: pointer;
+  svg {
+    width: 14px;
+  }
+  &:hover,
+  &:focus-visible,
+  &[data-popup-open] {
+    border-color: var(--game-gold);
+    background: var(--selected);
+  }
+}
+.scriptRefsPosition {
+  z-index: 20;
+}
+.scriptRefs {
+  background: #222442;
+  border: 1px solid #676987;
+  box-shadow: 0 5px 0 #0d0e20;
+  color: #fff9eb;
+  width: min(408px, 94vw);
+  padding: 5px;
+  font: 500 14px/1.4 var(--font-sans);
+  button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 10px;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+  }
+  button:hover,
+  button:focus-visible {
+    background: #12142b;
+  }
+  svg {
+    width: 16px;
+    flex: none;
+    color: #ffd064;
+  }
+  code,
+  small {
+    display: block;
+    margin-top: 3px;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    color: #c5c6e1;
+  }
+  p,
+  input {
+    width: 100%;
+    padding: 6px 10px;
+    color: #ffd064;
+    font-size: 13px;
   }
 }

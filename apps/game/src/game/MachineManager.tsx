@@ -64,6 +64,7 @@ import {
   serviceMinutes,
   type Harvester,
 } from './harvesters'
+import { scriptKind } from './fleetPrograms'
 import { languages } from './language'
 import {
   buyMachine,
@@ -109,16 +110,6 @@ function modelTitle(model: MachineModel): string {
 
 function modelSubtitle(model: MachineModel): string {
   return isTractorModel(model) ? tractors[model].role + ' tractor' : 'Self-propelled harvester'
-}
-
-function scriptKind(program: Program, byId: Map<string, Machine>): 'tractor' | 'harvester' | 'any' {
-  if (program.machines?.length) return byId.get(program.machines[0])?.kind ?? 'any'
-  const source = program.draft ?? program.code
-  const usesHarvester = /\bharvester\./.test(source)
-  const usesTractor = /\btractor\./.test(source)
-  if (usesHarvester && !usesTractor) return 'harvester'
-  if (usesTractor && !usesHarvester) return 'tractor'
-  return 'any'
 }
 
 function defaultMachineId(roster: Machine[], field: Field, selectedId?: string): string {

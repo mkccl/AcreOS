@@ -6,6 +6,10 @@ import { createFleetFile, wheatRotation } from '../src/game/fleetPrograms.ts'
 import { sown } from '../src/game/growing.ts'
 import { fleetExamples } from '../src/game/machineExamples.ts'
 import { compilePlan } from '../src/game/planner.ts'
+import { initialScripts, firstRowScripts, tractorStarter } from '../src/game/starterScripts.ts'
+import { samplesFor } from '../src/game/scripts.ts'
+import { renameMachine } from '../src/game/machines.ts'
+import { parseFarm } from '../src/lib/saves.ts'
 import { timeline } from '../src/game/playback.ts'
 import { pythonRunner } from '../src/game/python.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
@@ -124,4 +128,62 @@ for (const language of Object.keys(runners)) {
       assert.deepEqual(steps.at(-1).state.fields[0], farm.fields[0])
     },
   )
+}
+
+for (const language of ['python', 'typescript']) {
+  test(language + ' starts with a global caller and a separate runnable First row job', () => {
+    const farm = renameMachine(initial(), 'tractor-1', 'Blue')
+    const { editor, programs } = initialScripts(farm)
+    const source = language === 'python' ? editor.code : editor.otherDrafts.typescript.code
+    assert.match(source, /machines.all/)
+    assert.match(programs[0].scriptId, /^#[A-Z2-9]{6}$/)
+    assert.ok(source.includes('machines.tractor("tractor-1").run("' + programs[0].scriptId + '")'))
+    assert.doesNotMatch(source, /tractor\.(?:route|move|work|drive|park)/)
+    assert.equal(programs.length, 1)
+    const [job] = programs
+    assert.deepEqual(job.machines, ['tractor-1'])
+    assert.equal(job.role, 'machine')
+    assert.match(job.code, /tractor.route/)
+    const steps = compilePlan(runners, source, farm, { programs, language, fromGarage: true })
+    assert.match(steps[0].message, /Blue tractor-1 .*First row/)
+    assert.ok(steps[0].message.includes(job.scriptId))
+    assert.match(steps[1].message, /Grain combine harvester-grain/)
+    assert.ok(steps.slice(2).every((s) => s.machineId === 'tractor-1' && s.program === 'First row'))
+    const after = timeline(farm, steps).at(-1).step.state
+    assert.equal(after.fields[0].rows[0].state, 'tilled')
+    assert.ok(after.fields[0].rows.slice(1).every((r) => r.state === 'soil'))
+    assert.equal(after.fields[0].last, -1)
+    const direct = firstRowScripts(farm, 0, language, []).programs[0]
+    const manual = compilePlan(runners, direct.code, farm, {
+      language,
+      program: direct,
+      machineId: 'tractor-1',
+    })
+    assert.deepEqual(manual.at(-1).state, after)
+    const progress = { farm, ...editor, programs, speed: 5, follow: true }
+    const restored = parseFarm(
+      JSON.stringify({ name: 'Test', createdAt: 1, lastPlayedAt: 1, progress }),
+    ).progress
+    assert.deepEqual(initialScripts(farm, restored), { editor, programs })
+  })
+
+  test(language + ' migrates only untouched starters, preserving names and drafts', () => {
+    const farm = initial()
+    const previous = { name: 'First row', code: 'print(1)', draft: 'print(', fields: [] }
+    const progress = {
+      language,
+      code: samplesFor(language)['First row'],
+      programs: [previous],
+      backup: 'original',
+    }
+    const { editor, programs } = initialScripts(farm, progress)
+    assert.equal(programs[0], previous)
+    assert.equal(editor.backup, 'original')
+    assert.equal(programs[1].code, tractorStarter(language))
+    assert.ok(editor.code.includes(JSON.stringify(programs[1].scriptId)))
+    assert.equal(firstRowScripts(farm, 0, language, programs).programs, programs)
+    const custom = initialScripts(farm, { ...progress, code: 'print(42)' })
+    assert.equal(custom.editor.code, 'print(42)')
+    assert.deepEqual(custom.programs, [previous])
+  })
 }

@@ -84,9 +84,10 @@ import {
   type Crop,
 } from './market.ts'
 import { allocation, OUTLOOK_DAYS, outlookPrice } from './storage.ts'
-import type { Language } from './language.ts'
+import { languages, type Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
 import { instrument, type Trace } from './debug.ts'
+import { isScriptId } from './scriptReferences.ts'
 import { bundle, waitError } from './prepare.ts'
 
 export type RunOptions = {
@@ -105,15 +106,13 @@ export type RunOptions = {
   onBundle?: (script: ReturnType<typeof bundle>, calledFile?: string) => void
 }
 
-// Load only the interpreters this run can reach. A manual plan never advances
-// the day, and machine scripts need a field plan to call them.
+// Global scripts and field plans can invoke jobs written in either language.
 export function runLanguages({ language = 'python', program, programs = [] }: RunOptions) {
   const role = program?.role
-  const planned =
-    role === 'field' || programs.some((p) => p.role === 'field' && p.fields.length > 0)
+  const canCallJobs = !role || role === 'field' || programs.some((p) => p.fields.length > 0)
   const reached = programs.filter((p) => {
     if (role === 'machine') return false
-    if (p.role === 'machine') return planned
+    if (p.role === 'machine') return canCallJobs && p.machines?.length !== 0
     if (role === 'field') return false
     return p.role === 'farm' ? !role && p.enabled : p.fields.length > 0
   })
@@ -460,17 +459,30 @@ export function compilePlan(
     return machine
   }
 
+  // The interpreters receive a snapshot of the roster, never the saved source.
+  // Running a job still checks the live machine, its field and its links.
+  function describeMachine(unit: Machine) {
+    const linked = (options.programs ?? []).filter((p) => p.machines?.includes(unit.id))
+    return {
+      id: unit.id,
+      name: unit.name,
+      kind: unit.kind,
+      model: unit.model,
+      field: unit.kind === 'tractor' ? state.fields[unit.fieldId].name : null,
+      scripts: linked.map((p) => p.name),
+      scriptIds: Object.fromEntries(
+        linked.filter((p) => p.scriptId).map((p) => [p.name, p.scriptId]),
+      ),
+    }
+  }
+
   let lastJob = 0
   // Cleans up after itself on failure, so a plan that catches the error can go on.
   function runMachine(value: string, line: number) {
     if (scope.job)
       throw Error('A machine script cannot run another machine. Call both from a plan.')
-    if (scope.role !== 'field')
-      throw Error(
-        scope.role === 'farm'
-          ? 'A farm plan runs field plans. Run machines from a field plan.'
-          : 'Machine scripts run from a field plan. Create one in Operations.',
-      )
+    if (scope.role === 'farm')
+      throw Error('A farm plan runs field plans. Run machines from a field plan.')
     didWork = false
     const [kind, ref, name, argument = 'wheat', at] = JSON.parse(value) as [
       Machine['kind'],
@@ -482,7 +494,9 @@ export function compilePlan(
     const machine = chooseMachine(kind, ref)
     // Another field's tractor has to be transferred first.
     machineView(state, machine.id, fieldId)
-    const program = options.programs?.find((p) => p.name === name)
+    const program = options.programs?.find((p) => p.scriptId === name || p.name === name)
+    if (!program && isScriptId(name))
+      throw Error('No machine script with ID ' + name + ' on this farm.')
     if (!program) throw Error('No saved script named “' + name + '”.')
     if (program.role !== 'machine') throw Error('“' + name + '” is not a machine script.')
     requireLink(program, machine)
@@ -499,7 +513,7 @@ export function compilePlan(
       name: program.name,
       role: 'machine',
       morning: caller.morning,
-      plan: { name: caller.name!, line },
+      plan: { name: caller.name ?? options.program?.name ?? languages[activeLanguage].file, line },
       refusal: '',
     }
     try {
@@ -690,6 +704,15 @@ export function compilePlan(
             return job?.crop ?? 'wheat'
           case 'job_result':
             return didWork
+          case 'machines':
+            return JSON.stringify(machines(job?.farm ?? state).map(describeMachine))
+          case 'tractor_info':
+          case 'harvester_info':
+            return JSON.stringify(
+              describeMachine(
+                chooseMachine(what === 'tractor_info' ? 'tractor' : 'harvester', String(key)),
+              ),
+            )
           case 'machine_id':
             return job?.machine.id ?? ''
           case 'machine_name':

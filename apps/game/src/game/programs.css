@@ -294,11 +294,6 @@
   overscroll-behavior: contain;
 }
 
-.app .newScriptFile {
-  margin: 0;
-  padding: 16px;
-  gap: 12px;
-}
 .app .scriptFiles {
   flex: none;
   display: flex;

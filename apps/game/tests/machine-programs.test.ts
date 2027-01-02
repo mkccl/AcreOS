@@ -8,7 +8,13 @@ import {
   transferTractor,
   visibleMachine,
 } from '../src/game/machines.ts'
-import { jobMachine, linkJob } from '../src/game/fleetPrograms.ts'
+import {
+  createFleetFile,
+  jobMachine,
+  linkJob,
+  preferredJob,
+  reconcileMachineFiles,
+} from '../src/game/fleetPrograms.ts'
 import { offers } from '../src/game/market.ts'
 import {
   assignProgram,
@@ -87,6 +93,45 @@ test('a job linked on another field can run there without changing the local shi
   assert.equal(jobMachine(roster, shared, 0, 'tractor-1'), target)
   assert.ok(visibleMachine(roster, 'harvester-grain', 0))
   assert.ok(visibleMachine(roster, 'harvester-grain', 1))
+})
+
+test('each machine remembers its own file even when the current job is shared', () => {
+  const { programs, machineId } = sample().progress
+  const shared = programs![0]
+  const firstRow = { ...shared, name: 'First row', machines: ['tractor-1'] }
+  const files = [shared, firstRow]
+  const choices = { 'tractor-1': firstRow.name, [machineId!]: shared.name }
+  assert.equal(preferredJob(files, 'tractor-1', choices, shared), firstRow)
+  assert.equal(preferredJob(files, machineId!, choices), shared)
+  assert.equal(preferredJob(files, 'harvester-grain', choices), undefined)
+  const renamed = { ...firstRow, name: 'Till' }
+  assert.deepEqual(reconcileMachineFiles(choices, [shared, renamed], renamed.name), {
+    ...choices,
+    'tractor-1': 'Till',
+  })
+  for (const remaining of [[shared], [shared, { ...firstRow, machines: [] }]]) {
+    assert.equal(preferredJob(remaining, 'tractor-1', choices), shared)
+    assert.deepEqual(reconcileMachineFiles(choices, remaining), { [machineId!]: shared.name })
+  }
+})
+
+test('machine choices survive saving from Global scripts but stay with the original fleet', () => {
+  const save = sample()
+  const choices = { 'tractor-1': 'Sow' }
+  const progress = {
+    ...save.progress,
+    activeFile: undefined,
+    machineId: undefined,
+    machineFiles: choices,
+  }
+  const raw = JSON.stringify({ ...save, progress })
+  assert.deepEqual(parseFarm(raw).progress?.machineFiles, choices)
+  assert.equal(parseFarm(developerEdit(raw, 'reset')).progress?.machineFiles, undefined)
+  for (const machineFiles of [null, [], { 'tractor-1': 'Missing' }, { 'harvester-grain': 'Sow' }])
+    assert.throws(
+      () => parseFarm(JSON.stringify({ ...save, progress: { ...progress, machineFiles } })),
+      /Invalid save/,
+    )
 })
 
 test('backups keep the selected physical tractor and its draft before the workspace upgrade', () => {
@@ -211,6 +256,7 @@ test('saved machine calls guard rename and deletion without treating comments or
     code: "machines.tractor().run('Sow', Crop.Wheat);",
   }
   assert.throws(() => checkMachineCallers([ts], job), /North/)
+  assert.throws(() => checkMachineCallers([{ ...ts, role: undefined, fields: [] }], job), /North/)
   assert.throws(
     () => checkMachineCallers([{ ...ts, code: 'tractor.run(/* crop */ `Sow`)' }], job),
     /North/,
@@ -218,4 +264,36 @@ test('saved machine calls guard rename and deletion without treating comments or
   const other = { ...plan, code: '# m.run("Sow")\nprint(\'m.run("Sow")\')' }
   const renamed = renameProgram([job, other], 'Sow', 'Seed').program
   assert.deepEqual(renamed.machines, job.machines)
+})
+
+test('new blank files round-trip before typing and cannot be scheduled until saved', () => {
+  const farm = initial()
+  const global = createFleetFile(farm, [], 'global', 'python', 'Manager', '', false)
+  const programs = createFleetFile(
+    farm,
+    global,
+    { role: 'machine', machineId: 'tractor-1' },
+    'typescript',
+    'Drive',
+    '',
+    false,
+  )
+  const progress = {
+    farm,
+    programs,
+    code: 'print(1)',
+    speed: 5,
+    follow: true,
+    machineId: 'tractor-1',
+    activeFile: 'Drive',
+  }
+  const save = { name: 'Example', createdAt: 1, lastPlayedAt: 1, progress }
+  assert.deepEqual(parseFarm(JSON.stringify(save)).progress, progress)
+  assert.equal(programs[1].code, '')
+  assert.deepEqual(programs[1].machines, ['tractor-1'])
+  assert.throws(() => assignProgram(programs, 0, 'Manager'), /Write a script/)
+  assert.throws(
+    () => createFleetFile(farm, programs, 'global', 'python', 'Drive', '', false),
+    /taken/,
+  )
 })

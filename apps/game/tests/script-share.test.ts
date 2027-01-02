@@ -326,7 +326,9 @@ test('addSharedScriptToSave adds an unassigned script without altering drafts, s
   )
   writeFarm(slotB, farmB, addedB.save)
   const savedB = readFarm(slotB)!
-  assert.equal(savedB.progress!.programs!.length, 1)
+  assert.equal(savedB.progress!.programs!.length, 2)
+  assert.deepEqual(savedB.progress!.programs![1].machines, ['tractor-1'])
+  assert.ok(savedB.progress!.code.includes(savedB.progress!.programs![1].scriptId!))
   assert.deepEqual(savedB.progress!.programs![0].fields, [])
 
   // Syntax check reports issues non-fatally for review UI.

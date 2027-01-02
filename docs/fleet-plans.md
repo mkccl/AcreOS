@@ -1,6 +1,6 @@
 # Machine scripts and plans
 
-On a new farm, open **Operations**, choose **New plan** for North Field and select **Wheat rotation · 5 files**. Check **Run every morning at 06:00** and choose **Create wheat rotation**. If a script already has one of the example names, AcreOS picks a new name and updates the calls in the new plan. Check the schedule before replacing an existing assignment.
+On a new farm, choose **Schedules → Operations → Set up wheat rotation**. Check **Run every morning at 06:00** and choose **Create wheat rotation**. If a script already has one of the example names, AcreOS picks a new name and updates the calls in the new plan. Check the schedule before replacing an existing assignment.
 
 Choose **Preview → Run all** to plant today. Tomorrow's work is in **Operations → Preview morning**. The combine collects the wheat, the plan delivers the bakery order and the tractor replants. Accept another order or sell surplus before the store fills. The rotation leaves those decisions to you.
 
@@ -11,15 +11,50 @@ Choose **Preview → Run all** to plant today. Tomorrow's work is in **Operation
 | A tractor or harvester | **Run job** | Test one job on one machine. Pick a linked file above the code. |
 | A field plan | **Run field** | Read the current field, then call jobs on its tractors and shared harvesters. |
 | A farm plan | **Run farm** | Change priorities or call assigned field plans across the farm. |
-| Free script | **Run script** | Use the original scripting API, including `farm.wait()` and `farm.harvest(Crop.Wheat)`. |
+| Global scripts | **Run script** | Call saved jobs by ID or name and use `farm.wait()` and `farm.harvest(Crop.Wheat)`. |
 
-The editor runs your draft. A plan calls the last **saved** version of each job. Scheduled mornings use saved code throughout. **Preview** shows the result without committing changes. To debug inside a job, save it and set a breakpoint. Run the job or its calling plan manually. The debugger shows the file, line and variables, even when the caller uses a different language. Scheduled mornings skip breakpoints.
+The editor runs your draft. Global scripts and plans call the last **saved** version of each job. Scheduled mornings use saved code throughout. **Preview** shows the result without committing changes. To debug inside a job, save it and set a breakpoint. Run the job or its calling plan manually. The debugger shows the file, line and variables, even when the caller uses a different language. Scheduled mornings skip breakpoints.
 
-Select a machine on the map or in **Machines**. On the map, a tap follows the unit and opens a linked job when no run is active. Tap again to release the camera. Choose **New script** or link a saved job to another compatible machine. Linking shares one copy. Saving a change updates every machine using that file. Unlinking keeps the code.
+Click a machine on the map or choose it above the editor. The file picker shows only jobs linked to that unit. Each vehicle reopens its last selected script, even after you reload the farm. Click the machine again, click empty ground, or pan to return to **Global scripts**. During a run, camera movement leaves the running file open.
+
+To add a job, use the new script button beside the picker. If the machine has no jobs, the form opens automatically. Enter a name and choose a language to open a blank script. You can also choose **Link existing script** when a compatible job is available. Linking shares one copy. Saving a change updates every machine using that file. Unlinking keeps the code.
+
+## See which vehicles you own
+
+The global starter lists the fleet, then calls the **First row** job saved on the starting tractor. Click that tractor to edit the driving code. Choose **Save** before running the global script again. The examples below use `#K7NP2X` as a sample ID. Copy the ID from your own job.
+
+```python
+for unit in machines.all:
+    print(unit.name, unit.id, unit.script_ids)
+
+machines.tractor("tractor-1").run("#K7NP2X")
+```
+
+```typescript
+for (const unit of machines.all) {
+  console.log(unit.name, unit.id, unit.scriptIds);
+}
+
+machines.tractor("tractor-1").run("#K7NP2X");
+```
+
+Use `machines.tractors` or `machines.harvesters` to list one kind of vehicle. Each entry gives you `id`, `name`, `kind`, `model`, `field`, and `scripts`. A tractor’s field is its assigned field name. Shared harvesters have no assigned field (`None` in Python, `null` in TypeScript).
+
+You can call `unit.run("First row")` directly on a listed tractor that has that script. Run tractors on their assigned field. The ID stays the same when you rename a machine or move it to another garage.
+
+## Call a job from a global script
+
+Click the short ID in a machine script’s toolbar and choose **Copy run call**. Paste it into the global script wherever that job should run. Each call specifies the vehicle and the saved job. To run multiple jobs, paste each call into the loop or condition that controls it.
+
+**Copy script ID** copies only the ID, including the leading `#`. You can also look up IDs by name with `unit.script_ids` in Python or `unit.scriptIds` in TypeScript. Renaming a job keeps its ID, linking the job to another vehicle shares it, and duplicating it creates a new ID.
+
+Hover over a call’s ID to see the job name. Click the underlined ID to open the job in a tab. Click the caller’s tab to go back, or close the job tab to return to the previous script. Closing a tab keeps its draft. **Copy link to script** opens that job on the selected vehicle in the original farm slot. It requires access to the saved farm and never runs code. Use **Copy shareable script link** for a separate copy of the source.
+
+Choose **Run job** to run the open machine script directly. To control when it runs, save the job and switch to **Global scripts**. For a job named Cultivate on the primary tractor, both Python and TypeScript accept `machines.tractor().run("Cultivate")`. A global script can also choose a shared harvester with `machines.harvester("grain").run("Harvest")`. Neither creating nor linking a job schedules it.
 
 ## Program the machines
 
-The example tractor has three jobs. **Cultivate** prepares bare soil. **Plant** uses `job.crop`, which defaults to `Crop.Wheat`. Interrupted rows keep their paid seed. **Water** considers moisture, tonight’s rain and frost. Each job parks before changing tools and leaves time for the return trip. A direct drill lets the seeder work fresh soil in one pass.
+The wheat rotation example adds three tractor jobs. **Cultivate** prepares bare soil. **Plant** uses `job.crop`, which defaults to `Crop.Wheat`. Interrupted rows keep their paid seed. **Water** considers moisture, tonight’s rain and frost. Each job parks before changing tools and leaves time for the return trip. A direct drill lets the seeder work fresh soil in one pass.
 
 The grain combine has a **Harvest** job. In a harvester script, collect rows in the order you want. Passing the list makes one round trip. Calling once for each row spends travel time on every call. Here is a wheat-only version.
 
@@ -72,7 +107,7 @@ if (field.hasSoil) driver.run("Cultivate");
 if (field.hasTilled || (field.drill && field.hasSoil)) driver.run("Plant", Crop.Wheat);
 ```
 
-Use the exact saved names from **Machines**. Type `.run("` on a machine handle to see its linked scripts. A job can be Python even when its plan is TypeScript. The call returns true if the machine did work. Machine scripts operate their own vehicle. Return to the field plan to start another job.
+Type `.run("` on a machine handle to see its linked scripts. Select a name to insert its ID. Existing calls by name still work. A job can be Python even when its plan is TypeScript. The call returns true if the machine did work. Machine scripts operate their own vehicle. Return to the field plan to start another job.
 
 ### Time a job or respond to a change
 

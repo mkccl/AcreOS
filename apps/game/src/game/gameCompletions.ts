@@ -39,7 +39,10 @@ export function valueContext(context: CompletionContext) {
 
 export function gameCompletionsFor(role?: FleetRole) {
   const visible = (name: string) =>
-    !role || role === 'tractor' || !['Attachment', 'Direction', 'TractorModel'].includes(name)
+    !role ||
+    role === 'global' ||
+    role === 'tractor' ||
+    !['Attachment', 'Direction', 'TractorModel'].includes(name)
   const choices = (group: keyof typeof pythonValues) => {
     const values = pythonValues[group]
     return role === 'tractor' && group === 'Attachment'

@@ -12,6 +12,8 @@ import {
   purchase,
   type Program,
 } from '../src/game/farm.ts'
+import { visitScript, lastVisited, reconcileTabs } from '../src/game/openScripts.ts'
+import { machines } from '../src/game/machines.ts'
 import { prepare } from '../src/game/prepare.ts'
 import {
   detectProgramLanguage,
@@ -542,7 +544,9 @@ test('Schedules opens workspace files in place and protects drafts from other fi
   const html = renderToStaticMarkup(createElement(Programs, { ...props, openFile() {} }))
   assert.match(html, /aria-label="Open North"/)
   assert.match(html, /disabled=""[^>]*aria-label="Update North"/)
-  const picker = renderToStaticMarkup(createElement(ScriptFiles, { ...props, active, locked: true }))
+  const picker = renderToStaticMarkup(
+    createElement(ScriptFiles, { ...props, active, locked: true }),
+  )
   assert.match(picker, /aria-label="Open script file"[^>]*disabled=""/)
   assert.match(picker, /selected="">● North · Python · North Field/)
   assert.match(picker, /aria-label="Discard file edits"/)
@@ -589,39 +593,163 @@ test('day-one script library keeps machine routines and plans out of tractor ass
   assert.match(html, /Preview schedule/)
 })
 
-test('the explorer shows every linked machine with one selected copy and hides locked files', async (t) => {
-  const { AdvancedWorkspace } = await vite.ssrLoadModule('/src/game/AdvancedWorkspace.tsx')
-  const browser = Object.getOwnPropertyDescriptor(globalThis, 'window')
-  Object.defineProperty(globalThis, 'window', { configurable: true, value: { innerWidth: 1400 } })
-  t.after(() => {
-    if (browser) Object.defineProperty(globalThis, 'window', browser)
-    else Reflect.deleteProperty(globalThis, 'window')
-  })
+test('tabs keep the global caller visible and distinguish the same job on two tractors', async () => {
+  const { ScriptTabs } = await vite.ssrLoadModule('/src/game/ScriptTabs.tsx')
   const farm = purchase(
     { ...initial(), balance: 5000, deliveries: 2, served: ['bakery', 'stand'] },
     0,
     'field',
   )
   farm.machineNames = { 'tractor-1': 'North unit', 'tractor-2': 'East unit' }
+  const global = visitScript([], 0)
+  const north = visitScript(global, 0, 'Sow', 'tractor-1')
+  const tabs = visitScript(north, 1, 'Sow', 'tractor-2')
   const html = renderToStaticMarkup(
-    createElement(AdvancedWorkspace, {
-      farm,
+    createElement(ScriptTabs, {
+      tabs,
+      active: tabs[2],
       programs: [
-        { name: 'Sow', role: 'machine', machines: ['tractor-1', 'tractor-2'], fields: [], code: 'print(1)' },
-        { name: 'Rotation', role: 'field', fields: [0], code: 'print(1)' },
-        { name: 'Library worker', fields: [], code: 'print(1)' },
+        {
+          name: 'Sow',
+          role: 'machine',
+          machines: ['tractor-1', 'tractor-2'],
+          fields: [],
+          code: 'print(1)',
+          draft: 'print(2)',
+        },
+        { name: 'Not open', role: 'field', fields: [0], code: 'print(1)' },
       ],
-      filename: 'Sow',
-      machineId: 'tractor-2',
-      openFile() {},
+      roster: machines(farm),
+      draftLanguage: 'python',
       locked: false,
-      language: 'python',
-      switchLanguage() {},
     }),
   )
-  const tree = html.split('<nav class="fileTree"')[1]
-  assert.match(tree, /Field plans.*?Rotation<small>North Field<\/small>/)
-  assert.match(tree, /North unit<\/h3><button aria-pressed="false".*?Sow/)
-  assert.match(tree, /East unit<\/h3><button aria-pressed="true".*?Sow/)
-  assert.doesNotMatch(tree, /Library worker/)
+  assert.match(html, /farm.py · Global scripts/)
+  assert.match(html, /aria-selected="true"[^>]+aria-label="Sow · East unit"/)
+  assert.match(html, /aria-selected="false"[^>]+aria-label="Sow · North unit"/)
+  assert.match(html, /Close Sow · East unit/)
+  assert.match(html, /Unsaved edits/)
+  assert.doesNotMatch(html, /Not open|Close farm.py/)
+})
+
+test('revisiting a tab keeps its position and closing it returns to the last caller', () => {
+  const global = visitScript([], 0)
+  const plan = visitScript(global, 0, 'Rotation')
+  const job = visitScript(plan, 0, 'Sow', 'tractor-1')
+  const back = visitScript(job, 0, 'Rotation')
+  assert.deepEqual(
+    back.map((tab) => tab.name),
+    [undefined, 'Rotation', 'Sow'],
+  )
+  const followed = visitScript(back, 0, 'Sow', 'tractor-1')
+  assert.equal(followed.length, 3)
+  assert.equal(lastVisited(followed).name, 'Sow')
+  assert.equal(lastVisited(followed.slice(0, -1)).name, 'Rotation')
+})
+
+test('renaming, unlinking and deleting files keep only valid tab targets', () => {
+  const north = visitScript(visitScript([], 0), 0, 'Sow', 'tractor-1')
+  const tabs = visitScript(north, 1, 'Sow', 'tractor-2')
+  const renamed: Program = {
+    name: 'Plant',
+    role: 'machine',
+    machines: ['tractor-1', 'tractor-2'],
+    code: 'print(1)',
+    fields: [],
+  }
+  const updated = reconcileTabs(tabs, [renamed], 'Plant')
+  assert.deepEqual(
+    updated.map((tab) => tab.name),
+    [undefined, 'Plant', 'Plant'],
+  )
+  const unlinked = reconcileTabs(updated, [{ ...renamed, machines: ['tractor-2'] }])
+  assert.deepEqual(
+    unlinked.map((tab) => tab.machineId),
+    [undefined, 'tractor-2'],
+  )
+  assert.deepEqual(reconcileTabs(unlinked, []), [tabs[0]])
+})
+
+test('the editor lists global drafts or only the jobs of the targeted machine', async () => {
+  const { ScriptFiles } = await vite.ssrLoadModule('/src/game/ScriptFiles.tsx')
+  const farm = { ...initial(), workspace: true }
+  const sow = { name: 'Sow', role: 'machine', machines: ['tractor-1'], fields: [] }
+  const programs = [
+    sow,
+    { ...sow, name: 'Shared', machines: ['tractor-1', 'tractor-2'] },
+    { ...sow, name: 'Other', machines: ['tractor-2'] },
+    { ...sow, name: 'Harvest', machines: ['harvester-grain'] },
+    { name: 'Helper', fields: [], helper: true },
+    { name: 'Priorities', fields: [], role: 'farm' },
+  ]
+  const render = (active?: typeof sow, machineId?: string) =>
+    renderToStaticMarkup(
+      createElement(ScriptFiles, { farm, programs, language: 'python', active, machineId }),
+    )
+  const global = render()
+  assert.match(global, /farm.py/)
+  assert.match(global, /file:Helper/)
+  assert.doesNotMatch(global, /file:(Sow|Other|Shared|Harvest)/)
+  const tractor = render(sow, 'tractor-1')
+  assert.match(tractor, /file:Sow/)
+  assert.match(tractor, /file:Shared/)
+  assert.doesNotMatch(tractor, /file:(Other|Harvest|Helper|Priorities)|farm.py/)
+})
+
+test('a machine without jobs stays selected and offers compatible links in the panel', async () => {
+  const { FleetControls, NewFleetScript } = await vite.ssrLoadModule('/src/game/FleetControls.tsx')
+  const farm = initial()
+  const roster = machines(farm)
+  const target = { role: 'machine', machineId: 'tractor-1' }
+  const toolbar = renderToStaticMarkup(
+    createElement(FleetControls, {
+      field: farm.fields[0],
+      roster,
+      selected: roster[0],
+      creating: target,
+    }),
+  )
+  assert.match(toolbar, /value="tractor-1" selected=""/)
+  assert.match(toolbar, /Global scripts/)
+  assert.doesNotMatch(toolbar, /<button/)
+  const form = renderToStaticMarkup(
+    createElement(NewFleetScript, {
+      farm,
+      target,
+      inline: true,
+      language: 'python',
+      code: 'print(1)',
+      link() {},
+      programs: [
+        { name: 'Sow', role: 'machine', machines: [], fields: [], code: 'tractor.park()' },
+        {
+          name: 'Reap',
+          role: 'machine',
+          machines: ['harvester-grain'],
+          fields: [],
+          code: 'print(1)',
+        },
+      ],
+    }),
+  )
+  assert.match(form, /No scripts linked/)
+  assert.match(form, /Link existing script.*Sow/)
+  assert.match(form, /Create script/)
+  assert.match(form, /Script name/)
+  assert.match(form, /Language/)
+  assert.doesNotMatch(
+    form,
+    /Reap|Start with|Copy the current editor|Preview code|Cultivate|Run every morning/,
+  )
+  const global = renderToStaticMarkup(
+    createElement(NewFleetScript, {
+      farm,
+      programs: [],
+      target: 'global',
+      language: 'python',
+      inline: true,
+    }),
+  )
+  assert.match(global, /Script name/)
+  assert.doesNotMatch(global, /Start with|Preview code|Run every morning/)
 })

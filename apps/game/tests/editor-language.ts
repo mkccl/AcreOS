@@ -3,17 +3,16 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
 import { python } from '@codemirror/lang-python'
 import { javascript } from '@codemirror/lang-javascript'
-import { farmCompletions, helperCompletions } from './completions.ts'
-import { gameCompletions, gameCompletionsFor } from './gameCompletions.ts'
-import { fleetCompletions, type FleetContext } from './fleetCompletions.ts'
-import { bundle } from './prepare.ts'
-import type { Language } from './language.ts'
-import { MAX_CODE, type Program } from './farm.ts'
+import { farmCompletions, helperCompletions } from '../src/game/completions.ts'
+import { gameCompletions, gameCompletionsFor } from '../src/game/gameCompletions.ts'
+import { fleetCompletions, type FleetContext } from '../src/game/fleetCompletions.ts'
+import type { Language } from '../src/game/language.ts'
+import { MAX_CODE } from '../src/game/farm.ts'
 
 const syntax = { python: python(), typescript: javascript({ typescript: true }) }
 const members = { python: farmCompletions('python'), typescript: farmCompletions('typescript') }
 
-// Reuse the same context rules and API descriptions in both editors.
+// Exercise the editor completion sources without mounting a browser view.
 export async function suggestions(
   code: string,
   pos: number,
@@ -46,20 +45,4 @@ export async function suggestions(
         type: option.type,
       })) ?? [],
   )
-}
-
-export function diagnostic(
-  code: string,
-  language: Language,
-  programs: Program[],
-  scheduled = false,
-) {
-  if (!code.trim()) return
-  try {
-    bundle(code, scheduled, language, programs)
-  } catch (error) {
-    const message = (error as Error).message
-    const match = /^Line (\d+) · (.*)/.exec(message)
-    return { line: match ? Number(match[1]) : 1, message: match?.[2] ?? message }
-  }
 }

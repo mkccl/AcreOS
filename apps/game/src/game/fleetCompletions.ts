@@ -42,7 +42,7 @@ export function machineHandle(context: CompletionContext, beforeDot: string) {
 // This source intentionally completes string arguments, including auto-paired
 // quotes. Check the call site itself so comments and string examples stay quiet.
 export function fleetCompletions(context: CompletionContext, fleet?: FleetContext) {
-  if (fleet?.role !== 'field') return null
+  if (fleet?.role !== 'field' && fleet?.role !== 'global') return null
   const { state, pos } = context
   const line = state.doc.lineAt(pos)
   const prefix = state.sliceDoc(line.from, pos)
@@ -52,9 +52,9 @@ export function fleetCompletions(context: CompletionContext, fleet?: FleetContex
   const syntax = syntaxTree(state).resolveInner(line.from + call.index + 1, -1)
   if (/Comment|String/.test(syntax.name)) return null
   const units = fleet.machines.filter((m) => m.kind === 'harvester' || m.fieldId === fleet.field.id)
-  let names: string[]
+  let choices: { name: string; scriptId?: string }[]
   if (call[2]) {
-    names = units.filter((m) => m.kind === call[2]).map((m) => m.name)
+    choices = units.filter((m) => m.kind === call[2])
   } else {
     const handle = machineHandle(context, prefix.slice(0, call.index))
     if (!handle) return null
@@ -68,9 +68,7 @@ export function fleetCompletions(context: CompletionContext, fleet?: FleetContex
         : m.model === key || nameKey(harvesterNames[m.model]) === key
     })
     if (!unit) return null
-    names = fleet.programs
-      .filter((p) => p.role === 'machine' && p.machines?.includes(unit.id))
-      .map((p) => p.name)
+    choices = fleet.programs.filter((p) => p.role === 'machine' && p.machines?.includes(unit.id))
   }
   const typed = call[3] ?? call[4]
   const suffix = state.sliceDoc(pos, line.to)
@@ -78,13 +76,18 @@ export function fleetCompletions(context: CompletionContext, fleet?: FleetContex
     from: pos - typed.length,
     to: pos + (suffix.startsWith('"') ? 1 : 0),
     filter: false,
-    options: names
-      .filter((name) => nameKey(JSON.stringify(name).slice(1, -1)).includes(nameKey(typed)))
-      .map((name) => ({
+    options: choices
+      .filter(
+        ({ name, scriptId }) =>
+          nameKey(JSON.stringify(name).slice(1, -1)).includes(nameKey(typed)) ||
+          scriptId?.toLowerCase().includes(typed.toLowerCase()),
+      )
+      .map(({ name, scriptId }) => ({
         label: name,
+        detail: scriptId,
         type: 'file',
         apply:
-          JSON.stringify(name).slice(call[3] === undefined ? 0 : 1) +
+          JSON.stringify(scriptId ?? name).slice(call[3] === undefined ? 0 : 1) +
           (/^"?\s*[,)]/.test(suffix) ? '' : ')'),
       })),
   }

@@ -61,7 +61,7 @@ export async function makeWorld(
   overview: boolean,
   sunriseEnabled: boolean,
   onMode: (mode: CameraMode) => void,
-  onSelectMachine?: (id: string) => void,
+  onSelectMachine?: (id?: string) => void,
 ): Promise<World> {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -434,7 +434,9 @@ export async function makeWorld(
   let field = initial
   const sunOffset = new T.Vector3(8, 19, 23)
   const nightTarget = new T.Vector3()
-  const controls = fieldCamera(canvas, vehicles.tractor, overview, onMode, bounds)
+  const controls = fieldCamera(canvas, vehicles.tractor, overview, onMode, bounds, () =>
+    onSelectMachine?.(),
+  )
   const { camera, orbit } = controls
   let lens: T.OrthographicCamera | T.PerspectiveCamera = camera
   const stopHover = machineHover(canvas, hitVehicle)
@@ -606,10 +608,11 @@ export async function makeWorld(
   }
   function pickVehicle(x: number, y: number) {
     const hit = hitVehicle(x, y)
-    if (!hit) return false
+    if (!hit) {
+      controls.release()
+      return false
+    }
     controls.select(hit)
-    // The grid already disambiguates a tap from a pan. A second tap releases
-    // the camera without switching scripts, zoom or projection.
     if (controls.mode === 'follow') onSelectMachine?.(vehicles.roots.get(hit)!)
     render()
     return true
