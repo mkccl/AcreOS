@@ -95,23 +95,7 @@ export function sceneTraffic(field: FleetField, step?: Step, t = 0, activities: 
     const held = active && change && active.progress >= 0.5 ? change.held : !!tool.holder
     if (!held) tools.push({ tool, bay: tractorSlot(change?.spot ?? tool.spot) })
   }
-  if (shared && main.from.tool === 'harvester' && main.step?.kind !== 'shuttle') {
-    // An older script borrows a harvester. The tractor waits in its spot.
-    const kind = fieldMachine(main.from, main.step?.worked?.[0], field.ownedHarvesters)
-    const id = kind && harvesterId(kind)
-    const home = { ...field, last: -1 as const, tool: 'none' as const }
-    const out = main.from.last !== -1 || main.to.last !== -1
-    if (kind && id && out && !actions.has(id) && !away.has(id)) {
-      units.push({ ...main, id, harvester: kind, bay: yard.homes.get(id), arrival: undefined })
-      used.add(id)
-      if (focus === primary) focus = id
-    }
-    units.push(
-      out
-        ? { id: primary, from: home, to: home, t: 0, moving: false, bay: yard.homes.get(primary) }
-        : { ...main, from: { ...main.from, tool: 'none' } },
-    )
-  } else if (shared) units.push(main)
+  if (shared) units.push(main)
   // Older scripts attach a harvester. They drive its body in place of
   // the field's tractor, which stays in the workshop until the next hitch.
   const legacy =

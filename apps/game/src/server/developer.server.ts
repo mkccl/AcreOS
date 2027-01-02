@@ -121,12 +121,13 @@ function start(progress: Progress, preset?: Preset) {
   const programs = (progress.programs ??= [])
   const existing = findStressRoutine(programs)
   const fields = farm.fields.map((field) => field.id)
-  if (existing) existing.fields = fields
+  const code = farm.parking ? yardStressRoutine : stressRoutine
+  if (existing) Object.assign(existing, { fields, code })
   else {
     if (programs.length >= MAX_PROGRAMS) throw Error('No room for the stress routine')
     let name = 'Fleet stress test'
     for (let i = 2; programs.some((p) => p.name === name); i++) name = 'Fleet stress test ' + i
-    programs.push({ name, fields, code: farm.parking ? yardStressRoutine : stressRoutine, language: 'python' })
+    programs.push({ name, fields, code, language: 'python' })
   }
 }
 

@@ -104,11 +104,21 @@ export function yardScript(
             'reap',
             py
               ? [
+                  'sent = []',
                   'for row in field.rows:',
-                  '    if row.state == RowState.Ripe:',
+                  '    if row.state == RowState.Ripe and not row.care and row.crates <= farm.local_left and row.crop not in sent:',
+                  '        sent.append(row.crop)',
                   '        farm.harvest(row.crop)',
                 ]
-              : ['for (const row of field.rows) if (row.isReady) farm.harvest(row.crop);'],
+              : [
+                  'const sent = new Set();',
+                  'for (const row of field.rows) {',
+                  '  if (row.isReady && !row.care && row.crates <= farm.localLeft && !sent.has(row.crop)) {',
+                  '    sent.add(row.crop);',
+                  '    farm.harvest(row.crop);',
+                  '  }',
+                  '}',
+                ],
           )
         : []),
     ]
@@ -117,9 +127,10 @@ export function yardScript(
   }
 
   const left = job ? 'machine' : 'farm'
+  const holding = !single ? 'tractor.tool' : `tractor.tool ${py ? '==' : '==='} ${only}`
   const time = py
-    ? `tractor.tool and (tractor.is_parked or ${left}.minutes_left >= tractor.travel_minutes)`
-    : `tractor.tool && (tractor.isParked || ${left}.minutesLeft >= tractor.travelMinutes)`
+    ? `${holding} and (tractor.is_parked or ${left}.minutes_left >= tractor.travel_minutes)`
+    : `${holding} && (tractor.isParked || ${left}.minutesLeft >= tractor.travelMinutes)`
   // Routines keep their last tool overnight, which saves a hitch each morning.
   if (used.has('tool')) return next
   const back = when(time, stow)

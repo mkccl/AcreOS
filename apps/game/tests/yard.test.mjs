@@ -264,6 +264,38 @@ for (const language of ['python', 'typescript']) {
     assert.equal(upgraded.programs[0].code, tractorStarter(language, farm))
   })
 
+  test(language + ' generated scripts cope with full storage and other held tools', () => {
+    const full = newGame()
+    full.stock.wheat = 24
+    for (const row of full.fields[0].rows)
+      Object.assign(row, { state: 'ripe', crop: 'wheat', readyDay: 1 })
+    const managed = run(farmSamples(full, language)['Farm manager'], full)
+    assert.deepEqual(
+      managed.filter((x) => x.error).map((x) => x.message),
+      [],
+    )
+    assert.ok(end(managed).harvests > 0)
+
+    const old = initial()
+    old.fields[0].tool = 'harvester'
+    const upgraded = withParking(old)
+    assert.equal(upgraded.fields[0].tool, 'none')
+    assert.ok(
+      end(run(mission(upgraded, 0, language).code, upgraded)).fields[0].rows.every(
+        (r) => r.state === 'tilled',
+      ),
+    )
+
+    const { programs } = wheatRotation(newGame(), [], 0, language, true)
+    const water = programs.find((p) => p.name === 'Water')
+    const held = end(run(s.move(4) + '\ntractor.attach()'))
+    const after = end(
+      run(water.code, held, { program: water, programs, machineId: 'tractor-1' }),
+      held,
+    )
+    assert.equal(after.fields[0].tool, 'seeder')
+  })
+
   test(language + ' the wheat rotation and shared tools survive parallel playback', () => {
     let farm = buyMachine(rich(), 'a84', 0)
     const extra = machines(farm).find((m) => !m.primary).id

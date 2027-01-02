@@ -139,9 +139,7 @@ export function FieldView({
   const task = working?.step
   const harvester =
     field.activeHarvester ??
-    (field.tool === 'harvester' &&
-    task?.kind !== 'shuttle' &&
-    !(farm.parking && field.last === -1 && task?.kind !== 'drive')
+    (field.tool === 'harvester' && task?.kind !== 'shuttle'
       ? harvestMachine(field, task?.worked?.[0], farm.ownedHarvesters)
       : undefined)
   const machine = harvester && (unit?.name ?? harvesterNames[harvester])

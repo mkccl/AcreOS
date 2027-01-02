@@ -184,7 +184,9 @@ function store(farm: Farm, fieldId: number, yard: Yard): Farm {
 // Give a farm its yards. New tractors start bare. Older farms keep what they tow.
 export function withParking(farm: Farm, bare = false): Farm {
   if (farm.parking) return farm
-  const strip = <T extends TractorState>(t: T): T => (bare ? { ...t, tool: 'none' } : t)
+  // Tractors cannot harvest here, so an old harvester attachment is released.
+  const strip = <T extends TractorState>(t: T): T =>
+    bare || t.tool === 'harvester' ? { ...t, tool: 'none' } : t
   const next: Farm = {
     ...farm,
     fields: farm.fields.map(strip),
