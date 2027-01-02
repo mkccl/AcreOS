@@ -35,6 +35,20 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'script-harvesters-and-cancel',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'Scripts can buy harvesters with `farm.buy_harvester(Crop.Carrot)` or `farm.buyHarvester(Crop.Carrot)`. Check first with `farm.has_harvester` and `farm.can_buy_harvester`, or `hasHarvester` and `canBuyHarvester` in TypeScript.',
+        link: { label: 'Read about harvesters', doc: 'README.md#plan-a-rotation' },
+      },
+      {
+        text: '`farm.cancel()` ends your active order from a script, including a recurring supermarket order. You keep your stock, just as when you cancel in Contracts.',
+        link: { label: 'Read about orders in scripts', doc: 'README.md#automate-the-mornings' },
+      },
+    ],
+  },
+  {
     id: 'gemini-coach-reliability',
     date: '2027-01-02',
     features: [

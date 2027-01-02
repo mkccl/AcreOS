@@ -524,7 +524,7 @@ export function useSimulation(
                 )) ||
               step.kind === 'wait' ||
               prior.silo !== f.silo ||
-              ['build', 'ship'].includes(step.kind)
+              ['build', 'ship', 'buy_harvester'].includes(step.kind)
             )
               dirty = true
             const label = step.program

@@ -404,6 +404,8 @@ class _Farm:
         return _get("can_accept", str(buyer))
     def accept(self, buyer):
         _send("accept", buyer)
+    def cancel(self):
+        _send("cancel")
     can_deliver = property(lambda self: _get("can_deliver"))
     due = property(lambda self: _get("due") or None)
     def in_season(self, crop):
@@ -464,6 +466,12 @@ class _Farm:
         _send("deliver")
     def buy(self, item):
         _send("buy", item)
+    def has_harvester(self, crop):
+        return _get("has_harvester", str(crop))
+    def can_buy_harvester(self, crop):
+        return _get("can_buy_harvester", str(crop))
+    def buy_harvester(self, crop):
+        _send("buy_harvester", crop)
     def expand(self):
         self.buy(Gear.Expand)
     def upgrade(self):

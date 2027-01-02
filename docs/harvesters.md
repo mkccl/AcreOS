@@ -4,6 +4,8 @@ Open **Model Gallery → Harvesters** to rotate and zoom in on the machines. In 
 
 Your farm starts with a grain combine. Buy other machines in **Shop → Harvesters** before planting. A single purchase covers every field, including land you buy later. Open **Crops → View harvester** to inspect the machine, check its price and buy it. The shop protects your wheat seed budget. A new season starts with the grain combine again.
 
+To buy from a script, call `farm.buy_harvester(Crop.Carrot)` in Python or `farm.buyHarvester(Crop.Carrot)` in TypeScript. `farm.has_harvester(crop)` and `farm.can_buy_harvester(crop)` (`hasHarvester` and `canBuyHarvester` in TypeScript) tell you whether you own the machine for that crop and whether you can afford it now. Scripts buy the first machine of each kind. Buy extra units in **Machines**.
+
 ## Script a specific machine
 
 Choose **Machines** and select a harvester. Create a script using the **Harvest** example or link an existing harvester job. Use **Run job** to test it on the current field. The script chooses the order of rows with `harvester.harvest(rows)`. Each list costs one round trip. Check compatibility and resources with `harvester.can_harvest(row)` in Python or `harvester.canHarvest(row)` in TypeScript.

@@ -147,6 +147,7 @@ const objects = {
     orders: Order[]
     canAccept(buyer: Buyer): boolean
     accept(buyer: Buyer): void
+    cancel(): void
     canDeliver: boolean
     due: number | null
     inSeason(crop: Crop): boolean
@@ -178,6 +179,9 @@ const objects = {
     sell(item: Item, count: number): void
     deliver(): void
     buy(item: Gear): void
+    hasHarvester(crop: Crop): boolean
+    canBuyHarvester(crop: Crop): boolean
+    buyHarvester(crop: Crop): void
     expand(): void
     upgrade(): void
     wait(days?: number): void`,

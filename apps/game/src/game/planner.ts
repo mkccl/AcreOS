@@ -41,6 +41,7 @@ import { activeRules, asRule, codeLimit, hasRule, seasonNumber } from './seasons
 import {
   asCrop,
   canDispatch,
+  harvesterQuote,
   clockTime,
   dispatchHarvester,
   forecast,
@@ -1068,6 +1069,10 @@ export function compilePlan(
             return state.served.length >= itemInfo[asItem(String(key))].unlock
           case 'target':
             return activeOffer(state)?.needs[asItem(String(key))] ?? 0
+          case 'has_harvester':
+            return harvesterQuote(state, harvesterFor[asCrop(String(key))]).owned
+          case 'can_buy_harvester':
+            return !harvesterQuote(state, harvesterFor[asCrop(String(key))]).reason
           case 'can_build':
             return !buildBlock(state, asProduct(String(key)))
           case 'truck_left':

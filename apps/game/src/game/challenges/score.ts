@@ -121,7 +121,7 @@ export function scoreRun(
 ): Outcome {
   const start = challenge.start()
   // Equipment would make the fixed farm, and so the limits, depend on shop prices.
-  if (steps.some((step) => step.kind === 'buy' || step.kind === 'build'))
+  if (steps.some((step) => ['buy', 'buy_harvester', 'build'].includes(step.kind)))
     return {
       done: false,
       progress: 'Equipment bought',

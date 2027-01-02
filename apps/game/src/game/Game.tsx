@@ -797,7 +797,7 @@ export default function Game(props: GameProps) {
     const worked = steps.filter((s) => s.kind === 'work')
     if (
       worked.length &&
-      steps.every((s) => !s.vehicle && !s.program && s.kind !== 'wait' && s.kind !== 'buy')
+      steps.every((s) => !s.vehicle && !s.program && s.kind !== 'wait' && s.kind !== 'buy' && s.kind !== 'buy_harvester')
     ) {
       const prior = mission(before, source, language).stage
       const rows = after.fields[source].rows
