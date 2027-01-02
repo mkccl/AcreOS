@@ -58,6 +58,8 @@ export function unlocks(before: Farm, after: Farm) {
   // Fast runs commit a whole morning, possibly with several new deliveries.
   for (let count = before.served.length + 1; count <= after.served.length; count++)
     if (milestones[count]) messages.push(milestones[count])
+  if (seasonNumber(after) === 1 && after.served.length === 1)
+    messages.push('Your next crop shows how to skip days with farm.wait().')
   return messages.join(' ')
 }
 

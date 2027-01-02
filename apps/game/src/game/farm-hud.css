@@ -79,6 +79,22 @@
     border-radius: 0;
     padding-bottom: 3px;
   }
+  .field .fieldActions .tomorrow:is([data-suggested], [data-hint]):not(:disabled) {
+    background: var(--game-gold);
+    color: var(--game-ink);
+    box-shadow: var(--gold-rim);
+    text-shadow: none;
+    svg {
+      color: inherit;
+    }
+    &:hover {
+      filter: brightness(1.1);
+    }
+  }
+  .logs .dayLesson,
+  .logs .dayLesson svg {
+    color: var(--game-gold);
+  }
   .field .viewbar {
     overflow: auto;
     scrollbar-width: thin;

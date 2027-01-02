@@ -780,7 +780,7 @@ const hints: Record<Stage, string> = {
 }
 function checkTime(field: Field, minutes: number) {
   if (field.minutes + minutes > SHIFT_MINUTES)
-    throw Error('Shift ends at 18:00. Use farm.wait(1) or run a shorter route.')
+    throw Error('Shift ends at 18:00. Run a shorter route or wait for the next shift.')
 }
 
 function requireField(field: Field) {

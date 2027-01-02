@@ -142,7 +142,7 @@ Install once from the workspace root with `pnpm install --frozen-lockfile`. Use 
 
 Choose **New Game**. If you’re signed out, sign in with Google for cloud saves when available or choose **Play offline** to save in this browser. Pick an empty slot, name your farm and select **Start Game**. You can keep the suggested [farm seed](#farm-seeds).
 
-You start on your farm with a four-step tutorial. The camera visits your tractor and your harvester, then the cards point out where to find their scripts and the shop. Everything on the farm works as usual in the meantime. Running the first script counts as its step.
+You start on your farm with a five-step tutorial. The camera visits your tractor and your harvester, then the cards point out where to find their scripts, the **Next day** button and the shop. Everything on the farm works as usual in the meantime. Running the first script counts as its step.
 
 Choose **Skip tutorial** or press Escape to leave it at any point. To see it again, open **Guide → Replay farm tutorial**.
 
@@ -150,9 +150,11 @@ The local bakery has already ordered six crates of wheat for $800, due by the en
 
 1. Select **Run script** in the editor. Your only tractor, the A84, drives out of the garage with its cultivator, cultivates row 1 and returns. Select **Load next script** and run the loop to finish all six rows on North Field.
 2. Select **Load next script** in the console, then run it. The tractor attaches the seeder in the garage and drives back out. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
-3. Choose **Next day** or run the suggested `farm.wait(1)` script. The wheat ripens on day 2.
+3. Choose **Next day** above the field. The button lights up when it’s time, and the wheat ripens on day 2.
 4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
 5. Buy the **Carrot top-lifter** for $600 in **Shop → Harvesters**. Then choose the village grocer in **Contracts**. The grocer wants ten carrots in five days. With six rows, you’ll need two harvests. Plant the first batch today.
+
+After your first delivery, the suggested scripts teach `farm.wait()`. It does the same job as **Next day**, and the script keeps running afterward. For carrots, **Wait and harvest** calls `farm.wait(2)` and then harvests in the same run. **Guide → Skip days from code** explains the command and loads **Automate three seasons**, which repeats a full cycle. `farm.wait()` works from day one if you already know it.
 
 The folder button opens example scripts. Search the **API** tab by name or description, filter by function, property or enum, and copy a command without replacing your draft. The **Guide** explains the farm controls. Ctrl or ⌘ + Enter runs or pauses a script.
 

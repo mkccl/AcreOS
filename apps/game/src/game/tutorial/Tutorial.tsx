@@ -9,7 +9,11 @@ import './tutorial.css'
 // Space between the card and what it points at, and around the edge of the screen.
 const gap = 18
 const margin = 10
-const controls = { scripts: '.fleetControls', shop: '.farmNav [aria-label="Shop"]' }
+const controls = {
+  scripts: '.fleetControls',
+  nextDay: '.field .tomorrow',
+  shop: '.farmNav [aria-label="Shop"]',
+}
 
 type Props = {
   sim: ReturnType<typeof useSimulation>
@@ -30,7 +34,7 @@ type Props = {
   close: () => void
 }
 
-// Introduces the machines, scripts and shop in the running game. Every control
+// Introduces the machines, scripts, Next day and shop in the running game. Every control
 // stays usable, and nothing here changes the farm or its scripts.
 export function Tutorial({
   sim,
@@ -73,11 +77,13 @@ export function Tutorial({
     close()
   }
 
-  // Trying the first script completes its lesson. Opening the shop completes the last one.
+  // Trying the first script or advancing the day completes its lesson.
+  // Opening the shop completes the last one.
   const before = useRef(farm)
   useEffect(() => {
     if (running) before.current = farm
     else if (lesson.control === 'scripts' && farm !== before.current && !failed) setStep(step + 1)
+    else if (lesson.control === 'nextDay' && farm.day > before.current.day) setStep(step + 1)
   }, [running])
   useEffect(() => {
     if (covered && last) finish()
@@ -97,9 +103,10 @@ export function Tutorial({
     const { top, bottom } = anchor.getBoundingClientRect()
     const space = card.offsetHeight + gap + margin
     const scrolled = app.current!.scrollTop
-    app.current!.scrollTop = !lesson.control
-      ? 0
-      : scrolled + (lesson.control === 'scripts' ? top - space : bottom + space - innerHeight)
+    app.current!.scrollTop =
+      !lesson.control || lesson.control === 'nextDay'
+        ? 0
+        : scrolled + (lesson.control === 'scripts' ? top - space : bottom + space - innerHeight)
   }, [step, width, card, wide])
 
   // Point the camera before the first frame so the usual opening view never shows.
@@ -152,9 +159,21 @@ export function Tutorial({
             className="tutorialPositioner"
             anchor={anchor}
             side={
-              lesson.control === 'scripts' ? (stacked ? 'top' : 'left') : stacked ? 'bottom' : 'top'
+              lesson.control === 'scripts'
+                ? stacked
+                  ? 'top'
+                  : 'left'
+                : stacked || lesson.control === 'nextDay'
+                  ? 'bottom'
+                  : 'top'
             }
-            align={lesson.control === 'scripts' && !stacked ? 'start' : 'center'}
+            align={
+              lesson.control === 'nextDay'
+                ? 'end'
+                : lesson.control === 'scripts' && !stacked
+                  ? 'start'
+                  : 'center'
+            }
             sideOffset={gap}
             collisionPadding={margin}
             collisionAvoidance={{
@@ -226,12 +245,14 @@ function Spotlight({ lesson, find }: { lesson: Lesson; find: (selector: string) 
   const light = useRef<HTMLDivElement>(null)
   const { control } = lesson
   useLayoutEffect(() => {
-    const target = find(control === 'scripts' ? '.workspace' : control ? controls.shop : '.field')
+    const target = find(
+      control === 'scripts' ? '.workspace' : control ? controls[control] : '.field',
+    )
     const hint = control && find(controls[control])
     hint?.toggleAttribute('data-hint', true)
     function follow() {
       const { left, top, width, height } = target.getBoundingClientRect()
-      const edge = control === 'shop' ? 4 : 0
+      const edge = control && control !== 'scripts' ? 4 : 0
       Object.assign(light.current!.style, {
         left: left - edge + 'px',
         top: top - edge + 'px',

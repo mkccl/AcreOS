@@ -53,6 +53,7 @@ type Props = {
   run: () => void
   next: () => void
   nextLabel: string
+  highlightAdvance?: boolean
   choose: (id: number) => void
   advance?: () => void
   status?: ReactNode
@@ -74,6 +75,7 @@ export function FieldView({
   run,
   next,
   nextLabel,
+  highlightAdvance,
   choose,
   advance,
   status,
@@ -242,7 +244,7 @@ export function FieldView({
           </span>
         ) : (
           <button className="jobLink" onClick={next}>
-            {packed ? <Check /> : <Sprout />}
+            {packed ? <Check /> : highlightAdvance ? <Sunrise /> : <Sprout />}
             <span>{nextLabel}</span>
             <ArrowRight />
           </button>
@@ -272,6 +274,7 @@ export function FieldView({
             </button>
             <button
               className="glass tomorrow"
+              data-suggested={highlightAdvance || undefined}
               aria-label="Next day"
               title="Next day"
               disabled={!ready || running}
