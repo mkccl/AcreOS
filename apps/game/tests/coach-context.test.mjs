@@ -681,3 +681,39 @@ test('a local hint for an extra tractor still matches the objective', () => {
   })
   assert.equal(ownCodeLesson(hint, goal, task).solution, true)
 })
+
+test('yard prompts explain switching tools and preparing soil', () => {
+  for (const language of languages) {
+    const farm = newGame()
+    const prompt = (role) =>
+      coachPrompt(language, coachReport(farm, farm.fields[0], '', []), { role })
+    for (const role of ['global', 'tractor']) {
+      const rules = prompt(role).split('API guide:')[0]
+      assert.match(rules, /tractor\.attach\(\) fails/)
+      assert.match(rules, /tractor\.detach\(\), and only then move to the new tool's spot/)
+      assert.match(rules, /requires RowState\.Tilled/)
+      assert.ok(
+        rules.includes(
+          language === 'python' ? 'tractor.drive_to_field()' : 'tractor.driveToField()',
+        ),
+      )
+      assert.doesNotMatch(rules, /Then drive to the field/)
+    }
+    farm.fields[0].drill = true
+    assert.match(prompt('tractor'), /has a Direct drill/)
+    assert.doesNotMatch(prompt('tractor'), /requires RowState\.Tilled/)
+  }
+})
+
+test('tractor harvest rules apply only without a role and a parking yard', () => {
+  const reaping = /Attachment\.Harvester is already attached/
+  const farm = ripen(initial(), 0)
+  const report = () => coachReport(farm, farm.fields[0], '', [])
+  assert.doesNotMatch(coachPrompt('python', report()), reaping)
+  farm.fields[0].tool = 'harvester'
+  assert.match(coachPrompt('python', report()), reaping)
+  for (const role of coachRoles)
+    assert.doesNotMatch(coachPrompt('python', report(), { role }), reaping)
+  const odd = JSON.stringify({ field: { tool: 'harvester' }, rows: 3, columns: 'crop', order: 1 })
+  assert.match(coachPrompt('python', odd), reaping)
+})

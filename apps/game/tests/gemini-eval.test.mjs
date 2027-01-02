@@ -15,10 +15,12 @@ import {
   timedPlanner,
 } from '../benchmarks/gemini-eval.mjs'
 import { validCoachContext } from '../src/game/coachContext.ts'
-import { fileKey, mainFile } from '../src/game/coachPrompt.ts'
+import { coachInput, coachPrompt, fileKey, mainFile } from '../src/game/coachPrompt.ts'
 import { reportLimit } from '../src/game/coachReport.ts'
 import { retryFailureLimit } from '../src/game/coachRetry.ts'
 import { defaultModel } from '../src/game/geminiTransport.server.ts'
+import { practiceGuide } from '../src/game/practice/coachGuide.ts'
+import { coachNotes } from '../src/game/practice/coachNotes.ts'
 import { lessons } from '../src/game/practice/lessons.ts'
 import { runners } from './fixtures/scriptWorker.mjs'
 
@@ -190,6 +192,209 @@ test('farm scenarios use their roles and reject fixes that miss the point', asyn
 test('building a scenario twice gives the same request', () => {
   const id = 'farm-py-called-wrong-spot'
   assert.deepEqual(scenario(id).build(runners).context, built(id).context)
+})
+
+const tractorApi = (language) => [
+  'field.rows',
+  'row.state',
+  'tractor.move(row)',
+  'tractor.route',
+  'tractor.work()',
+  'tractor.park()',
+  language === 'python' ? 'tractor.drive_to_field()' : 'tractor.driveToField()',
+  language === 'python' ? 'tractor.can_work(' : 'tractor.canWork(',
+]
+const debugRules = [
+  /Attachment\.Harvester is already attached/,
+  /tractor\.work\(\) harvests the section just crossed/,
+  /completedSections/,
+  /one-line edit/,
+  /Do not replace it with farm\.harvest\(\)/,
+]
+const yardApi = [
+  'parking.get(',
+  'tractor.attach()',
+  'tractor.park(spot)',
+  'tractor.detach()',
+  'tractor.tool',
+  'tractor.cultivate(row)',
+  'tractor.plant(row, ',
+  'field.drill',
+]
+const yardRules = [
+  /report\.tool_spots gives the spot number/,
+  /While the tractor holds a tool, tractor\.attach\(\) fails/,
+  /first return the held tool with tractor\.park\(number\) and tractor\.detach\(\), and only then move/,
+  /requires RowState\.Tilled\. Cultivate RowState\.Soil with the cultivator first/,
+]
+const practiceApi = [
+  'tractor.cultivate(row)',
+  'tractor.plant(row, ',
+  'tractor.harvest(row)',
+  'tractor.water(row)',
+  'Attachment.Cultivator',
+  'Attachment.Seeder',
+  'Attachment.Harvester',
+  'Attachment.Sprayer',
+]
+
+// What each scenario's prompt has to contain for a first-try fix.
+const promptNeeds = {
+  'debug-py-slice': { api: tractorApi('python'), rules: debugRules },
+  'debug-ts-odd-skip': { api: tractorApi('typescript'), rules: debugRules },
+  'debug-py-short-route': { api: [...tractorApi('python'), 'row.completed'], rules: debugRules },
+  'practice-py-sections': {
+    api: [...tractorApi('python'), 'field.sections', 'tractor.move(Direction.Right)'],
+    rules: [/set its count to field\.sections/],
+    lacks: [/Use a loop over tractor\.route/],
+  },
+  'practice-ts-water': {
+    api: [...tractorApi('typescript'), 'row.needsWater', 'row.moisture'],
+    rules: [/tractor\.water\(row\) water the section/, /guard them with row\.needsWater/],
+  },
+  'practice-py-helper': {
+    api: [...tractorApi('python'), 'tractor.work(row, ', 'Crop.Carrot'],
+    rules: [/Without a crop argument tractor\.work\(row\) plants Crop\.Wheat/, /None raises/],
+  },
+  'practice-ts-harvest': {
+    api: [...tractorApi('typescript'), 'tractor.workPair(row', 'field.wide', 'farm.deliver()'],
+    rules: [/Call tractor\.workPair\(row\) after each horizontal move/],
+    lacks: [/second machine/],
+  },
+  'practice-py-deadline': {
+    api: [
+      ...tractorApi('python'),
+      'farm.shortage(',
+      'farm.sow_by(',
+      'farm.sleep(',
+      'farm.deliver()',
+      'farm.can_deliver',
+      'tractor.tool',
+    ],
+    rules: [/another wave of cultivating, planting, waiting and harvesting is expected/],
+    lacks: [/repeated statements/],
+  },
+  'practice-ts-fleet': {
+    api: [
+      ...tractorApi('typescript'),
+      'farm.need(',
+      'farm.shortage(',
+      'farm.sowBy(',
+      'farm.sleep(',
+      'farm.deliver()',
+      'row.isReady',
+    ],
+    rules: [/farm\.shortage\(crop\) subtracts them/],
+  },
+  'farm-py-called-wrong-spot': {
+    api: [...tractorApi('python'), ...yardApi, 'machines.tractor().run('],
+    rules: [...yardRules, /fault, when present/],
+  },
+  'farm-ts-mixed-called-job': {
+    api: [...tractorApi('python'), ...yardApi, 'machines.tractor().run(', 'field.hasSoil'],
+    rules: [...yardRules, /called files that are a tractor job in Python/],
+  },
+  'farm-py-unlinked-job': {
+    api: ['machines.tractor().run(', 'machines.tractor().scripts', 'field.has_soil'],
+    rules: [/exact name or id listed in that machine's scripts/],
+  },
+  'farm-py-harvester-missing-work': {
+    api: [
+      'harvester.drive_to_field()',
+      'harvester.move(row)',
+      'harvester.route',
+      'harvester.work()',
+      'harvester.park()',
+    ],
+    rules: [/Moving alone harvests nothing/, /keep that loop/],
+  },
+  'farm-ts-plant-bare-soil': {
+    api: [...tractorApi('typescript'), ...yardApi, 'Crop.Wheat'],
+    rules: yardRules,
+  },
+  'farm-py-tool-swap-without-detach': {
+    api: [...tractorApi('python'), ...yardApi, 'Crop.Wheat'],
+    rules: yardRules,
+  },
+}
+
+function promptFor({ language, report, context, exercise }) {
+  const guide = exercise === undefined ? undefined : practiceGuide(exercise, language)
+  return coachPrompt(language, report, context, guide)
+}
+
+// Every command named in the headings of an API listing.
+const listed = (guide) =>
+  new Set(
+    guide
+      .split('\n')
+      .filter((line) => line.includes(' — '))
+      .flatMap((line) => line.split(' — ')[0].split(/ · | → /))
+      .map((part) => part.split(/[\s(]/)[0]),
+  )
+
+test('every scenario prompt holds the API and rules its fix needs', () => {
+  assert.deepEqual(Object.keys(promptNeeds), Object.keys(expected))
+  for (const { id, category } of evalScenarios) {
+    const { context, referenceFix } = built(id)
+    const { api, rules, lacks = [] } = promptNeeds[id]
+    const prompt = promptFor(context)
+    const split = prompt.indexOf('API guide:\n')
+    assert.ok(split > 0, id)
+    // Practice prompts quote the starter script, so look for commands in the guide only.
+    const instructions = prompt.slice(0, split)
+    const guide =
+      prompt.slice(split).split('\nExample:\n')[0] +
+      (prompt.split('Additional API for them:\n')[1] ?? '')
+    const wanted = category === 'practice' ? [...api, ...practiceApi] : api
+    for (const name of wanted) assert.ok(guide.includes(name), `${id} lacks ${name}`)
+    for (const rule of rules)
+      assert.ok(
+        rule.test(instructions) || rule.test(prompt.split('\nExample:\n')[1] ?? ''),
+        `${id} lacks ${rule}`,
+      )
+    for (const rule of lacks) assert.ok(!rule.test(prompt), `${id} has ${rule}`)
+
+    const known = listed(guide)
+    for (const [, name] of referenceFix.code.matchAll(
+      /\b((?:farm|tractor|harvester|field|weather|row|parking|Crop)\.\w+)/g,
+    ))
+      assert.ok(known.has(name), `${id}: the guide does not list ${name}`)
+
+    const input = coachInput(context.code, context.report, context.context)
+    assert.equal(input.script, context.code)
+    assert.equal(input.game, context.report)
+  }
+})
+
+test('debug prompts offer a harvest example that passes the goal', async () => {
+  for (const { id, category } of evalScenarios) {
+    if (category !== 'debug') continue
+    const { context, check } = built(id)
+    const prompt = promptFor(context)
+    assert.ok(!listed(prompt).has('farm.harvest'), id)
+    const result = await check({ code: prompt.split('\nExample:\n')[1] })
+    assert.equal(result.passed, true, result.failure)
+  }
+})
+
+test('practice guides list every command in both languages', () => {
+  const camel = (name) => name.replace(/_([a-z])/g, (_, c) => c.toUpperCase())
+  const core = `tractor.cultivate tractor.plant tractor.water tractor.harvest tractor.work_pair
+    tractor.can_work tractor.park tractor.tool row.needs_water row.crates field.sections
+    farm.minutes_left`.split(/\s+/)
+  for (const lesson of lessons) {
+    const delivers = coachNotes[lesson.id].needs?.includes('deliver')
+    for (const language of ['python', 'typescript']) {
+      const guide = practiceGuide(lesson.id, language)
+      const known = listed(guide.api.map(([key, text]) => key + ' — ' + text).join('\n'))
+      const wanted = delivers ? [...core, 'farm.shortage', 'farm.sow_by', 'farm.can_deliver'] : core
+      for (const name of wanted)
+        assert.ok(known.has(language === 'python' ? name : camel(name)), `${lesson.id} ${name}`)
+      const text = [guide.intro, guide.fix, guide.rules, ...guide.api.flat()].join('\n')
+      assert.doesNotMatch(text, /\{\w+\}|second machine|Direct drill|Rule\.Dry|Buy a sensor/)
+    }
+  }
 })
 
 // Answers each request with the next fix, in the shape Gemini returns.
