@@ -269,6 +269,7 @@ test('a failed diagnosis offers no retry', async () => {
 })
 
 test('guest retries spare the guest’s allowance and count toward shared limits', async () => {
+  options.guestLimit = 3
   const left = async (who: Who) => (await (await call(who, 'GET')).json()).guest.left
   const who = await guest()
   let token = ''

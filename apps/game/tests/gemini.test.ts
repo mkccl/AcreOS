@@ -329,7 +329,7 @@ test('configured limits apply and failed dispatches still count', async () => {
   assert.equal(refused.status, 429)
   const { error, retryAfter } = await refused.json()
   assert.equal(error, 'cooldown')
-  assert.ok(retryAfter > 0 && retryAfter <= 20)
+  assert.ok(retryAfter > 0 && retryAfter <= 8)
   skipCooldown()
   assert.equal(await outcome(post('secret-player', limits)), 'ok')
   skipCooldown()
@@ -345,6 +345,21 @@ test('configured limits apply and failed dispatches still count', async () => {
   assert.doesNotMatch(JSON.stringify(logs), /secret|example\.org/)
 })
 
+test('cooldown defaults to eight seconds and accepts a custom wait or zero', async (t) => {
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const ask = (cooldownSeconds?: number | string) => post('secret-player', { cooldownSeconds })
+  assert.equal(await outcome(ask()), 'ok')
+  for (const bad of [undefined, '', '-1', '1.5', 'many', '9'.repeat(20)])
+    assert.deepEqual(await (await ask(bad)).json(), { error: 'cooldown', retryAfter: 8 })
+  now += 7999
+  assert.deepEqual(await (await ask()).json(), { error: 'cooldown', retryAfter: 1 })
+  now++
+  assert.equal(await outcome(ask()), 'ok')
+  assert.deepEqual(await (await ask(' 12 ')).json(), { error: 'cooldown', retryAfter: 12 })
+  assert.equal(await outcome(ask(0)), 'ok')
+})
+
 test('the server reads limits and the thinking level from the environment', async (t) => {
   const env = {
     ACREOS_GEMINI_ENABLED: 'true',
@@ -355,6 +370,7 @@ test('the server reads limits and the thinking level from the environment', asyn
     GEMINI_THINKING_LEVEL: 'low',
     ACREOS_GEMINI_SITE_DAILY_LIMIT: '2',
     ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT: '1',
+    ACREOS_GEMINI_COOLDOWN_SECONDS: '0',
   }
   Object.assign(process.env, env)
   t.mock.method(globalThis, 'fetch', provider(success))
@@ -367,7 +383,9 @@ test('the server reads limits and the thinking level from the environment', asyn
   assert.equal(await outcome(post('other')), 'ok')
   process.env.ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT = '5'
   assert.equal(await outcome(post('other')), 'site_limit')
-  assert.equal(lines.length, 2)
+  process.env.ACREOS_GEMINI_SITE_DAILY_LIMIT = '3'
+  assert.equal(await outcome(post('other')), 'ok')
+  assert.equal(lines.length, 3)
   assert.doesNotMatch(lines.join(), /secret|example\.org/)
 })
 

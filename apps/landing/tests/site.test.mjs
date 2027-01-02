@@ -9,7 +9,7 @@ afterEach(() => {
   else process.env.VITE_GAME_URL = previousURL
 })
 
-const gamePaths = ['/', '/learn', '/demo', '/debug', '/models']
+const gamePaths = ['/', '/learn', '/demo', '/debug', '/models', '/practice', '/challenges']
 const repository = 'https://github.com/mkccl/AcreOS/tree/main'
 
 function checkLinks(html, origin) {
@@ -21,7 +21,8 @@ function checkLinks(html, origin) {
   const skills = html.match(/<section[^>]*id="challenges"[\s\S]*?<\/section>/)?.[0]
   assert.ok(skills)
   const cards = [...skills.matchAll(/<a href="([^"]+)"/g)].map((match) => match[1])
-  assert.deepEqual(cards, [origin + '/', origin + '/'], 'both skill cards open the main menu')
+  assert.deepEqual(cards, [origin + '/practice', origin + '/challenges'])
+  assert.equal(links.filter((url) => url === origin + '/practice').length, 2)
   const hero = html.match(/<section class="hero"[\s\S]*?<\/section>/)?.[0]
   const footer = html.match(/<footer>[\s\S]*?<\/footer>/)?.[0]
   assert.ok(hero?.includes(`href="${repository}"`), 'hero links to the source')

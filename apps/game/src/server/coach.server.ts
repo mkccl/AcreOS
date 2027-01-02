@@ -44,6 +44,9 @@ export async function coachRequest(
     thinking: process.env.GEMINI_THINKING_LEVEL,
     siteLimit: process.env.ACREOS_GEMINI_SITE_DAILY_LIMIT,
     accountLimit: process.env.ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT,
+    guestSiteLimit: process.env.ACREOS_GEMINI_GUEST_SITE_DAILY_LIMIT,
+    guestLimit: process.env.ACREOS_GEMINI_GUEST_DAILY_LIMIT,
+    cooldownSeconds: process.env.ACREOS_GEMINI_COOLDOWN_SECONDS,
     guests: process.env.ACREOS_GEMINI_GUESTS_ENABLED,
   },
 ): Promise<Response> {

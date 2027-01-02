@@ -14,11 +14,14 @@ export type UsageOptions = {
   // Calls per UTC day. Blank or invalid values keep the defaults.
   siteLimit?: number | string
   accountLimit?: number | string
+  guestSiteLimit?: number | string
+  guestLimit?: number | string
+  cooldownSeconds?: number | string
   send?: typeof fetch
   gemini?: GeminiOptions
 }
 
-const cooldown = 20000
+export const defaultCooldownSeconds = 8
 
 function limit(value: number | string | undefined, fallback: number) {
   const text = String(value ?? '').trim()
@@ -30,6 +33,9 @@ export const dailyLimits = ({ siteLimit, accountLimit }: UsageOptions) => ({
   site: limit(siteLimit, 300),
   account: limit(accountLimit, 15),
 })
+
+const cooldownMs = ({ cooldownSeconds }: UsageOptions) =>
+  limit(cooldownSeconds, defaultCooldownSeconds) * 1000
 
 const siteCalls = '(SELECT COALESCE(SUM(calls), 0) FROM gemini_usage WHERE day = ?)'
 
@@ -44,6 +50,7 @@ export function reserve(
   const now = Date.now()
   const day = new Date(now).toISOString().slice(0, 10)
   const { site, account } = dailyLimits(options)
+  const cooldown = cooldownMs(options)
   const { changes } = db
     .prepare(
       `
@@ -53,10 +60,10 @@ export function reserve(
     ON CONFLICT(subject) DO UPDATE SET
       day = excluded.day, last_call = excluded.last_call,
       calls = CASE WHEN day = excluded.day THEN calls + 1 ELSE 1 END
-    WHERE (day <> excluded.day OR calls < ?) AND last_call <= excluded.last_call - ${cooldown}
+    WHERE (day <> excluded.day OR calls < ?) AND last_call <= excluded.last_call - ?
   `,
     )
-    .run(subject, day, now, day, site, account, account)
+    .run(subject, day, now, day, site, account, account, cooldown)
   if (changes > 0) return
 
   // A daily limit outlasts the cooldown, so report it first.
@@ -72,13 +79,18 @@ export function reserve(
 
 // Guest rows share the table, so they also count toward the site limit.
 const guestPrefix = 'guest:'
-export const guestSiteLimit = 60
+export const guestSiteLimit = 200
 const guestCalls = `(SELECT COALESCE(SUM(calls), 0) FROM gemini_usage
   WHERE day = ? AND substr(subject, 1, ${guestPrefix.length}) = '${guestPrefix}')`
 
 function guestLimits(options: UsageOptions) {
   const { site, account } = dailyLimits(options)
-  return { ...options, siteLimit: site, accountLimit: Math.min(account, guestDailyLimit) }
+  return {
+    ...options,
+    siteLimit: site,
+    accountLimit: Math.min(account, limit(options.guestLimit, guestDailyLimit)),
+    guestSiteLimit: limit(options.guestSiteLimit, guestSiteLimit),
+  }
 }
 
 // Diagnoses this guest may still request today, ignoring the overall site limit.
@@ -94,11 +106,12 @@ export function guestAllowance(
         .get(guestPrefix + digest, day)
     : undefined
   const total = db.prepare(`SELECT ${guestCalls} AS calls`).get(day)
+  const limits = guestLimits(options)
   return Math.max(
     0,
     Math.min(
-      guestLimits(options).accountLimit - Number(own?.calls ?? 0),
-      guestSiteLimit - Number(total?.calls ?? 0),
+      limits.accountLimit - Number(own?.calls ?? 0),
+      limits.guestSiteLimit - Number(total?.calls ?? 0),
     ),
   )
 }
@@ -118,14 +131,14 @@ export function reserveGuest(
     db.prepare(
       `DELETE FROM gemini_usage WHERE substr(subject, 1, ${guestPrefix.length}) = '${guestPrefix}'
        AND day <> ? AND last_call <= ?`,
-    ).run(day, now - cooldown)
+    ).run(day, now - cooldownMs(options))
     const total = Number(db.prepare(`SELECT ${guestCalls} AS calls`).get(day)?.calls)
     const own = db
       .prepare('SELECT calls FROM gemini_usage WHERE subject = ? AND day = ?')
       .get(subject, day)
     const spent = Number(own?.calls ?? 0) >= limits.accountLimit
     const refused: CoachFailure | undefined =
-      !spent && total >= guestSiteLimit ? { error: 'site_limit' } : reserve(db, subject, limits)
+      !spent && total >= limits.guestSiteLimit ? { error: 'site_limit' } : reserve(db, subject, limits)
     db.exec('COMMIT')
     return refused
   } catch (error) {
@@ -144,7 +157,8 @@ function reserveRetry(
 ): CoachFailure | undefined {
   const now = Date.now()
   const day = new Date(now).toISOString().slice(0, 10)
-  const { site, account } = dailyLimits(options)
+  const limits = guestLimits(options)
+  const { site, account } = dailyLimits(guest ? limits : options)
   if (account <= 0) return { error: 'daily_limit' }
   const { changes } = db
     .prepare(
@@ -165,7 +179,7 @@ function reserveRetry(
       site,
       guest ? 0 : 1,
       day,
-      guestSiteLimit,
+      limits.guestSiteLimit,
     )
   if (changes === 0) return { error: 'site_limit' }
 }

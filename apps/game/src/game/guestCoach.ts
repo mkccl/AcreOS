@@ -20,7 +20,7 @@ import type { RunHistory } from './runHistory.ts'
 // Guest diagnoses exist only for the /debug scenario. The browser sends a few
 // bounded facts about the run, and the server builds the report from them.
 export const guestScenario = 'debug'
-export const guestDailyLimit = 3
+export const guestDailyLimit = 6
 export const guestCodeLimit = 2000
 // Room for the longest script even when every character is JSON-escaped.
 export const guestBodyLimit = 32_000
