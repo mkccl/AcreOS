@@ -6,6 +6,8 @@ import type { Language } from './language.ts'
 import { tractorId } from './machines.ts'
 import { machineCall, withScriptIds } from './scriptReferences.ts'
 import { samplesFor } from './scripts.ts'
+import { toolSpots } from './yard.ts'
+import { isYardStarter, yardStarter } from './yardScripts.ts'
 
 const starterName = 'Whole field'
 
@@ -14,9 +16,23 @@ function withReturn(code: string, language: Language) {
   return code + (language === 'python' ? '\ntractor.park()' : '\ntractor.park();')
 }
 
-export function tractorStarter(language: Language) {
-  return withReturn(samplesFor(language)[starterName], language)
+export function tractorStarter(language: Language, farm?: Farm, fieldId = 0) {
+  const code = samplesFor(language)[starterName]
+  return farm?.parking
+    ? yardStarter(code, language, toolSpots(farm, fieldId).cultivator)
+    : withReturn(code, language)
 }
+
+function isStarter(job: Program) {
+  const language = job.language ?? 'python'
+  return (
+    job.code === tractorStarter(language) ||
+    isYardStarter(job.code, samplesFor(language)[starterName], language)
+  )
+}
+
+const jobField = (farm: Farm, job: Program) =>
+  farm.fields.find((f) => job.machines?.includes(tractorId(f)))?.id ?? 0
 
 // The previous starter cultivated only the first row.
 export const firstRowStarter: Record<Language, string> = {
@@ -91,7 +107,11 @@ export function starterJobScripts(
   programs = withScriptIds(programs)
   const id = tractorId(farm.fields[fieldId])
   const existing = programs.find(
-    (p) => p.machines?.includes(id) && p.code === tractorStarter(p.language ?? 'python'),
+    (p) =>
+      p.machines?.includes(id) &&
+      (farm.parking
+        ? isYardStarter(p.code, samplesFor(p.language ?? 'python')[starterName], p.language ?? 'python')
+        : p.code === tractorStarter(p.language ?? 'python')),
   )
   const name = existing?.name ?? availableName(programs, starterName)
   const files = existing
@@ -102,7 +122,7 @@ export function starterJobScripts(
         { role: 'machine', machineId: id },
         language,
         name,
-        tractorStarter(language),
+        tractorStarter(language, farm, fieldId),
         false,
       )
   const reference = (existing ?? files.at(-1)!).scriptId!
@@ -119,7 +139,7 @@ export function isStarterCaller(
   const id = tractorId(farm.fields[fieldId])
   return programs.some((job) =>
     job.scriptId && job.machines?.includes(id) && code === globalStarter(language, id, job.scriptId)
-    && job.code === tractorStarter(job.language ?? 'python'),
+    && isStarter(job),
   )
 }
 
@@ -171,8 +191,23 @@ export function initialScripts(farm: Farm, progress?: Progress): InitialScripts 
     ...saved.flatMap((p) => [p.code, p.draft]),
   ]
   const renamed = new Map<string, string>()
-  const programs = saved.some(isFirstRowJob) ? saved.slice() : saved
+  // Untouched starters from before the parking yard learn to fetch the cultivator.
+  const outdated = (job: Program) =>
+    !!farm.parking &&
+    job.role === 'machine' &&
+    job.draft === undefined &&
+    job.code === tractorStarter(job.language ?? 'python')
+  const programs = saved.some((job) => isFirstRowJob(job) || outdated(job))
+    ? saved.slice()
+    : saved
   for (const [index, job] of saved.entries()) {
+    if (outdated(job)) {
+      programs[index] = {
+        ...job,
+        code: tractorStarter(job.language ?? 'python', farm, jobField(farm, job)),
+      }
+      continue
+    }
     if (!isFirstRowJob(job)) continue
     const generated = /^First row( copy( \d+)?)?$/.test(job.name)
     const callers = (job.machines ?? []).flatMap((id) => [
@@ -186,7 +221,7 @@ export function initialScripts(farm: Farm, progress?: Progress): InitialScripts 
     )
     const name = generated && !called ? availableName(programs, starterName) : job.name
     if (name !== job.name) renamed.set(job.name, name)
-    programs[index] = { ...job, name, code: tractorStarter(job.language ?? 'python') }
+    programs[index] = { ...job, name, code: tractorStarter(job.language ?? 'python', farm, jobField(farm, job)) }
   }
   const current = (name: string) => renamed.get(name) ?? name
   const selection = renamed.size
@@ -208,7 +243,7 @@ export function initialScripts(farm: Farm, progress?: Progress): InitialScripts 
         if (
           code === globalStarter(lang, id, job.scriptId, oldHint) ||
           (code === oldCaller(lang, id, saved[index].name) &&
-            job.code === tractorStarter(job.language ?? 'python'))
+            isStarter(job))
         )
           return globalStarter(lang, id, job.scriptId)
       }

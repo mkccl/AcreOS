@@ -18,6 +18,7 @@ import {
   type Machine,
 } from './machines.ts'
 import { todayNet } from './cashFlow.ts'
+import { moveMachine, spotsOf, yardOf } from './yard.ts'
 import { asItem, asProduct, itemInfo, processing, space, truckLeft } from './industry.ts'
 import { asEvent, eventTonight, sowRushBy, upcomingEvents } from './events.ts'
 import { buildBlock, processLimit, shipLimit } from './production.ts'
@@ -130,6 +131,8 @@ const tractorReads = new Set([
   'work_minutes',
   'in_garage',
   'change_minutes',
+  'tractor_spot',
+  'parking',
   'minutes_left',
   'machine_minutes_left',
 ])
@@ -143,6 +146,7 @@ const tractorOnly = new Set([
   'in_garage',
   'change_minutes',
   'tool',
+  'tractor_spot',
   'model',
   'fuel',
   'fuel_per_pass',
@@ -161,11 +165,12 @@ const computerReads = new Set([
   'field_has_soil',
   'field_has_tilled',
 ])
-const tractorActions = new Set<Command>(['move', 'drive', 'park', 'attach', 'work', 'shuttle'])
+const tractorActions = new Set<Command>(['move', 'drive', 'park', 'attach', 'detach', 'work', 'shuttle'])
 
 // A plan or machine script passes these requests to the planner. They produce
 // ordinary steps, each with the name of its script and machine.
-type Request = 'dispatch' | 'run_machine' | 'run_field' | 'priority' | 'harvest_rows'
+type Request =
+  'park_harvester' | 'dispatch' | 'run_machine' | 'run_field' | 'priority' | 'harvest_rows'
 type Command = Step['kind'] | Request
 export type Bridge = {
   trace?: (line: number, fn: string, values: string) => boolean
@@ -636,6 +641,32 @@ export function compilePlan(
     didWork = worked(route)
   }
 
+  function parkHarvester(value: string, line: number) {
+    const { job } = scope
+    if (job?.machine.kind !== 'harvester')
+      throw Error('Use harvester commands in a harvester script.')
+    requireParking()
+    const moved = moveMachine(state, fieldId, job.machine.id, value)
+    add({
+      ...plan(
+        moved.farm,
+        'notice',
+        harvesterNames[job.machine.model] + ' · ' + moved.message,
+        line,
+        fieldId,
+      ),
+      kind: 'park',
+      value,
+      yard: moved.change,
+    })
+  }
+  function requireParking() {
+    if (!state.parking) throw Error('Parking spots are only available on your own farm.')
+  }
+  function spotNumber(id: string) {
+    return yardOf(state, fieldId).spots[id] + 1
+  }
+
   function runMorning() {
     // Book machine time first. Empty routes cost nothing and don't keep
     // unrelated tractor programs from starting. A field plan calls its own.
@@ -790,6 +821,34 @@ export function compilePlan(
             return job.machine.kind === 'harvester'
               ? machineSpecs[job.machine.model].tank
               : TANK_LITRES
+          case 'parking': {
+            requireParking()
+            return JSON.stringify(
+              spotsOf(state, fieldId).map((s) => [
+                s.index + 1,
+                s.tool?.tool ?? null,
+                s.machine ?? null,
+              ]),
+            )
+          }
+          case 'wrong_tool': {
+            if (!state.parking) return false
+            if (key === 'harvester')
+              throw Error('A tractor cannot harvest. Use farm.harvest(crop) or a harvester script.')
+            const drive = activeLanguage === 'python' ? 'drive_to_field' : 'driveToField'
+            throw Error(
+              (field.tool === 'none'
+                ? 'No tool attached. '
+                : `The ${field.tool} is attached. Put it back with tractor.detach() first. `) +
+                `Drive to the parking spot with the ${key}, call tractor.attach() and then tractor.${drive}().`,
+            )
+          }
+          case 'tractor_spot':
+            requireParking()
+            return field.last === -1 ? spotNumber(tractorId(field)) : 0
+          case 'harvester_spot':
+            requireParking()
+            return spotNumber(job!.machine.id)
           case 'can_harvest':
             return canHarvest(Number(key))
           case 'field_count':
@@ -840,8 +899,9 @@ export function compilePlan(
             return !!depot
           case 'count':
             return field.rows.length
-          case 'name':
           case 'tool':
+            return field.tool === 'none' ? '' : field.tool
+          case 'name':
           case 'fuel':
           case 'sensor':
           case 'drill':
@@ -1068,6 +1128,9 @@ export function compilePlan(
             break
           case 'priority':
             setPriority(value, editorLine)
+            break
+          case 'park_harvester':
+            parkHarvester(value, editorLine)
             break
           case 'harvest_rows':
             harvestRows(value, editorLine)

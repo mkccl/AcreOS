@@ -9,7 +9,8 @@ import {
 } from './fieldWorld.ts'
 import type { Harvester } from './harvesters.ts'
 import { harvesterId, tractorId, type Machine } from './machines.ts'
-import { equipmentYard, parkingBay } from './parking.ts'
+import { equipmentYard, parkingBay, parkingSlot, tractorSlot } from './parking.ts'
+import type { Yard, YardTool } from './yard.ts'
 import type { Activity } from './playback.ts'
 
 export type FleetField = Field & {
@@ -18,6 +19,7 @@ export type FleetField = Field & {
   machines?: Machine[]
   selectedMachineId?: string
   tractorPoses?: Record<string, Field>
+  yard?: Yard
 }
 
 type Unit = {
@@ -27,6 +29,7 @@ type Unit = {
   step?: Step
   t: number
   bay?: Pose
+  arrival?: Pose
   harvester?: Harvester
   moving: boolean
 }
@@ -42,8 +45,18 @@ const isMotion = (step?: Step) =>
 // tractors of the same model, or a combine whose next call is on another field.
 export function sceneTraffic(field: FleetField, step?: Step, t = 0, activities: Activity[] = []) {
   const local = field.machines ?? []
-  const yard = equipmentYard(field.ownedHarvesters, local, field.id)
   const primary = tractorId(field)
+  const shared = field.yard
+  const slot = (id: string, spot: number) =>
+    id.startsWith('harvester-') ? parkingSlot(spot) : tractorSlot(spot)
+  const yard = shared
+    ? {
+        homes: new Map<string, Pose>(
+          Object.entries(shared.spots).map(([id, spot]) => [id, slot(id, spot)]),
+        ),
+        rows: shared.size / 2,
+      }
+    : equipmentYard(field.ownedHarvesters, local, field.id, primary)
   const away = new Set(field.awayHarvesters.map(harvesterId))
   const actions = new Map<string, { step: Step; progress: number }>()
   function action(s: Step, progress: number) {
@@ -68,16 +81,41 @@ export function sceneTraffic(field: FleetField, step?: Step, t = 0, activities: 
       step: s,
       t: active?.progress ?? 0,
       bay: yard.homes.get(id),
+      arrival: shared && s?.yard ? slot(id, s.yard.spot) : undefined,
       moving: isMotion(s),
       harvester,
     }
   }
 
   const main = unit(primary, field)
+  const tools: { tool: YardTool; bay: Pose }[] = []
+  for (const tool of shared?.tools ?? []) {
+    const active = [...actions.values()].find((a) => a.step.yard?.tool?.id === tool.id)
+    const change = active?.step.yard?.tool
+    const held = active && change && active.progress >= 0.5 ? change.held : !!tool.holder
+    if (!held) tools.push({ tool, bay: tractorSlot(change?.spot ?? tool.spot) })
+  }
+  if (shared && main.from.tool === 'harvester' && main.step?.kind !== 'shuttle') {
+    // An older script borrows a harvester. The tractor waits in its spot.
+    const kind = fieldMachine(main.from, main.step?.worked?.[0], field.ownedHarvesters)
+    const id = kind && harvesterId(kind)
+    const home = { ...field, last: -1 as const, tool: 'none' as const }
+    const out = main.from.last !== -1 || main.to.last !== -1
+    if (kind && id && out && !actions.has(id) && !away.has(id)) {
+      units.push({ ...main, id, harvester: kind, bay: yard.homes.get(id), arrival: undefined })
+      used.add(id)
+      if (focus === primary) focus = id
+    }
+    units.push(
+      out
+        ? { id: primary, from: home, to: home, t: 0, moving: false, bay: yard.homes.get(primary) }
+        : { ...main, from: { ...main.from, tool: 'none' } },
+    )
+  } else if (shared) units.push(main)
   // Older scripts attach a harvester. They drive its body in place of
   // the field's tractor, which stays in the workshop until the next hitch.
   const legacy =
-    main.step?.kind === 'shuttle' || main.step?.machineId
+    shared || main.step?.kind === 'shuttle' || main.step?.machineId
       ? undefined
       : fieldMachine(
           main.from,
@@ -93,8 +131,15 @@ export function sceneTraffic(field: FleetField, step?: Step, t = 0, activities: 
       if (focus === primary) focus = id
     }
     const home = { ...field, last: -1 as const }
-    units.push({ id: primary, from: home, to: home, t: 0, moving: false })
-  } else units.push(main)
+    units.push({
+      id: primary,
+      from: home,
+      to: home,
+      t: 0,
+      moving: false,
+      bay: yard.homes.get(primary),
+    })
+  } else if (!shared) units.push(main)
 
   for (const machine of local) {
     if (machine.kind !== 'tractor' || machine.primary || machine.fieldId !== field.id) continue
@@ -111,7 +156,7 @@ export function sceneTraffic(field: FleetField, step?: Step, t = 0, activities: 
   for (const machine of local) {
     if (machine.kind === 'harvester' && !machine.primary) combine(machine.id, machine.model)
   }
-  return { units, parked, focus, rows: yard.rows }
+  return { units, parked, tools, focus, rows: yard.rows }
 }
 
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -123,7 +168,7 @@ export function machineMotion() {
   let odometer = 0
   let path: ReturnType<typeof drivePath> | undefined
   return (unit: Unit, owned: Harvester[]) => {
-    const { from, to, step, t, harvester, moving, bay } = unit
+    const { from, to, step, t, harvester, moving, bay, arrival } = unit
     if (!previous || previous.step !== step || previous.from.id !== from.id) {
       if (
         path &&
@@ -133,7 +178,7 @@ export function machineMotion() {
       ) {
         odometer += path.rotationDistance
       } else odometer = from.distance
-      path = moving ? drivePath(from, to, step?.kind === 'shuttle', bay) : undefined
+      path = moving ? drivePath(from, to, step?.kind === 'shuttle', bay, arrival ?? bay) : undefined
       previous = unit
     }
     const motion = path?.at(t)

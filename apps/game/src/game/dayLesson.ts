@@ -1,6 +1,6 @@
 import { tomorrow, type Farm } from './farm.ts'
 import type { Language } from './language.ts'
-import { mission, samplesFor, type Mission } from './scripts.ts'
+import { farmSamples, mission, samplesFor, type Mission } from './scripts.ts'
 import { seasonNumber } from './seasons.ts'
 
 /**
@@ -33,7 +33,7 @@ function morningDraft(farm: Farm, fieldId: number, language: Language) {
     const goal = mission(ahead, fieldId, language)
     if (!waits(goal, language)) return goal.code
   }
-  return samplesFor(language)['Whole field']
+  return farmSamples(farm, language, fieldId)['Whole field']
 }
 
 // Follow the usual suggestions ahead until the first crops can be harvested.

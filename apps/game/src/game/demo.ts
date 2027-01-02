@@ -4,6 +4,8 @@ import { bareRow } from './growing.ts'
 import { fieldNames, initial, type Field } from './farm.ts'
 import type { Crop } from './market.ts'
 import { samplesFor } from './scripts.ts'
+import { withParking } from './yard.ts'
+import { forFarm } from './yardScripts.ts'
 import type { Progress } from '../lib/saves.ts'
 
 // The last morning before the seventh buyer in a played campaign. Use the
@@ -29,6 +31,19 @@ farm.wait(1);
 console.log("Next deadline", farm.due);`
 
 export function demoProgress(): Progress {
+  const progress = campaign()
+  const farm = withParking(progress.farm)
+  return {
+    ...progress,
+    farm,
+    programs: progress.programs!.map((p) => ({
+      ...p,
+      code: forFarm(farm, p.code, p.language ?? 'python', p.fields[0]),
+    })),
+  }
+}
+
+function campaign(): Progress {
   const farm = initial()
   farm.ownedHarvesters = [...harvesterIds]
   function plot(

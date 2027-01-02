@@ -6,12 +6,13 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { initial } from '../src/game/farm.ts'
+import { initial, newGame } from '../src/game/farm.ts'
 import { starterJobScripts } from '../src/game/starterScripts.ts'
 import { helperSources } from '../src/game/prepare.ts'
 import { scriptTypes } from '../src/game/scriptTypes.ts'
 import { lessons } from '../src/game/practice/lessons.ts'
-import { samplesFor } from '../src/game/scripts.ts'
+import { farmSamples, samplesFor } from '../src/game/scripts.ts'
+import { yardScript } from '../src/game/yardScripts.ts'
 import { fleetExamples } from '../src/game/machineExamples.ts'
 
 test('only enabled, same-language helpers used by the draft contribute bindings', () => {
@@ -50,20 +51,24 @@ test('TypeScript checks samples and practice starters in independent tabs', () =
     'second.ts':
       'const row = field.rows[1]; tractor.move(42); row.missing; tractor.attach(Crop.Wheat)',
   }
-  for (const lesson of lessons) files['lesson-' + lesson.id + '.ts'] = lesson.starter.typescript
+  const practice = { 'acre.d.ts': scriptTypes('typescript') }
+  for (const lesson of lessons) practice['lesson-' + lesson.id + '.ts'] = lesson.starter.typescript
   for (const [name, code] of Object.entries(samplesFor('typescript')))
-    files['example-' + name + '.ts'] = code
-  const host = ts.createCompilerHost(options)
-  const read = host.readFile
-  host.readFile = (path) => files[path] ?? read(path)
-  const program = ts.createProgram(Object.keys(files), options, host)
-  const diagnostics = ts.getPreEmitDiagnostics(program)
-  assert.deepEqual(
-    diagnostics.map((d) => [d.file?.fileName, d.code]),
-    [
+    practice['example-' + name + '.ts'] = code
+  for (const [name, code] of Object.entries(farmSamples(newGame(), 'typescript')))
+    files['yard-' + name + '.ts'] = code
+  const check = (files) => {
+    const host = ts.createCompilerHost(options)
+    const read = host.readFile
+    host.readFile = (path) => files[path] ?? read(path)
+    const program = ts.createProgram(Object.keys(files), options, host)
+    return ts.getPreEmitDiagnostics(program).map((d) => [d.file?.fileName, d.code])
+  }
+  assert.deepEqual(check(practice), [])
+  assert.deepEqual(check(files), [
       ['second.ts', 2345],
       ['second.ts', 2339],
-      ['second.ts', 2345],
+      ['second.ts', 2554],
     ],
   )
 })
@@ -72,6 +77,7 @@ test('Pyright checks samples, practice starters and fleet examples', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'acre-types-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   writeFileSync(join(dir, 'globalapi.pyi'), scriptTypes('python', 'global'))
+  writeFileSync(join(dir, 'practiceapi.pyi'), scriptTypes('python'))
   writeFileSync(
     join(dir, 'starter.py'),
     'from globalapi import *\n' +
@@ -82,14 +88,16 @@ test('Pyright checks samples, practice starters and fleet examples', (t) => {
   for (const lesson of lessons)
     writeFileSync(
       join(dir, 'lesson-' + lesson.id + '.py'),
-      'from globalapi import *\n' + lesson.starter.python,
+      'from practiceapi import *\n' + lesson.starter.python,
     )
   for (const [name, code] of Object.entries(samplesFor('python')))
-    writeFileSync(join(dir, 'example-' + name + '.py'), 'from globalapi import *\n' + code)
+    writeFileSync(join(dir, 'example-' + name + '.py'), 'from practiceapi import *\n' + code)
+  for (const [name, code] of Object.entries(farmSamples(newGame(), 'python')))
+    writeFileSync(join(dir, 'yard-' + name + '.py'), 'from globalapi import *\n' + code)
   for (const role of ['farm', 'field', 'harvester', 'tractor']) {
     writeFileSync(join(dir, role + 'api.pyi'), scriptTypes('python', role, ['North Field']))
     const examples = fleetExamples(role, 'python')
-      .map((item) => item.code)
+      .map((item) => yardScript(item.code, 'python', { cultivator: 3, seeder: 4, sprayer: 5 }))
       .join('\n')
     const extra =
       role === 'farm'

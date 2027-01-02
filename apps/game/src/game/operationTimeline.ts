@@ -22,7 +22,7 @@ export type OperationJob = Span & {
 }
 type Day = Span & { day: number; lanes: Map<string, OperationJob[]> }
 
-const physical = new Set(['move', 'drive', 'park', 'work', 'attach', 'shuttle'])
+const physical = new Set(['move', 'drive', 'park', 'work', 'attach', 'detach', 'shuttle'])
 
 // The horizontal axis follows actual playback. Shift minutes come from the
 // machine poses, so queuing and watching at a different speed cost no fuel or time.

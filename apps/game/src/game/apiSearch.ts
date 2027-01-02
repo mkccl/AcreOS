@@ -290,7 +290,7 @@ export async function copySnippet(text: string, env?: ClipboardEnv): Promise<Cop
 
 // A combined entry can belong to more than one topic (e.g. row.perennial and tractor.clear).
 export const apiTopics = {
-  tractor: ['tractor'],
+  tractor: ['tractor', 'parking', 'spot'],
   fleet: ['machine', 'job', 'machines', 'harvester', 'fields'],
   field: ['field', 'row', 'RowState'],
   crop: ['Crop', 'Product'],

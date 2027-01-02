@@ -217,7 +217,40 @@ const library = String.raw`
     if (get("machine_kind") !== "harvester") throw Error("Read harvester details in a harvester script.")
     return get(what)
   }
+  function spot(number) {
+    const read = () => JSON.parse(get("parking"))[number - 1]
+    return Object.freeze({
+      number,
+      get tool() { return read()[1] },
+      get machine() { return read()[2] },
+      get isFree() { const [, tool, machine] = read(); return tool === null && machine === null },
+      toString() { return "Spot " + number }
+    })
+  }
+  const isSpot = (value) => typeof value === "object" && value !== null && Number.isInteger(value.number) && value.index === undefined
+  function spotNumber(value) {
+    const number = isSpot(value) ? value.number : value
+    if (!Number.isInteger(number) || number < 1) throw Error("Choose a parking spot, such as parking.get(1).")
+    return number
+  }
+  function go(value) {
+    const number = spotNumber(value)
+    if (get("tractor_spot") !== number) send("park", number)
+  }
+  const parking = {
+    get all() { return JSON.parse(get("parking")).map(([number]) => spot(number)) },
+    get(number) {
+      const count = JSON.parse(get("parking")).length
+      if (!Number.isInteger(number) || number < 1 || number > count) throw Error("Choose a parking spot from 1 to " + count + ".")
+      return spot(number)
+    },
+  }
   const harvester = {
+    get spot() { return spot(harvesterValue("harvester_spot")) },
+    park(target) {
+      const number = spotNumber(target)
+      if (harvesterValue("harvester_spot") !== number) send("park_harvester", number)
+    },
     get crops() { return JSON.parse(harvesterValue("machine_crops")) },
     get fuel() { return harvesterValue("machine_fuel") },
     get minutesLeft() { return harvesterValue("machine_minutes_left") },
@@ -233,8 +266,11 @@ const library = String.raw`
     return row.index
   }
   function use(tool, row, crop, care) {
-    if (tractor.tool !== tool)
-      throw Error("Call tractor.park(), tractor.attach(Attachment." + tool[0].toUpperCase() + tool.slice(1) + ") and tractor.driveToField() before working.")
+    if (tractor.tool !== tool) {
+      const name = "Attachment." + tool[0].toUpperCase() + tool.slice(1)
+      get("wrong_tool", tool)
+      throw Error("Call tractor.park(), tractor.attach(" + name + ") and tractor.driveToField() before working.")
+    }
     send("work", indexOf(row), crop, false, care)
   }
   const tractor = {
@@ -246,7 +282,8 @@ const library = String.raw`
     get route() { return get("route").split(",") },
     get row() { return row(get("tractor_row")) },
     move(target) {
-      if (typeof target === "object" && target !== null) {
+      if (isSpot(target)) go(target)
+      else if (typeof target === "object" && target !== null) {
         const index = indexOf(target)
         if (tractor.inGarage || index !== tractor.row.index) send("move", index)
       } else if (Object.values(Direction).includes(target)) {
@@ -255,7 +292,9 @@ const library = String.raw`
         throw Error("Choose Direction.Right, Direction.Left, Direction.Up, Direction.Down or a row.")
       }
     },
-    get tool() { return get("tool") },
+    get tool() { return get("tool") || null },
+    get spot() { const number = get("tractor_spot"); return number ? spot(number) : null },
+    get isParked() { return get("in_garage") },
     get model() { return get("model") },
     get fuel() { return get("fuel") },
     get fuelPerPass() { return get("fuel_per_pass") },
@@ -267,8 +306,12 @@ const library = String.raw`
     get changeMinutes() { return get("change_minutes") },
     shuttle(crop, count) { send("shuttle", count, crop) },
     driveToField() { if (tractor.inGarage) send("drive") },
-    park() { if (tractor.inField) send("park") },
-    attach(tool) { send("attach", tool) },
+    park(target) {
+      if (target != null) go(target)
+      else if (tractor.inField) send("park")
+    },
+    attach(tool) { send("attach", tool ?? "") },
+    detach(tool) { send("detach", tool ?? "") },
     work(row, crop) { send("work", row === undefined ? "current" : indexOf(row), crop) },
     workPair(row = tractor.row, crop) { send("work", indexOf(row), crop, true) },
     canWork(row = tractor.row, crop = "wheat", pair = false) {
@@ -378,7 +421,7 @@ const library = String.raw`
   }
   function print(...words) { send("print", words.map(String).join(" ")) }
   Object.assign(globalThis, {
-    memory, field, fields, tractor, farm, machines, job, machine, harvester,
+    memory, field, fields, tractor, farm, machines, job, machine, harvester, parking,
     weather, print, console: {log: print}
   })
 })(_read, _emit, _canWork)

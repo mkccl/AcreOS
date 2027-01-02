@@ -11,9 +11,9 @@ import { acceleration, graphicsQuality, type Acceleration } from './graphics'
 import { fieldTractors } from './fieldTractor'
 import { fieldVehicles } from './fieldVehicles'
 import { machineHover } from './machinePicking'
-import type { FleetField } from './machineScene'
+import { sceneTraffic, type FleetField } from './machineScene'
 import type { Activity } from './playback'
-import { aisleX, bayOffset, firstBayZ, bayPitch, occupiedRows, yardEnd } from './parking'
+import { aisleX, bayOffset, firstBayZ, bayPitch, yardEnd } from './parking'
 import { createParking } from './parkingModels'
 import {
   position,
@@ -119,7 +119,7 @@ export async function makeWorld(
   scene.add(rim)
   const rand = random(501)
   const parts = farmModels(rand)
-  const { box, boxGeo, createYard, createBackdrop, createGarage } = parts
+  const { box, boxGeo, createYard, createBackdrop } = parts
   // Keep the tree lines outside the new service lanes and moisture probes.
   farmyard.scene.scale.setScalar(1.07)
   farmyard.scene.position.set(((1 - farmyard.scene.scale.x) * length) / 2, 0, -15)
@@ -202,9 +202,8 @@ export async function makeWorld(
     apron,
     driveway,
     throat,
-    tile(90, 9, 5, garage.z, -0.03, gravel, 0xe6d6c6),
+    tile(60, 9, 20, garage.z, -0.03, gravel, 0xe6d6c6),
     tile(30, 12, -25, 0, -0.035, gravel, 0xe6d6c6),
-    tile(12, 12, -34, garage.z / 2, -0.033, gravel, 0xe6d6c6),
   ]
   const foliage = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   const headlands = [-5, 45].map((x) => tile(10.24, 115, x, 40, -0.023, gravel, 0xc4b698))
@@ -236,9 +235,6 @@ export async function makeWorld(
     return { row, bounds, strips }
   })
   const colors = [0xf1dfc7, 0xfcebd9, 0xede3ce, 0xffe8c9]
-  const bay = createGarage()
-  bay.position.set(garage.x - 0.4, 0, garage.z)
-  scene.add(bay)
   const built = new Map<number, T.Object3D>()
   function backdrop(id: number) {
     farmyard.scene.visible = id === 0
@@ -472,15 +468,15 @@ export async function makeWorld(
       nightSky.needsUpdate = true
       nightFog.color.setStyle(haze)
       nightCamera.aspect = sky.width / sky.height
-      // Frame the barn on North Field and the workshop on the other farms.
-      // Narrow screens need a tighter aim to keep the building in the shot.
+      // Frame the barn on North Field and the parking yard on the other farms.
+      // Narrow screens need a tighter aim to keep the subject in the shot.
       const wide = sat((nightCamera.aspect - 0.55) / 1.05)
-      const z = 37 - 22 * zoom
-      const x =
-        field.id === 0
-          ? 17 - wide * (21 - 11 * zoom) + (z + 34) * 0.25
-          : garage.x + 9 * wide + (z - garage.z) * 0.25
-      nightCamera.position.set(x, 10 - 5 * zoom, z)
+      const home = field.id === 0
+      const z = (home ? 37 : 58) - 22 * zoom
+      const x = home
+        ? 17 - wide * (21 - 11 * zoom) + (z + 34) * 0.25
+        : aisleX + 6 * wide + (z - firstBayZ - 10) * 0.25
+      nightCamera.position.set(x, (home ? 10 : 16) - 5 * zoom, z)
       nightCamera.rotation.y = Math.atan(0.25)
       nightCamera.updateProjectionMatrix()
       sun.color.setHex(0xff994c).lerp(sunrise, dawn).lerp(moonlight, night)
@@ -558,7 +554,7 @@ export async function makeWorld(
     if (!nightSky) controls.resize()
   }
   const hasIndustry = (f: SceneField) => f.id === 0 && !!f.plants?.length
-  let ranks = occupiedRows(initial.ownedHarvesters)
+  let ranks = sceneTraffic(initial).rows
   function showParking() {
     apron.visible = driveway.visible = throat.visible = parking.yard.visible = ranks > 0
     parking.show(ranks)
@@ -574,6 +570,7 @@ export async function makeWorld(
   function bounds() {
     return {
       rows: field.rows.length,
+      yard: field.yard && { x: aisleX, z: firstBayZ + bayPitch },
       west: ranks ? aisleX - bayOffset - 10 : -43,
       east: hasIndustry(field) ? 84 : 61,
       south: Math.max(

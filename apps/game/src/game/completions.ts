@@ -128,7 +128,7 @@ export function farmCompletions(
     }
   }
   const globals: Completion[] = [...members.keys()]
-    .filter((name) => !name.includes('.') && !['row', 'event', 'order'].includes(name))
+    .filter((name) => !name.includes('.') && !['row', 'event', 'order', 'spot'].includes(name))
     .map((label) => ({
       label,
       type: 'variable',
@@ -187,6 +187,15 @@ export function farmCompletions(
           }
         }
         if (!options && name === loopItem(context, 'order')) options = members.get('order')
+        if (
+          !options &&
+          members.has('parking') &&
+          (name === 'spot' ||
+            name === 'tractor.spot' ||
+            name === 'harvester.spot' ||
+            name.startsWith('parking.all['))
+        )
+          options = members.get('spot')
         if (
           !options &&
           ((name === 'tractor.row' && members.has('tractor')) ||

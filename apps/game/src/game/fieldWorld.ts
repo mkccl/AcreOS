@@ -269,6 +269,23 @@ function returnToBay(start: Pose, bay: Pose) {
   }
 }
 
+// Cross the yard between two spots and reverse into the second.
+function betweenBays(from: Pose, to: Pose) {
+  const dir = to.z < from.z ? -1 : 1
+  const stop = { x: aisleX, z: to.z + dir * 5, angle: (dir * Math.PI) / 2 }
+  const approach = route(from, stop)
+  const reverse = route(to, stop)
+  return {
+    length: approach.length + reverse.length,
+    reverse: reverse.length,
+    at(s: number) {
+      return s <= approach.length
+        ? approach.at(s)
+        : reverse.at(approach.length + reverse.length - s)
+    },
+  }
+}
+
 export function fieldMachine(
   field: Field,
   working?: number,
@@ -310,10 +327,10 @@ export function tractorPose(field: Field, machine = fieldMachine(field)): Pose {
   }
 }
 
-export function drivePath(before: Field, after: Field, shuttle = false, bay?: Pose) {
+export function drivePath(before: Field, after: Field, shuttle = false, bay?: Pose, arrival = bay) {
   const machine = fieldMachine(before)
   const start = bay && before.last === -1 ? bay : shuttle ? garage : tractorPose(before)
-  const end = bay && after.last === -1 ? bay : tractorPose(after)
+  const end = arrival && after.last === -1 ? arrival : tractorPose(after)
   const across = before.distance !== after.distance
   const dx = across ? (position(after) - position(before)) * STEP_LENGTH : 0
   const entry = across ? { ...end, x: end.x - dx } : end
@@ -339,7 +356,11 @@ export function drivePath(before: Field, after: Field, shuttle = false, bay?: Po
       garage,
     )
   } else if (after.last === -1 && before.last === -1) {
-    turn = route(start, start)
+    if (bay && arrival && (bay.x !== arrival.x || bay.z !== arrival.z)) {
+      const across = betweenBays(bay, arrival)
+      turn = across
+      backingIn = across.reverse
+    } else turn = route(start, start)
   } else if (after.last === -1 && (machine || bay)) {
     // When facing into a row, back onto the headland before turning home.
     if (start.x <= 0 && Math.cos(start.angle) > 0) back = start.x - entrance.x

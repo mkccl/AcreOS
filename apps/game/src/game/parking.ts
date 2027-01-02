@@ -22,10 +22,21 @@ export function parkingSlot(index: number) {
   }
 }
 
+// Tractors stand a little forward so a towed tool clears the buffers.
+export function tractorSlot(index: number) {
+  const slot = parkingSlot(index)
+  return { ...slot, x: slot.x + 1.2 * Math.cos(slot.angle) }
+}
+
 // Keep the numbered bays for original machines stable. Extra combines can serve
 // every field, so give them first choice of the vacant bays. Tractors assigned
 // to the current field fill the remaining spaces, extending the yard if needed.
-export function equipmentYard(owned: Harvester[], machines: Machine[], fieldId: number) {
+export function equipmentYard(
+  owned: Harvester[],
+  machines: Machine[],
+  fieldId: number,
+  primary?: string,
+) {
   const taken = new Set(owned.map((kind) => harvesterIds.indexOf(kind)))
   const homes = new Map<string, ReturnType<typeof parkingSlot>>()
   let slot = 0
@@ -36,6 +47,10 @@ export function equipmentYard(owned: Harvester[], machines: Machine[], fieldId: 
       while (taken.has(slot)) slot++
       homes.set(machine.id, parkingSlot(slot++))
     }
+  }
+  if (primary) {
+    while (taken.has(slot)) slot++
+    homes.set(primary, parkingSlot(slot++))
   }
   return { homes, rows: Math.max(occupiedRows(owned), Math.ceil(slot / 2)) }
 }

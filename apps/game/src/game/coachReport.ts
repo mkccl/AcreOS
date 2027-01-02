@@ -3,6 +3,7 @@ import { upcomingEvents } from './events.ts'
 import { rowNeedsWater, type Farm, type Field } from './farm.ts'
 import { capacity, siteIndex, siteName } from './logistics.ts'
 import { activeOffer } from './market.ts'
+import { toolSpots } from './yard.ts'
 import { activeRules, seasonNumber } from './seasons.ts'
 
 // Keep the report valid JSON even on 12-row fields with a full production yard.
@@ -27,6 +28,7 @@ export function coachReport(farm: Farm, field: Field, error: string, logs: { tex
     site: siteName(field.id),
     field: tractor,
     in_garage: field.last === -1,
+    ...(farm.parking && { tool_spots: toolSpots(farm, field.id) }),
     columns:
       'state,crop,readyDay,moisture,soil,fertility,weeds,previous,completedSections,paidSeed,care',
     rows: rows.map((r) => [

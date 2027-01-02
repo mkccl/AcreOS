@@ -1,5 +1,5 @@
 import type { Farm, Progress } from '../lib/saves.ts'
-import { initial, MAX_CODE, MAX_NAME, type Program } from './farm.ts'
+import { newGame, MAX_CODE, MAX_NAME, type Program } from './farm.ts'
 import { isLanguage, type Language } from './language.ts'
 import { prepare } from './prepare.ts'
 import { importProgram } from './programFiles.ts'
@@ -321,7 +321,7 @@ export function addSharedScriptToSave(
   if (save.progress) {
     progress = { ...save.progress, programs: imported.programs }
   } else {
-    const farm = initial(save.seed, save.events)
+    const farm = newGame(save.seed, save.events)
     const { editor, programs } = freshScripts(farm, 'python', imported.programs)
     progress = { farm, fieldId: 0, ...editor, programs, speed: 5, follow: true }
   }

@@ -5,7 +5,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { initial, newField, dispatchHarvester, plan } from '../src/game/farm.ts'
 import { farmModels } from '../src/game/farmModels.ts'
-import { awayMachines, drivePath, entrance, gap, garage, random } from '../src/game/fieldWorld.ts'
+import { awayMachines, drivePath, entrance, gap, random } from '../src/game/fieldWorld.ts'
 import { fieldTractors } from '../src/game/fieldTractor.ts'
 import { fieldVehicles } from '../src/game/fieldVehicles.ts'
 import { harvesterIds, intake } from '../src/game/harvesters.ts'
@@ -203,7 +203,10 @@ test('each simultaneous job drives its own model, wheels, implement and strip of
     }
     return { step, progress, line: 0 }
   }
-  close(draw().pose, garage)
+  close(
+    draw().pose,
+    equipmentYard(farm.ownedHarvesters, field.machines, 0, 'tractor-1').homes.get('tractor-1'),
+  )
   const homeGrain = body('harvester-grain')
   const homeSpare = body(spareCombine)
   assert.notEqual(homeGrain, homeSpare)

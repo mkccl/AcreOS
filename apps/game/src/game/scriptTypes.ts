@@ -52,12 +52,22 @@ const objects = {
     isRowEnd: boolean
     isFirstRow: boolean
     isLastRow: boolean`,
+  Spot: `
+    number: number
+    tool: Attachment | null
+    machine: string | null
+    isFree: boolean`,
+  Parking: `
+    all: Spot[]
+    get(number: number): Spot`,
   Tractor: `
+    spot: Spot | null
+    isParked: boolean
     position: Position
     row: Row
     route: Direction[]
     routeMinutes: number
-    tool: Attachment
+    tool: Attachment | null
     model: TractorModel
     fuel: number
     fuelPerPass: number
@@ -67,11 +77,12 @@ const objects = {
     inField: boolean
     travelMinutes: number
     changeMinutes: number
-    move(target: MoveDirection | Row): void
-    attach(tool: Attachment): void
+    move(target: MoveDirection | Row | Spot): void
+    attach(tool?: Attachment): void
+    detach(tool?: Attachment): void
     shuttle(crop: Crop, count: number): void
     driveToField(): void
-    park(): void
+    park(spot?: Spot | number): void
     work(row?: Row, crop?: Crop): void
     workPair(row?: Row, crop?: Crop): void
     canWork(row?: Row, crop?: Crop, pair?: boolean): boolean
@@ -213,6 +224,8 @@ const objects = {
     metres: number`,
   Job: 'crop: Crop',
   Harvester: `
+    spot: Spot
+    park(spot: Spot | number): void
     crops: Crop[]
     fuel: number
     minutesLeft: number
@@ -292,7 +305,13 @@ export function scriptTypes(language: Language, role?: FleetRole, fields: string
       for (const key of new Set(fields.map((f) => f.split(/\s+/)[0].toLowerCase())))
         if (/^[a-z]\w*$/.test(key) && !['get', 'all'].includes(key)) lines.push(key + ': FieldPlan')
     }
-    for (const line of lines) {
+    for (let line of lines) {
+      if (name === 'Tractor') {
+        if (role && line.startsWith('attach(')) line = 'attach(): void'
+        if (role && line.startsWith('harvest(')) continue
+        if (!role && /^(spot|isParked|detach)/.test(line)) continue
+        if (!role) line = line.replace(' | Spot', '').replace('spot?: Spot | number', '')
+      }
       if (
         role &&
         role !== 'global' &&
@@ -353,6 +372,7 @@ Row = _Empty | _Growing | _Ripe`
 )`,
   )
   const globals = ['memory', 'field', 'farm', 'weather']
+  if (role && role !== 'farm') globals.push('parking')
   if (!role || role === 'global' || role === 'tractor') globals.push('tractor')
   if (role === 'farm') globals.push('fields')
   if (role === 'global' || role === 'field') globals.push('machines')

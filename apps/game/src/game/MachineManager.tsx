@@ -281,17 +281,17 @@ export function MachineManager({
     if (busy) {
       transferReason = 'Finish or stop the current run before transferring.'
     } else if (!resolvedTransferField) {
-      transferReason = 'Buy another field in the Shop to transfer tractors between garages.'
+      transferReason = 'Buy another field in the Shop to transfer tractors between fields.'
     } else if (!active.parked) {
       transferReason =
-        'Run tractor.park() to return this tractor to its garage before transferring.'
+        'Run tractor.park() to return this tractor to the parking yard before transferring.'
     } else if (active.primary && targetPrimary && !targetPrimary.parked) {
       transferReason =
         'Park ' +
         targetPrimary.name +
         ' on ' +
         resolvedTransferField.name +
-        ' before swapping garages.'
+        ' before swapping fields.'
     } else {
       try {
         transferTractor(farm, active.id, resolvedTransferField.id)
@@ -497,7 +497,7 @@ export function MachineManager({
                     <span
                       className="mmStatusDot"
                       data-parked={unit.parked}
-                      title={unit.parked ? 'Parked in bay' : 'In field'}
+                      title={unit.parked ? 'Parked' : 'In field'}
                     />
                   </div>
                   <div className="mmCardBody">
@@ -658,7 +658,7 @@ export function MachineManager({
                   ) : (
                     <>
                       <MapPin aria-hidden="true" className="mmInlineIcon" />
-                      Shared farm bay · All fields
+                      Shared · All fields
                     </>
                   )}
                 </p>
@@ -775,7 +775,7 @@ export function MachineManager({
                     <Fuel aria-hidden="true" /> {activeHarvesterSpec.fuel} L / row
                   </span>
                   <span>
-                    <Route aria-hidden="true" /> {bayTravel} min bay travel each way
+                    <Route aria-hidden="true" /> {bayTravel} min travel each way
                   </span>
                 </>
               ) : null}
@@ -797,7 +797,7 @@ export function MachineManager({
                 <div>
                   <h3 id={idPrefix + '-transfer-heading'}>
                     <ArrowLeftRight aria-hidden="true" />{' '}
-                    {active.kind === 'tractor' ? 'Garage transfer' : 'Field deployment'}
+                    {active.kind === 'tractor' ? 'Field transfer' : 'Field deployment'}
                   </h3>
                 </div>
                 {active.kind === 'tractor' && <span className="mmFreeTag">Free</span>}
@@ -805,8 +805,8 @@ export function MachineManager({
 
               {active.kind === 'harvester' ? (
                 <p className="mmCustodyNote">
-                  This machine can work on any owned field from its farm bay. Linked scripts stay
-                  attached to {active.name} ({active.id}).
+                  This machine can work on any owned field from its parking spot. Linked scripts
+                  stay attached to {active.name} ({active.id}).
                 </p>
               ) : (
                 <div className="mmTransferBox">
@@ -814,7 +814,7 @@ export function MachineManager({
                     <>
                       <div className="mmTransferControls">
                         <label htmlFor={transferSelectId}>
-                          {active.primary ? 'Swap garage with' : 'Move to garage'}
+                          {active.primary ? 'Swap fields with' : 'Move to field'}
                           <select
                             id={transferSelectId}
                             value={resolvedTransferField.id}
@@ -844,7 +844,7 @@ export function MachineManager({
                           onClick={handleTransfer}
                         >
                           <ArrowLeftRight aria-hidden="true" />
-                          {active.primary ? 'Swap garages' : 'Transfer tractor'}
+                          {active.primary ? 'Swap fields' : 'Transfer tractor'}
                         </button>
                       </div>
 
@@ -854,14 +854,14 @@ export function MachineManager({
                             Swaps <strong>{active.name}</strong> and{' '}
                             <strong>{targetPrimary.name}</strong> between{' '}
                             {activeField?.name ?? field.name} and {resolvedTransferField.name}. Each
-                            tractor keeps its scripts, tool, fuel and shift. Plans and upgrades stay
-                            with the field.
+                            tractor keeps its scripts, fuel and shift. Tools, plans and upgrades
+                            stay with the field.
                           </>
                         ) : (
                           <>
                             Moves <strong>{active.name}</strong> to {resolvedTransferField.name}.{' '}
-                            The tractor keeps its scripts, tool, fuel and shift. Plans and upgrades
-                            stay with the field.
+                            The tractor keeps its scripts, fuel and shift and gets a set of tools
+                            there. Plans and upgrades stay with the field.
                           </>
                         )}
                       </p>
@@ -927,7 +927,7 @@ function MachineOrder({
     const next = order
     if (!next) return
     const added = machines(next).find((unit) => !roster.some((m) => m.id === unit.id))!
-    const destination = added.kind === 'tractor' ? resolvedBuyField.name : 'the shared bay'
+    const destination = added.kind === 'tractor' ? resolvedBuyField.name : 'the parking yard'
     trade(() => next, added.name + ' added to ' + destination + ' · −' + money(unitPrice))
     bought(added)
   }
@@ -1035,7 +1035,7 @@ function MachineOrder({
                   <SpecRow icon={Fuel} label="Fuel & tank">
                     {buySpecHarvester.fuel} L/row · {buySpecHarvester.tank} L
                   </SpecRow>
-                  <SpecRow icon={Route} label="Bay travel">
+                  <SpecRow icon={Route} label="Travel">
                     {bayTravel} min each way
                   </SpecRow>
                   <SpecRow icon={Wrench} label="Service">
@@ -1056,7 +1056,7 @@ function MachineOrder({
         <div className="mmCheckout">
           {isTractorModel(buyModel) ? (
             <div className="mmFieldPick">
-              <label htmlFor={buyFieldSelectId}>Assign garage</label>
+              <label htmlFor={buyFieldSelectId}>Assign field</label>
               <select
                 id={buyFieldSelectId}
                 value={resolvedBuyField.id}
@@ -1072,14 +1072,14 @@ function MachineOrder({
                 ))}
               </select>
               <small>
-                Starts parked in {resolvedBuyField.name} with its own shift and tank. You can
-                transfer extra tractors between fields anytime while parked.
+                Starts parked in {resolvedBuyField.name} with its own shift, tank and set of tools.
+                You can transfer extra tractors between fields anytime while parked.
               </small>
             </div>
           ) : (
             <small className="mmCheckoutNote">
-              Starts parked in the shared farm bay with its own shift, tank and service counter.
-              Runs concurrently with your other harvesters.
+              Starts parked in the parking yard with its own shift, tank and service counter. Runs
+              concurrently with your other harvesters.
             </small>
           )}
 

@@ -90,7 +90,7 @@ test('a single action shows its own clock, fuel, position, seed and stock change
     Wheat: ['0', undefined],
     Carrots: ['0', undefined],
     Corn: ['0', undefined],
-    fields: [[['06:00', '06:08'], '60 L', ['Garage', 'Entrance']]],
+    fields: [[['06:00', '06:08'], '60 L', ['Parked', 'Entrance']]],
   })
   assert.deepEqual(view(inspectPlan(farm, clips, 1)).fields, [
     [
@@ -394,7 +394,7 @@ test('a shared combine queues in field priority order and replaces a legacy morn
     }),
   )
   assert.match(live, /Goldfinch<\/th><td>East Field · Cut wheat<\/td><td>North Field · Cut wheat/)
-  assert.match(live, /Garage route paused by field plan/)
+  assert.match(live, /Harvester route paused by field plan/)
   assert.ok(live.indexOf('Priority for East Field') < live.indexOf('Priority for North Field'))
   assert.doesNotMatch(live, /<option[^>]*>Cut wheat<\/option>/)
 })

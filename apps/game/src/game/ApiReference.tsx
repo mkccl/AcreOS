@@ -49,7 +49,7 @@ const instructions: Record<FleetRole, string> = {
   global:
     'Use machines.all to list your vehicles. Call saved jobs by ID or name. Click an underlined ID in the editor to open its script.',
   tractor:
-    'Drive this tractor one section at a time. Park to change tools. Use a field plan to send a harvester or another tractor.',
+    'Drive this tractor one section at a time. Pick up and leave tools in the parking yard. Use a field plan to send a harvester or another tractor.',
   harvester:
     'Choose ripe rows for this machine. A single list lets it collect several rows in one trip, leaving the tractor free.',
   field:

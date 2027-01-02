@@ -4,6 +4,7 @@ import { crops, seasonDays, seasons, yearDays } from '../game/crops.ts'
 import { beginEvents } from '../game/events.ts'
 import {
   initial,
+  newGame,
   irrigatedRow,
   MAX_PROGRAMS,
   newField,
@@ -18,7 +19,7 @@ import { bareRow, sown } from '../game/growing.ts'
 import { newPlant, processing, products } from '../game/industry.ts'
 import { estates, fieldNames, newDepot, room, storeCrop } from '../game/logistics.ts'
 import { offers } from '../game/market.ts'
-import { findStressRoutine, stressRoutine } from '../game/stressRoutine.ts'
+import { findStressRoutine, stressRoutine, yardStressRoutine } from '../game/stressRoutine.ts'
 import {
   developerFunds,
   developerUpgrades,
@@ -42,7 +43,10 @@ function supply(farm: Farm, count: number) {
 }
 
 function addFields(farm: Farm, count: number) {
-  while (farm.fields.length < count) farm.fields.push(newField(farm.fields.length, farm.seed))
+  while (farm.fields.length < count) {
+    const field = newField(farm.fields.length, farm.seed)
+    farm.fields.push(farm.parking ? { ...field, tool: 'none' } : field)
+  }
 }
 
 function expand(farm: Farm) {
@@ -79,7 +83,9 @@ function unlock(farm: Farm, equipment: boolean) {
 
 function start(progress: Progress, preset?: Preset) {
   const prior = progress.farm
-  const farm = preset ? initial(prior.seed, prior.events?.perSeason) : resetFarm(prior)
+  const farm = preset
+    ? (prior.parking ? newGame : initial)(prior.seed, prior.events?.perSeason)
+    : resetFarm(prior)
   progress.farm = farm
   progress.fieldId = 0
   delete progress.developerLimits
@@ -120,7 +126,7 @@ function start(progress: Progress, preset?: Preset) {
     if (programs.length >= MAX_PROGRAMS) throw Error('No room for the stress routine')
     let name = 'Fleet stress test'
     for (let i = 2; programs.some((p) => p.name === name); i++) name = 'Fleet stress test ' + i
-    programs.push({ name, fields, code: stressRoutine, language: 'python' })
+    programs.push({ name, fields, code: farm.parking ? yardStressRoutine : stressRoutine, language: 'python' })
   }
 }
 

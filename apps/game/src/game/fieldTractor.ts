@@ -4,6 +4,7 @@ import { hasWide } from './farm.ts'
 import { tractorRig } from './tractorRig.ts'
 import { shuttleCapacity } from './logistics.ts'
 import type { Motion } from './machineScene.ts'
+import type { Implement } from './yard.ts'
 
 export type Contact = (
   x: number,
@@ -13,6 +14,8 @@ export type Contact = (
   opacity: number,
   parent: T.Object3D,
 ) => T.Mesh
+
+export const toolOffset = 3.6
 
 // Build the expensive meshes once. Every rig shares those buffers, but owns
 // its axle, hitch, deployable wings and cargo transforms.
@@ -82,7 +85,46 @@ export function fieldTractors(
     box(turbo, 0x1d2326, 0.72, 1.75, z, 0.24, 0.4, 0.24)
   }
 
-  return function create() {
+  // A tool resting in the yard sits exactly where a hitched one would, so
+  // picking it up or leaving it never jumps. The root marks its middle.
+  function parkedTool(kind: Implement) {
+    const root = new T.Group()
+    const body = new T.Group()
+    root.add(body)
+    body.position.x = toolOffset
+    const parts = kind === 'cultivator' ? [tool] : kind === 'seeder' ? [drill] : [tank, boom]
+    for (const part of parts) body.add(part.clone())
+    const openers = body.getObjectByName('openers')
+    body.getObjectByName('mist')?.removeFromParent()
+    if (kind === 'sprayer')
+      for (const z of [-0.62, 0.62]) box(body, 0x23282b, -2.4, 0.36, z, 0.1, 0.72, 0.1)
+    body.traverse((m) => {
+      if (m instanceof T.Mesh) m.castShadow = m.receiveShadow = true
+    })
+    contact(-0.6, 0, 3.4, 9, 0.53, root)
+    // Thin frames are hard to hit, so give the whole footprint a target.
+    const target = new T.Mesh(new T.BoxGeometry(3.6, 1.8, 7.4), new T.MeshBasicMaterial())
+    target.position.y = 0.9
+    target.material.visible = false
+    root.add(target)
+    return {
+      root,
+      place(pose: { x: number; z: number; angle: number }, drilled: boolean) {
+        root.visible = true
+        root.position.set(
+          pose.x - toolOffset * Math.cos(pose.angle),
+          0,
+          pose.z - toolOffset * Math.sin(pose.angle),
+        )
+        root.rotation.y = -pose.angle
+        if (openers) openers.visible = drilled
+      },
+    }
+  }
+
+  return Object.assign(create, { parkedTool })
+
+  function create() {
     const rig = template.clone()
     const carrier = rig.getObjectByName('Shuttle carrier')!
     const tank = rig.getObjectByName('Sprayer tank')!
@@ -129,13 +171,17 @@ export function fieldTractors(
     }
 
     function draw(motion: Motion) {
-      const { from: f, pose, step, pass, t, travel, curvature, open, lift } = motion
+      const { pose, step, pass, t, travel, curvature, open, lift } = motion
+      // Show the exchange halfway through hitching or unhitching.
+      const f =
+        (step?.kind === 'attach' || step?.kind === 'detach') && t >= 0.5 ? motion.to : motion.from
+      const bare = f.tool === 'none' || f.tool === 'harvester'
       rig.visible = true
       rig.position.set(pose.x, 0, pose.z)
       rig.rotation.y = -pose.angle
       tractor.drive(f.tractor, f.turbo, travel, curvature)
       carrier.visible = step?.kind === 'shuttle'
-      implementShade.visible = f.tool !== 'harvester' || carrier.visible
+      implementShade.visible = !bare || carrier.visible
       if (carrier.visible)
         carrier.children.forEach((crate, i) => {
           crate.visible = t < 0.5 && i < Number(step?.value)
@@ -155,7 +201,7 @@ export function fieldTractors(
       }
       tank.visible = !carrier.visible && f.tool === 'sprayer'
       for (const { hinge, side } of wings) {
-        hinge.visible = f.tool !== 'harvester' && hasWide(f)
+        hinge.visible = !bare && hasWide(f)
         hinge.rotation.x = -side * 1.72 * (1 - open)
       }
 

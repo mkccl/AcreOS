@@ -37,7 +37,7 @@ function createDust() {
   function draw(motion: Motion, field: FleetField, zoom: number) {
     const { harvester: primary, pose, step, t, open, pass } = motion
     const harvesting = !!primary
-    const runningTool = primary ? 'harvester' : motion.from.tool
+    const runningTool = primary || motion.from.tool === 'none' ? 'harvester' : motion.from.tool
     const work = step?.worked
     const active = pass > 0
     const target = work && field.rows[work[0]]
@@ -149,6 +149,7 @@ export function fieldVehicles(
   })
   scene.add(harvesters.parked, marker)
   const working = new Map<number, Motion>()
+  const tools = new Map<string, ReturnType<typeof createTractor.parkedTool>>()
   function draw(
     field: FleetField,
     step: Step | undefined,
@@ -221,11 +222,29 @@ export function fieldVehicles(
       if (frames.some((frame) => frame.secondary && harvesterId(frame.secondary) === id)) continue
       roots.set(harvesters.park(kind, id, bay), id)
     }
+    for (const tool of tools.values()) tool.root.visible = false
+    for (const { tool, bay } of traffic.tools) {
+      let model = tools.get(tool.id)
+      if (!model) {
+        model = createTractor.parkedTool(tool.tool)
+        tools.set(tool.id, model)
+        scene.add(model.root)
+      }
+      model.place(bay, field.drill)
+      roots.set(model.root, tool.id)
+    }
     // A selected parked combine is a valid camera target too. If a machine is
     // working on another farm follow the local job until the machine returns.
     const selected = field.selectedMachineId
     const tracked = frames.find((frame) => frame.id === selected)
-    const home = traffic.parked.find((p) => p.id === selected)
+    const home =
+      traffic.parked.find((p) => p.id === selected) ??
+      traffic.tools
+        .filter((t) => t.tool.id === selected)
+        .map((t) => {
+          const { x, z } = tools.get(t.tool.id)!.root.position
+          return { bay: { x, z, angle: t.bay.angle } }
+        })[0]
     const focus = tracked ?? frames.find((frame) => frame.id === traffic.focus) ?? frames[0]
     const pose = home?.bay ?? focus.pose
     marker.visible = !!(tracked || home)

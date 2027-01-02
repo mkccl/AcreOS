@@ -60,6 +60,7 @@ type Props = {
   navigation?: ReactNode
   manageMachines?: () => void
   mission?: ReactNode
+  inspector?: ReactNode
   unlock?: ReactNode
   open: (tab: 'fields' | 'contracts' | 'programs') => void
   /** One-based rows of the current field to point out. */
@@ -82,6 +83,7 @@ export function FieldView({
   navigation,
   manageMachines,
   mission,
+  inspector,
   unlock,
   open,
   coachRows,
@@ -137,7 +139,9 @@ export function FieldView({
   const task = working?.step
   const harvester =
     field.activeHarvester ??
-    (field.tool === 'harvester' && task?.kind !== 'shuttle'
+    (field.tool === 'harvester' &&
+    task?.kind !== 'shuttle' &&
+    !(farm.parking && field.last === -1 && task?.kind !== 'drive')
       ? harvestMachine(field, task?.worked?.[0], farm.ownedHarvesters)
       : undefined)
   const machine = harvester && (unit?.name ?? harvesterNames[harvester])
@@ -163,11 +167,17 @@ export function FieldView({
     label = 'Driving'
     operation = 'Driving to ' + field.name
   } else if (task?.kind === 'park') {
-    label = 'Returning'
-    operation = 'Returning to garage'
+    label = field.last === -1 && task.yard ? 'Driving' : 'Returning'
+    operation = task.yard ? 'Driving to spot ' + (task.yard.spot + 1) : 'Returning to parking'
+  } else if (task?.kind === 'detach') {
+    label = 'Unhitching'
+    operation = 'Leaving the ' + names[field.tool].toLowerCase()
   } else if (task?.kind === 'attach' && task.value !== field.tool) {
     label = 'Hitching'
-    operation = 'Garage · ' + names[task.vehicle?.to.tool ?? task.state.fields[field.id].tool]
+    operation =
+      (task.yard ? 'Spot ' + (task.yard.spot + 1) : 'Parking') +
+      ' · ' +
+      names[task.vehicle?.to.tool ?? task.state.fields[field.id].tool]
   } else if (task?.kind === 'work') {
     label = 'Working'
     operation =
@@ -331,6 +341,7 @@ export function FieldView({
         </div>
       )}
       <div className="machineControls">
+        {inspector}
         {farm.fields.length > 1 && (
           <div className="plots glass" role="group" aria-label="Switch fields">
             {farm.fields.length > 3 ? (
@@ -377,7 +388,7 @@ export function FieldView({
                     {task?.kind === 'shuttle'
                       ? 'Shuttle route'
                       : field.last === -1
-                        ? 'Garage'
+                        ? 'Parked'
                         : 'Entrance'}
                   </span>
                 )}

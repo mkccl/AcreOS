@@ -1,6 +1,7 @@
 import { harvesterFor, isHarvester, type Harvester } from '../game/harvesters.ts'
 import { isScriptId } from '../game/scriptReferences.ts'
 import { machines, validMachineLog, validMachines, validTractorState } from '../game/machines.ts'
+import { validParking, withParking } from '../game/yard.ts'
 import { checkMemory } from '../game/memory.ts'
 import { isLanguage } from '../game/language.ts'
 import { validCashFlow, cashStatement } from '../game/cashFlow.ts'
@@ -305,6 +306,7 @@ function validProgress(data: Progress) {
         f.ownedTractors.includes(field.tractor),
     ) &&
     validMachines(f) &&
+    validParking(f) &&
     [f.day, f.balance, f.harvests, f.deliveries, f.missed].every(isCount) &&
     validCashFlow(f) &&
     f.day > 0 &&
@@ -596,7 +598,9 @@ export function createNewSeasonSave(
       ? DEFAULT_EVENTS
       : undefined
   const nextFarm: FieldFarm = {
-    ...initial(options.seed, nextEvents),
+    ...(progress.farm.parking
+      ? withParking(initial(options.seed, nextEvents), true)
+      : initial(options.seed, nextEvents)),
     season: seasonNumber(progress.farm) + 1,
     rules,
     seasons: history,
