@@ -78,6 +78,7 @@ import { demoProgress } from './demo'
 import { ScriptIcon } from './ScriptIcon'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
 import { Workspace } from './Workspace'
+import type { CalledTarget } from './coachFiles'
 import { CoachPanel, CoachTools, Star } from './CoachPanel'
 import { useCoach } from './useCoach'
 import { fixFile, forgetEdits, replacedEdits, type ReplacedEdits } from './coachFix'
@@ -328,7 +329,11 @@ export default function Game(props: GameProps) {
     (lesson === 'wait' &&
       !programs.some((p) => p.fields.length || p.enabled) &&
       !farm.ownedHarvesters.some((k) => farm.fleet?.[k]?.morning !== undefined))
-  const tutor = useCoach(sim, code, language, err, { playerSession: player?.session, teach })
+  const tutor = useCoach(sim, code, language, err, {
+    playerSession: player?.session,
+    teach,
+    library: { programs, file: activeFile, machineId },
+  })
   const { cancel: cancelCoachRequest } = tutor
   const resumeLesson = !!tutor.answer && !tutor.stale
   const [finished, setFinished] = useState(false)
@@ -694,6 +699,12 @@ export default function Game(props: GameProps) {
     setReference(false)
     show(null)
     setFinished(false)
+  }
+
+  function applyToCalledFile(value: string, target: CalledTarget) {
+    const next = editFile(programs, target.name, value)
+    setPrograms(next)
+    openFile(target.name, target.machineId, next, target.fieldId)
   }
 
   function selectTab(tab: ScriptTab) {
@@ -2287,7 +2298,12 @@ export default function Game(props: GameProps) {
   return (
     <>
       {game}
-      <CoachPanel tutor={coach} apply={applyFix} localFarm={!demo && !player} />
+      <CoachPanel
+        tutor={coach}
+        apply={applyFix}
+        applyToFile={applyToCalledFile}
+        localFarm={!demo && !player}
+      />
       {menu === 'advance' && (
         <AdvanceDialog
           farm={farm}

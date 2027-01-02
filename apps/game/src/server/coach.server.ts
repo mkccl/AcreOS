@@ -1,6 +1,7 @@
 import { reportLimit } from '../game/coachReport.ts'
 import type { Context } from '../game/gemini.server.ts'
 import { isLanguage } from '../game/language.ts'
+import { validCoachContext } from '../game/coachContext.ts'
 import { loginChallenge, readSession, reply, type AccountOptions } from './accounts.server.ts'
 import { dispatch, reserve, type UsageOptions } from './geminiUsage.server.ts'
 
@@ -14,14 +15,15 @@ function validContext(data: unknown): data is Context {
   if (!data || typeof data !== 'object') return false
   const value = data as Partial<Context>
   return (
-    Object.keys(data).every((key) => ['language', 'code', 'image', 'report'].includes(key)) &&
+    Object.keys(data).every((key) => ['language', 'code', 'image', 'report', 'context'].includes(key)) &&
     isLanguage(value.language) &&
     typeof value.code === 'string' &&
     value.code.length <= 12000 &&
     typeof value.image === 'string' &&
     value.image.length <= 1600000 &&
     typeof value.report === 'string' &&
-    value.report.length <= reportLimit
+    value.report.length <= reportLimit &&
+    (value.context === undefined || validCoachContext(value.context))
   )
 }
 

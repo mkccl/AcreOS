@@ -191,7 +191,8 @@ export function GameSettings({
             </summary>
             <p>
               Local hints stay on this device. Requesting a Gemini diagnosis shares your script,
-              farm state, recent log and available field image with Google.
+              any saved scripts it calls, your machines and their script names, farm state, recent
+              log and available field image with Google.
             </p>
           </details>
         </section>

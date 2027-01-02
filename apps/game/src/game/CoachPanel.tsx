@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Check, Copy, Eye, EyeOff, Lightbulb, Trash2, X } from 'lucide-react'
 import { PixelButton } from '@/components/ui/pixel-button'
+import type { CalledTarget } from './coachFiles'
 import { GeminiAccess } from './GeminiAccess'
 import { scriptChange } from './lesson'
 import type { useCoach } from './useCoach'
@@ -11,6 +12,7 @@ type Tutor = ReturnType<typeof useCoach>
 type Props = {
   tutor: Tutor
   apply: (script: string) => void
+  applyToFile?: (script: string, target: CalledTarget) => void
   localFarm?: boolean
   children?: ReactNode
 }
@@ -52,7 +54,7 @@ export function CoachTools({
 
 // Keep the lesson mounted between visits. Closing the native dialog restores
 // focus to its opener and lets the player inspect the highlighted field.
-export function CoachPanel({ tutor, apply, localFarm = false, children }: Props) {
+export function CoachPanel({ tutor, apply, applyToFile, localFarm = false, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useId()
   const { visible, gate, answer, phase } = tutor
@@ -97,7 +99,13 @@ export function CoachPanel({ tutor, apply, localFarm = false, children }: Props)
           </button>
         </header>
         {answer ? (
-          <LessonPanel key={answer.id} tutor={tutor} apply={apply} localFarm={localFarm} />
+          <LessonPanel
+            key={answer.id}
+            tutor={tutor}
+            apply={apply}
+            applyToFile={applyToFile}
+            localFarm={localFarm}
+          />
         ) : (
           visible && (
             <>
@@ -153,7 +161,7 @@ function inlineCode(text: string) {
     .map((part, i) => (i % 2 ? <code key={i}>{part.slice(1, -1)}</code> : part))
 }
 
-function LessonPanel({ tutor, apply, localFarm = false }: Props) {
+function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
   const { answer, phase, stale, gate } = tutor
   const [picked, setPicked] = useState<number>()
   const [review, setReview] = useState(false)
@@ -189,7 +197,9 @@ function LessonPanel({ tutor, apply, localFarm = false }: Props) {
       </>
     )
   if (!answer) return null
-  const { lesson, source, label } = answer
+  const { lesson, label, target } = answer
+  const source = target?.source ?? answer.source
+  const blocked = !!target && (!applyToFile || tutor.unsaved)
   const { line, rows, quiz } = lesson
   const right = quiz && picked === quiz.correct
 
@@ -214,8 +224,22 @@ function LessonPanel({ tutor, apply, localFarm = false }: Props) {
           <p className="lessonStatus">Your code changed. Run it again to test your edit.</p>
         )}
         {tutor.message && <p className="lessonStatus">{tutor.message}</p>}
+        {target && (
+          <p className="lessonStatus">
+            In the called script <strong>{target.name}</strong>
+          </p>
+        )}
         {review ? (
-          <Review source={source} proposal={lesson.code} />
+          <>
+            <Review source={source} proposal={lesson.code} />
+            {target && !stale && (
+              <p className="lessonStatus">
+                {tutor.unsaved
+                  ? `${target.name} has unsaved edits, so this fix can’t replace them. Copy the change by hand, or save or discard those edits and diagnose again.`
+                  : `This opens ${target.name} with the fix as an unsaved draft. Save it before running the caller again.`}
+              </p>
+            )}
+          </>
         ) : (
           <>
             <p>{inlineCode(lesson.note)}</p>
@@ -262,8 +286,8 @@ function LessonPanel({ tutor, apply, localFarm = false }: Props) {
             </PixelButton>
             <PixelButton
               tone="primary"
-              disabled={!!stale || !!phase || source === lesson.code}
-              onClick={() => apply(lesson.code)}
+              disabled={!!stale || !!phase || blocked || source === lesson.code}
+              onClick={() => (target ? applyToFile?.(lesson.code, target) : apply(lesson.code))}
             >
               <Copy /> Use this script
             </PixelButton>
@@ -295,7 +319,7 @@ function LessonPanel({ tutor, apply, localFarm = false }: Props) {
               </button>
             )}
             <PixelButton onClick={tutor.close}>Back to field</PixelButton>
-            {!stale && !lesson.nextDay && !lesson.solution && (
+            {!stale && !lesson.nextDay && !lesson.solution && !lesson.noFix && (
               <PixelButton tone="primary" onClick={() => setReview(true)}>
                 Review fix <ArrowRight />
               </PixelButton>

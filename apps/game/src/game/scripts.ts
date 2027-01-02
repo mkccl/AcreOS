@@ -1,5 +1,6 @@
 import { harvesterFor, harvesterNames, type Harvester } from './harvesters.ts'
 import type { Language } from './language.ts'
+import type { FleetRole } from './machineExamples.ts'
 import { drillHeading, tsCareScript, tsPlantScript, tsSamples, tsScriptFor } from './tsScripts.ts'
 import { items, products, productInfo } from './industry.ts'
 import { room, siteIndex, stored as localCount, haulCapacity, estates } from './logistics.ts'
@@ -840,7 +841,11 @@ export function advise(
   error: string,
   fieldId = 0,
   language: Language = 'python',
-) {
+  role?: FleetRole,
+  machine?: Harvester,
+): { rows: number[]; note: string; code: string; noFix?: true } {
+  if (role === 'harvester' || role === 'field' || role === 'farm')
+    return { ...roleAdvice(farm, error, fieldId, language, role, machine), code: '', noFix: true }
   const goal = mission(farm, fieldId, language)
   const field = farm.fields[fieldId]
   const missing = field.rows.flatMap((r, i) => (atStage(field, r, goal.stage) ? [i + 1] : []))
@@ -853,12 +858,101 @@ export function advise(
         : 'The slice [::2] visits every other row. Remove it to cover the full field. '
       : ''
   const partial = !goal.action && missing.length > 0 && missing.length < field.rows.length
-  return {
+  const hint = {
     rows: partial ? missing : [],
     note:
       tip +
       (partial ? 'Rows ' + missing.join(', ') + ' are still ' + waiting + '. ' : '') +
       goal.description,
     code: goal.code,
+  }
+  // A tractor job can only take over a suggestion that drives the tractor.
+  if (
+    role === 'tractor' &&
+    (!goal.code.includes('tractor.') || /farm\.(wait|harvest)\(/.test(goal.code))
+  )
+    return {
+      ...hint,
+      note: hint.note + ' ' + tractorAdvice(goal),
+      code: '',
+      noFix: true,
+    }
+  return hint
+}
+
+function tractorAdvice(goal: Mission) {
+  if (goal.code.includes('farm.harvest('))
+    return 'A tractor cannot harvest. Use a harvester script or a global script.'
+  if (goal.code.includes('farm.wait('))
+    return 'A tractor script cannot advance the day. Choose Next day.'
+  return 'There is no tractor work to suggest right now.'
+}
+
+function roleAdvice(
+  farm: Farm,
+  error: string,
+  fieldId: number,
+  language: Language,
+  role: 'harvester' | 'field' | 'farm',
+  machine?: Harvester,
+) {
+  const ts = language === 'typescript'
+  const pick = (py: string, js: string) => '`' + (ts ? js : py) + '`'
+  const field = farm.fields[fieldId]
+  const lead = error ? error + ' ' : ''
+  if (role === 'harvester') {
+    const ripe = field.rows.flatMap((r, i) =>
+      r.state === 'ripe' &&
+      r.crop &&
+      !r.progress?.care &&
+      (!machine || harvesterFor[r.crop] === machine)
+        ? [i + 1]
+        : [],
+    )
+    const state = ripe.length
+      ? (ripe.length === 1 ? 'Row ' + ripe[0] + ' is' : 'Rows ' + ripe.join(', ') + ' are') +
+        ' ripe for ' +
+        (machine ? 'the ' + harvesterNames[machine].toLowerCase() : 'harvest') +
+        '. '
+      : 'No rows on ' + field.name + ' are ripe for this harvester. '
+    return {
+      rows: ripe,
+      note:
+        lead +
+        state +
+        'Test each row with ' +
+        pick('harvester.can_harvest(row)', 'harvester.canHarvest(row)') +
+        ' and pass the chosen rows to `harvester.harvest(rows)` in one call.',
+    }
+  }
+  if (role === 'field') {
+    const needs = [
+      field.rows.some((r) => r.state === 'ripe') && 'harvesting',
+      field.rows.some((r) => rowNeedsWater(r, farm) && !rainCovers(r, farm)) && 'water',
+      field.rows.some((r) => atStage(field, r, 'soil')) && 'cultivating',
+      field.rows.some((r) => atStage(field, r, 'tilled')) && 'planting',
+    ].filter(Boolean)
+    return {
+      rows: [],
+      note:
+        lead +
+        field.name +
+        (needs.length ? ' needs ' + needs.join(', ') + '. ' : ' has no field work waiting. ') +
+        'A field plan calls linked machine scripts, such as `machines.tractor().run("Script name")`. Check ' +
+        pick('field.has_ripe()', 'field.hasRipe()') +
+        ' or ' +
+        pick('field.has_soil', 'field.hasSoil') +
+        ' before each call.',
+    }
+  }
+  const busy = farm.fields.filter((f) => f.rows.some((r) => r.state === 'ripe')).map((f) => f.name)
+  return {
+    rows: [],
+    note:
+      lead +
+      (busy.length ? 'Ripe crops are waiting on ' + busy.join(', ') + '. ' : '') +
+      'A farm plan sets `priority` for each field and runs its assigned plan with ' +
+      pick('run_plan()', 'runPlan()') +
+      '. Check `scheduled` first.',
   }
 }
