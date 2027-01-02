@@ -90,7 +90,7 @@ export const publicPageMeta = {
     path: '/demo',
     title: 'Automation demo · AcreOS',
     description:
-      'Preview and run a three-tractor morning schedule combining Python and TypeScript routines in AcreOS, with no save slot needed.',
+      'Preview one morning on a mid-game AcreOS farm with six crops, two processing plants and a fleet run by Python and TypeScript plans. No save slot needed.',
   },
   models: {
     path: '/models',

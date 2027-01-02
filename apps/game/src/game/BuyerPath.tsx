@@ -212,7 +212,7 @@ export function BuyerWin({ farm, demo, open }: { farm: Farm; demo: boolean; open
   const season = seasonNumber(farm)
   if (count !== seen) {
     setSeen(count)
-    setWon(justCompleted(seen, count) || (demo && farm.served.at(-1) === 'supermarket'))
+    setWon(justCompleted(seen, count) || (demo && farm.served.at(-1) === 'cooperative'))
   }
   return (
     <div role="status">
@@ -230,7 +230,7 @@ export function BuyerWin({ farm, demo, open }: { farm: Farm; demo: boolean; open
                 ? season > 1
                   ? `Season ${season} complete · All ${count} buyers supplied`
                   : `All ${count} buyers supplied`
-                : 'Demo complete · Supermarket supplied'}
+                : 'Demo complete · Growers’ co-op supplied'}
             </span>
             <ArrowRight size={15} aria-hidden="true" />
           </button>

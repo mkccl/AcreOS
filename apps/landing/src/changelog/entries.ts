@@ -35,6 +35,16 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'automation-demo-fleet-plans',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'The automation demo now shows a mid-game farm with six specialty crops, an oil press and a textile mill. Python and TypeScript field plans coordinate harvesters and tractors to fill an order from the Growers’ co-op.',
+        link: { label: 'Try the automation demo', to: '/demo' },
+      },
+    ],
+  },
+  {
     id: 'gemini-guest-access',
     date: '2027-01-02',
     features: [
