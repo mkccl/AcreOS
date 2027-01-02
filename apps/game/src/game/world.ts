@@ -45,8 +45,7 @@ type SceneField = FleetField & {
 }
 export interface World {
   acceleration: Acceleration
-  // True while driving to a row with the implement raised.
-  draw: (field: SceneField, step?: Step, t?: number, activities?: Activity[]) => boolean
+  draw: (field: SceneField, step?: Step, t?: number, activities?: Activity[]) => void
   view: (mode: View) => void
   pickVehicle: (x: number, y: number) => boolean
   overnight: (frame?: NightFrame) => void
@@ -767,7 +766,6 @@ export async function makeWorld(
     light()
     renderer.shadowMap.needsUpdate = true
     render()
-    return fleet.focus.moving && fleet.focus.pass === 0
   }
   let viewportWidth = window.innerWidth
   let viewportHeight = window.innerHeight

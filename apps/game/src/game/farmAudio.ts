@@ -1,106 +1,40 @@
-import type { Tool } from './farm'
+import type { Farm, Step, Tool } from './farm'
 
-type Mode = 'idle' | 'drive' | Tool | 'off'
+export type Cue = Tool | 'achievement'
 
 export const fadeOutSeconds = 0.25
 
-export function createFarmAudio(ctx: AudioContext) {
+export function workCue(before: Farm, step: Step): Tool | undefined {
+  if (step.kind !== 'work' || step.error) return
+  const from = before.fields[step.field]
+  const to = step.state.fields[step.field]
+  // Progress grows by one section or clears on completion. Retracing a
+  // finished section or cultivating an already tilled row changes neither.
+  const changed = step.worked?.some(
+    (i) => from.rows[i].progress?.sections.length !== to.rows[i].progress?.sections.length,
+  )
+  if (changed) return step.vehicle?.from.tool ?? from.tool
+}
+
+function createMusic(ctx: AudioContext) {
   const hz = 16000,
     tau = 2 * Math.PI
   const sine = Float32Array.from({ length: 8192 }, (_, i) => Math.sin((tau * i) / 8192))
   const wave = (cycles: number) => sine[(cycles * 8192) & 8191]!
-  const noise = () => 2 * Math.random() - 1
-  let disposed = false
-
-  function loop(seconds: number, sample?: (t: number) => number) {
-    const src = ctx.createBufferSource(),
-      gain = ctx.createGain()
-    const buffer = ctx.createBuffer(1, seconds * hz, hz)
-    const data = buffer.getChannelData(0)
-    if (sample) {
-      for (let i = 0; i < data.length; i++) data[i] = sample(i / hz)
-    }
-    src.buffer = buffer
-    src.loop = true
-    gain.gain.value = 0
-    src.connect(gain).connect(ctx.destination)
-    src.onended = () => {
-      src.disconnect()
-      gain.disconnect()
-    }
-    return { src, data, level: gain.gain }
-  }
-
-  // Four uneven exhaust pulses, body resonance and injector knock.
-  let rumble = 0,
-    knock = 0
-  const engine = loop(6, (t) => {
-    const p = 28 * t + 0.09 * wave((5 * t) / 6) + 0.018 * wave((19 * t) / 6)
-    const x = p % 1
-    rumble += 0.09 * (noise() - rumble)
-    knock += 0.36 * (noise() - knock)
-    const hit = Math.exp(-6 * x) * (0.8 + 0.17 * wave(Math.floor(p) / 4))
-    return (
-      0.18 * wave(p) +
-      0.25 * wave(2 * p) +
-      0.12 * wave(3 * p) +
-      hit * (0.54 * wave(4 * x) + 0.23 * wave(11 * x) + 0.18 * noise() + 0.95 * knock) +
-      0.58 * rumble
-    )
-  })
-
-  let grit = 0,
-    stone = 0
-  const cultivator = loop(5, () => {
-    grit += 0.19 * (noise() - grit)
-    stone = Math.random() < 0.006 ? Math.random() : 0.973 * stone
-    return grit * (0.62 + stone) + 0.24 * stone * noise()
-  })
-  let seed = 0
-  const seeder = loop(5, (t) => {
-    if (Math.random() < 0.005) seed = 0.4 + 0.35 * wave(9 * t)
-    seed *= 0.986
-    return seed * (noise() + 0.36 * wave(1732 * t))
-  })
-  let straw = 0
-  const harvester = loop(6, (t) => {
-    straw += 0.31 * (noise() - straw)
-    return (
-      (0.43 + 0.26 * wave(5 * t)) * (straw + 0.25 * wave(137 * t)) +
-      0.16 * wave(82 * t + 0.1 * wave(5 * t))
-    )
-  })
-
-  let air = 0,
-    low = 0
-  const wind = loop(17, (t) => {
-    air += 0.105 * (noise() - air)
-    low += 0.027 * (air - low)
-    return (air - low) * (0.61 + 0.22 * wave((3 * t) / 17) + 0.16 * wave((7 * t) / 17))
-  })
-  const birds = loop(37)
-  for (const start of [3, 3.27, 4.1, 16, 16.23, 28, 29.4, 29.63]) {
-    const f = 2250 + 420 * noise()
-    for (let i = 0; i < 3200; i++) {
-      const t = i / hz
-      birds.data[Math.round(start * hz) + i] =
-        wave(2.5 * t) ** 2 * wave(f * t + 1550 * t * t + 1.4 * wave(12 * t))
-    }
-  }
 
   // Eight bars of soft plucked strings, with tails across the loop.
-  const music = loop(24)
+  const music = ctx.createBuffer(1, 24 * hz, hz)
+  const strings = music.getChannelData(0)
   function pluck(at: number, note: number, volume: number) {
     const f = 440 * 2 ** ((note - 69) / 12)
-    const a = music.data
     let decay = volume,
       overtone = 0.26
     for (let i = 0; i < 3 * hz; i++) {
       const t = i / hz,
         p = t * f,
-        j = (at * hz + i) % a.length
-      a[j] =
-        a[j]! +
+        j = (at * hz + i) % strings.length
+      strings[j] =
+        strings[j]! +
         decay * Math.min(1, t * 75) * (wave(p) + 0.32 * wave(p * 1.003) + overtone * wave(2 * p))
       decay *= 0.99987
       overtone *= 0.99975
@@ -116,37 +50,112 @@ export function createFarmAudio(ctx: AudioContext) {
     if (bar % 2 === 0) pluck(at + 1.5, [69, 74, 66, 71][bar / 2]!, 0.28)
   })
 
-  const voices = [engine, cultivator, seeder, harvester, wind, birds, music]
-  for (const { src } of voices) src.start()
-  return {
-    update(mode: Mode, music: boolean): void {
+  return music
+}
+
+// Sources and licenses are listed in public/audio/CREDITS.md.
+const recordings = {
+  cultivator: 'soil.wav',
+  seeder: 'seeds.wav',
+  sprayer: 'water.wav',
+  harvester: 'harvest.wav',
+  achievement: 'chime.wav',
+  meadow: 'meadow.mp3',
+}
+
+export function createFarmAudio(ctx: AudioContext) {
+  let disposed = false
+  let enabled = false
+  const effects = new Set<() => void>()
+  function voice(buffer: AudioBuffer, loop: boolean) {
+    const src = ctx.createBufferSource()
+    const gain = ctx.createGain()
+    src.buffer = buffer
+    src.loop = loop
+    gain.gain.value = loop ? 0 : 1
+    src.connect(gain).connect(ctx.destination)
+    function fade() {
+      gain.gain.setTargetAtTime(0, ctx.currentTime, 0.025)
+      src.stop(ctx.currentTime + fadeOutSeconds)
+    }
+    src.onended = () => {
+      effects.delete(fade)
+      src.disconnect()
+      gain.disconnect()
+    }
+    if (!loop) effects.add(fade)
+    return { src, level: gain.gain, fade }
+  }
+
+  const backing = voice(createMusic(ctx), true)
+  backing.src.start()
+  let meadow: ReturnType<typeof voice> | undefined
+  const cues = new Map<Cue, AudioBuffer>()
+  const controller = new AbortController()
+
+  // Decode each recording independently so a slow or missing file only
+  // affects that sound. A cue that misses its action must never play late.
+  async function load(name: keyof typeof recordings) {
+    try {
+      const response = await fetch('/audio/' + recordings[name], { signal: controller.signal })
+      if (!response.ok) return
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
       if (disposed) return
-      const now = ctx.currentTime,
-        idle = mode === 'idle',
-        drive = mode === 'drive'
-      if (mode !== 'off')
-        engine.src.playbackRate.setTargetAtTime(idle ? 1 : drive ? 1.78 : 2.08, now, 0.32)
-      const levels = [
-        idle ? 0.095 : drive ? 0.13 : 0.16,
-        mode === 'cultivator' ? 0.13 : 0,
-        mode === 'seeder' ? 0.115 : 0,
-        mode === 'harvester' ? 0.12 : 0,
-        mode === 'sprayer' ? 0.18 : 0.085,
-        0.014,
-        music ? 0.052 : 0,
-      ]
-      voices.forEach(({ level }, i) =>
-        level.setTargetAtTime(mode === 'off' ? 0 : levels[i]!, now, 0.12),
-      )
+      if (name === 'meadow') {
+        meadow = voice(buffer, true)
+        meadow.src.start()
+        updateMeadow()
+      } else {
+        cues.set(name, buffer)
+      }
+    } catch {
+      // Aborted requests and unsupported formats leave the game playable.
+    }
+  }
+
+  function updateMeadow() {
+    meadow?.level.setTargetAtTime(enabled ? 0.045 : 0, ctx.currentTime, 0.25)
+  }
+
+  const ready = Promise.all((Object.keys(recordings) as (keyof typeof recordings)[]).map(load))
+  let nextWork = 0
+  let nextAchievement = 0
+  return {
+    ready,
+    update(active: boolean, withMusic: boolean): void {
+      if (disposed) return
+      enabled = active
+      const now = ctx.currentTime
+      updateMeadow()
+      backing.level.setTargetAtTime(active && withMusic ? 0.052 : 0, now, 0.12)
+      if (!active) for (const fade of effects) fade()
+    },
+    play(cue: Cue): void {
+      if (!enabled || disposed || ctx.state !== 'running') return
+      const buffer = cues.get(cue)
+      if (!buffer) return
+      // A fast frame can commit many sections at once. Never queue a backlog.
+      const now = ctx.currentTime
+      if (cue === 'achievement') {
+        if (now < nextAchievement) return
+        nextAchievement = now + buffer.duration
+        nextWork = nextAchievement
+      } else {
+        if (now < nextWork) return
+        nextWork = now + 1.1 + Math.random() * 0.5
+      }
+      const { src, level } = voice(buffer, false)
+      level.value = cue === 'achievement' ? 0.115 : 0.16
+      if (cue !== 'achievement') src.playbackRate.value = 0.93 + 0.14 * Math.random()
+      src.start()
     },
     dispose(): void {
       if (disposed) return
       disposed = true
-      const now = ctx.currentTime
-      for (const { src, level } of voices) {
-        level.setTargetAtTime(0, now, 0.025)
-        src.stop(now + fadeOutSeconds)
-      }
+      controller.abort()
+      backing.fade()
+      meadow?.fade()
+      for (const fade of effects) fade()
     },
   }
 }

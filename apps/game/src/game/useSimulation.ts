@@ -22,6 +22,7 @@ import { buyer, offers } from './market'
 import { activeRules, formatRuleList, seasonNumber } from './seasons'
 import { createPlayer, scheduleStop, type Activity, type Clip } from './playback'
 import { newReport, recordCommit, type Report } from './runReport'
+import { workCue } from './farmAudio'
 import { useFarmAudio } from './useFarmAudio'
 import type { Acceleration } from './graphics'
 import type { World } from './world'
@@ -132,7 +133,6 @@ export function useSimulation(
   const [player] = useState(createPlayer)
   const job = useRef<ReturnType<typeof player.play> | null>(null)
   const clock = useRef<HTMLTimeElement>(null)
-  const [driving, setDriving] = useState(false)
   const current = useRef(farm)
   const selected = useRef(fieldId)
   const focused = useRef(progress?.machineId)
@@ -148,20 +148,7 @@ export function useSimulation(
       actions.find((a) => a.step.field === id)
     )
   }
-  const active = operation(activities, fieldId)?.step
-  const sound = useFarmAudio(
-    !ready || mode === 'paused'
-      ? 'off'
-      : active?.kind === 'move' ||
-          active?.kind === 'drive' ||
-          active?.kind === 'park' ||
-          active?.kind === 'shuttle' ||
-          (active?.kind === 'work' && driving)
-        ? 'drive'
-        : active?.kind === 'work'
-          ? (active.vehicle?.from.tool ?? farm.fields[fieldId].tool)
-          : 'idle',
-  )
+  const sound = useFarmAudio(ready && mode !== 'paused')
 
   // Animation draws many frames of the same committed farm. Project parked
   // tractors only when that snapshot or the visible field changes.
@@ -211,9 +198,7 @@ export function useSimulation(
   function draw() {
     const id = selected.current
     const action = operation(frame.current, id)
-    setDriving(
-      world.current?.draw(sceneField(), action?.step, action?.progress, frame.current) ?? false,
-    )
+    world.current?.draw(sceneField(), action?.step, action?.progress, frame.current)
   }
 
   function updateClock() {
@@ -528,6 +513,12 @@ export function useSimulation(
                     ? 'success'
                     : undefined,
               )
+            if (!practiceStart && f.served.length > prior.served.length) {
+              sound.play('achievement')
+            } else if (!fast && step.field === selected.current) {
+              const cue = workCue(prior, step)
+              if (cue) sound.play(cue)
+            }
             const unlocked = unlocks(prior, f)
             if (unlocked && !practiceStart) append(unlocked, 'success')
           },
