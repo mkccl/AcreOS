@@ -1197,7 +1197,7 @@ export default function Game(props: GameProps) {
                     machineId={machineId}
                     active={currentFile}
                     language={language}
-                    locked={running && !sim.automatic}
+                    locked={running}
                     busy={running}
                     open={(name, scratch) =>
                       scratch ? openDraft(scratchDraft(scratch)) : openFile(name)

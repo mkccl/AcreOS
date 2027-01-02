@@ -4,7 +4,7 @@ import { SECTIONS, tomorrow, type Farm, type Field, type Program, type Step } fr
 import { frostSafe } from './growing.ts'
 import { harvesterIds } from './harvesters.ts'
 import { productInfo, products } from './industry.ts'
-import { isLanguage, type Language } from './language.ts'
+import { isLanguage, languages as scriptLanguages, type Language } from './language.ts'
 import { estates, fieldNames, warehouseCapacity } from './logistics.ts'
 import { offers, offersFor } from './market.ts'
 import { programLanguage } from './programLibrary.ts'
@@ -701,7 +701,16 @@ export function observe(
     // Garage trips and the harvester buttons need no script from the player.
     if (program || (!step.program && run.source !== undefined)) {
       const plan = run.programs.find((p) => p.name === step.planName)
-      const scripts = [readScript(run, program), ...(plan ? [readScript(run, plan)] : [])]
+      const scripts = [readScript(run, program)]
+      // A global draft has a display filename but no library entry. A scheduled
+      // plan can independently have that same name.
+      const draftCaller =
+        !run.filename &&
+        run.source !== undefined &&
+        step.planName === scriptLanguages[run.language].file &&
+        (!scheduled || !plan)
+      if (draftCaller) scripts.push(readScript(run))
+      else if (plan) scripts.push(readScript(run, plan))
       if (
         tally.remembered !== undefined &&
         tally.remembered < before.day &&

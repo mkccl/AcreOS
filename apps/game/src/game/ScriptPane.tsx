@@ -134,7 +134,7 @@ export function ScriptPane({
     if (debug) setReference(false)
   }, [debug])
   const editorLocked = sim.running && !sim.automatic
-  const canOpenJob = !!openFile && !editorLocked
+  const canOpenJob = !!openFile && !sim.running
   const links = useMemo(
     () => (canOpenJob ? jobLinks(code.replace(/\r\n?/g, '\n'), language, programs) : []),
     [canOpenJob, code, language, programs],
