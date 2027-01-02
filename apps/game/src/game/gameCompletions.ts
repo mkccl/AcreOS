@@ -4,13 +4,13 @@ import { member, pythonValues } from './pythonValues.ts'
 import type { FleetRole } from './machineExamples.ts'
 
 const contexts = [
-  ['Buyer', /\bfarm\.buyer\s*[!=]==?\s*\w*$/],
+  ['Buyer', /\.buyer\s*[!=]==?\s*\w*$/],
   ['RowState', /\.state\s*[!=]==?\s*\w*$/],
   ['FarmEvent', /(?:\.kind\s*[!=]==?|\bfarm\.(?:event_tonight|eventTonight)\()\s*\w*$/],
   ['Direction', /\btractor\.move\(\s*\w*$/],
   ['Attachment', /(?:\btractor\.attach\(\s*|\btractor\.tool\s*[!=]==?\s*)\w*$/],
   ['Crop', /\.(?:crop|seed)\s*[!=]==?\s*\w*$/],
-  ['Crop', /\bfield\.(?:has_ripe|hasRipe)\(\s*\w*$/],
+  ['Crop', /\.(?:has_ripe|hasRipe)\(\s*\w*$/],
   ['Crop', /\.run\(\s*"[^"]+"\s*,\s*\w*$/],
   [
     'Crop',

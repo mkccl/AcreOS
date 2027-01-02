@@ -631,7 +631,7 @@ export function Programs({
           {visible.map((p, index) => {
             const lang = programLanguage(p)
             const lines = countLines(p.code)
-            const open = openFile && (farm.workspace || p.role) ? openFile : undefined
+            const open = openFile
             const limit = codeLimit(farm, lang)
             const tokens = limit !== null ? bundledCodeSize(p.code, lang, programs) : null
             const assignedFields = p.fields.length

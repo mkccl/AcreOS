@@ -5,6 +5,8 @@ import {
   Check,
   ChevronDown,
   Clock3,
+  ClipboardList,
+  CloudRain,
   Coins,
   Fuel,
   Gauge,
@@ -27,7 +29,6 @@ import {
   gear,
   buyHarvester,
   harvesterQuote,
-  MAX_PROGRAMS,
   hasWide,
   tractorOrder,
   money,
@@ -281,11 +282,17 @@ function Workshop({
                 </>
               ) : item === 'workspace' ? (
                 <>
-                  <Stat icon={LayoutGrid} label="Files">
-                    {MAX_PROGRAMS}
+                  <Stat icon={ClipboardList} label="Orders">
+                    farm.orders
                   </Stat>
-                  <Stat icon={Tractor} label="Access">
-                    All tractors
+                  <Stat icon={CloudRain} label="Forecast">
+                    weather.forecast
+                  </Stat>
+                  <Stat icon={Fuel} label="Fleet">
+                    Fuel and shift time
+                  </Stat>
+                  <Stat icon={LandPlot} label="Access">
+                    All fields
                   </Stat>
                 </>
               ) : farmWide ? (
@@ -318,6 +325,12 @@ function Workshop({
         {harvester && (
           <p className="shopNote">
             Dispatch and schedule this machine in Fleet. It has its own shift and fuel tank.
+          </p>
+        )}
+        {item === 'workspace' && (
+          <p className="shopNote">
+            Search the API tab for “computer” to see every command. Each new season starts without
+            it.
           </p>
         )}
         {order && <p className="shopNote">{tractorTip}</p>}

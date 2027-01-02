@@ -168,7 +168,7 @@ function validPrograms(programs: Program[], farm: FieldFarm) {
     if (
       typeof p?.name !== 'string' ||
       (p.role !== undefined && !['field', 'farm', 'machine'].includes(p.role)) ||
-      (p.draft !== undefined && ((!farm.workspace && !p.role) || typeof p.draft !== 'string')) ||
+      (p.draft !== undefined && typeof p.draft !== 'string') ||
       (p.helper !== undefined && typeof p.helper !== 'boolean') ||
       (p.helper && p.role) ||
       (p.enabled !== undefined && (p.role !== 'farm' || typeof p.enabled !== 'boolean')) ||
@@ -366,8 +366,7 @@ function validProgress(data: Progress) {
     (f.workspace === undefined || typeof f.workspace === 'boolean') &&
     (data.programs === undefined || validPrograms(data.programs, f)) &&
     (data.achievements === undefined || validAchievements(data.achievements)) &&
-    (data.activeFile === undefined ||
-      data.programs?.some((p) => p.name === data.activeFile && (f.workspace || p.role))) &&
+    (data.activeFile === undefined || data.programs?.some((p) => p.name === data.activeFile)) &&
     (machineId === undefined ||
       data.programs?.some((p) => p.name === data.activeFile && p.machines?.includes(machineId))) &&
     (data.machineFiles === undefined ||
@@ -598,7 +597,6 @@ export function createNewSeasonSave(
       : undefined
   const nextFarm: FieldFarm = {
     ...initial(options.seed, nextEvents),
-    ...(progress.farm.workspace && { workspace: true }),
     season: seasonNumber(progress.farm) + 1,
     rules,
     seasons: history,

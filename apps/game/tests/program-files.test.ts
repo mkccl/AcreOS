@@ -529,9 +529,9 @@ test('Programs renders the Saved scripts Import control even when the library is
   assert.ok(!busyHtml.includes('programCodeDownload'))
 })
 
-test('Schedules opens workspace files in place and protects drafts from other files', async () => {
+test('Schedules opens files in place and protects drafts from other files', async () => {
   const { ScriptFiles } = await vite.ssrLoadModule('/src/game/ScriptFiles.tsx')
-  const farm = { ...initial(), workspace: true }
+  const farm = initial()
   const active = { name: 'North', fields: [0], code: 'print(1)', draft: '' }
   const props = {
     farm,
@@ -590,7 +590,7 @@ test('day-one script library keeps machine routines and plans out of tractor ass
   assert.match(html, /aria-label="Open Sow"/)
   assert.match(html, /aria-label="Open Rotation"/)
   assert.match(html, /aria-label="Open Priorities"/)
-  assert.match(html, /aria-label="Load Morning"/)
+  assert.match(html, /aria-label="Open Morning"/)
   assert.doesNotMatch(html, /Use Sow as helper|Save &amp; schedule|Update Morning/)
   assert.match(html, /Preview schedule/)
 })
@@ -674,7 +674,7 @@ test('renaming, unlinking and deleting files keep only valid tab targets', () =>
 
 test('the editor lists global drafts or only the jobs of the targeted machine', async () => {
   const { ScriptFiles } = await vite.ssrLoadModule('/src/game/ScriptFiles.tsx')
-  const farm = { ...initial(), workspace: true }
+  const farm = initial()
   const sow = { name: 'Sow', role: 'machine', machines: ['tractor-1'], fields: [] }
   const programs = [
     sow,

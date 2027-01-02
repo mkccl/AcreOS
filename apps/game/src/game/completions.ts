@@ -42,7 +42,10 @@ function insertMethod(view: EditorView, option: Completion, from: number, to: nu
 }
 
 // Only infer a loop variable inside the loop that binds it.
-function loopItem({ state, pos }: CompletionContext, kind: 'row' | 'field' | 'vehicle' = 'row') {
+function loopItem(
+  { state, pos }: CompletionContext,
+  kind: 'row' | 'field' | 'vehicle' | 'order' = 'row',
+) {
   // Farm manager extends past CodeMirror's initial viewport. For runnable
   // scripts, bound parsing by the 12k code limit instead of a wall-clock race.
   const parsed = state.doc.length <= MAX_CODE && ensureSyntaxTree(state, pos, Infinity)
@@ -56,11 +59,14 @@ function loopItem({ state, pos }: CompletionContext, kind: 'row' | 'field' | 've
           /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+machines\.(?:all|tractors|harvesters)\s*\)/.exec(
             header,
           ))
-        : kind === 'field'
-          ? (/^for\s+(\w+)\s+in\s+(?:sorted\()?fields\.all\b/.exec(header) ??
-            /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+fields\.all\s*\)/.exec(header))
-          : (/^for\s+(\w+)\s+in\s+field\.rows(?:\[[^\]]*:[^\]]*\])?\s*:/.exec(header) ??
-            /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+field\.rows\s*\)/.exec(header))
+        : kind === 'order'
+          ? (/^for\s+(\w+)\s+in\s+(?:sorted\()?farm\.orders\b/.exec(header) ??
+            /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+farm\.orders\s*\)/.exec(header))
+          : kind === 'field'
+            ? (/^for\s+(\w+)\s+in\s+(?:sorted\()?fields\.all\b/.exec(header) ??
+              /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+fields\.all\s*\)/.exec(header))
+            : (/^for\s+(\w+)\s+in\s+field\.rows(?:\[[^\]]*:[^\]]*\])?\s*:/.exec(header) ??
+              /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+field\.rows\s*\)/.exec(header))
     if (match) return match[1]
   }
 }
@@ -122,7 +128,7 @@ export function farmCompletions(
     }
   }
   const globals: Completion[] = [...members.keys()]
-    .filter((name) => !name.includes('.') && name !== 'row' && name !== 'event')
+    .filter((name) => !name.includes('.') && !['row', 'event', 'order'].includes(name))
     .map((label) => ({
       label,
       type: 'variable',
@@ -180,6 +186,7 @@ export function farmCompletions(
             options = members.get('fields.north')
           }
         }
+        if (!options && name === loopItem(context, 'order')) options = members.get('order')
         if (
           !options &&
           ((name === 'tractor.row' && members.has('tractor')) ||

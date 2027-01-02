@@ -134,7 +134,7 @@ test('machine choices survive saving from Global scripts but stay with the origi
     )
 })
 
-test('backups keep the selected physical tractor and its draft before the workspace upgrade', () => {
+test('backups keep the selected physical tractor and its draft', () => {
   const original = sample()
   const backup = parseBackup(recoveryBackup(original))
   assert.deepEqual(backup, original)
@@ -217,7 +217,8 @@ test('invalid program roles, ownership, active targets and duplicate schedules f
     [{ ...old, machines: ['tractor-1'] }],
   ])
     assert.throws(() => read(invalid), /Invalid save/)
-  assert.throws(() => read([old], { activeFile: 'Old' }), /Invalid save/)
+  assert.doesNotThrow(() => read([old], { activeFile: 'Old' }))
+  assert.throws(() => read([old], { activeFile: 'Missing' }), /Invalid save/)
   assert.throws(() => read([job], { activeFile: 'Sow', machineId: 'tractor-2' }), /Invalid save/)
   assert.throws(() => read([job], { machineId: 'tractor-1' }), /Invalid save/)
   assert.doesNotThrow(() => read([plan], { activeFile: 'North' }))

@@ -38,7 +38,7 @@ test('bundles respect the combined seed reserve and never persist a partial purc
   assert.deepEqual(farm, initial())
 })
 
-test('Script workspace unlocks with East Field, reserves seed and is paid for once across fields', () => {
+test('Farm computer unlocks with East Field, reserves seed and is paid for once across fields', () => {
   const farm = { ...initial(), balance: 5000 }
   assert.throws(() => purchase(farm, 0, 'workspace'), /buyers/)
   const east = purchase({ ...farm, deliveries: 2, served: ['bakery', 'stand'] }, 0, 'field')

@@ -31,6 +31,8 @@ for (const language of ['python', 'typescript']) {
     'kind',
     'model',
     'field',
+    'fuel',
+    py ? 'minutes_left' : 'minutesLeft',
     'scripts',
     py ? 'script_ids' : 'scriptIds',
     'run',

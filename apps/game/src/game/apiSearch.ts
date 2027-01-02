@@ -294,7 +294,7 @@ export const apiTopics = {
   fleet: ['machine', 'job', 'machines', 'harvester', 'fields'],
   field: ['field', 'row', 'RowState'],
   crop: ['Crop', 'Product'],
-  farm: ['farm'],
+  farm: ['farm', 'order'],
   weather: [
     'weather',
     'event',

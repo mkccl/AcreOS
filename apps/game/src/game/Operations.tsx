@@ -72,7 +72,7 @@ export function Operations({
       edit={(job) => {
         const saved = programs.find((p) => p.name === job.program)
         // A preview can purchase a field that the live farm doesn't own yet.
-        if (busy || !farm.fields[job.fieldId] || !saved || (!saved.role && !farm.workspace)) return
+        if (busy || !farm.fields[job.fieldId] || !saved) return
         if (saved.role === 'machine' && !saved.machines?.includes(job.machineId)) return
         return () =>
           openFile(saved.name, job.fieldId, saved.role === 'machine' ? job.machineId : undefined)
@@ -232,7 +232,7 @@ export function Operations({
                 )}
               </select>
               <div className="operationTools">
-                {plan && (plan.role || farm.workspace) && (
+                {plan && (
                   <button
                     type="button"
                     className="icon"

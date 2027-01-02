@@ -79,7 +79,9 @@ import {
   buyer,
   discount,
   demand,
+  dueDay,
   filled,
+  offersFor,
   stored,
   type Crop,
 } from './market.ts'
@@ -147,6 +149,17 @@ const tractorOnly = new Set([
   'attach_minutes',
   'pass_minutes',
   'travel_minutes',
+])
+// Reads unlocked by the Farm computer.
+const computerReads = new Set([
+  'orders',
+  'forecast',
+  'unit_fuel',
+  'unit_minutes_left',
+  'field_has_ripe',
+  'field_needs_water',
+  'field_has_soil',
+  'field_has_tilled',
 ])
 const tractorActions = new Set<Command>(['move', 'drive', 'park', 'attach', 'work', 'shuttle'])
 
@@ -695,7 +708,52 @@ export function compilePlan(
       const log = job?.machine.kind === 'harvester' && machineLog(state.fleet, job.machine.model)
       try {
         if (log && tractorOnly.has(what)) throw Error(harvesterOnly(job!.machine))
+        if (computerReads.has(what) && !state.workspace)
+          throw Error('Buy the Farm computer in Shop → Farm or with Gear.Computer to use this.')
         switch (what) {
+          case 'has_computer':
+            return !!state.workspace
+          case 'orders':
+            // Keep this order in both languages, like events.
+            return JSON.stringify(
+              offersFor(state)
+                .filter((offer) => state.served.length >= offer.unlock)
+                .map((offer) => [
+                  offer.id,
+                  offer.needs,
+                  offer.reward,
+                  state.contract?.id === offer.id ? state.contract.due : dueDay(state.day, offer),
+                  canAccept(state, offer.id),
+                  offer.recurring,
+                ]),
+            )
+          case 'forecast':
+            if (!Number.isInteger(daysAhead) || daysAhead < 0 || daysAhead >= OUTLOOK_DAYS)
+              throw Error(`Days ahead must be a whole number from 0 to ${OUTLOOK_DAYS - 1}.`)
+            return calendar(state.day + daysAhead, state.seed).rain
+          case 'unit_fuel':
+          case 'unit_minutes_left': {
+            const unit = machineById(job?.farm ?? state, String(key))
+            return what === 'unit_fuel' ? unit.fuel : SHIFT_MINUTES - unit.minutes
+          }
+          case 'field_has_ripe':
+          case 'field_needs_water':
+          case 'field_has_soil':
+          case 'field_has_tilled': {
+            if (scope.role !== 'farm') throw Error('Check other fields from a farm plan.')
+            const [id, crop] =
+              what === 'field_has_ripe'
+                ? (JSON.parse(String(key)) as [number, string | null])
+                : [Number(key), null]
+            const target = state.fields[id]
+            if (!target) throw Error('Choose an owned field.')
+            if (what === 'field_needs_water')
+              return target.rows.some((r) => rowNeedsWater(r, state))
+            if (what === 'field_has_soil') return target.rows.some((r) => r.state === 'soil')
+            if (what === 'field_has_tilled') return target.rows.some((r) => r.state === 'tilled')
+            const wanted = crop === null ? null : asCrop(crop)
+            return target.rows.some((r) => r.state === 'ripe' && (!wanted || r.crop === wanted))
+          }
           case 'role':
             return scope.role ?? ''
           case 'job_crop':

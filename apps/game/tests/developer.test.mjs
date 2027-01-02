@@ -26,12 +26,12 @@ test('map reset preserves editor work, removes assignments and restarts the curr
   prior.farm.season = 2
   prior.farm.rules = ['dry']
   const reset = edit('reset', prior)
-  assert.deepEqual(reset.farm, { ...start().farm, season: 2, rules: ['dry'], workspace: true })
+  assert.deepEqual(reset.farm, { ...start().farm, season: 2, rules: ['dry'] })
   assert.equal(reset.activeFile, 'Test')
   assert.equal(reset.programs[0].draft, 'print(2)')
   assert.deepEqual(reset.programs[0].fields, [])
   assert.equal(reset.fieldId, 0)
-  assert.deepEqual(edit({ preset: 'fresh' }, reset).farm, { ...start().farm, workspace: true })
+  assert.deepEqual(edit({ preset: 'fresh' }, reset).farm, start().farm)
 })
 
 test('all buyers can take orders without completing the campaign or replacing the current order', () => {

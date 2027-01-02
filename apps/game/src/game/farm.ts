@@ -215,6 +215,7 @@ export interface Farm extends Market {
   // Applied only to a verified developer's simulation, never read from a saved farm.
   runLimits?: RunLimits
   memory?: Memory
+  // The Farm computer. The key predates the rename and stays for older saves.
   workspace?: boolean
   ownedTractors: TractorModel[]
   ownedHarvesters: Harvester[]
@@ -423,10 +424,10 @@ export const gear = {
   },
   silo: { name: 'Grain silo', price: 1400, detail: 'Store up to 150 raw crates at home.' },
   workspace: {
-    name: 'Script workspace',
+    name: 'Farm computer',
     price: 600,
     detail:
-      'Open saved scripts as separate files. Switch between tractors’ routines without losing edits. Save a file to update its schedules and helpers.',
+      'Give your scripts new commands. Compare orders before accepting one, read the seven-day rain forecast, check each machine’s fuel and shift time, and inspect other fields from a farm plan.',
   },
   warehouse: {
     name: 'Warehouse',

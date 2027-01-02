@@ -13,10 +13,17 @@ export const pythonValues = {
   Product: products,
   Buyer: offers.map((offer) => offer.id),
   TractorModel: Object.values(tractors).map((tractor) => tractor.code),
-  Gear: Object.keys(gear),
+  Gear: Object.keys(gear).map((id) => (id === 'workspace' ? 'computer' : id)),
   FarmEvent: eventKinds,
   Rule: seasonRuleIds,
 }
+
+// The Farm computer keeps its original ID in saves. Scripts written before the
+// rename still buy it as Gear.Workspace.
+const gearValues: Record<string, string> = { computer: 'workspace' }
+export const gearAliases = { Workspace: 'workspace' }
+export const constantValue = (group: string, id: string) =>
+  (group === 'Gear' && gearValues[id]) || id
 
 export const member = (id: string) =>
   id

@@ -325,9 +325,7 @@ Use `machines.all` to list every owned vehicle, or `machines.tractors` and `mach
 
 Click an underlined script ID in a run call to open the job. **Copy link to script** opens that job in the original save slot without running it. Use the separate share button to send someone a copy of the code.
 
-Before the workspace upgrade, a saved global script loads into the draft for its language. Save changes before loading another script into that draft. After supplying two different buyers, open **Shop → Farm → Script workspace** ($600). The upgrade covers every tractor and farm in this save. You can also buy it with `farm.buy(Gear.Workspace)`.
-
-With the upgrade, each saved global file has its own draft alongside `farm.py` and `farm.ts`. Examples and shared links open in those original drafts. Switching files keeps unfinished edits, even after reloading.
+Each saved global file has its own draft alongside `farm.py` and `farm.ts`. Examples and shared links open in those original drafts. Switching files keeps unfinished edits, even after reloading.
 
 - **Run script** and **Preview** use the open draft on the selected field.
 - **Save** applies the changes to the file. Schedules and plans keep using the last saved version until then. Use the curved arrow beside Save to discard edits.
@@ -335,7 +333,44 @@ With the upgrade, each saved global file has its own draft alongside `farm.py` a
 
 Open scripts appear in tabs above the code. A shared job can have a tab for each vehicle that runs it. An orange dot marks unsaved edits. Close a tab with × to return to the previous script without discarding edits. **Save** (Ctrl or ⌘ + S) updates the version used by helpers and scheduled tractors.
 
-The workspace carries over to a new season with your scripts. Resetting the farm clears it. You can still save scripts, schedule tractors and use helpers before buying the upgrade.
+### Buy the Farm computer
+
+After supplying two different buyers, open **Shop → Farm → Farm computer** ($600) or call `farm.buy(Gear.Computer)`. One purchase covers every script, machine and farm in this save. It adds commands that read what the menus already show:
+
+| Command | What it reads |
+| --- | --- |
+| `farm.orders` | Every order whose buyer milestone you have reached. Each has `buyer`, `needs`, `reward`, `due`, `available` and `recurring`. |
+| `weather.forecast(2)` | Whether rain is forecast for the night after that day, from 0 for tonight to 6. |
+| `unit.fuel`, `unit.minutes_left` | Live fuel and shift minutes of any machine from `machines.all`, `machines.tractor()` or `machines.harvester()`. |
+| `fields.east.has_ripe()`, `has_soil`, `has_tilled`, `needs_water` | The state of any field from a farm plan. |
+
+TypeScript uses `minutesLeft`, `hasRipe`, `hasSoil`, `hasTilled`, `needsWater` and `hasComputer`. `needs` maps each crop or product to its crates. `due` is the active order’s deadline, or the deadline you would get by accepting today. `available` matches `farm.can_accept(buyer)`.
+
+A new season and a farm reset remove the computer. Reading one of these commands without it raises an error, so guard scripts you carry over:
+
+```python
+if farm.has_computer:
+    best = None
+    for order in farm.orders:
+        if order.available and (best is None or order.reward > best.reward):
+            best = order
+    if best:
+        farm.accept(best.buyer)
+    print("Rain tomorrow:", weather.forecast(1))
+```
+
+```typescript
+if (farm.hasComputer) {
+  let best: Order | null = null;
+  for (const order of farm.orders) {
+    if (order.available && (!best || order.reward > best.reward)) best = order;
+  }
+  if (best) farm.accept(best.buyer);
+  console.log("Rain tomorrow:", weather.forecast(1));
+}
+```
+
+The Farm computer replaces the Script workspace. Farms that bought the workspace own the computer, and `Gear.Workspace` still works in older scripts.
 
 ### Remember values and share functions
 
@@ -516,7 +551,7 @@ Once all 19 buyers have been supplied on a farm (including existing completed sa
 | **Compact code** | `Rule.Compact` | Every script you run or schedule (including helpers loaded with `use()`) must fit within 400 tokens in Python or 500 in TypeScript. Comments and spacing are free. |
 | **More events** | `Rule.Events` | Farm events run at 3 per 7-day season (up from 2): frosts, gales and rush orders arrive every week after buyer 3. |
 
-Your saved scripts, editor drafts and season history carry over. Schedules are off, and you can link machine scripts to your new fleet. Cash ($1,250), day 1, North Field (six rows), equipment, plants, storage, farm memory and buyers reset so every new season is a fresh campaign from scratch.
+Your saved scripts, editor drafts and season history carry over. Schedules are off, and you can link machine scripts to your new fleet. Cash ($1,250), day 1, North Field (six rows), equipment, the Farm computer, plants, storage, farm memory and buyers reset so every new season is a fresh campaign from scratch.
 
 Saving a new season in a new save keeps your finished farm untouched. Replacing the current slot asks for explicit confirmation and offers a one-click backup download first. Completed seasons, cleared rules, star ratings (one star per active rule) and the five-star **Master Season** badge for clearing all five rules together are recorded in **Contracts**, the main menu save cards and farm backups.
 
@@ -579,7 +614,7 @@ Packets are stored in the farm's save and its backups, and they carry over to a 
 
 ## Choose a tractor
 
-Select a field and open **Shop**. Choose equipment or a farm expansion to inspect it in 3D. The Script workspace upgrade has a zoomable illustration. Drag to rotate, scroll or pinch to zoom, and use **Reset view** to return to the starting angle. With the 3D view focused, use the arrow keys to rotate, **+** and **−** to zoom, and **Home** to reset. **Q** and **E** switch items.
+Select a field and open **Shop**. Choose equipment or a farm expansion to inspect it in 3D. The Farm computer has a zoomable illustration. Drag to rotate, scroll or pinch to zoom, and use **Reset view** to return to the starting angle. With the 3D view focused, use the arrow keys to rotate, **+** and **−** to zoom, and **Home** to reset. **Q** and **E** switch items.
 
 Select a tractor. Choose an engine upgrade or compatible wide implements in the workshop, check the total and select **Buy & equip**. Use **Buy upgrades** on your equipped tractor. Escape returns to the catalog, then to the farm. A purchase unlocks the model for the whole farm. Use **Equip** to switch any field for free, including back to its starter A84. The field keeps its attached tool, upgrades, remaining fuel, shift progress and schedule.
 

@@ -1,4 +1,4 @@
-import { member, pythonValues } from './pythonValues.ts'
+import { constantValue, gearAliases, member, pythonValues } from './pythonValues.ts'
 import type { FleetRole } from './machineExamples.ts'
 import type { Language } from './language.ts'
 
@@ -87,7 +87,15 @@ const objects = {
     seasonDay: number
     year: number
     rainExpected: boolean
-    rainMoisture: number`,
+    rainMoisture: number
+    forecast(daysAhead?: number): boolean`,
+  Order: `
+    buyer: Buyer
+    needs: Needs
+    reward: number
+    due: number
+    available: boolean
+    recurring: boolean`,
   EventData: `
     day: number
     daysLeft: number`,
@@ -124,6 +132,8 @@ const objects = {
     storagePercent: number
     buyer: Buyer | null
     supplied(buyer: Buyer): boolean
+    hasComputer: boolean
+    orders: Order[]
     canAccept(buyer: Buyer): boolean
     accept(buyer: Buyer): void
     canDeliver: boolean
@@ -171,7 +181,11 @@ const objects = {
     name: string
     scheduled: boolean
     priority: number
-    runPlan(): boolean`,
+    runPlan(): boolean
+    hasRipe(crop?: Crop): boolean
+    needsWater: boolean
+    hasSoil: boolean
+    hasTilled: boolean`,
   Machines: `
     all: MachinePlan[]
     tractors: MachinePlan[]
@@ -186,6 +200,8 @@ const objects = {
     scriptIds: Record<string, string>
     kind: string
     name: string
+    fuel: number
+    minutesLeft: number
     run(script: string, crop?: Crop, at?: string): boolean`,
   Machine: `
     id: string
@@ -209,6 +225,7 @@ const snake = (name: string) => name.replace(/[A-Z]/g, (c) => '_' + c.toLowerCas
 function pythonType(type: string): string {
   const builtins: Record<string, string> = {
     'Record<string, string>': 'dict[str, str]',
+    Needs: 'dict[Item, int]',
     number: 'int',
     string: 'str',
     boolean: 'bool',
@@ -248,11 +265,15 @@ export function scriptTypes(language: Language, role?: FleetRole, fields: string
     )
     // String enums keep a default argument or a list of crops typed as Crop.
     out.push(py ? 'class ' + group + '(str, Enum):' : 'declare enum ' + group + ' {')
-    for (const value of values)
-      out.push('    ' + member(value) + ' = ' + JSON.stringify(value) + (py ? '' : ','))
+    const entries = values.map((value) => [member(value), constantValue(group, value)])
+    if (group === 'Gear') entries.push(...Object.entries(gearAliases))
+    for (const [name, value] of entries)
+      out.push('    ' + name + ' = ' + JSON.stringify(value) + (py ? '' : ','))
     if (!py) out.push('}')
   }
   out.push((py ? '' : 'type ') + 'Item = Crop | Product')
+  // Only the items an order asks for are present.
+  if (!py) out.push('type Needs = Partial<Record<Item, number>>')
   const directions = pythonValues.Direction.map((id) => JSON.stringify(id))
   out.push(
     py

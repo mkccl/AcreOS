@@ -165,3 +165,21 @@ Use `fields.all` to loop over owned fields or `fields.get(0)` to select the firs
 **Run morning** advances the day. Jobs and plans cannot call `farm.wait()`. A failed morning routine leaves its own planned work uncommitted. Other fields can still run. During playback, **Stop** keeps completed steps. Preview the field plan again to finish the remaining sections.
 
 A new season keeps your files, clears the links to the old fleet and turns off schedules. Link the jobs to your new machines and reassign plans in **Operations**.
+
+## Read more with the Farm computer
+
+Buy the Farm computer in **Shop → Farm** after supplying two buyers. Plans can then read `unit.fuel` and `unit.minutes_left` (`minutesLeft` in TypeScript) for any machine, and farm plans can check `fields.east.has_ripe(Crop.Wheat)`, `has_soil`, `has_tilled` and `needs_water`. Check `farm.has_computer` first if you carry the plan into a new season.
+
+```python
+if farm.has_computer:
+    for unit in machines.tractors:
+        if unit.field == field.name and unit.minutes_left >= 120 and "Plant" in unit.scripts:
+            unit.run("Plant", Crop.Wheat)
+            break
+```
+
+```python
+if farm.has_computer and fields.east.has_ripe():
+    fields.east.priority = 1
+    fields.north.priority = 2
+```

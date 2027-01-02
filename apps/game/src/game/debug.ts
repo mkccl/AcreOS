@@ -1,7 +1,7 @@
 import { parser as python } from '@lezer/python'
 import { parser as javascript } from '@lezer/javascript'
 import type { Language } from './language.ts'
-import { member, pythonValues } from './pythonValues.ts'
+import { constantValue, member, pythonValues } from './pythonValues.ts'
 
 export type DebugFrame = {
   language?: Language
@@ -24,7 +24,7 @@ export type Trace = {
 }
 export const constantNames = Object.fromEntries(
   Object.entries(pythonValues).flatMap(([group, values]) =>
-    values.map((value) => [value, group + '.' + member(value)]),
+    values.map((value) => [constantValue(group, value), group + '.' + member(value)]),
   ),
 )
 

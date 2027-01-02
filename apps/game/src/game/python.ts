@@ -1,7 +1,7 @@
 import { constantNames } from './debug.ts'
 import { compilePlan, type Bridge, type Runner, type RunOptions } from './planner.ts'
 import type { Farm } from './farm.ts'
-import { member, pythonValues } from './pythonValues.ts'
+import { constantValue, gearAliases, member, pythonValues } from './pythonValues.ts'
 
 export { prepare } from './prepare.ts'
 
@@ -20,7 +20,10 @@ ${namespaces
   .map(([name, ids]) =>
     [
       `class ${name}(_Constants):`,
-      ...ids.map((id) => `    ${member(id)} = ${JSON.stringify(id)}`),
+      ...ids.map((id) => `    ${member(id)} = ${JSON.stringify(constantValue(name, id))}`),
+      ...(name === 'Gear'
+        ? Object.entries(gearAliases).map(([alias, id]) => `    ${alias} = ${JSON.stringify(id)}`)
+        : []),
     ].join('\n'),
   )
   .join('\n')}
@@ -66,12 +69,17 @@ class _Row:
 class _Event:
     def __init__(self, values):
         self.kind, self.day, self.days_left, self.crop, self.crates, self.reward, self.sow_by = values
+class _Order:
+    def __init__(self, values):
+        self.buyer, self.needs, self.reward, self.due, self.available, self.recurring = values
 class _Weather:
     season = property(lambda self: _get("season"))
     season_day = property(lambda self: _get("season_day"))
     year = property(lambda self: _get("year"))
     rain_expected = property(lambda self: _get("rain"))
     rain_moisture = property(lambda self: _get("rain_moisture"))
+    def forecast(self, days_ahead=0):
+        return _get("forecast", 0, days_ahead if type(days_ahead) in (int, float) else -1)
 class _Size:
     def __init__(self):
         size = _json.loads(_get("field_size"))
@@ -110,6 +118,11 @@ class _FieldPlan:
         if type(value) != int or not 1 <= value <= 99:
             raise ValueError("Choose a whole number from 1 to 99 for priority.")
         _send("priority", _json.dumps([self.index, value]))
+    def has_ripe(self, crop=None):
+        return _get("field_has_ripe", _json.dumps([self.index, None if crop is None else str(crop)]))
+    needs_water = property(lambda self: _get("field_needs_water", self.index))
+    has_soil = property(lambda self: _get("field_has_soil", self.index))
+    has_tilled = property(lambda self: _get("field_has_tilled", self.index))
     def run_plan(self):
         _send("run_field", self.index)
         return _get("job_result")
@@ -135,6 +148,8 @@ class _MachinePlan:
         self.field = unit["field"]
         self.scripts = unit["scripts"]
         self.script_ids = unit["scriptIds"]
+    fuel = property(lambda self: _get("unit_fuel", self.id))
+    minutes_left = property(lambda self: _get("unit_minutes_left", self.id))
     def run(self, script, crop=None, at=None):
         if type(script) != str or not script.strip():
             raise ValueError("Choose a saved machine script by name or ID.")
@@ -335,6 +350,8 @@ class _Farm:
     buyer = property(lambda self: _get("buyer") or None)
     def supplied(self, buyer):
         return _get("supplied", str(buyer))
+    has_computer = property(lambda self: _get("has_computer"))
+    orders = property(lambda self: [_Order(values) for values in _json.loads(_get("orders"))])
     def can_accept(self, buyer):
         return _get("can_accept", str(buyer))
     def accept(self, buyer):
