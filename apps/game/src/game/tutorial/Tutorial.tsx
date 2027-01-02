@@ -84,7 +84,7 @@ export function Tutorial({
       ? controls.scripts
       : controls[lesson.control]
   // Stay beside the toolbar that holds the ID, so the card leaves its menu clear.
-  const anchor = find(lesson.control === 'scriptId' ? '.workspace .tabs' : selector)
+  const anchor = find(lesson.control === 'scriptId' && job ? '.workspace .tabs' : selector)
 
   useEffect(() => {
     const resize = () => setWidth(innerWidth)
@@ -170,7 +170,14 @@ export function Tutorial({
 
   return (
     <>
-      {open && <Spotlight key={selector} lesson={lesson} selector={selector} find={find} />}
+      {open && (
+        <Spotlight
+          key={job && lesson.control === 'scriptId' ? job.scriptId + job.unit.id : selector}
+          lesson={lesson}
+          selector={selector}
+          find={find}
+        />
+      )}
       <Popover.Root
         open={open}
         onOpenChange={(_, details) => {

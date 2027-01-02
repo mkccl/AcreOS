@@ -704,6 +704,7 @@ export default function Game(props: GameProps) {
   }
 
   // The file to return to after the tutorial opens a job to show its ID.
+  // Switch only the file, so the camera and any error for the coach stay as they are.
   const beforeJob = useRef<{ name?: string; machineId?: string; shown: string; tabbed: boolean }>(
     undefined,
   )
@@ -713,12 +714,12 @@ export default function Game(props: GameProps) {
     if (!job) return
     beforeJob.current = {
       name: activeFile,
-      machineId,
+      machineId: pickedId,
       shown: tabKey(job.name, job.unit.id),
       tabbed: tabs.some((tab) => tab.name === job.name && tab.machineId === job.unit.id),
     }
-    openFile(job.name, job.unit.id)
-    setFinished(finished)
+    setPickedId(job.unit.id)
+    setActiveFile(job.name)
   }
   function leaveTutorialJob() {
     const back = beforeJob.current
@@ -728,9 +729,8 @@ export default function Game(props: GameProps) {
     if (!back.tabbed)
       setTabs((current) => current.filter((tab) => tabKey(tab.name, tab.machineId) !== back.shown))
     const kept = programs.some((p) => p.name === back.name)
-    openFile(kept ? back.name : undefined, kept ? back.machineId : undefined)
-    setFinished(finished)
-    setWide(wide)
+    setPickedId(kept ? back.machineId : undefined)
+    setActiveFile(kept ? back.name : undefined)
   }
 
   function selectTab(tab: ScriptTab) {
