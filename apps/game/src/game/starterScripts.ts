@@ -120,6 +120,7 @@ export function starterJobScripts(
   const existing = programs.find(
     (p) =>
       p.machines?.includes(id) &&
+      p.draft === undefined &&
       (farm.parking
         ? isYardStarter(p.code, samplesFor(p.language ?? 'python')[starterName], p.language ?? 'python')
         : p.code === tractorStarter(p.language ?? 'python')),
@@ -202,11 +203,12 @@ export function starterDoes(
 ) {
   const id = tractorId(farm.fields[fieldId])
   const expected = (job: Program) => tractorStarter(job.language ?? 'python', farm, fieldId)
-  // A caller runs the saved job, while an open job runs its draft.
   const loaded = open
     ? open.file.role === 'machine' && open.machineId === id && code === expected(open.file)
     : programs.some(
-        (job) => isStarterCaller(farm, fieldId, [job], language, code) && job.code === expected(job),
+        (job) =>
+          isStarterCaller(farm, fieldId, [job], language, code) &&
+          (job.draft ?? job.code) === expected(job),
       )
   return (
     loaded &&

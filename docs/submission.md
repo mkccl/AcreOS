@@ -105,7 +105,7 @@ Gemini words each answer differently, so the narration describes what the coach 
 
 - Sign in with Google and complete the age confirmation. **Diagnose with Gemini** then starts immediately, and your email address stays off screen. Each account has 15 diagnoses a day by default, with 20 seconds between them.
 - On `/debug`, set the speed beside **Preview** to 5×. The first run then takes about 5 seconds.
-- Create a new farm and skip the tutorial. In the menu above the editor, switch from **Global scripts** to **A84–01** to open the **Whole field** job. Change `parking.get(3)` to `parking.get(7)`, choose **Save** and return to the `farm.py` tab.
+- Create a new farm and skip the tutorial. In the menu above the editor, switch from **Global scripts** to **A84–01** to open the **Whole field** job. Change `parking.get(3)` to `parking.get(7)` and return to the `farm.py` tab.
 - Record each diagnosis in one take. If you shorten the wait for Gemini, say so on screen.
 - Use only answers labelled **Live Gemini**.
 

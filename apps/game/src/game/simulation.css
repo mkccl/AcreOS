@@ -1139,6 +1139,14 @@
   strong {
     color: var(--leaf);
   }
+  .debugError {
+    margin-block: 4px;
+    p {
+      margin: 0;
+      color: #ff998b;
+      white-space: pre-wrap;
+    }
+  }
   pre {
     background: #334131;
     white-space: pre-wrap;

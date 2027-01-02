@@ -421,9 +421,7 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
             <Review source={source} proposal={lesson.code} />
             {target && !stale && (
               <p className="lessonStatus">
-                {tutor.unsaved
-                  ? `This replaces your unsaved edits in ${target.name}. Choose Restore previous script in the console to get them back.`
-                  : `This opens ${target.name} with the fix as an unsaved draft. Save it before running the caller again.`}
+                {`This saves the fix in ${target.name} and opens that file. Choose Restore previous script in the console to undo it.`}
               </p>
             )}
           </>

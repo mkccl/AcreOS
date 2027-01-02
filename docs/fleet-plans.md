@@ -13,15 +13,15 @@ Choose **Preview → Run all** to plant today. Tomorrow's work is in **Operation
 | A farm plan | **Run farm** | Change priorities or call assigned field plans across the farm. |
 | Global scripts | **Run script** | Call saved jobs by ID or name and use `farm.sleep()` and `farm.harvest(Crop.Wheat)`. |
 
-The editor runs your draft. Global scripts and plans call the last **saved** version of each job. Scheduled mornings use saved code throughout. **Preview** shows the result without committing changes. To debug inside a job, save it and set a breakpoint. Run the job or its calling plan manually. The debugger shows the file, line and variables, even when the caller uses a different language. Scheduled mornings skip breakpoints.
+Edits save automatically. The editor, calls from global scripts and plans, and scheduled mornings all use the latest text of each file. If a called job is empty or has a syntax error, the error names that job and offers to open it. **Preview** shows the result without committing changes. To debug inside a job, set a breakpoint in it. Run the job or its calling plan manually. The debugger shows the file, line and variables, even when the caller uses a different language. Scheduled mornings skip breakpoints.
 
 Click a machine on the map or choose it above the editor. The file picker shows only jobs linked to that unit. Each vehicle reopens its last selected script, even after you reload the farm. Click the machine again, click empty ground, or pan to return to **Global scripts**. During a run, camera movement leaves the running file open.
 
-To add a job, use the new script button beside the picker. If the machine has no jobs, the form opens automatically. Enter a name and choose a language to open a blank script. A new harvester script starts with a few comments that show the `harvester` commands. To begin with working code, pick an example under **Start with**. The list matches what you are creating: **Cultivate**, **Plant** or **Water** for a tractor, **Harvest** or **Drive and harvest** for a harvester, a wheat rotation for a field plan, and **Farm priorities** or **Ripe fields first** for a farm plan. Tractor examples use the parking spots where that field keeps its tools. You can also choose **Link existing script** when a compatible job is available. Linking shares one copy. Saving a change updates every machine using that file. Unlinking keeps the code.
+To add a job, use the new script button beside the picker. If the machine has no jobs, the form opens automatically. Enter a name and choose a language to open a blank script. A new harvester script starts with a few comments that show the `harvester` commands. To begin with working code, pick an example under **Start with**. The list matches what you are creating: **Cultivate**, **Plant** or **Water** for a tractor, **Harvest** or **Drive and harvest** for a harvester, a wheat rotation for a field plan, and **Farm priorities** or **Ripe fields first** for a farm plan. Tractor examples use the parking spots where that field keeps its tools. You can also choose **Link existing script** when a compatible job is available. Linking shares one copy. A change applies to every machine using that file. Unlinking keeps the code.
 
 ## See which vehicles you own
 
-The global starter lists the fleet, then calls the **Whole field** job saved on the starting tractor. Click that tractor to edit the driving code. Choose **Save** before running the global script again. The examples below use `#K7NP2X` as a sample ID. Copy the ID from your own job.
+The global starter lists the fleet, then calls the **Whole field** job saved on the starting tractor. Click that tractor to edit the driving code. The next run of the global script uses your edits. The examples below use `#K7NP2X` as a sample ID. Copy the ID from your own job.
 
 ```python
 for unit in machines.all:
@@ -48,9 +48,9 @@ Click the short ID in a machine script’s toolbar and choose **Copy run call**.
 
 **Copy script ID** copies only the ID, including the leading `#`. You can also look up IDs by name with `unit.script_ids` in Python or `unit.scriptIds` in TypeScript. Renaming a job keeps its ID, linking the job to another vehicle shares it, and duplicating it creates a new ID.
 
-Hover over a call’s ID to see the job name. Click the underlined ID to open the job in a tab. Click the caller’s tab to go back, or close the job tab to return to the previous script. Closing a tab keeps its draft. **Copy link to script** opens that job on the selected vehicle in the original farm slot. It requires access to the saved farm and never runs code. Use **Copy shareable script link** for a separate copy that keeps the script’s role and includes the jobs it calls.
+Hover over a call’s ID to see the job name. Click the underlined ID to open the job in a tab. Click the caller’s tab to go back, or close the job tab to return to the previous script. Closing a tab keeps your edits. **Copy link to script** opens that job on the selected vehicle in the original farm slot. It requires access to the saved farm and never runs code. Use **Copy shareable script link** for a separate copy that keeps the script’s role and includes the jobs it calls.
 
-Choose **Run job** to run the open machine script directly. To control when it runs, save the job and switch to **Global scripts**. For a job named Cultivate on the primary tractor, both Python and TypeScript accept `machines.tractor().run("Cultivate")`. A global script can also choose a shared harvester with `machines.harvester("grain").run("Harvest")`. Neither creating nor linking a job schedules it.
+Choose **Run job** to run the open machine script directly. To control when it runs, switch to **Global scripts**. For a job named Cultivate on the primary tractor, both Python and TypeScript accept `machines.tractor().run("Cultivate")`. A global script can also choose a shared harvester with `machines.harvester("grain").run("Harvest")`. Neither creating nor linking a job schedules it.
 
 ## Program the machines
 

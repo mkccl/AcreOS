@@ -1186,7 +1186,7 @@ function MachineJobs({
                     <div className="mmScriptName">
                       <b>{program.name}</b>
                       {program.draft !== undefined && (
-                        <span className="mmDraftTag">Unsaved draft</span>
+                        <span className="mmDraftTag">Needs a fix</span>
                       )}
                     </div>
                     <small>

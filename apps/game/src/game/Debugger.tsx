@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, X } from 'lucide-react'
+import { ArrowRight, Plus, X } from 'lucide-react'
 import type { Snapshot } from './debug'
 import type { Language } from './language'
 import { watchValue } from './watch'
@@ -12,20 +12,25 @@ export function Debugger({
   close,
   watches,
   setWatches,
+  failed,
 }: {
-  debug: Snapshot & { text?: string }
+  debug: Snapshot & { text?: string; error?: string }
   file: string
   language: Language
   running: boolean
   close: () => void
   watches: string[]
   setWatches: (values: string[]) => void
+  failed?: { name: string; open: () => void }
 }) {
   const [selection, select] = useState({ debug, index: 0 })
   const frames = [debug, ...(debug.callers ?? [])]
   const index = selection.debug === debug ? selection.index : 0
   const frame = frames[index]
   const members = Object.entries(frame.members ?? {})
+  const here = `Line ${debug.line} · `
+  const message =
+    !debug.script && debug.error?.startsWith(here) ? debug.error.slice(here.length) : debug.error
   return (
     <section className="debugPanel" aria-label="Debugger" tabIndex={0}>
       <header aria-live="polite">
@@ -38,6 +43,17 @@ export function Debugger({
           </button>
         )}
       </header>
+      {!running && debug.error && (
+        <div className="debugError">
+          <p>{message}</p>
+          {failed && (
+            <button className="link" onClick={failed.open}>
+              Open {failed.name}
+              <ArrowRight size={15} />
+            </button>
+          )}
+        </div>
+      )}
       {debug.script && <pre className="executing">{debug.text}</pre>}
       <div className="debugColumns">
         <div>

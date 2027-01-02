@@ -15,18 +15,50 @@ export function countLines(code: string): number {
   return code ? code.split(/\r?\n/).length : 0
 }
 
+const scheduledOnly = (program: Program) => !!program.role || program.fields.length > 0
+
+// Why this text cannot be stored as the file's code.
+export function fileProblem(program: Program, code: string): string | undefined {
+  try {
+    prepare(code, scheduledOnly(program), programLanguage(program))
+  } catch (error) {
+    return (error as Error).message
+  }
+}
+
+// Edits save as the player types. Unfinished text waits in `draft`, because
+// schedules, helpers and exports need code that parses.
+function autosaved(program: Program, code: string): Program {
+  const { draft, ...saved } = program
+  if (code === program.code) return saved
+  return fileProblem(program, code) ? { ...saved, draft: code } : { ...saved, code }
+}
+
 export function editFile(programs: Program[], name: string, code: string): Program[] {
-  return programs.map((p) => {
-    if (p.name !== name) return p
-    const { draft, ...saved } = p
-    return code === p.code ? saved : { ...saved, draft: code }
-  })
+  return programs.map((p) => (p.name === name ? autosaved(p, code) : p))
+}
+
+// Farms from before autosave can hold valid edits that were never saved.
+export function saveDrafts(programs: Program[]): Program[] {
+  if (!programs.some((p) => p.draft !== undefined)) return programs
+  return programs.map((p) => (p.draft === undefined ? p : autosaved(p, p.draft)))
 }
 
 export function saveFile(program: Program, code: string, language: Language): Program {
-  prepare(code, !!program.role || program.fields.length > 0, language)
+  prepare(code, scheduledOnly(program), language)
   const { draft, ...saved } = program
   return { ...saved, code, language }
+}
+
+function schedulable(program: Program) {
+  const code = program.draft ?? program.code
+  if (!code.trim()) throw Error(`“${program.name}” is empty. Add some code before scheduling it.`)
+  try {
+    prepare(code, true, program.language)
+  } catch (error) {
+    if (program.draft === undefined) throw error
+    throw Error(`Fix “${program.name}” before scheduling it. ${(error as Error).message}`)
+  }
 }
 
 export function assignProgram(programs: Program[], fieldId: number, name: string): Program[] {
@@ -34,22 +66,25 @@ export function assignProgram(programs: Program[], fieldId: number, name: string
     const target = programs.find((p) => p.name === name)
     if (!target || (target.role && target.role !== 'field'))
       throw Error('Choose a field plan or a tractor routine.')
-    prepare(target.code, true, target.language)
+    schedulable(target)
   }
-  return programs.map((p) => ({
-    ...p,
-    fields:
-      p.name === name
-        ? [...new Set([...p.fields, fieldId])]
-        : p.fields.filter((id) => id !== fieldId),
-  }))
+  // Edits with farm.wait() become valid once their file has no schedule.
+  return saveDrafts(
+    programs.map((p) => ({
+      ...p,
+      fields:
+        p.name === name
+          ? [...new Set([...p.fields, fieldId])]
+          : p.fields.filter((id) => id !== fieldId),
+    })),
+  )
 }
 
 export function enableFarmPlan(programs: Program[], name: string): Program[] {
   if (name) {
     const target = programs.find((p) => p.name === name && p.role === 'farm')
     if (!target) throw Error('Choose a farm plan.')
-    prepare(target.code, true, target.language)
+    schedulable(target)
   }
   return programs.map((p) => (p.role === 'farm' ? { ...p, enabled: p.name === name } : p))
 }
@@ -146,7 +181,12 @@ export function duplicateProgram(
   if (index === -1) throw new Error('Saved script not found.')
   if (programs.length >= MAX_PROGRAMS) throw new Error('Delete an unused script to make room.')
   const source = programs[index]
-  if (!source.code.trim()) throw new Error('Write a script or open an example first.')
+  if (!source.code.trim())
+    throw new Error(
+      source.draft === undefined
+        ? `“${sourceName}” is empty. Add some code before duplicating it.`
+        : `Fix “${sourceName}” before duplicating it.`,
+    )
   if (source.code.length > MAX_CODE) throw new Error('Keep your script under 12,000 characters.')
   const title = validateProgramName(programs, nextName)
   const { draft, ...saved } = source

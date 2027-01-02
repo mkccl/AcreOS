@@ -55,7 +55,7 @@ The [Gemini API adapter](apps/game/src/game/gemini.server.ts) asks for structure
 
 The coach labels the answer **Live Gemini**. **View rows** closes the dialog so you can inspect the affected rows. Their outlines follow the camera and also appear in the fallback table. Editing the script clears the highlights and prevents applying a stale fix.
 
-**Review fix** shows the suggested change, and **Use this script** puts it in the editor. In a saved file it arrives as an unsaved draft. When the fault is in a called script, the coach names that file and opens it with the fix. Save the file before you run the caller again. The game never runs a suggestion on your farm automatically.
+**Review fix** shows the suggested change, and **Use this script** puts it in the editor. In a saved file the fix is saved right away, and **Restore previous script** in the console undoes it. When the fault is in a called script, the coach names that file and opens it with the fix. The game never runs a suggestion on your farm automatically.
 
 The debug demo includes two [saved Gemini Hydrogen responses](apps/game/src/game/coachDemo.ts), one per language. The Python diagnosis used a field image, the script and a structured report. The TypeScript diagnosis used the script and report. Each replay is labelled **Saved Gemini example** and appears only for its matching starter and field result. Replaying a response makes no model call. If you cancel a live diagnosis there, reach a limit or get no answer, the coach shows the saved example or a local hint.
 
@@ -372,7 +372,7 @@ Check the planted crop with `row.crop == Crop.Wheat`, the current tool with `tra
 
 1. Open **Schedules → Operations → Set up wheat rotation** on a new farm. Check **Run every morning at 06:00**. Choose **Create wheat rotation**. Existing scripts keep their names and code.
 2. On a new farm, choose **Preview** to check today’s work, then **Run all**. Your tractor cultivates and plants six rows. **Operations → Preview morning** shows the next day’s grain combine trip, bakery delivery and replanting. **Run morning** advances the farm by one day.
-3. Pick a vehicle in the field or in **Machines**. Use **Run job** to test a single script. **Save** makes your edits available to plans. Use **Run field** to test a field plan or **Run farm** to call several field plans. The **API** tab and completions follow the selected script.
+3. Pick a vehicle in the field or in **Machines**. Use **Run job** to test a single script. Edits save automatically, and plans use them on their next run. Use **Run field** to test a field plan or **Run farm** to call several field plans. The **API** tab and completions follow the selected script.
 
 Each machine has its own tank, shift and linked scripts. Open **Schedules** to reach **Machines** and **Operations**. **Machines** lets you name units, link the same script to several machines, buy extras and transfer tractors between fields. **Operations** sets the order for sharing machinery and storage. Independent machines can work different rows at the same time. Select a job on the timeline to see its field, script and any waits.
 
@@ -382,18 +382,19 @@ See [Machine scripts and plans](docs/fleet-plans.md) for Python and TypeScript e
 
 Click a tractor or harvester to see its jobs in the editor. Click it again or choose **Global scripts** to return to your farm scripts. Use the adjacent picker to open a saved script, switch between the Python and TypeScript drafts or choose a different job. Name your script, choose a language and start typing in a blank editor. A new harvester script opens with a few comments about the `harvester` object. For a machine script or plan, **Start with** can also fill in an example. Creating a script leaves it unscheduled.
 
-Use `machines.all` to list every owned vehicle, or `machines.tractors` and `machines.harvesters` to filter by type. Each vehicle has a stable ID and a `scripts` list. Choose **Run job** to test a machine script directly. To call a job from a global script, save it and click its short ID above the editor. Choose **Copy run call**, then paste the call where you want the job to run. The ID survives a rename. Calls by name still work.
+Use `machines.all` to list every owned vehicle, or `machines.tractors` and `machines.harvesters` to filter by type. Each vehicle has a stable ID and a `scripts` list. Choose **Run job** to test a machine script directly. To call a job from a global script, click its short ID above the editor. Choose **Copy run call**, then paste the call where you want the job to run. The ID survives a rename. Calls by name still work.
 
 Click an underlined script ID in a run call to open the job. **Copy link to script** opens that job in the original save slot without running it. Use the separate share button to send someone a copy of the code [together with the jobs it calls](#share-scripts-with-their-dependencies).
 
-Each saved global file has its own draft alongside `farm.py` and `farm.ts`. Examples and shared links open in those original drafts. Switching files keeps unfinished edits, even after reloading.
+Named files sit alongside `farm.py` and `farm.ts`. Examples and shared links open in those original drafts. Switching files keeps unfinished edits, even after reloading.
 
-- **Run script** and **Preview** use the open draft on the selected field.
-- **Save** applies the changes to the file. Schedules and plans keep using the last saved version until then. Use the curved arrow beside Save to discard edits.
-- **Use this script** in the Gemini coach puts the suggested fix into the open file as an unsaved draft. If the fix replaced edits you had not saved, choose **Restore previous script** in the console to get them back before you save, discard or reload.
+- **Run script** and **Preview** use the open script on the selected field.
+- Edits to named files save as you type. Calls from other scripts, helpers and schedules use the latest text on their next run. Valid drafts left from before autosave are saved when you open the farm.
+- While a file is empty or has an error such as broken syntax, the editor marks it **Empty** or **Needs a fix** and keeps your text. A call or schedule that reaches the file stops with an error that names it. Choose **Open** and the file name to jump there. Duplicating, exporting and sharing from **Saved scripts** use the last version without errors.
+- **Use this script** in the Gemini coach saves the suggested fix in the file. Choose **Restore previous script** in the console to get your earlier text back before you reload.
 - In **Schedules**, assign different files to each tractor or mark a file as **Helper**. Type `use(` in another file to see helpers in the same language.
 
-Open scripts appear in tabs above the code. A shared job can have a tab for each vehicle that runs it. An orange dot marks unsaved edits. Close a tab with × to return to the previous script without discarding edits. **Save** (Ctrl or ⌘ + S) updates the version used by helpers and scheduled tractors.
+Open scripts appear in tabs above the code. A shared job can have a tab for each vehicle that runs it. An orange dot marks a file that needs a fix before it can run. Close a tab with × to return to the previous script and keep your edits. In `farm.py` or `farm.ts`, Ctrl or ⌘ + S saves the draft as a named file.
 
 ### Buy the Farm computer
 
@@ -462,13 +463,13 @@ Put each `use` on its own line with the exact double-quoted name. Update callers
 
 ## Debug a script
 
-In the farm, practice or a challenge, click the dot beside a statement or press **F9** on that line. Use the same control to remove the breakpoint. Dots follow edits and last for the current session. To break inside a saved helper, open its saved code in the editor, set a dot, then reopen the caller.
+In the farm, practice or a challenge, click the dot beside a statement or press **F9** on that line. Use the same control to remove the breakpoint. Dots follow edits and last for the current session. To break inside a helper, open it in the editor, set a dot, then reopen the caller.
 
 Choose **Run script**. A red dot pauses playback **before** the statement. Read the highlighted line, function and variables alongside the farm. **Line** advances one statement, even a calculation. **Continue** runs to the next breakpoint, including the next visit inside a loop. **Stop** keeps completed actions. By contrast, **Step** from an ordinary pause advances one farm action. When debugging you can stop between a move and its matching work call.
 
 Select a frame in **Call stack** to see its recorded variables. Expand a row to inspect its state and crop. Add an expression such as `row.index + 1` or `count > 0` under **Watch**. Watches follow the selected frame across pauses in this workspace. They support recorded names, row details, simple array indexes, arithmetic and comparisons. Calls and assignments are disabled. An unavailable value may be out of scope or missing from the replay.
 
-Planning still happens first. On a runtime error, the debugger tries to show the variables at the failing statement, even without dots. Failed plans spend nothing. Syntax errors and timeouts have no snapshot. Scheduled mornings run as usual, so you can step over `farm.sleep()` but cannot pause inside an assigned routine.
+Planning still happens first. On a runtime error, the debugger tries to show the message and the variables at the failing statement, even without dots. Failed plans spend nothing. Syntax errors and timeouts have no snapshot. Scheduled mornings run as usual, so you can step over `farm.sleep()` but cannot pause inside an assigned routine.
 
 The optional replay has its own 2.2-second limit and records up to 2,000 statements or about a million characters. It shows up to 20 bindings and abbreviates large or nested values. Game constants are strings, so matching strings also display as constants. If the trace runs out or replay differs, playback uses the original plan.
 
@@ -735,12 +736,12 @@ Manual and scheduled Python can check `field.wide`, `tractor.model`, `tractor.fu
 
 1. Open **Schedules → Load daily routine example**. The example harvests, delivers a ready order, waters dry rows and replants. Change `Crop.Wheat` to another unlocked crop to specialize a field.
 2. Open **Schedules**, name the script and choose **Save & schedule**. Use **Save** for a library copy without an assignment. A saved program can serve multiple fields. Each field gets one morning assignment, either a tractor script or a [field plan](docs/fleet-plans.md) that calls several machine scripts. Saved programs remember their language. A Python tractor and a TypeScript tractor can work together.
-3. Choose one to seven mornings and **Preview**. This checks only the assigned scripts, even if your editor contains unfinished code. The preview stops for a delivery, an order ready or due, full storage or an error. **Back** returns to the same schedule without advancing the day.
-4. Choose **Run all** to play the previewed mornings or **Run one step** to advance to the first morning and pause. You can also use **Run schedule** directly for up to 28 mornings. Edit the current draft while the saved routines play. Use **Update** to publish an edit to assigned tractors or choose **Manual** to suspend an assignment.
+3. Choose one to seven mornings and **Preview**. This checks only the assigned scripts, even if `farm.py` or `farm.ts` contains unfinished code. The preview stops for a delivery, an order ready or due, full storage or an error. **Back** returns to the same schedule without advancing the day.
+4. Choose **Run all** to play the previewed mornings or **Run one step** to advance to the first morning and pause. You can also use **Run schedule** directly for up to 28 mornings. You can keep editing while routines play. Edits apply from the next run. Use **Update** to replace another saved script with the text in your editor, or choose **Manual** to suspend an assignment.
 
 After scheduled work finishes or stops, choose **Run report** beside the Console. Expand any recorded morning to see each machine’s script, completed sections and rows, harvests, transactions and errors. The report keeps up to 30 mornings from the last run in this session. It excludes actions you stopped before they finished.
 
-In **Saved scripts**, expand **Code** to read a routine without changing the editor. **Rename** keeps its tractor assignments. **Duplicate** creates an unassigned copy in the same language, so you can test changes before publishing them.
+In **Saved scripts**, expand **Code** to read a routine without changing the editor. **Rename** keeps its tractor assignments. **Duplicate** creates an unassigned copy in the same language, so you can test changes without touching the original.
 
 To bring one routine to another farm, expand its **Code** and choose **Download**. On the other farm, open **Schedules → Saved scripts → Import** and select the `.py` or `.ts` file. Review the code and name, then choose **Add script**. The new copy starts unassigned and leaves both editor drafts alone. Assign it to a tractor only when you want it to run.
 

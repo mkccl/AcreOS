@@ -12,6 +12,7 @@ import { harvesterIds, harvesterNames } from './harvesters.ts'
 import type { Language } from './language.ts'
 import type { FleetRole } from './machineExamples.ts'
 import { harvesterId, machines, machineView, nameKey, tractorId, type Machine } from './machines.ts'
+import { currentCode, withEdits } from './planRequest.ts'
 import type { RunHistory } from './runHistory.ts'
 
 const typescript = javascript.configure({ dialect: 'ts' })
@@ -143,6 +144,13 @@ export function faultChain(error: string, programs: Program[]) {
   return { chain, line }
 }
 
+// The other file an error points at, so the player can jump to it.
+export function failedFile(error: string, programs: Program[], open?: string) {
+  const { chain, line } = faultChain(error, programs)
+  const file = chain.at(-1)
+  return file && file.name !== open ? { name: file.name, line } : undefined
+}
+
 type Found = {
   program: Program
   role: FleetRole
@@ -160,7 +168,7 @@ export function calledFiles(
   error = '',
   steps: Step[] = [],
 ) {
-  const { programs } = library
+  const programs = library.programs.map(withEdits)
   const roster = machines(farm)
   const root = programs.find((p) => p.name === library.file)
   const rootRole = coachRole(farm, root, library.machineId)
@@ -396,13 +404,9 @@ export function coachContext(
   return { context, targets }
 }
 
-export function targetState(target: CalledTarget, programs: Program[], fix: string) {
+export function targetState(target: CalledTarget, programs: Program[]) {
   const program = programs.find((p) => p.name === target.name)
-  return {
-    stale: !program || program.code !== target.source,
-    // Applying the fix replaces unsaved edits in that file.
-    unsaved: program?.draft !== undefined && program.draft !== fix,
-  }
+  return { stale: !program || currentCode(program) !== target.source }
 }
 
 // The farm as the open job's tractor sees it, with that tractor's fuel and tool.

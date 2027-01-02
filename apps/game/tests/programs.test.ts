@@ -13,6 +13,7 @@ import {
   countLines,
   duplicateProgram,
   editFile,
+  saveDrafts,
   saveFile,
   programLanguage,
   renameProgram,
@@ -220,18 +221,22 @@ test('countLines reports physical line counts accurately for code previews', () 
   assert.equal(countLines('a = 1\r\nb = 2'), 2)
 })
 
-test('file edits stay separate from saved code, assignments and other files until saved', () => {
+test('valid edits save at once and unfinished ones wait beside the last valid code', () => {
   const originals = samplePrograms()
   const a = editFile(originals, 'Wheat morning', '')
   const b = editFile(a, 'Carrot pass', 'console.log(field.name);')
   assert.equal(b[0].draft, '')
-  assert.equal(b[1].draft, 'console.log(field.name);')
-  assert.equal(b[1].code, originals[1].code)
+  assert.equal(b[0].code, originals[0].code)
+  assert.deepEqual(b[1], { ...originals[1], code: 'console.log(field.name);' })
   assert.equal(b[2], originals[2])
   assert.throws(() => saveFile(b[0], b[0].draft!, 'python'), /Write a script/)
   assert.throws(() => saveFile(b[0], 'farm.wait()', 'python'), /Daily scripts/)
-  const saved = saveFile(b[1], b[1].draft!, 'typescript')
-  assert.deepEqual(saved, { ...originals[1], code: 'console.log(field.name);' })
+  assert.equal(editFile(originals, 'Wheat morning', 'farm.wait(1)')[0].draft, 'farm.wait(1)')
+  assert.equal(editFile(originals, 'Legacy spare', 'farm.wait(1)')[2].code, 'farm.wait(1)')
+  const broken = editFile(b, 'Carrot pass', 'console.log(;')
+  assert.equal(broken[1].draft, 'console.log(;')
+  assert.throws(() => assignProgram(broken, 0, 'Carrot pass'), /Fix “Carrot pass”/)
+  assert.deepEqual(editFile(broken, 'Carrot pass', 'console.log(field.name);'), b)
   assert.deepEqual(editFile(a, 'Wheat morning', originals[0].code), originals)
   const renamed = renameProgram(b, 'Wheat morning', 'North')
   assert.equal(renamed.program.draft, '')
@@ -239,4 +244,27 @@ test('file edits stay separate from saved code, assignments and other files unti
   const copy = duplicateProgram(renamed.programs, 'North', 'South')
   assert.equal(copy.program.draft, undefined)
   assert.equal(copy.program.code, originals[0].code)
+})
+
+test('drafts left from before autosave are saved when they are valid', () => {
+  const originals = samplePrograms()
+  assert.equal(saveDrafts(originals), originals)
+  const [first, second, third] = saveDrafts([
+    { ...originals[0], draft: 'print(1)' },
+    { ...originals[1], draft: 'console.log(;' },
+    originals[2],
+  ])
+  assert.deepEqual(first, { ...originals[0], code: 'print(1)' })
+  assert.deepEqual(second, { ...originals[1], draft: 'console.log(;' })
+  assert.equal(third, originals[2])
+})
+
+test('edits that only a schedule forbids are saved when the schedule ends', () => {
+  const originals = samplePrograms()
+  const edited = editFile(originals, 'Wheat morning', 'farm.wait(1)')
+  assert.deepEqual(assignProgram(edited, 0, '')[0], {
+    ...originals[0],
+    fields: [],
+    code: 'farm.wait(1)',
+  })
 })

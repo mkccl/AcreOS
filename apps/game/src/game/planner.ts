@@ -100,7 +100,7 @@ import { languages, type Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
 import { constantNames, instrument, type DebugFrame, type Trace } from './debug.ts'
 import { isScriptId } from './scriptReferences.ts'
-import { bundle, waitError } from './prepare.ts'
+import { bundle, emptyScript, fixCalled, waitError } from './prepare.ts'
 
 export type RunOptions = {
   language?: Language
@@ -438,8 +438,22 @@ export function compilePlan(
     }
   }
   function runSaved(program: Program) {
-    if (!prepared.has(program))
-      prepared.set(program, bundle(program.code, true, program.language, options.programs))
+    if (!prepared.has(program)) {
+      if (!program.code.trim())
+        throw Error(
+          emptyScript +
+            ' Open it and add some code, or ' +
+            (program.role === 'machine' ? 'remove the call to it.' : 'turn off its schedule.'),
+        )
+      try {
+        prepared.set(program, bundle(program.code, true, program.language, options.programs))
+      } catch (error) {
+        const message = (error as Error).message
+        // Only problems in this file's own text start this way.
+        const own = /^(?:Line \d+ · (?!Helper “|Circular helper)|Keep your script)/.test(message)
+        throw Error(own ? message + ' ' + fixCalled : message)
+      }
+    }
     execute(prepared.get(program)!, program.language)
   }
   // The caller reports its own line first, then the saved script and line that failed.

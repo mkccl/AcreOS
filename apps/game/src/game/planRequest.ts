@@ -12,11 +12,20 @@ export type PlanRequest = Omit<RunOptions, 'onBundle' | 'debugHelpers'> & {
   fromGarage: boolean
 }
 
-// The saved scripts a run can reach. Drafts never run.
+// The text a file shows in the editor. Every run uses it, so an unfinished
+// edit is reported where the file is called.
+export const currentCode = (program: Program) => program.draft ?? program.code
+
+export function withEdits(program: Program): Program {
+  const { draft, ...saved } = program
+  return draft === undefined ? saved : { ...saved, code: draft }
+}
+
+// The library scripts a run can reach.
 export const runnable = (programs: Program[]) =>
   programs
     .filter((p) => p.fields.length || p.helper || p.role === 'machine' || p.enabled)
-    .map(({ draft, ...p }) => p)
+    .map(withEdits)
 
 // Real runs and the coach's test runs share these options.
 export function planRequest({

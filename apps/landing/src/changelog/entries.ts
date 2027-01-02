@@ -35,6 +35,24 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'script-autosave',
+    date: '2027-01-02',
+    scripts: [
+      {
+        text: 'Scripts now save as you type, and other scripts and schedules run your latest edits. Unsaved edits you left behind are saved too, so check your scheduled scripts before the next morning.',
+        link: { label: 'Working with multiple files', doc: 'README.md#work-with-multiple-files' },
+      },
+      {
+        text: 'A script that is empty or has a syntax error now stops with an error when another script or a schedule runs it. Fix the script or turn off its schedule.',
+      },
+    ],
+    features: [
+      {
+        text: 'When a called script fails, the error explains what to do and lets you open that script directly. The error panel under the editor also shows the message.',
+      },
+    ],
+  },
+  {
     id: 'sleep-after-planting',
     date: '2027-01-02',
     features: [
