@@ -152,6 +152,7 @@ for (const language of languages) {
 
       // Every command the known solution uses is in the guide.
       const guide = prompt.slice(prompt.indexOf('API guide:'))
+      assert.doesNotMatch(guide, /parking yard/i)
       for (const [, name] of solution(lesson, language).matchAll(
         /\b((?:farm|tractor|field|weather|row)\.\w+|Crop\.[A-Z]\w*)/g,
       ))

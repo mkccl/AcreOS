@@ -284,24 +284,6 @@ export function anonymousSession(
   if (session) return { nonce: session.nonce, cookie: undefined }
   const token = secret()
   const nonce = secret()
-  db.prepare('DELETE FROM sessions WHERE expires <= ?').run(Date.now())
-  db.prepare('INSERT INTO sessions (digest, nonce, expires) VALUES (?, ?, ?)').run(
-    digest(token),
-    nonce,
-    Date.now() + loginSeconds * 1000,
-  )
-  return { nonce, cookie: cookie(token, loginSeconds) }
-}
-
-export function loginChallenge(
-  db: DatabaseSync,
-  session: Session | undefined,
-  clientId: string,
-  cookie: (token: string, maxAge: number) => string,
-) {
-  if (session) return reply({ player: null, google: { clientId, nonce: session.nonce } })
-  const token = secret()
-  const nonce = secret()
   db.exec('BEGIN IMMEDIATE')
   try {
     const now = Date.now()
@@ -324,7 +306,17 @@ export function loginChallenge(
     db.exec('ROLLBACK')
     throw error
   }
-  return reply({ player: null, google: { clientId, nonce } }, 200, cookie(token, loginSeconds))
+  return { nonce, cookie: cookie(token, loginSeconds) }
+}
+
+export function loginChallenge(
+  db: DatabaseSync,
+  session: Session | undefined,
+  clientId: string,
+  cookie: (token: string, maxAge: number) => string,
+) {
+  const anon = anonymousSession(db, session, cookie)
+  return reply({ player: null, google: { clientId, nonce: anon.nonce } }, 200, anon.cookie)
 }
 
 export async function accountRequest(

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { coachRequest } from '../src/server/coach.server.ts'
-import { accountRequest, openAccounts } from '../src/server/accounts.server.ts'
+import { accountRequest, anonymousSession, openAccounts } from '../src/server/accounts.server.ts'
 import { initial, TANK_LITRES } from '../src/game/farm.ts'
 import { todayNet } from '../src/game/cashFlow.ts'
 import { developerFunds, guest, maxCloudBytes, maxSaveBytes } from '../src/lib/account.ts'
@@ -227,6 +227,8 @@ test('login challenges cap anonymous sessions and preserve signed-in players', a
   assert.equal((await (await request('GET', cookie)).json()).google.nonce, nonce)
   assert.equal((await account.get()).player.session, account.player.session)
   await challenge()
+  assert.equal(count.get()!.n, 2000)
+  anonymousSession(db, undefined, (token) => token)
   assert.equal(count.get()!.n, 2000)
 })
 

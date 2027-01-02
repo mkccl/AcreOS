@@ -175,10 +175,12 @@ function practiceText(key: string, text: string, language: Language, field: Fiel
     case 'tractor.work_pair':
       return `With wide implements, work the same section of the current row and the row below after each move. Both rows must have matching progress but may hold different crops. One paired pass takes the time of a single pass. Check first with ${pair}. The crop argument is optional.`
     case 'tractor.can_work':
-      return text.replace(
-        /Add .*$/,
-        `For two rows use ${pair}. The second positional argument is always a crop.`,
-      )
+      return text
+        .replace('parking yard', 'garage')
+        .replace(
+          /Add .*$/,
+          `For two rows use ${pair}. The second positional argument is always a crop.`,
+        )
     case 'tractor.position.row':
       return text.replace('field.size.columns', String(SECTIONS)).replace('parking yard', 'garage')
   }
