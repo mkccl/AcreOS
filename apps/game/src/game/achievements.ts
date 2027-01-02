@@ -1,9 +1,9 @@
 import { cropInfo, crops, inSeason, type Crop } from './crops.ts'
 import { eventTonight } from './events.ts'
-import { SECTIONS, type Farm, type Field, type Program, type Step } from './farm.ts'
+import { SECTIONS, tomorrow, type Farm, type Field, type Program, type Step } from './farm.ts'
 import { frostSafe } from './growing.ts'
 import { harvesterIds } from './harvesters.ts'
-import { products } from './industry.ts'
+import { productInfo, products } from './industry.ts'
 import { isLanguage, type Language } from './language.ts'
 import { estates, fieldNames, warehouseCapacity } from './logistics.ts'
 import { offers, offersFor } from './market.ts'
@@ -512,12 +512,18 @@ export function award(
   }
 }
 
-// Crops only come from a harvest, so stored and delivered ones were grown here.
+// Crops only come from a harvest, so stored, sold and delivered ones were grown here.
 function provenCrops(farm: Farm) {
   const served = offersFor(farm).filter((o) => farm.seasons?.length || farm.served.includes(o.id))
-  return crops.filter(
-    (crop) => [farm, ...farm.depots].some((s) => s.stock[crop]) || served.some((o) => o.needs[crop]),
-  )
+  const handled = new Set<string>(served.flatMap((o) => Object.keys(o.needs)))
+  for (const { stock } of [farm, ...farm.depots, { stock: farm.sold }])
+    for (const [item, count] of Object.entries(stock)) if (count) handled.add(item)
+  // A product made from a single crop proves that crop too.
+  for (const product of products) {
+    const [crop, ...others] = productInfo[product].crops
+    if (handled.has(product) && !others.length) handled.add(crop)
+  }
+  return crops.filter((crop) => handled.has(crop))
 }
 
 // Farms from before achievements get what they can still prove, without a made-up date.
@@ -527,7 +533,9 @@ export function restoreAchievements(state: Achievements | undefined, farm: Farm)
     const grown = provenCrops(farm)
     next = { earned: [], ...(grown.length && { tally: { crops: grown } }) }
   }
-  for (const id of farmGoals(farm)) {
+  const proven = farmGoals(farm)
+  if (next.tally?.crops?.length === crops.length) proven.push('botanist')
+  for (const id of proven) {
     if (earnedRecord(next, id)) continue
     const past =
       id === 'grandmaster'
@@ -560,6 +568,8 @@ export type Run = {
   tractors: Set<number>
   // Sections covered since dawn, per field and job.
   covered: Map<string, Set<number>>
+  // What each script does, read once. The script in the editor has no name here.
+  scripts: Map<string | undefined, { language: Language; helpers: boolean; recalls: boolean }>
 }
 export const startRun = (
   run: Pick<Run, 'source' | 'language' | 'filename' | 'programs'>,
@@ -569,6 +579,7 @@ export const startRun = (
   fields: new Set(),
   tractors: new Set(),
   covered: new Map(),
+  scripts: new Map(),
 })
 
 const helperCall = /^[ \t]*use\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)/gm
@@ -585,6 +596,19 @@ function bundled(source: string, language: Language, programs: readonly Program[
   }
   visit(source)
   return { helpers: loaded.size, code: [source, ...loaded.values()].join('\n') }
+}
+
+function readScript(run: Run, program?: Program) {
+  // Mornings run the saved script. Before that, the open file runs as it stands in the editor.
+  const saved = program && (run.morning || program.name !== run.filename) ? program : undefined
+  let script = run.scripts.get(saved?.name)
+  if (!script) {
+    const language = program ? programLanguage(program) : run.language
+    const { helpers, code } = bundled(saved?.code ?? run.source ?? '', language, run.programs)
+    script = { language, helpers: helpers > 0, recalls: /\bmemory\.get\s*\(/.test(code) }
+    run.scripts.set(saved?.name, script)
+  }
+  return script
 }
 
 const isSilent = (step: Step) => step.kind === 'notice' || step.kind === 'print'
@@ -629,16 +653,26 @@ export function observe(
         : undefined
       checkWeek()
     }
-    const rows = before.fields.flatMap((field) => field.rows.map((row) => ({ row, field })))
+    // One wait can pass several nights.
+    let evening = before
+    overnight(evening)
+    while (evening.day + 1 < after.day) {
+      evening = tomorrow(evening)
+      if (evening.cashFlow?.at(-1)?.aid) ids.push('bailout')
+      overnight(evening)
+    }
+  }
+  function overnight(farm: Farm) {
+    const rows = farm.fields.flatMap((field) => field.rows.map((row) => ({ row, field })))
     const growing = rows.filter(({ row }) => row.state === 'growing')
     if (
-      eventTonight(before, 'frost') &&
+      eventTonight(farm, 'frost') &&
       growing.length >= EXPOSED_ROWS &&
       growing.every(({ row, field }) => frostSafe(row, field))
     )
       ids.push('frostproof')
-    if (eventTonight(before, 'gale')) {
-      const out = [...before.fields, ...(before.extraTractors ?? [])].some((t) => t.last !== -1)
+    if (eventTonight(farm, 'gale')) {
+      const out = [...farm.fields, ...(farm.extraTractors ?? [])].some((t) => t.last !== -1)
       if (out) ids.push('umbrella')
       else if (
         growing.length >= EXPOSED_ROWS &&
@@ -664,28 +698,20 @@ export function observe(
     if (step.kind === 'work' && after.harvests > before.harvests) harvest(step, field)
 
     // Garage trips and the harvester buttons need no script from the player.
-    const scripted = program || (!step.program && run.source !== undefined && !harvester)
-    if (scripted) {
-      const draft = !run.morning && (!program || program.name === run.filename)
-      const language = program ? programLanguage(program) : run.language
-      const { code, helpers } = bundled(
-        (draft ? run.source : program?.code) ?? '',
-        language,
-        run.programs,
-      )
+    if (program || (!step.program && run.source !== undefined)) {
+      const plan = run.programs.find((p) => p.name === step.planName)
+      const scripts = [readScript(run, program), ...(plan ? [readScript(run, plan)] : [])]
       if (
         tally.remembered !== undefined &&
         tally.remembered < before.day &&
         Object.keys(before.memory ?? {}).length &&
-        /\bmemory\.get\s*\(/.test(code)
+        scripts.some((s) => s.recalls)
       )
         ids.push('memory')
       if (step.kind === 'work') {
-        languages.add(language)
-        const plan = run.programs.find((p) => p.name === step.planName)
-        if (plan) languages.add(programLanguage(plan))
+        for (const { language } of scripts) languages.add(language)
         if (languages.size > 1) ids.push('polyglot')
-        if (helpers) ids.push('helper')
+        if (scripts.some((s) => s.helpers)) ids.push('helper')
         cover(step, field, run)
         if (scheduled) {
           run.fields.add(field.id)
@@ -730,10 +756,12 @@ export function observe(
     if (field.rows.every((_, index) => clean.has(field.id + ':' + index))) ids.push('fertility')
   }
 
-  const known = Object.fromEntries(Object.entries(tally).filter(([, value]) => value !== undefined))
   const spoken = languages.size !== (state.languages?.length ?? 0)
-  const counted = JSON.stringify(known) !== JSON.stringify(state.tally ?? {})
+  const counted = (Object.keys(tally) as (keyof Tally)[]).some(
+    (key) => tally[key] !== state.tally?.[key],
+  )
   if (!spoken && !counted) return { state, ids }
+  const known = Object.fromEntries(Object.entries(tally).filter(([, value]) => value !== undefined))
   const { tally: _, ...rest } = state
   return {
     state: {
@@ -743,6 +771,13 @@ export function observe(
     },
     ids,
   }
+}
+
+// A new season starts with bare fields, empty memory and no schedules.
+export function carryAchievements({ tally, ...state }: Achievements): Achievements {
+  const { crops, rushes } = tally ?? {}
+  if (!crops && !rushes) return state
+  return { ...state, tally: { ...(crops && { crops }), ...(rushes && { rushes }) } }
 }
 
 // Starting a season again clears only what that season earned.
@@ -784,8 +819,11 @@ export function goalProgress(
     case 'empire':
       return of(farm.depots.length + 1, ALL_FARMS, 'farms owned')
     case 'legend':
-    case 'spotless':
       return of(farm.served.length, offers.length, 'buyers supplied')
+    case 'spotless':
+      return farm.missed || farm.spoiled
+        ? undefined
+        : of(farm.served.length, offers.length, 'buyers supplied')
     case 'hands-off':
       return of(scheduled(), 3, 'fields scheduled')
     case 'orchestra':
@@ -793,7 +831,13 @@ export function goalProgress(
     case 'polyglot':
       return of(languages.length, 2, 'languages used')
     case 'autonomous-week':
-      return of(tally.week?.mornings ?? 0, WEEK, 'mornings in a row')
+      return of(
+        tally.week?.mornings ?? 0,
+        WEEK,
+        tally.week && !tally.week.delivered
+          ? 'mornings in a row, no scripted delivery yet'
+          : 'mornings in a row',
+      )
     case 'botanist':
       return of(tally.crops?.length ?? 0, crops.length, 'crops harvested')
     case 'fertility': {

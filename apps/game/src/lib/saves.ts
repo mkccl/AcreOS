@@ -27,7 +27,7 @@ import { items, type Item } from '../game/industry.ts'
 import { cropInfo, emptyStock, soils, yearDays, type Crop } from '../game/crops.ts'
 import { DEFAULT_EVENTS, MAX_EVENTS, validEvents, validFrequency } from '../game/events.ts'
 import { parseSeed } from '../game/seeds.ts'
-import { validAchievements, type Achievements } from '../game/achievements.ts'
+import { carryAchievements, validAchievements, type Achievements } from '../game/achievements.ts'
 import {
   normalizeRules,
   recordedSeasons,
@@ -566,7 +566,7 @@ export function createNewSeasonSave(
     ...(progress.programs !== undefined && {
       programs: disableSchedules(progress.programs, 'new'),
     }),
-    ...(progress.achievements && { achievements: progress.achievements }),
+    ...(progress.achievements && { achievements: carryAchievements(progress.achievements) }),
     speed: progress.speed,
     follow: progress.follow,
   }

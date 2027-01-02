@@ -351,7 +351,8 @@ export default function Game(props: GameProps) {
     const run = startRun(details)
     return (before: Farm, step: Step) => {
       const { state, ids } = observe(collected.current, before, step.state, step, run)
-      unlock(state, ids, step.state)
+      // Check the farm on every step too. Money earned in a run can be spent before it ends.
+      unlock(state, [...ids, ...farmGoals(step.state)], step.state)
     }
   }
   useEffect(() => {
@@ -1013,7 +1014,7 @@ export default function Game(props: GameProps) {
   const activeSeason = seasonNumber(farm)
   const seasonRules = activeRules(farm)
   const business = { farm, field, busy: running, trade, open: show }
-  const unseen = unseenCount(achievements) - (celebrating?.length ?? 0)
+  const unseen = Math.max(0, unseenCount(achievements) - (celebrating?.length ?? 0))
   const managementPage = management.some(([key]) => key === menu)
   const parentMenu = schedulePreview
     ? previewParent

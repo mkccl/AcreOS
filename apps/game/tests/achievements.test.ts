@@ -106,6 +106,13 @@ test('older farms receive only what their save still proves', () => {
   assert.equal(proof('spotless'), undefined)
   assert.equal(restoreAchievements(restored, farm), restored)
   assert.deepEqual(restoreAchievements(undefined, initial()), none)
+  // Wine and fabric each come from one crop. Sugar can come from two, so it proves neither.
+  const crafted = restoreAchievements(undefined, { ...initial(), served: ['hotel', 'tailor', 'pantry'] })
+  assert.ok(crafted.tally?.crops?.includes('grape') && crafted.tally.crops.includes('cotton'))
+  assert.ok(!crafted.tally?.crops?.includes('sugarcane'))
+  const stock = Object.fromEntries(crops.map((c) => [c, 1])) as Farm['stock']
+  const full = { ...initial(), stock: { ...initial().stock, ...stock } }
+  assert.ok(earnedRecord(restoreAchievements(undefined, full), 'botanist'))
 })
 
 const python = { source: 'pass', language: 'python' as const, programs: [] }
@@ -156,6 +163,9 @@ test('a farm becomes polyglot after both languages have worked the land', () => 
   const field = { ...farm.fields[0], activeHarvester: 'grain' as const }
   const trip = { ...work(farm, 0), vehicle: { from: field, to: field } }
   assert.deepEqual(watch(first.state, farm, [trip], button).ids, [])
+  // A script that sends the harvester is still the player's.
+  const sent = { ...python, language: 'typescript' as const }
+  assert.deepEqual(watch(first.state, farm, [trip], sent).ids, ['polyglot'])
 })
 
 test('schedules earn the hands-off morning and the orchestra within a single morning', () => {
@@ -204,6 +214,12 @@ test('helpers count once a script that loads them works', () => {
   assert.deepEqual(watch(none, farm, [work(farm, 0)], off).ids, [])
   const comment = { ...run, source: '# use("Routes")' }
   assert.deepEqual(watch(none, farm, [work(farm, 0)], comment).ids, [])
+  // The script in the editor goes on after it waits for a morning.
+  assert.deepEqual(watch(none, farm, [night(farm), work(farm, 0)], run).ids, ['helper'])
+  // A field plan can load the helper and leave the work to a machine script.
+  const plans = [helper, program('Dawn', []), { ...program('Plan', []), code: 'use("Routes")' }]
+  const step = { ...work(farm, 0, 'Dawn'), planName: 'Plan' }
+  assert.deepEqual(watch(none, farm, [step], { ...python, programs: plans }).ids, ['helper'])
 })
 
 test('memory counts when a script reads a value from an earlier day', () => {
@@ -308,6 +324,11 @@ test('frost and gales reward preparation and punish a tractor left outside', () 
   assert.deepEqual(ids(out), ['umbrella'])
   assert.deepEqual(ids(rows(gale, { state: 'ripe' })), [])
   assert.deepEqual(ids(strike('gale')), [])
+  // A longer wait passes the same night.
+  const eve = { ...gale, day: gale.day - 1 }
+  assert.ok(watch(none, eve, [plan(eve, 'wait', '3', 1, 0)]).ids.includes('hatches'))
+  const broke = { ...initial(), balance: 0 }
+  assert.ok(watch(none, broke, [plan(broke, 'wait', '20', 1, 0)]).ids.includes('bailout'))
 })
 
 test('rush orders and last-day deliveries are counted from any delivery', () => {
@@ -385,8 +406,15 @@ test('a finished season proves what it took, without claiming a clean record', (
 
 test('achievements survive saving and a new season, but not a fresh start', () => {
   const farm: Farm = { ...initial(), contract: null, day: 90, served: everyone, deliveries: offers.length }
-  const state = award({ earned: [], languages: ['python'] }, ['first-delivery', 'polyglot'], farm).state
-  const current = save(farm, state)
+  const kept = { crops: ['wheat' as const], rushes: 2 }
+  const state = award(
+    { earned: [], languages: ['python'], tally: kept },
+    ['first-delivery', 'polyglot'],
+    farm,
+  ).state
+  // Clean rows, a streak and stored memory belong to the season that is over.
+  const over = { clean: ['0:0'], week: { mornings: 6, delivered: true as const }, remembered: 4 }
+  const current = save(farm, { ...state, tally: { ...kept, ...over } })
   assert.deepEqual(parseFarm(JSON.stringify(current)), current)
   const next = createNewSeasonSave(current, current.progress!, {
     name: 'Clover',
