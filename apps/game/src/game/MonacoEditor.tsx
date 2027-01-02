@@ -77,6 +77,7 @@ type Props = {
   filename?: string
   helpers?: string[]
   fleet?: FleetContext
+  practice?: boolean
   openTabs: string[]
   programs: Program[]
   change: (code: string) => void
@@ -100,7 +101,8 @@ function providers(language: Language, current: () => Props) {
       async provideCompletionItems(model, position) {
         const code = model.getValue()
         const pos = model.getOffsetAt(position)
-        const options = await suggestions(code, pos, language, current().helpers, current().fleet)
+        const { helpers, fleet, practice } = current()
+        const options = await suggestions(code, pos, language, helpers, fleet, practice)
         return {
           suggestions: options.map(({ from, to, label, info, detail, type, text }) => {
             const method = type === 'method' || type === 'function'
@@ -157,6 +159,7 @@ function providers(language: Language, current: () => Props) {
           language,
           current().helpers,
           current().fleet,
+          current().practice,
         )
         const item = options.find((o) => o.label === word.word)
         if (!item?.info) return
@@ -402,8 +405,8 @@ export default function MonacoEditor(props: Props) {
 
   const names = props.fleet?.fields.map((field) => field.name)
   const api = useMemo(
-    () => scriptTypes(language, props.fleet?.role, names),
-    [language, props.fleet?.role, JSON.stringify(names)],
+    () => scriptTypes(language, props.fleet?.role, names, props.practice),
+    [language, props.fleet?.role, JSON.stringify(names), props.practice],
   )
   const helpers = helperSources(code, language, programs).join('\n')
   useEffect(() => {

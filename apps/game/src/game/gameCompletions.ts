@@ -52,7 +52,7 @@ export function gameCompletionsFor(role?: FleetRole) {
     !['Attachment', 'Direction', 'TractorModel'].includes(name)
   const choices = (group: keyof typeof pythonValues) => {
     const values = pythonValues[group]
-    return role === 'tractor' && group === 'Attachment'
+    return (role === 'tractor' || role === 'global') && group === 'Attachment'
       ? values.filter((id) => id !== 'harvester')
       : values
   }

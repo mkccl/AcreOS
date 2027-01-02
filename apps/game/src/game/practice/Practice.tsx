@@ -20,7 +20,7 @@ import {
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { clockTime } from '../farm'
+import { clockTime, harvestNote } from '../farm'
 import { GameMenu } from '../GameMenu'
 import { FieldMap } from '../FieldMap'
 import { FieldView } from '../FieldView'
@@ -467,6 +467,12 @@ function PracticeField({
                       <div>
                         <ChevronRight />
                         <span>{lesson.note}</span>
+                      </div>
+                    )}
+                    {lesson.harvests && (
+                      <div>
+                        <ChevronRight />
+                        <span>{harvestNote}</span>
                       </div>
                     )}
                     <div>

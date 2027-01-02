@@ -24,6 +24,10 @@ Each machine shares one tank, 12-hour shift and service history across fields. T
 
 Tractors on your farm cannot harvest. Update older scripts that used `Attachment.Harvester` to call `farm.harvest(crop)` or a harvester script.
 
+## Practice and challenges
+
+Coding practice and challenges keep the older harvest rules. There the tractor harvests with `Attachment.Harvester`, and `farm.harvest()` raises an error. Park in the garage, call `tractor.attach(Attachment.Harvester)` and work each ripe row with `tractor.work()`. Each exercise supplies the equipment its crops need.
+
 ## Older farms
 
 The separate root lifter, cotton picker and cane cutter field upgrades have retired. The root lifter grants the potato and onion harvester and the sugar beet harvester. The picker and cutter grant the cotton and sugarcane machines. Each grant applies across the farm. Saves predating the shop also receive the machines needed for standing crops and partially sown rows. Remove calls to purchase retired gear from custom scripts. Practice and challenges supply the equipment they require.

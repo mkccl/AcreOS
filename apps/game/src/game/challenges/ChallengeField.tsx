@@ -17,7 +17,7 @@ import {
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { clockTime } from '../farm'
+import { clockTime, harvestNote } from '../farm'
 import { GameMenu } from '../GameMenu'
 import { FieldMap } from '../FieldMap'
 import { FieldView } from '../FieldView'
@@ -337,6 +337,10 @@ export function ChallengeField({
                     <div>
                       <ChevronRight />
                       <span>{challenge.tip}</span>
+                    </div>
+                    <div>
+                      <ChevronRight />
+                      <span>{harvestNote}</span>
                     </div>
                     <div className="sub">
                       <ChevronRight />

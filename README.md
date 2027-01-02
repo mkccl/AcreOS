@@ -60,6 +60,8 @@ Choose **Coding practice** in the main menu or open [Coding practice](https://pl
 
 Each run starts on the original field. Use the header picker (or previous/next buttons) to browse exercises in order and see your progress. **Preview** lets you inspect the plan and **Hints** offers two clues. Finish the run to check your solution. You can try the exercises in any order and keep a separate draft for each language. Solved exercises are remembered in your browser without using any farm save slot. Use **Download script** in the editor to keep a copy of a draft before leaving or reloading.
 
+Practice and challenges harvest differently from your own farm. The tractor collects crops with `Attachment.Harvester`, and `farm.harvest()` is turned off. If the tractor holds another tool, call `tractor.park()` and `tractor.attach(Attachment.Harvester)`, then drive over each ripe row and call `tractor.work()`.
+
 ## Earn medals in challenges
 
 Choose **Challenges** in the main menu or open [Challenges](https://play.acreos.hivedale.com/challenges). Each of the six challenges starts from its own fixed farm, and every run starts fresh.
@@ -75,7 +77,7 @@ Choose **Challenges** in the main menu or open [Challenges](https://play.acreos.
 
 **Daily challenge** at the top of the page is new every day at midnight UTC. Everyone gets the same farm, job and medal limits for that date. The jobs take turns: a watering round, a quick turnaround, a soil survey and a mixed order, with different crops, rows and amounts each time. Each day keeps its own personal best. To race a friend, open the challenge and send them the page address. It still opens that day's challenge later. No account or server is involved.
 
-Open **Medals** below the editor to see the limits for bronze, silver and gold. A medal needs every limit in its column. Code size counts each word, number and symbol, including text in quotes, and a very long word counts once per 20 characters. Comments, spacing and descriptive names are free. Python and TypeScript have their own code limits. Buying equipment ends the run without a score.
+Open **Medals** below the editor to see the limits for bronze, silver and gold. A medal needs every limit in its column. Code size counts each word, number and symbol, including text in quotes, and a very long word counts once per 20 characters. Comments, spacing and descriptive names are free. Python and TypeScript have their own code limits. Buying equipment ends the run without a score. As in [practice](#practice-on-a-fresh-field), the tractor harvests with `Attachment.Harvester` and `farm.harvest()` is turned off.
 
 Your browser keeps a personal best and its script for each challenge and language. A better medal always wins. With the same medal, time decides first, then fuel, then code size. After each scored run you see the change against your best. Use the restore button in the editor to load your best script again. Challenges use no save slots and never change a farm.
 

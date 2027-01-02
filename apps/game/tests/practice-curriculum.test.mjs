@@ -6,6 +6,7 @@ import { compilePlan } from '../src/game/planner.ts'
 import { timeline } from '../src/game/playback.ts'
 import { pythonRunner } from '../src/game/python.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
+import { lessons } from '../src/game/practice/lessons.ts'
 import { quota } from '../src/game/practice/quota.ts'
 import { helper } from '../src/game/practice/helper.ts'
 import { filter } from '../src/game/practice/filter.ts'
@@ -33,7 +34,8 @@ function assertResultShape(result) {
 }
 
 function play(lesson, language, code, { allowWaitMiss = false } = {}) {
-  const start = lesson.start()
+  // The registered lesson carries the practice rules the game runs with.
+  const start = lessons.find((l) => l.id === lesson.id).start()
   const before = structuredClone(start)
   const programs = lesson.programs?.[language] ?? []
   const steps = compilePlan(runners, code, start, { language, fieldId: 0, programs })

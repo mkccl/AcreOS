@@ -109,9 +109,10 @@ export function farmCompletions(
   language: Language,
   role?: FleetRole,
   current?: () => FleetContext | undefined,
+  practice = false,
 ): CompletionSource {
   const members = new Map<string, Completion[]>()
-  for (const [heading, info] of apiFor(language, role)) {
+  for (const [heading, info] of apiFor(language, role, practice)) {
     for (const entry of heading.split(' · ')) {
       const match = /^([a-z]\w*(?:\.\w+)*)(?:\([^)]*\))?\.(\w+)(\(.*\))?$/.exec(entry)
       if (!match) continue

@@ -139,7 +139,13 @@ export function ApiGuide({ lessons, field }: { lessons: Lesson[]; field: Field }
             <img src={'/menu/' + lesson.icon + '.svg'} width="32" height="32" alt="" />
             {lesson.title}
           </h2>
-          <LessonVideo lesson={lesson} />
+          {lesson.image ? (
+            <div className="apiPlayer">
+              <img src={lesson.image.src} data-cutout={lesson.image.cutout} alt="" loading="lazy" />
+            </div>
+          ) : (
+            <LessonVideo lesson={lesson} />
+          )}
           <p id={'about-' + lesson.id}>{lesson.description}</p>
           <Explanation text={lesson.concept} />
           {lesson.id === 'stage' && <RowInspector field={field} />}

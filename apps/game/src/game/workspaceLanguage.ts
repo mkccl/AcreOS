@@ -12,6 +12,10 @@ import { MAX_CODE, type Program } from './farm.ts'
 
 const syntax = { python: python(), typescript: javascript({ typescript: true }) }
 const members = { python: farmCompletions('python'), typescript: farmCompletions('typescript') }
+const practiceMembers = {
+  python: farmCompletions('python', undefined, undefined, true),
+  typescript: farmCompletions('typescript', undefined, undefined, true),
+}
 
 // Reuse the same context rules and API descriptions in both editors.
 export async function suggestions(
@@ -20,6 +24,7 @@ export async function suggestions(
   language: Language,
   helpers?: string[],
   fleet?: FleetContext,
+  practice = false,
 ) {
   let state = EditorState.create({ doc: code, extensions: syntax[language] })
   if (code.length <= MAX_CODE && syntaxTree(state).length < pos) {
@@ -29,7 +34,9 @@ export async function suggestions(
   }
   const context = new CompletionContext(state, pos, true)
   const names = helperCompletions(context, helpers) ?? fleetCompletions(context, fleet)
-  const methods = fleet ? farmCompletions(language, fleet.role, () => fleet) : members[language]
+  const methods = fleet
+    ? farmCompletions(language, fleet.role, () => fleet)
+    : (practice ? practiceMembers : members)[language]
   const values = fleet ? gameCompletionsFor(fleet.role) : gameCompletions
   const results: (CompletionResult | null)[] = names
     ? [names]

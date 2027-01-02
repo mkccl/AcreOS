@@ -1141,6 +1141,10 @@ export function compilePlan(
             harvestRows(value, editorLine)
             break
           case 'dispatch': {
+            if (state.tractorHarvest && !state.parking)
+              throw Error(
+                'farm.harvest() is off in practice and challenges. Harvest with the tractor in this mode, using Attachment.Harvester.',
+              )
             if (scope.role)
               throw Error(
                 'Run a harvester script from a field plan, such as machines.harvester("grain").run("Harvest").',

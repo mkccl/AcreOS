@@ -241,6 +241,8 @@ export interface Farm extends Market {
   fields: Field[]
   harvests: number
   parking?: Yard[]
+  // Practice and challenge farms harvest with the tractor alone.
+  tractorHarvest?: boolean
   // Only inside a machine view: the tractor whose place an extra unit took.
   standIn?: { id: string; fieldId: number; unit: TractorState }
 }
@@ -421,6 +423,10 @@ export function resetFarm(farm: Farm): Farm {
   }
 }
 
+// Shown in practice and challenges, whose farms set tractorHarvest.
+export const harvestNote =
+  'Unlike on your own farm, a tractor with a harvester attachment harvests here.'
+
 export const gear = {
   expand: { name: 'Two more rows', price: 600, detail: 'Add two 40 m rows, up to 12 per field.' },
   turbo: { name: 'Engine upgrade', price: 900, detail: 'Cut pass time by one third on any model.' },
@@ -576,8 +582,9 @@ export function quote(farm: Farm, field: Field, item: Purchase) {
     detail = 'Stored while the C65 is equipped. Switch back to the A84 or H180 to use them.'
   if (item === 'expand' && !owned && !hasWide(field)) {
     const model = tractors[field.tractor]
-    // Cultivate, plant and harvest. A direct drill saves the first job.
-    const jobs = field.drill ? 2 : 3
+    // Cultivate and plant. A direct drill saves the first job. Without a
+    // parking yard the tractor also harvests.
+    const jobs = (field.drill ? 1 : 2) + (farm.parking ? 0 : 1)
     const passes = (field.rows.length + added) * jobs
     const refills = Math.ceil(passes / Math.floor(TANK_LITRES / model.fuel)) - 1
     const cycle = (turbo: boolean) =>

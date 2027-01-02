@@ -155,6 +155,7 @@ export function ScriptPane({
       programs,
     }
   }
+  const practice = !!sim.farm.tractorHarvest && !sim.farm.parking
   const [watches, setWatches] = useState<string[]>([])
   // Choose once so rotating or resizing keeps the current editor and undo history.
   const [monaco, setMonaco] = useState<boolean>()
@@ -227,6 +228,7 @@ export function ScriptPane({
     links,
     openFile,
     fleet,
+    practice,
     filename,
     helpers,
     ref: editorRef,
@@ -403,6 +405,7 @@ export function ScriptPane({
           language={language}
           field={sim.field}
           role={fleet?.role}
+          practice={practice}
           onClose={() => setReference(false)}
         />
       )}

@@ -5,10 +5,13 @@ import { passMinutes, SHIFT_MINUTES } from '../src/game/farm.ts'
 import { accept, deliver, emptyStock } from '../src/game/market.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { timeline } from '../src/game/playback.ts'
-import { harvest } from '../src/game/practice/harvest.ts'
+import { lessons } from '../src/game/practice/lessons.ts'
 import { pythonRunner } from '../src/game/python.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
 import { parseFarm } from '../src/lib/saves.ts'
+
+// The registered lesson carries the practice rules the game runs with.
+const harvest = lessons.find((l) => l.id === 'harvest')
 
 const runners = {
   python: pythonRunner(await loadMicroPython()),

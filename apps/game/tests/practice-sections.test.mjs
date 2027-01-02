@@ -6,8 +6,11 @@ import { SECTIONS } from '../src/game/farm.ts'
 import { timeline } from '../src/game/playback.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { pythonRunner } from '../src/game/python.ts'
-import { sections } from '../src/game/practice/sections.ts'
+import { lessons } from '../src/game/practice/lessons.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
+
+// The registered lesson carries the practice rules the game runs with.
+const sections = lessons.find((l) => l.id === 'sections')
 
 const runners = {
   python: pythonRunner(await loadMicroPython()),

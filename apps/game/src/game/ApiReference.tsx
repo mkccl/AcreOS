@@ -120,11 +120,13 @@ export function ApiReference({
   language: editorLanguage,
   field,
   role,
+  practice,
   onClose,
 }: {
   language: Language
   field: Field
   role?: FleetRole
+  practice?: boolean
   onClose: () => void
 }) {
   const search = useRef<HTMLInputElement>(null)
@@ -138,8 +140,9 @@ export function ApiReference({
   const trimmed = query.trim()
   // The driving lessons use the original all-in-one tractor API. For jobs
   // and plans, show the selected machine's own commands and examples first.
-  const lessons = role && role !== 'global' ? [] : searchLessons(lessonsFor(language), trimmed)
-  const all = apiReferenceFor(language, role)
+  const lessons =
+    role && role !== 'global' ? [] : searchLessons(lessonsFor(language, !!role), trimmed)
+  const all = apiReferenceFor(language, role, practice)
   const entries = useMemo(() => (topic === 'all' ? all : entriesForTopic(all, topic)), [all, topic])
   const counts = useMemo(() => countByKind(entries, trimmed), [entries, trimmed])
   const results = useMemo(

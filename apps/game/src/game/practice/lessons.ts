@@ -20,6 +20,8 @@ export type Lesson = {
   title: string
   goal: string
   note?: string
+  // The solution harvests crops.
+  harvests?: boolean
   start: () => Farm
   programs?: Record<Language, Program[]>
   starter: Record<Language, string>
@@ -27,20 +29,24 @@ export type Lesson = {
   check: (farm: Farm, steps?: readonly Step[]) => Result
 }
 
-export const lessons: readonly Lesson[] = [
+const curriculum: Lesson[] = [
   { ...sections, topic: 'Loops' },
   { ...water, topic: 'Conditions' },
   { ...quota, topic: 'Variables' },
   { ...helper, topic: 'Functions' },
   { ...filter, topic: 'Lists' },
-  { ...priority, topic: 'Sorting' },
+  { ...priority, topic: 'Sorting', harvests: true },
   { ...limits, topic: 'While loops' },
-  { ...harvest, topic: 'Harvest' },
-  { ...perishables, topic: 'Urgency' },
-  { ...deadline, topic: 'Deadlines' },
+  { ...harvest, topic: 'Harvest', harvests: true },
+  { ...perishables, topic: 'Urgency', harvests: true },
+  { ...deadline, topic: 'Deadlines', harvests: true },
   { ...care, topic: 'Field care' },
-  { ...fleet, topic: 'Two fields' },
+  { ...fleet, topic: 'Two fields', harvests: true },
 ]
+export const lessons: readonly Lesson[] = curriculum.map((lesson) => ({
+  ...lesson,
+  start: () => ({ ...lesson.start(), tractorHarvest: true }),
+}))
 
 export const lessonIds = lessons.map((lesson) => lesson.id)
 
