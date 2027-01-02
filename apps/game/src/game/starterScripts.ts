@@ -1,11 +1,22 @@
 import type { Progress } from '../lib/saves.ts'
 import type { EditorDrafts } from './drafts.ts'
-import { MAX_PROGRAMS, type Farm, type Program } from './farm.ts'
+import {
+  currentRow,
+  MAX_PROGRAMS,
+  nextTool,
+  plan,
+  returnHome,
+  rowRoute,
+  workRows,
+  type Farm,
+  type Program,
+  type Step,
+} from './farm.ts'
 import { availableName, createFleetFile } from './fleetPrograms.ts'
 import type { Language } from './language.ts'
 import { tractorId } from './machines.ts'
 import { machineCall, withScriptIds } from './scriptReferences.ts'
-import { samplesFor } from './scripts.ts'
+import { farmSamples, samplesFor, type Mission } from './scripts.ts'
 import { toolSpots } from './yard.ts'
 import { isYardStarter, yardStarter } from './yardScripts.ts'
 
@@ -140,6 +151,67 @@ export function isStarterCaller(
   return programs.some((job) =>
     job.scriptId && job.machines?.includes(id) && code === globalStarter(language, id, job.scriptId)
     && isStarter(job),
+  )
+}
+
+// Whether the starter's trip works from here and tills every bare row in this shift.
+function starterCompletes(farm: Farm, fieldId: number) {
+  let state = farm.fields[fieldId].last === -1 ? farm : returnHome(farm, fieldId).state
+  const field = () => state.fields[fieldId]
+  const act = (kind: Step['kind'], value = '') => {
+    state = plan(state, kind, value, 0, fieldId).state
+  }
+  try {
+    if (field().tool !== 'cultivator') {
+      if (farm.parking) {
+        act('park', String(toolSpots(farm, fieldId).cultivator))
+        act('attach')
+      } else act('attach', 'cultivator')
+    }
+    if (field().tool !== 'cultivator') return false
+    act('drive')
+    for (const [index, row] of field().rows.entries()) {
+      if (row.progress?.care || nextTool(field(), row) !== 'cultivator') continue
+      if (currentRow(field()) !== index) act('move', String(index))
+      workRows(state, { ...field(), pendingSection: undefined }, index, 'wheat', false)
+      for (const direction of rowRoute(field())) {
+        act('move', direction)
+        act('work', 'current')
+      }
+    }
+    // Without a parking yard the starter always drives home.
+    if (!farm.parking) act('park')
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Whether the open script is the untouched starter, or its job on this field's
+ * tractor, and would do the same work as the suggested cultivation script.
+ */
+export function starterDoes(
+  goal: Mission,
+  farm: Farm,
+  fieldId: number,
+  programs: Program[],
+  language: Language,
+  code: string,
+  open?: { file: Program; machineId?: string },
+) {
+  const id = tractorId(farm.fields[fieldId])
+  const expected = (job: Program) => tractorStarter(job.language ?? 'python', farm, fieldId)
+  // A caller runs the saved job, while an open job runs its draft.
+  const loaded = open
+    ? open.file.role === 'machine' && open.machineId === id && code === expected(open.file)
+    : programs.some(
+        (job) => isStarterCaller(farm, fieldId, [job], language, code) && job.code === expected(job),
+      )
+  return (
+    loaded &&
+    goal.code === farmSamples(farm, language, fieldId).Cultivate &&
+    starterCompletes(farm, fieldId)
   )
 }
 

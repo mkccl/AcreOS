@@ -19,6 +19,8 @@ export type Lesson = {
   quiz?: Question
   // The advice is to press Next day, so there is no script to review.
   nextDay?: boolean
+  // The player writes this script, so the finished one is only a fallback.
+  solution?: boolean
 }
 
 export function localLesson(

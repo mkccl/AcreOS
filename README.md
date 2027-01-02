@@ -155,7 +155,7 @@ Choose **Skip tutorial** or press Escape to leave it at any point. To see it aga
 
 The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
 
-1. Select **Run script** in the editor. Your only tractor, the A84, picks up the cultivator in the [parking yard](#parking-yard-and-tools), cultivates all six rows on North Field and puts the cultivator back.
+1. Select **Run script** in the editor or **Run · Cultivate the field** under the order. Your only tractor, the A84, picks up the cultivator in the [parking yard](#parking-yard-and-tools), cultivates all six rows on North Field and puts the cultivator back.
 2. Select **Load next script** in the console, then run it. The tractor fetches the seeder from its parking spot and drives back out. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
 3. Choose **Next day** above the field. The button lights up when it’s time, and the wheat ripens on day 2.
 4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
@@ -168,6 +168,14 @@ The folder button opens example scripts. Search the **API** tab by name or descr
 **Run script** keeps the editor and console visible so you can follow the highlighted line. Pause and choose **Step** to advance one tractor action at a time. During playback, choose **Open field** to fold the editor down to the current instruction. Choose **Show script** or press Escape to bring it back. A breakpoint brings the debugger back automatically.
 
 The camera starts free and keeps your chosen view through script runs. Drag to pan, right-drag to orbit and scroll to zoom. Click or tap a tractor or harvester to follow it. Outside playback this also opens a linked job, if available. Click it again, pan, or select **Release camera** to stop following. **Field overview** fits the whole farm in view.
+
+### Write your own scripts
+
+Ready-made scripts guide you through your first two buyers. After the second delivery, an objective that needs field work states the goal and names one or two commands that help, such as `tractor.move(parking.get(4))` for the spot that holds your seeder and `tractor.plant(row, Crop.Carrot)`. The same hint appears in the console, in **Fields & tractors** and in local hints. Later [seasons](#start-a-new-season) start this way.
+
+**Write the script** moves you to the editor. If the open job or plan can't run those commands, it opens your global script. **Show a solution** displays a finished script that you can load. Delivering, opening the shop or contracts, switching fields and waiting for the next day still take one click. Click the objective's title to fold the hint away.
+
+To get finished scripts back, turn on **Settings → Ready-made scripts at every step** inside a farm. Your browser remembers the choice. The [automation demo](#try-the-automation-demo) always offers ready-made scripts.
 
 ## Farm seeds
 
@@ -203,7 +211,7 @@ Events come from the farm seed, so reloading, previewing or skipping days never 
 
 ## Choose a language
 
-Use the file picker or the language selector to switch between **Python** (farm.py) and **TypeScript** (farm.ts). Each farm keeps a separate draft and previous script for each language. Switching opens the other draft, starting with the current task on first use. Existing saves open in Python. Examples, completions, the API tab and hints follow the selection.
+Use the file picker or the language selector to switch between **Python** (farm.py) and **TypeScript** (farm.ts). Each farm keeps a separate draft and previous script for each language. Switching opens the other draft, starting with the current task on first use, or with its hint once you [write your own scripts](#write-your-own-scripts). Existing saves open in Python. Examples, completions, the API tab and hints follow the selection.
 
 When the farm and editor sit side by side, drag the divider left for more coding space or right for a wider farm. You can also focus the divider with Tab and use the left and right arrow keys. Your browser remembers the width across farms, practice and challenges. Double-click the divider or press Enter while it has focus to restore the default.
 
@@ -512,7 +520,7 @@ Use `farm.sow_by(Crop.Wheat)` in Python or `farm.sowBy(Crop.Wheat)` in TypeScrip
 
 After supplying two different buyers, open **Shop → Field upgrades → Direct drill**. The $2,100 upgrade fits the selected field’s seeder. With it, each horizontal move and work call prepares and plants one 8 m section of bare ground. A row you already started cultivating still needs the cultivator to finish that job.
 
-Both languages expose `field.drill`. Load the **Direct drill** example for a single-row implement, or use the suggested planting script for compatible wide implements. Check `row.seed` before resuming an interrupted pass. The first section pays for the row and the fifth starts crop growth. Reload the latest **Daily routine** example to use the upgrade in an existing schedule.
+Both languages expose `field.drill`. Load the **Direct drill** example for a single-row implement, or choose **Show a solution** on a planting objective for compatible wide implements. Check `row.seed` before resuming an interrupted pass. The first section pays for the row and the fifth starts crop growth. Reload the latest **Daily routine** example to use the upgrade in an existing schedule.
 
 ![The equipment catalog showing three tractors, two farm expansions and seven field upgrades, including the direct drill](docs/screenshots/equipment-catalog.webp)
 

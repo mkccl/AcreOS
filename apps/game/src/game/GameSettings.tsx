@@ -2,6 +2,7 @@ import {
   Bug,
   Check,
   ChevronDown,
+  Code,
   Copy,
   Crosshair,
   FolderOpen,
@@ -86,6 +87,8 @@ type SettingsProps = {
   name: string
   saveStatus: SaveStatus
   developer?: () => void
+  readyMade: boolean
+  toggleReadyMade: () => void
   enableEvents: () => void
   reset: () => void
   retry: () => void
@@ -99,6 +102,8 @@ export function GameSettings({
   name,
   saveStatus,
   developer,
+  readyMade,
+  toggleReadyMade,
   enableEvents,
   reset,
   retry,
@@ -164,6 +169,22 @@ export function GameSettings({
                     : 'The browser did not identify the graphics processor. Detail adjusts automatically during play.'}
             </p>
           </details>
+          {!demo && (
+            <>
+              <h2>Guidance</h2>
+              <SettingSwitch
+                icon={Code}
+                label="Ready-made scripts at every step"
+                checked={readyMade}
+                toggle={toggleReadyMade}
+              />
+              <small>
+                {readyMade
+                  ? 'Every objective offers a finished script to load and run.'
+                  : 'After two buyers, objectives for field work give you a hint and leave the script to you.'}
+              </small>
+            </>
+          )}
           <details>
             <summary className="settingsRow">
               <ShieldCheck /> Hints &amp; privacy <ChevronDown />
