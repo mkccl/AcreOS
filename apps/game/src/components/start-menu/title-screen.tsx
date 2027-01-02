@@ -560,10 +560,10 @@ function Guide() {
       <p>The local bakery needs six wheat crates by day 3.</p>
       <ol>
         <li>
-          Choose <strong>Run script</strong> to cultivate row 1.
+          Choose <strong>Run script</strong> to cultivate the whole field.
         </li>
         <li>
-          <strong>Load next script</strong> and run it to finish the field. Repeat to plant wheat.
+          <strong>Load next script</strong> and run it to plant wheat.
         </li>
         <li>
           Select <strong>Next day</strong>. Run the harvest script and deliver in <strong>Contracts</strong>.

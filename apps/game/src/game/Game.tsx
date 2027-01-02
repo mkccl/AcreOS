@@ -55,7 +55,7 @@ import { mission, samplesFor, skipsRows } from './scripts'
 import { dayLesson, guidance } from './dayLesson'
 import { languages, type Language } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
-import { firstRowScripts, freshScripts, initialScripts, isFirstRowCaller } from './starterScripts'
+import { starterJobScripts, freshScripts, initialScripts, isStarterCaller } from './starterScripts'
 import { demoProgress } from './demo'
 import { ScriptIcon } from './ScriptIcon'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
@@ -238,7 +238,7 @@ export default function Game(props: GameProps) {
   const [editor, setEditor] = useState<EditorDrafts>(startingScripts.editor)
   const [programs, setPrograms] = useState<Program[]>(startingScripts.programs)
   const saveFileButton = useRef<HTMLButtonElement>(null)
-  const [activeFile, setActiveFile] = useState(progress?.activeFile)
+  const [activeFile, setActiveFile] = useState(startingScripts.activeFile ?? progress?.activeFile)
   const active = programs.find((p) => p.name === activeFile)
   const roster = useMemo(() => machines(farm), [farm])
   const [pickedId, setPickedId] = useState(progress?.machineId)
@@ -257,7 +257,7 @@ export default function Game(props: GameProps) {
       setTabs((current) => visitScript(current, fieldId, activeFile, machineId))
   }, [activeFile, machineId, fieldId, setup, running])
   const activeTab = tabs.find((tab) => tab.name === activeFile && tab.machineId === machineId)
-  const machineFiles = useRef(progress?.machineFiles ?? {})
+  const machineFiles = useRef(startingScripts.machineFiles ?? progress?.machineFiles ?? {})
   const lastGlobal = useRef(active?.role ? undefined : activeFile)
   // Before the workspace upgrade, loading a saved routine edits the language
   // draft. Only an explicit save updates the routine and its schedules.
@@ -777,9 +777,9 @@ export default function Game(props: GameProps) {
     openDraft(loadDraft(selectDraft(editor, target, value), value))
   }
 
-  function loadFirstRow() {
+  function loadStarter() {
     try {
-      const result = firstRowScripts(farm, fieldId, language, programs)
+      const result = starterJobScripts(farm, fieldId, language, programs)
       setPrograms(result.programs)
       replace(result.code)
     } catch (error) {
@@ -1747,11 +1747,11 @@ export default function Game(props: GameProps) {
               <div className="entry">
                 <b>1. Supply the bakery</b>
                 <p>
-                  Run {languages[language].file} to list your vehicles and call the tractor’s First
-                  row job. Click the tractor to see how it moves and works one 8 m section at a
-                  time. Save your edits so the global script can use them. Choose “Load next script”
-                  to finish the field, then plant. Choose Next day above the field to let the wheat
-                  ripen overnight, then harvest.
+                  Run {languages[language].file} to list your vehicles and call the tractor’s Whole
+                  field job, which cultivates every row. Click the tractor to see how it moves and
+                  works one 8 m section at a time. Save your edits so the global script can use
+                  them. Choose “Load next script” to plant. Choose Next day above the field to let
+                  the wheat ripen overnight, then harvest.
                 </p>
               </div>
               <div className="entry">
@@ -1940,7 +1940,7 @@ export default function Game(props: GameProps) {
                     key={k}
                     className="example"
                     disabled={running}
-                    onClick={() => (k === 'First row' ? loadFirstRow() : replace(v))}
+                    onClick={() => (k === 'Whole field' ? loadStarter() : replace(v))}
                   >
                     <ScriptIcon language={language} />
                     {k}
@@ -2008,11 +2008,11 @@ export default function Game(props: GameProps) {
                 Restore the {languages[language].file} starter?{' '}
                 {demo
                   ? 'This reloads the delivery demo.'
-                  : 'The global script calls First row on this field’s primary tractor. A new job is added if needed. Your saved scripts keep their edits.'}
+                  : 'The global script calls Whole field on this field’s primary tractor. A new job is added if needed. Your saved scripts keep their edits.'}
               </p>
               <Button
                 className="primary"
-                onClick={() => (demoStarter ? replace(demoStarter) : loadFirstRow())}
+                onClick={() => (demoStarter ? replace(demoStarter) : loadStarter())}
               >
                 Restore script
               </Button>
@@ -2122,8 +2122,8 @@ export default function Game(props: GameProps) {
           opening={tutorial === 'new'}
           worker={selectedMachine?.id}
           starterLoaded={
-            !setup && !active && field.rows[0].state === 'soil' &&
-            isFirstRowCaller(farm, fieldId, programs, language, code)
+            !setup && !active && field.rows.some((row) => row.state === 'soil') &&
+            isStarterCaller(farm, fieldId, programs, language, code)
           }
           failed={!!err}
           covered={!!panel || reference || !!shared.incoming || tutor.visible}

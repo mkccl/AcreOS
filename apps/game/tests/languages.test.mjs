@@ -465,10 +465,11 @@ for (const language of ['python', 'typescript']) {
   })
 
   test(
-    language + ' delivers the bakery order from the first-row starter and the next scripts',
+    language + ' delivers the bakery order from the starter and the next scripts',
     () => {
-      let farm = execute(samplesFor(language)['First row'], initial()).at(-1).state
-      for (let i = 0; i < 5; i++) {
+      let farm = execute(samplesFor(language)['Whole field'], initial()).at(-1).state
+      assert.equal(mission(farm, 0, language).stage, 'tilled')
+      for (let i = 0; i < 4; i++) {
         const job = mission(farm, 0, language)
         const steps = run(job.code, farm, { language, fromGarage: true })
         const clips = timeline(farm, steps)
@@ -484,8 +485,11 @@ for (const language of ['python', 'typescript']) {
     },
   )
 
-  test(language + ' schedules resume after the starter row and deliver on day three', () => {
-    const farm = execute(samplesFor(language)['First row'], initial()).at(-1).state
+  test(language + ' schedules resume after one cultivated row and deliver on day three', () => {
+    const firstRow = language === 'python'
+      ? 'tractor.drive_to_field()\nfor d in tractor.route:\n    tractor.move(d)\n    tractor.work()'
+      : 'tractor.driveToField()\nfor (const d of tractor.route) { tractor.move(d); tractor.work() }'
+    const farm = execute(firstRow, initial()).at(-1).state
     const code = samplesFor(language)['Daily routine']
     const programs = [{ name: 'Morning', fields: [0], language, code }]
     const steps = run('farm.wait(2)', farm, { programs, language })

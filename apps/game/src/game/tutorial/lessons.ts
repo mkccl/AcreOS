@@ -33,7 +33,7 @@ export function lessons(farm: Farm, fieldId: number, starterLoaded: boolean): Le
       text:
         'Pick a tractor or harvester here to write or open its scripts. ' +
         (starterLoaded
-          ? 'Click the underlined ID to open the tractor’s job, then use the global tab to return. Press Run script to till row 1.'
+          ? 'Click the underlined ID to open the tractor’s job, then use the global tab to return. Press Run script to till every row.'
           : 'Preview shows what a script will do before you run it.'),
       control: 'scripts',
     },

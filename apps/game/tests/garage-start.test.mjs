@@ -8,6 +8,7 @@ import { timeline } from '../src/game/playback.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { pythonRunner } from '../src/game/python.ts'
 import { samplesFor } from '../src/game/scripts.ts'
+import { firstRowStarter } from '../src/game/starterScripts.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
 
 const runners = {
@@ -64,13 +65,25 @@ for (const language of ['python', 'typescript']) {
         assert.equal(farm.fields[0].last, -1)
         assert.deepEqual(farm.fields[0].rows[0].progress.sections, [0])
       }
-      const done = run(samplesFor(language)['First row'], midRow()).at(-1).state
-      assert.equal(done.fields[0].rows[0].state, 'tilled')
+      const done = run(samplesFor(language)['Whole field'], midRow()).at(-1).state
+      assert.ok(done.fields[0].rows.every((row) => row.state === 'tilled'))
     },
   )
 
-  test(language + ' the starter can run again on a cultivated row and always ends parked', () => {
-    const code = samplesFor(language)['First row']
+  test(language + ' the starter skips cultivated rows and always ends parked', () => {
+    const code = samplesFor(language)['Whole field']
+    const partial = run(firstRowStarter[language], initial()).at(-1).state
+    const rest = run(code, partial)
+    assert.equal(rest.filter((s) => s.kind === 'work').length, 25)
+    const done = rest.at(-1).state
+    const again = run(code, done)
+    assert.equal(again.filter((s) => s.kind === 'work').length, 0)
+    assert.equal(again.at(-1).kind, 'park')
+    assert.deepEqual(again.at(-1).state.fields[0].rows, done.fields[0].rows)
+  })
+
+  test(language + ' a direct pass can run again on a cultivated row and always ends parked', () => {
+    const code = firstRowStarter[language]
     const once = run(code, initial()).at(-1).state
     const steps = run(code, once)
     assert.equal(steps.at(-1).kind, 'park')
@@ -193,7 +206,7 @@ for (const language of ['python', 'typescript']) {
   })
 
   test(language + ' a wide pass can cover a cultivated row beside a bare one', () => {
-    const farm = run(samplesFor(language)['First row'], initial()).at(-1).state
+    const farm = run(firstRowStarter[language], initial()).at(-1).state
     farm.fields[0].wide = true
     const pair = py
       ? drive + '\nfor d in tractor.route:\n    tractor.move(d)\n    tractor.work_pair()'
