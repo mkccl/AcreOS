@@ -1,8 +1,8 @@
-import { parser as javascript } from '@lezer/javascript'
-import { parser as python } from '@lezer/python'
+import { runCalls } from './scriptCalls.ts'
 import { MAX_CODE, MAX_NAME, MAX_PROGRAMS, type Program } from './farm.ts'
 import type { Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
+import { isScriptId, newScriptId } from './scriptReferences.ts'
 import { prepare } from './prepare.ts'
 import { samplesFor } from './scripts.ts'
 
@@ -53,35 +53,23 @@ export function enableFarmPlan(programs: Program[], name: string): Program[] {
   return programs.map((p) => (p.role === 'farm' ? { ...p, enabled: p.name === name } : p))
 }
 
-const typescript = javascript.configure({ dialect: 'ts' })
-
 // Keep saved plans working across rename/delete. Only inspect literal arguments
 // in actual calls. A comment or a log quoting an example is not a dependency.
-export function checkMachineCallers(programs: Program[], script: Program) {
+export function checkMachineCallers(
+  programs: Program[],
+  script: Program,
+  action: 'rename' | 'delete' = 'delete',
+) {
   if (script.role !== 'machine') return
   for (const program of programs) {
-    if (!program.helper && program.role !== 'field' && program.role !== 'farm') continue
-    const parser = program.language === 'typescript' ? typescript : python
-    const { code } = program
-    parser.parse(code).iterate({
-      enter({ name, node }) {
-        if (name !== 'ArgList') return
-        const method = node.prevSibling?.lastChild
-        let argument = node.getChild('(')?.nextSibling
-        while (argument?.name.endsWith('Comment')) argument = argument.nextSibling
-        if (
-          !method ||
-          method.name !== 'PropertyName' ||
-          code.slice(method.from, method.to) !== 'run' ||
-          !argument ||
-          (argument.name !== 'String' && argument.name !== 'TemplateString')
-        )
-          return
-        const literal = code.slice(argument.from + 1, argument.to - 1)
-        if (literal.replace(/\\(['"\\])/g, '$1') === script.name)
-          throw Error('Update the call to “' + script.name + '” in “' + program.name + '” first.')
-      },
-    })
+    if (program.role === 'machine') continue
+    for (const { literal } of runCalls(program.code, programLanguage(program))) {
+      if (
+        (action === 'delete' && literal === script.scriptId) ||
+        literal.replace(/\\(['"\\])/g, '$1') === script.name
+      )
+        throw Error('Update the call to “' + script.name + '” in “' + program.name + '” first.')
+    }
   }
 }
 
@@ -92,6 +80,7 @@ export function validateProgramName(
 ): string {
   const title = rawName.trim()
   if (!title) throw new Error('Name this script first.')
+  if (isScriptId(title)) throw Error('This format is reserved for script IDs. Choose another name.')
   if (title.length > MAX_NAME)
     throw new Error('Keep script names to ' + MAX_NAME + ' characters or fewer.')
   if (options?.currentName !== undefined && title === options.currentName)
@@ -137,7 +126,7 @@ export function renameProgram(
   if (index === -1) throw new Error('Saved script not found.')
   const title = validateProgramName(programs, nextName, { currentName })
   const source = programs[index]
-  checkMachineCallers(programs, source)
+  checkMachineCallers(programs, source, 'rename')
   const renamed: Program = { ...source, name: title, fields: [...source.fields] }
   const next = programs.map((p, i) => (i === index ? renamed : p))
   return {
@@ -164,7 +153,7 @@ export function duplicateProgram(
     ...saved,
     name: title,
     fields: [],
-    ...(saved.role === 'machine' && { machines: [] }),
+    ...(saved.role === 'machine' && { machines: [], scriptId: newScriptId(programs) }),
     ...(saved.enabled && { enabled: false }),
   }
   const next = [...programs.slice(0, index + 1), copy, ...programs.slice(index + 1)]

@@ -33,8 +33,8 @@ export type Log = { text: string; tone?: 'success' | 'error' | 'sub' }
 export type RunResult = { before: Farm; after: Farm; fieldId: number; steps: Step[]; days: number }
 export const welcome: Log[] = [
   { text: 'Local bakery · 6 wheat by day 3 · $800', tone: 'success' },
-  { text: 'Run the starter to cultivate row 1, one 8 m section at a time.' },
-  { text: 'Load the next script here after each run.', tone: 'sub' },
+  { text: 'Run the global script to list your vehicles and start First row.' },
+  { text: 'Click the tractor to edit First row. Click again to return to Global scripts.', tone: 'sub' },
 ]
 
 const milestones: Record<number, string> = {
@@ -67,7 +67,7 @@ export function useSimulation(
   kind: 'farm' | 'demo' | 'practice' | 'debug',
   seed?: string,
   events?: number,
-  pickMachine?: (id: string) => void,
+  pickMachine?: (id?: string) => void,
 ) {
   const practiceStart = kind === 'practice' ? progress?.farm : undefined
   const [farm, setFarm] = useState(() => progress?.farm ?? initial(seed, events))
@@ -287,6 +287,7 @@ export function useSimulation(
         world.current = w
         if (kind === 'debug')
           w.view(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'rows' : 'follow')
+        else if (progress?.machineId && progress.follow) w.view('follow')
         if (initial.id !== selected.current || farm !== current.current) draw()
         if (w.acceleration === 'software' && !practiceStart)
           append('Software rendering detected. See Settings for GPU acceleration tips.', 'sub')
@@ -306,6 +307,9 @@ export function useSimulation(
   }, [])
 
   const changeView = useCallback((view: View) => {
+    // Automatic coach framing must keep the file that the lesson refers to.
+    if (focused.current && ['free', 'reset', 'overview', 'overhead'].includes(view))
+      onPick.current?.()
     world.current?.view(view)
   }, [])
 
@@ -331,12 +335,11 @@ export function useSimulation(
     if (practiceStart && !inspect) commit(practiceStart)
     const before = practiceStart ?? current.current
     const target = practiceStart ? 0 : selected.current
-    const program =
-      !days && filename ? programs.find((p) => p.name === filename && p.role) : undefined
+    const program = !days && filename ? programs.find((p) => p.name === filename) : undefined
     const all: Step[] = []
     recording.current =
-      program ||
-      programs.some((p) => p.fields.length || p.enabled) ||
+      program?.role ||
+      programs.some((p) => p.fields.length || p.enabled || (!days && p.machines?.length)) ||
       farm.ownedHarvesters.some((k) => farm.fleet?.[k]?.morning !== undefined)
         ? newReport()
         : null
@@ -397,7 +400,7 @@ export function useSimulation(
           fast,
           preview: inspect,
           manual: !days,
-          fromGarage: !days && !practiceStart && !program,
+          fromGarage: !days && !practiceStart && !program?.role,
           debugHelpers: !rootLines?.length ? [...fileLines.keys()] : [],
           breakpoint: debugging
             ? (s) => !!(s.script ? fileLines.get(s.script) : rootLines)?.includes(s.line)
@@ -462,7 +465,8 @@ export function useSimulation(
               // A nested job points to its immediate caller. That caller may
               // itself be a field plan invoked by a farm plan or farm.wait().
               if (!step?.program || step.program === program?.name) setLine(first?.line ?? 0)
-              else if (program && step.planName === program.name) setLine(step.planLine ?? 0)
+              else if (step.planName === (program?.name ?? languages[language].file))
+                setLine(step.planLine ?? 0)
               else setLine(0)
             }
           },

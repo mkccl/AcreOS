@@ -1,9 +1,10 @@
 import { breakpointGutter, points, setPoints } from './breakpoints'
 import { javascript, localCompletionSource as tsLocals } from '@codemirror/lang-javascript'
-import { memo, useEffect, useImperativeHandle, useRef, type Ref } from 'react'
+import { memo, useEffect, useLayoutEffect, useImperativeHandle, useRef, type Ref } from 'react'
 import { EditorState, Compartment, Prec, StateEffect, StateField } from '@codemirror/state'
 import {
   EditorView,
+  hoverTooltip,
   lineNumbers,
   highlightActiveLine,
   highlightActiveLineGutter,
@@ -19,7 +20,13 @@ import {
 } from '@codemirror/language'
 import { python, localCompletionSource as pythonLocals } from '@codemirror/lang-python'
 import { tags } from '@lezer/highlight'
-import { history, defaultKeymap, historyKeymap, indentWithTab } from '@codemirror/commands'
+import {
+  history,
+  historyField,
+  defaultKeymap,
+  historyKeymap,
+  indentWithTab,
+} from '@codemirror/commands'
 import {
   type CompletionSource,
   acceptCompletion,
@@ -27,6 +34,7 @@ import {
   closeBrackets,
   closeBracketsKeymap,
 } from '@codemirror/autocomplete'
+import { jobAt, type JobLink } from './scriptCalls'
 import { languages, scriptKey, type Language } from './language'
 import { gameCompletionsFor, valueContext } from './gameCompletions.ts'
 import { fleetCompletions, type FleetContext } from './fleetCompletions.ts'
@@ -40,9 +48,30 @@ import {
 import './editorSearch.css'
 
 export type EditorHandle = {
-  commands?: () => void
   toggleSearch: () => void
 }
+
+const historyFields = { history: historyField }
+export type EditorViews = Map<
+  string,
+  {
+    state: ReturnType<EditorState['toJSON']>
+    scroll: ReturnType<EditorView['scrollSnapshot']>
+    language: Language
+  }
+>
+
+const linksFx = StateEffect.define<JobLink[]>()
+const jobMark = Decoration.mark({ class: 'scriptJobLink' })
+const scriptLinks = StateField.define<JobLink[]>({
+  create: () => [],
+  update: (links, tr) =>
+    tr.effects.find((e) => e.is(linksFx))?.value ?? (tr.docChanged ? [] : links),
+  provide: (field) =>
+    EditorView.decorations.from(field, (links) =>
+      Decoration.set(links.map(({ from, to }) => jobMark.range(from, to))),
+    ),
+})
 
 const lineFx = StateEffect.define<number>()
 const current = StateField.define({
@@ -66,7 +95,12 @@ const config = (locked: boolean) => [
 ]
 export default memo(function Editor({
   ref,
+  viewKey,
+  views,
+  save,
   filename,
+  openFile,
+  links,
   fleet,
   helpers,
   language,
@@ -79,7 +113,12 @@ export default memo(function Editor({
   onSearchOpenChange,
 }: {
   ref?: Ref<EditorHandle>
+  viewKey: string
+  views?: EditorViews
+  save?: () => void
   filename?: string
+  links: JobLink[]
+  openFile?: (name: string, machineId?: string) => void
   fleet?: FleetContext
   helpers?: string[]
   language: Language
@@ -95,6 +134,10 @@ export default memo(function Editor({
   const helperNames = useRef(helpers)
   helperNames.current = helpers
   const role = fleet?.role
+  const onSave = useRef(save)
+  onSave.current = save
+  const open = useRef(openFile)
+  open.current = openFile
   const currentFleet = useRef(fleet)
   currentFleet.current = fleet
   const refEl = useRef<HTMLDivElement>(null)
@@ -114,7 +157,7 @@ export default memo(function Editor({
     [],
   )
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let active = true
     let lastSearchOpen = false
     const syntax = language === 'python' ? python() : javascript({ typescript: true })
@@ -132,94 +175,167 @@ export default memo(function Editor({
         }
         return row || valueContext(context) ? null : source(context)
       })
+    const extensions = [
+      breakpointGutter,
+      lineNumbers(),
+      highlightActiveLine(),
+      highlightActiveLineGutter(),
+      drawSelection(),
+      history(),
+      indentUnit.of(language === 'python' ? '    ' : '  '),
+      bracketMatching(),
+      syntax,
+      syntaxHighlighting(theme),
+      EditorView.theme({}, { dark: true }),
+      EditorView.contentAttributes.of({
+        'aria-label': languages[language].name + ' script',
+        tabindex: '0',
+        spellcheck: 'false',
+      }),
+      editorSearchExtension(),
+      scriptLinks,
+      hoverTooltip((view, pos) => {
+        const job = jobAt(view.state.field(scriptLinks), pos)
+        if (!job) return null
+        return {
+          pos: job.from,
+          end: job.to,
+          above: true,
+          create() {
+            const dom = document.createElement('span')
+            dom.className = 'scriptJobTip'
+            const name = document.createElement('strong')
+            name.textContent = job.name
+            dom.append(name, ' · Click to open')
+            return { dom }
+          },
+        }
+      }),
+      EditorView.domEventHandlers({
+        click(event, view) {
+          if (
+            event.button !== 0 ||
+            event.shiftKey ||
+            event.altKey ||
+            view.state.readOnly ||
+            !view.state.selection.main.empty ||
+            !open.current ||
+            !(event.target instanceof Element && event.target.closest('.scriptJobLink'))
+          )
+            return false
+          const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
+          if (pos == null) return false
+          const links = view.state.field(scriptLinks)
+          // The right half of the final character maps to the caret just past the link.
+          const job = jobAt(links, pos) ?? jobAt(links, pos - 1)
+          if (!job) return false
+          open.current(job.name, job.machineId)
+          return true
+        },
+      }),
+      autocompletion({
+        override: [
+          (context) => helperCompletions(context, helperNames.current),
+          (context) => fleetCompletions(context, currentFleet.current),
+          gameCompletionsFor(role),
+          farmCompletions(language, role, () => currentFleet.current),
+          ...native,
+        ],
+        activateOnTypingDelay: 60,
+        activateOnCompletion: (option) =>
+          (option.type === 'method' && option.detail !== '()') || option.label === 'use',
+        interactionDelay: 0,
+      }),
+      closeBrackets(),
+      Prec.highest(keymap.of([{ key: 'Tab', run: acceptCompletion }])),
+      keymap.of([
+        {
+          key: 'Mod-s',
+          run: () => {
+            if (!onSave.current) return false
+            onSave.current()
+            return true
+          },
+        },
+        ...closeBracketsKeymap,
+        // The game owns Mod-Enter for run/pause. CodeMirror would insert a blank line first.
+        ...defaultKeymap.filter((binding) => binding.key !== 'Mod-Enter'),
+        ...searchKeymap,
+        ...historyKeymap,
+        indentWithTab,
+      ]),
+      readOnly.of(config(locked)),
+      current,
+      EditorView.decorations.of((view) => {
+        const n = view.state.field(current)
+        return n > 0 && n <= view.state.doc.lines
+          ? Decoration.set([
+              Decoration.line({ class: 'executing' }).range(view.state.doc.line(n).from),
+            ])
+          : Decoration.none
+      }),
+      EditorView.updateListener.of((u) => {
+        if (!active) return
+        if (u.docChanged || u.startState.field(points) !== u.state.field(points)) {
+          const value = u.state.doc.toString()
+          const lines = u.state.field(points)
+          if (
+            u.docChanged &&
+            !u.transactions.some((tr) => tr.effects.some((e) => e.is(setPoints)))
+          ) {
+            breakpoints.delete(key(u.startState.doc.toString()))
+            onEdit.current(value)
+          }
+          breakpoints.delete(key(value))
+          if (lines.length) breakpoints.set(key(value), lines)
+          if (breakpoints.size > 32) breakpoints.delete(breakpoints.keys().next().value!)
+        }
+        const open = searchPanelOpen(u.state)
+        if (open !== lastSearchOpen) {
+          lastSearchOpen = open
+          searchOpenChange.current?.(open)
+        }
+      }),
+    ]
+    // Rebuild extensions for the current vehicle and file. Only reuse the
+    // selection, undo stack and scroll position when the text still matches.
+    const saved = views?.get(viewKey)
+    const restore = saved?.language === language && saved.state.doc === code
     const v = new EditorView({
       parent: refEl.current!,
-      doc: code,
-      extensions: [
-        breakpointGutter,
-        lineNumbers(),
-        highlightActiveLine(),
-        highlightActiveLineGutter(),
-        drawSelection(),
-        history(),
-        indentUnit.of(language === 'python' ? '    ' : '  '),
-        bracketMatching(),
-        syntax,
-        syntaxHighlighting(theme),
-        EditorView.theme({}, { dark: true }),
-        EditorView.contentAttributes.of({
-          'aria-label': languages[language].name + ' script',
-          tabindex: '0',
-          spellcheck: 'false',
-        }),
-        editorSearchExtension(),
-        autocompletion({
-          override: [
-            (context) => helperCompletions(context, helperNames.current),
-            (context) => fleetCompletions(context, currentFleet.current),
-            gameCompletionsFor(role),
-            farmCompletions(language, role, () => currentFleet.current),
-            ...native,
-          ],
-          activateOnTypingDelay: 60,
-          activateOnCompletion: (option) =>
-            (option.type === 'method' && option.detail !== '()') || option.label === 'use',
-          interactionDelay: 0,
-        }),
-        closeBrackets(),
-        Prec.highest(keymap.of([{ key: 'Tab', run: acceptCompletion }])),
-        keymap.of([
-          ...closeBracketsKeymap,
-          // The game owns Mod-Enter for run/pause. CodeMirror would insert a blank line first.
-          ...defaultKeymap.filter((binding) => binding.key !== 'Mod-Enter'),
-          ...searchKeymap,
-          ...historyKeymap,
-          indentWithTab,
-        ]),
-        readOnly.of(config(locked)),
-        current,
-        EditorView.decorations.of((view) => {
-          const n = view.state.field(current)
-          return n > 0 && n <= view.state.doc.lines
-            ? Decoration.set([
-                Decoration.line({ class: 'executing' }).range(view.state.doc.line(n).from),
-              ])
-            : Decoration.none
-        }),
-        EditorView.updateListener.of((u) => {
-          if (!active) return
-          if (u.docChanged || u.startState.field(points) !== u.state.field(points)) {
-            const value = u.state.doc.toString()
-            const lines = u.state.field(points)
-            if (
-              u.docChanged &&
-              !u.transactions.some((tr) => tr.effects.some((e) => e.is(setPoints)))
-            ) {
-              breakpoints.delete(key(u.startState.doc.toString()))
-              onEdit.current(value)
-            }
-            breakpoints.delete(key(value))
-            if (lines.length) breakpoints.set(key(value), lines)
-            if (breakpoints.size > 32) breakpoints.delete(breakpoints.keys().next().value!)
-          }
-          const open = searchPanelOpen(u.state)
-          if (open !== lastSearchOpen) {
-            lastSearchOpen = open
-            searchOpenChange.current?.(open)
-          }
-        }),
-      ],
+      state: restore
+        ? EditorState.fromJSON(saved.state, { extensions }, historyFields)
+        : EditorState.create({ doc: code, extensions }),
+      scrollTo: restore ? saved.scroll : undefined,
     })
+    // A remount before the first layout (including React Strict Mode) must
+    // not replace the previous scroll snapshot with the initial top position.
+    const initialDoc = v.state.doc
+    let measured = !restore
+    if (restore)
+      v.requestMeasure({
+        read: () => {
+          measured = true
+        },
+      })
     editor.current = v
+    if (role && !code && !locked) v.focus()
     v.dispatch({ effects: setPoints.of(breakpoints.get(key(code)) ?? []) })
     searchOpenChange.current?.(false)
     onReady()
     return () => {
       active = false
+      if (measured || v.state.doc !== initialDoc) {
+        views?.set(viewKey, {
+          state: v.state.toJSON(historyFields),
+          scroll: v.scrollSnapshot(),
+          language,
+        })
+      }
       v.destroy()
       editor.current = null
     }
-  }, [language, role])
+  }, [language, role, viewKey, views])
   useEffect(() => {
     const v = editor.current!
     if (v.state.doc.toString() !== code)
@@ -228,6 +344,11 @@ export default memo(function Editor({
         effects: setPoints.of(breakpoints.get(key(code)) ?? []),
       })
   }, [code])
+  useEffect(() => {
+    const view = editor.current!
+    if (links.length || view.state.field(scriptLinks).length)
+      view.dispatch({ effects: linksFx.of(links) })
+  }, [links, language, role])
   useEffect(() => {
     const view = editor.current!
     if (view.state.readOnly === locked) return

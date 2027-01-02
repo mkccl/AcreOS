@@ -156,13 +156,12 @@ const library = String.raw`
       return handle
     }
   })
-  function machinePlan(kind, name) {
-    if (typeof name !== "string") throw Error("Choose a machine by name or ID.")
+  function machinePlan(unit) {
     return {
-      kind, name,
+      ...unit,
       run(script, crop, at) {
-        if (typeof script !== "string" || !script.trim()) throw Error("Choose a saved machine script by name.")
-        const request = [kind, name, script]
+        if (typeof script !== "string" || !script.trim()) throw Error("Choose a saved machine script by name or ID.")
+        const request = [unit.kind, unit.id, script]
         if (at != null) {
           if (typeof at !== "string") throw Error("Choose a start time like 09:30.")
           crop ??= Crop.Wheat
@@ -177,9 +176,16 @@ const library = String.raw`
       }
     }
   }
+  function selectMachine(kind, name) {
+    if (typeof name !== "string") throw Error("Choose a machine by name or ID.")
+    return machinePlan(JSON.parse(get(kind + "_info", name)))
+  }
   const machines = {
-    tractor(name = "") { return machinePlan("tractor", name) },
-    harvester(name) { return machinePlan("harvester", name) }
+    get all() { return JSON.parse(get("machines")).map(machinePlan) },
+    get tractors() { return this.all.filter(unit => unit.kind === "tractor") },
+    get harvesters() { return this.all.filter(unit => unit.kind === "harvester") },
+    tractor(name = "") { return selectMachine("tractor", name) },
+    harvester(name) { return selectMachine("harvester", name) }
   }
   const job = { get crop() { return get("job_crop") } }
   const machine = {

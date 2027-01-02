@@ -246,8 +246,6 @@ export function ChallengeField({
         />
         <Workspace>
           <ScriptPane
-            run={() => run()}
-            preview={() => run(true)}
             sim={sim}
             language={language}
             code={code}

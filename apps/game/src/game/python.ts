@@ -127,14 +127,18 @@ class _Fields:
                 return item
         raise AttributeError("Choose an owned field from fields.all.")
 class _MachinePlan:
-    def __init__(self, kind, name):
-        if type(name) != str:
-            raise ValueError("Choose a machine by name or ID.")
-        self.kind, self.name = kind, name
+    def __init__(self, unit):
+        self.id = unit["id"]
+        self.name = unit["name"]
+        self.kind = unit["kind"]
+        self.model = unit["model"]
+        self.field = unit["field"]
+        self.scripts = unit["scripts"]
+        self.script_ids = unit["scriptIds"]
     def run(self, script, crop=None, at=None):
         if type(script) != str or not script.strip():
-            raise ValueError("Choose a saved machine script by name.")
-        request = [self.kind, self.name, script]
+            raise ValueError("Choose a saved machine script by name or ID.")
+        request = [self.kind, self.id, script]
         if at is not None:
             if type(at) != str:
                 raise ValueError("Choose a start time like 09:30.")
@@ -149,10 +153,23 @@ class _MachinePlan:
         _send("run_machine", _json.dumps(request))
         return _get("job_result")
 class _Machines:
+    @property
+    def all(self):
+        return [_MachinePlan(unit) for unit in _json.loads(_get("machines"))]
+    @property
+    def tractors(self):
+        return [unit for unit in self.all if unit.kind == "tractor"]
+    @property
+    def harvesters(self):
+        return [unit for unit in self.all if unit.kind == "harvester"]
+    def _select(self, kind, name):
+        if type(name) != str:
+            raise ValueError("Choose a machine by name or ID.")
+        return _MachinePlan(_json.loads(_get(kind + "_info", name)))
     def tractor(self, name=""):
-        return _MachinePlan("tractor", name)
+        return self._select("tractor", name)
     def harvester(self, name):
-        return _MachinePlan("harvester", name)
+        return self._select("harvester", name)
 class _Job:
     crop = property(lambda self: _get("job_crop"))
 class _Machine:

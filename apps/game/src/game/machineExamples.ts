@@ -1,6 +1,6 @@
 import type { Language } from './language.ts'
 
-export type FleetRole = 'tractor' | 'harvester' | 'field' | 'farm'
+export type FleetRole = 'global' | 'tractor' | 'harvester' | 'field' | 'farm'
 
 // Each example must also run by itself. Share the driving loop here, so the player
 // can open any tractor job and see the entire trip, including the tool change.
@@ -39,7 +39,7 @@ ${select}
 if (tractor.inField && machine.minutesLeft >= tractor.travelMinutes) tractor.park();`
 }
 
-export function fleetExamples(role: FleetRole, language: Language) {
+export function fleetExamples(role: Exclude<FleetRole, 'global'>, language: Language) {
   const python = language === 'python'
   switch (role) {
     case 'tractor':

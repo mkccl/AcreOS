@@ -168,6 +168,27 @@ test('a farm becomes polyglot after both languages have worked the land', () => 
   assert.deepEqual(watch(first.state, farm, [trip], sent).ids, ['polyglot'])
 })
 
+test('work delegated by the global draft credits the caller and the linked machine job', () => {
+  const farm = initial()
+  const job: Program = { ...program('Till', []), role: 'machine', machines: ['tractor-1'] }
+  const helper = { ...program('Tools', [], 'typescript'), helper: true, code: 'const row = 0;' }
+  const run = {
+    language: 'typescript' as const,
+    source: 'use("Tools")\nmachines.tractor().run("Till");',
+    programs: [job, helper],
+  }
+  const step = { ...work(farm, 0, 'Till'), planName: 'farm.ts', machineId: 'tractor-1' }
+  assert.deepEqual(watch(none, farm, [step], run).ids, ['polyglot', 'helper'])
+  const next = { ...farm, day: 2, memory: { brook: 1 } }
+  const recall = { ...run, source: 'memory.get("brook");\n' + run.source }
+  const prior = { ...none, tally: { remembered: 1 } }
+  assert.ok(watch(prior, next, [{ ...step, state: next }], recall).ids.includes('memory'))
+  const saved = { ...program('farm.ts', [0]), role: 'field' as const }
+  const scheduled = { ...run, programs: [...run.programs, saved] }
+  assert.deepEqual(watch(none, farm, [night(farm), step], scheduled).ids, [])
+  assert.deepEqual(watch(none, farm, [step], scheduled).ids, ['polyglot', 'helper'])
+})
+
 test('schedules earn the hands-off morning and the orchestra within a single morning', () => {
   const farm = allFields()
   const all = farm.fields.map((f) => f.id)

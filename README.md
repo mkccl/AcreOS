@@ -198,11 +198,11 @@ Use the language selector above the editor to switch between **Python** (farm.py
 
 When the farm and editor sit side by side, drag the divider left for more coding space or right for a wider farm. You can also focus the divider with Tab and use the left and right arrow keys. Your browser remembers the width across farms, practice and challenges. Double-click the divider or press Enter while it has focus to restore the default.
 
-Select **Advanced workspace** at the left of the editor toolbar to open Monaco. Switch between **farm.py** and **farm.ts** in the tab strip. **Commands** (F1) opens the command palette for running, previewing and switching fields. Hover over farm API members for help or local variables while paused for their recorded values. Inline errors use the game’s parser and helper checks. They don’t type-check or run your script. Choose **Standard editor** to continue in CodeMirror with the same draft.
+Click an underlined script ID to open that job in a tab. Select the caller’s tab to return to the same place in your code. The current global draft stays on the left. Switch between Python and TypeScript drafts in the file picker.
 
 To edit a long routine, use the magnifying glass or press Ctrl or ⌘ + F inside the editor. Enter and Shift + Enter move between matches. Replace one or all matches, then press Escape to return to the code. Ctrl or ⌘ + Z undoes the replacement. During manual playback you can still search the locked draft.
 
-The starter loops over `tractor.route` to cultivate row 1. Each step moves 8 m and works one section. You can also write the steps yourself. Pair each horizontal move with a work call to use the tool as the tractor moves. Leave out the work call to skip that section. You can run the starter again on a cultivated row. The pass costs time and fuel but leaves the row ready to plant.
+The global starter lists your vehicles with `machines.all` and runs the tractor’s **First row** job by its short ID. Click the tractor to open **First row**. This job loops over `tractor.route` to cultivate row 1. Each step moves 8 m and works one section. You can also write the steps yourself. Pair each horizontal move with a work call to use the tool as the tractor moves. Leave out the work call to skip that section. You can run the starter again on a cultivated row. The pass costs time and fuel but leaves the row ready to plant.
 
 ```python
 tractor.attach(Attachment.Cultivator)
@@ -300,25 +300,31 @@ Check the planted crop with `row.crop == Crop.Wheat`, the current tool with `tra
 
 ### Program a fleet
 
-1. Open **Operations → New plan** on North Field. Select **Wheat rotation · 5 files** and check **Run every morning at 06:00**. Choose **Create wheat rotation**. Existing scripts keep their names and code.
+1. Open **Schedules → Operations → Set up wheat rotation** on a new farm. Check **Run every morning at 06:00**. Choose **Create wheat rotation**. Existing scripts keep their names and code.
 2. On a new farm, choose **Preview** to check today’s work, then **Run all**. Your tractor cultivates and plants six rows. **Operations → Preview morning** shows the next day’s grain combine trip, bakery delivery and replanting. **Run morning** advances the farm by one day.
 3. Pick a vehicle in the field or in **Machines**. Use **Run job** to test a single script. **Save** makes your edits available to plans. Use **Run field** to test a field plan or **Run farm** to call several field plans. The **API** tab and completions follow the selected script.
 
-Each machine has its own tank, shift and linked scripts. **Machines** lets you name units, link the same script to several machines, buy extras and transfer tractors between garages. **Operations** sets the order for sharing machinery and storage. Independent machines can work different rows at the same time. Select a job on the timeline to see its field, script and any waits.
+Each machine has its own tank, shift and linked scripts. Open **Schedules** to reach **Machines** and **Operations**. **Machines** lets you name units, link the same script to several machines, buy extras and transfer tractors between garages. **Operations** sets the order for sharing machinery and storage. Independent machines can work different rows at the same time. Select a job on the timeline to see its field, script and any waits.
 
 See [Machine scripts and plans](docs/fleet-plans.md) for Python and TypeScript examples, machine IDs, priorities and how to switch from a single script. You can use these features from day one.
 
 ### Work with multiple files
 
-After supplying two different buyers, open **Shop → Farm → Script workspace** ($600). The upgrade covers every tractor and farm in this save. You can also buy it with `farm.buy(Gear.Workspace)`.
+Click a tractor or harvester to see its jobs in the editor. Click it again or choose **Global scripts** to return to your farm scripts. Use the adjacent picker to open a saved script, switch between the Python and TypeScript drafts or choose a different job. Name your script, choose a language and start typing in a blank editor. Creating a script leaves it unscheduled.
 
-Use **New** to start a Python or TypeScript file or copy the current editor. The picker includes all 80 library slots and the two original drafts, `farm.py` and `farm.ts`. Examples and shared links open in those original drafts. Switching files keeps unfinished edits, even after reloading.
+Use `machines.all` to list every owned vehicle, or `machines.tractors` and `machines.harvesters` to filter by type. Each vehicle has a stable ID and a `scripts` list. Choose **Run job** to test a machine script directly. To call a job from a global script, save it and click its short ID above the editor. Choose **Copy run call**, then paste the call where you want the job to run. The ID survives a rename. Calls by name still work.
+
+Click an underlined script ID in a run call to open the job. **Copy link to script** opens that job in the original save slot without running it. Use the separate share button to send someone a copy of the code.
+
+Before the workspace upgrade, a saved global script loads into the draft for its language. Save changes before loading another script into that draft. After supplying two different buyers, open **Shop → Farm → Script workspace** ($600). The upgrade covers every tractor and farm in this save. You can also buy it with `farm.buy(Gear.Workspace)`.
+
+With the upgrade, each saved global file has its own draft alongside `farm.py` and `farm.ts`. Examples and shared links open in those original drafts. Switching files keeps unfinished edits, even after reloading.
 
 - **Run script** and **Preview** use the open draft on the selected field.
 - **Save** applies the changes to the file. Schedules and plans keep using the last saved version until then. Use the curved arrow beside Save to discard edits.
 - In **Schedules**, assign different files to each tractor or mark a file as **Helper**. Type `use(` in another file to see helpers in the same language.
 
-In **Advanced workspace**, use **Script explorer** to see plans and scripts grouped by machine. The Script workspace upgrade also shows free scripts and helpers. Open several files in tabs and run the selected one on the current field. An orange dot marks unpublished edits. Closing a tab keeps its draft. **Save** (Ctrl or ⌘ + S) updates the version used by helpers and scheduled tractors.
+Open scripts appear in tabs above the code. A shared job can have a tab for each vehicle that runs it. An orange dot marks unsaved edits. Close a tab with × to return to the previous script without discarding edits. **Save** (Ctrl or ⌘ + S) updates the version used by helpers and scheduled tractors.
 
 The workspace carries over to a new season with your scripts. Resetting the farm clears it. You can still save scripts, schedule tractors and use helpers before buying the upgrade.
 
@@ -673,7 +679,7 @@ Software rendering starts with fewer plants, lower resolution and contact shadow
 
 TanStack Start, React, TypeScript, Tailwind and shadcn/ui provide the game screen. Three.js renders the tractors, farmyard, implements and crops. Grains and corn leave stubble until the next cultivation. Scripts see harvested rows as soil. Settings controls game sound and optional music.
 
-CodeMirror is the default editor. The advanced workspace loads Monaco on demand for both languages. A reusable worker loads the runtimes needed by the draft and assigned routines. MicroPython runs Python. Sucrase strips TypeScript annotations and QuickJS runs the resulting JavaScript in WebAssembly. Both runtimes read and update the same private simulation snapshot through a shared planner. Each scheduled routine and machine call gets a fresh scope. A failed daily field plan rolls back its own work and leaves other fields available. The planner reserves shared resources in priority order unless the farm plan calls fields explicitly. Playback coordinates machines, rows, entrances and transactions before saving completed steps.
+CodeMirror handles both Python and TypeScript. A reusable worker loads the runtimes needed by the draft and assigned routines. MicroPython runs Python. Sucrase strips TypeScript annotations and QuickJS runs the resulting JavaScript in WebAssembly. Both runtimes read and update the same private simulation snapshot through a shared planner. Each scheduled routine and machine call gets a fresh scope. A failed daily field plan rolls back its own work and leaves other fields available. The planner reserves shared resources in priority order unless the farm plan calls fields explicitly. Playback coordinates machines, rows, entrances and transactions before saving completed steps.
 
 The editor accepts up to 12,000 characters per runnable script. The planner limits each machine to 300 commands per field in a run and allows 2.2 seconds overall, including any morning routines triggered by that run. Each horizontal move counts as one fifth of a command, including an immediately following work call. Standalone work calls also cost one fifth. Hitting a limit cancels the plan before playback. The multi-morning control plans one day at a time. Imports and system operations are restricted. Only run code you trust.
 

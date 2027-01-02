@@ -1,14 +1,11 @@
-import { createContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { workspaceWidthForKey } from './workspaceKeys'
 
 const widthKey = 'acreos:editorWidth'
 const minWidth = 416
 const minFieldWidth = 432
 
-export const EditorMode = createContext({ advanced: false, toggle: () => {} })
-
 export function Workspace({ children }: { children: ReactNode }) {
-  const [advanced, setAdvanced] = useState(false)
   const [viewport, setViewport] = useState(0)
   const [preferred, setPreferred] = useState<number>()
   const [dragWidth, setDragWidth] = useState<number>()
@@ -29,7 +26,7 @@ export function Workspace({ children }: { children: ReactNode }) {
 
   const maxWidth = Math.max(minWidth, viewport - minFieldWidth)
   const clamp = (value: number) => Math.max(minWidth, Math.min(maxWidth, Math.round(value)))
-  const defaultWidth = advanced ? viewport * 0.58 : Math.min(viewport * 0.35, 640)
+  const defaultWidth = Math.min(viewport * 0.35, 640)
   const width = clamp(dragWidth ?? preferred ?? defaultWidth)
 
   function commit(value?: number) {
@@ -87,9 +84,7 @@ export function Workspace({ children }: { children: ReactNode }) {
           commit(next === 'reset' ? undefined : next)
         }}
       />
-      <EditorMode.Provider value={{ advanced, toggle: () => setAdvanced(!advanced) }}>
-        {children}
-      </EditorMode.Provider>
+      {children}
     </aside>
   )
 }

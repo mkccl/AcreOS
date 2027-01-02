@@ -210,8 +210,6 @@ function Harvest({ restart }: { restart: () => void }) {
             language={language}
             change={change}
             coachLine={tutor.line}
-            run={() => run()}
-            preview={() => run(true)}
             onReady={() => setMounted(true)}
             reference={reference}
             setReference={setReference}

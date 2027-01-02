@@ -226,6 +226,8 @@ export interface Farm extends Market {
   harvests: number
 }
 export type Program = {
+  // Machine script references survive renames and are shared by every linked vehicle.
+  scriptId?: string
   role?: 'machine' | 'field' | 'farm'
   machines?: string[]
   enabled?: boolean

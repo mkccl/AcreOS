@@ -1,4 +1,5 @@
 import { harvesterFor, isHarvester, type Harvester } from '../game/harvesters.ts'
+import { isScriptId } from '../game/scriptReferences.ts'
 import { machines, validMachineLog, validMachines, validTractorState } from '../game/machines.ts'
 import { checkMemory } from '../game/memory.ts'
 import { isLanguage } from '../game/language.ts'
@@ -47,6 +48,7 @@ export type Progress = EditorDrafts & {
   activeFile?: string
   machineId?: string
   achievements?: Achievements
+  machineFiles?: Record<string, string>
 }
 
 type LegacyFarm = Pick<FieldFarm, 'day' | 'balance' | 'harvests'> &
@@ -158,6 +160,7 @@ function validField(f: Field, id: number, day: number, buyers: number, machines:
 function validPrograms(programs: Program[], farm: FieldFarm) {
   if (!Array.isArray(programs) || programs.length > MAX_PROGRAMS) return false
   const names = new Set<string>()
+  const ids = new Set<string>()
   const assigned = new Set<number>()
   const kinds = new Map(machines(farm).map((m) => [m.id, m.kind]))
   let farmPlan = false
@@ -175,12 +178,17 @@ function validPrograms(programs: Program[], farm: FieldFarm) {
       names.has(p.name) ||
       (p.language !== undefined && !isLanguage(p.language)) ||
       typeof p.code !== 'string' ||
-      !p.code.trim() ||
-      p.code.length > MAX_CODE ||
       !Array.isArray(p.fields) ||
+      // Newly named files may be empty until their first save. They cannot run at dawn.
+      (!p.code.trim() && (p.code !== '' || p.fields.length > 0 || p.enabled || p.helper)) ||
+      p.code.length > MAX_CODE ||
       (p.fields.length && (p.role === 'machine' || p.role === 'farm'))
     )
       return false
+    if (p.scriptId !== undefined) {
+      if (p.role !== 'machine' || !isScriptId(p.scriptId) || ids.has(p.scriptId)) return false
+      ids.add(p.scriptId)
+    }
     if (p.enabled) {
       if (farmPlan) return false
       farmPlan = true
@@ -198,6 +206,7 @@ function validPrograms(programs: Program[], farm: FieldFarm) {
       )
         return false
     }
+    if (ids.has(p.name) || (p.scriptId && names.has(p.scriptId))) return false
     names.add(p.name)
     for (const id of p.fields) {
       if (!isCount(id) || id >= farm.fields.length || assigned.has(id)) return false
@@ -361,6 +370,13 @@ function validProgress(data: Progress) {
       data.programs?.some((p) => p.name === data.activeFile && (f.workspace || p.role))) &&
     (machineId === undefined ||
       data.programs?.some((p) => p.name === data.activeFile && p.machines?.includes(machineId))) &&
+    (data.machineFiles === undefined ||
+      (data.machineFiles !== null &&
+        typeof data.machineFiles === 'object' &&
+        !Array.isArray(data.machineFiles) &&
+        Object.entries(data.machineFiles).every(([id, name]) =>
+          data.programs?.some((p) => p.name === name && p.machines?.includes(id)),
+        ))) &&
     validDraft(data) &&
     (data.language === undefined || isLanguage(data.language)) &&
     (data.otherDrafts === undefined ||

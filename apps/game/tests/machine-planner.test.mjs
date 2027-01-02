@@ -109,6 +109,24 @@ const job = (kind, ref, name, crop) =>
     .map((v) => JSON.stringify(v))
     .join(', ')})`
 
+for (const language of languages) {
+  test(language + ' global scripts choose when to call saved jobs across languages', () => {
+    const driver = script('Work', other(language), cultivate, ['tractor-1'])
+    const combine = script('Harvest', language, harvest, ['harvester-grain'])
+    const call = job('tractor', '', driver.name)
+    const source = language === 'python' ? 'if field.has_soil:\n    ' + call : 'if (field.hasSoil) {\n  ' + call + ';\n}'
+    const options = { language, programs: [driver, combine], fromGarage: true }
+    const steps = plan(farm(), source, options)
+    assert.deepEqual(names(steps), [driver.name])
+    assert.ok(steps.every((s) => s.machineId === 'tractor-1' && s.planLine === 2))
+    assert.equal(steps.at(-1).state.fields[0].rows[0].state, 'tilled')
+    const global = { name: 'Manager', fields: [], code: job('harvester', 'grain', 'Harvest'), language }
+    const collection = run(ripe(farm(), 0, [0]), global, [driver, combine])
+    assert.deepEqual(names(collection), [combine.name])
+    assert.equal(collection[0].planName, 'Manager')
+  })
+}
+
 for (const outer of languages) {
   for (const inner of languages) {
     test(`a ${outer} plan runs ${inner} machine scripts with exact attribution`, () => {
@@ -334,7 +352,7 @@ const blocked = {
     ['farm.harvest(Crop.Wheat)', /harvester script from a field plan/],
   ],
   free: [
-    ['machines.tractor().run("Cultivate")', /run from a field plan/],
+    ['machines.tractor().run("Other")', /Link “Other” to A84–01/],
     ['harvester.harvest(field.rows[0])', /harvester commands in a harvester script/],
     ['print(machine.fuel)', /in a machine script/],
   ],
@@ -818,7 +836,8 @@ test('only the interpreters a run can reach are loaded', () => {
   const scheduled = fieldPlan('North plan', 'python', 'pass', [0])
   assert.deepEqual(needs({}), ['python'])
   assert.deepEqual(needs({ programs: [programs[0], scheduled] }), languages)
-  assert.deepEqual(needs({ programs: [programs[0]] }), ['python'])
+  assert.deepEqual(needs({ programs: [programs[0]] }), languages)
+  assert.deepEqual(needs({ programs: [{ ...programs[0], machines: [] }] }), ['python'])
   assert.deepEqual(needs({ programs: [programs[1]] }), languages)
   assert.deepEqual(needs({ programs: [{ ...programs[1], enabled: false }] }), ['python'])
   assert.deepEqual(needs({ programs, program: programs[0], language: 'typescript' }), [
@@ -859,3 +878,62 @@ test('an unscoped script plans exactly as it did before machines', () => {
   )
   assert.equal(machines(steps.at(-1).state).length, 2)
 })
+
+for (const language of languages) {
+  test(language + ' discovers every owned vehicle and calls the exact unit from the list', () => {
+    const state = renameMachine(buyMachine(buyMachine(farm(2), 'a84', 0), 'grain', 0), spareId, 'Blue')
+    const programs = [
+      script('Check', language, 'print(machine.id)', [spareId]),
+      script('Other', language, 'print(machine.id)', ['tractor-2']),
+      script('Shared', language, 'print(machine.id)', ['tractor-1', spareId]),
+      script('Loose', language, 'print(1)', []),
+    ]
+    const code = language === 'python' ? `
+print(len(machines.all), len(machines.tractors), len(machines.harvesters))
+for unit in machines.all:
+    print(unit.id, unit.kind, unit.model, unit.field)
+    if unit.name == "Blue":
+        print(",".join(unit.scripts))
+        unit.run("Check")
+print(machines.tractor("Blue").id)
+print(machines.harvester("grain").name)` : `
+print(machines.all.length, machines.tractors.length, machines.harvesters.length)
+for (const unit of machines.all) {
+  print(unit.id, unit.kind, unit.model, unit.field)
+  if (unit.name === "Blue") {
+    print(unit.scripts.join(","))
+    unit.run("Check")
+  }
+}
+print(machines.tractor("Blue").id)
+print(machines.harvester("grain").name)`
+    const steps = plan(state, code, { language, programs })
+    const messages = steps.map((step) => step.message)
+    assert.equal(messages[0], '5 3 2')
+    assert.ok(messages.includes('tractor-2 tractor a84 East Field'))
+    assert.ok(messages.includes('Check,Shared'))
+    assert.ok(messages.includes('harvester-grain-2 harvester grain ' + (language === 'python' ? 'None' : 'null')))
+    assert.equal(steps.find((s) => s.program === 'Check').machineId, spareId)
+    assert.deepEqual(messages.slice(-2), [spareId, 'Grain combine'])
+  })
+}
+
+for (const language of languages) {
+  test(language + ' resolves several explicit IDs and still enforces vehicle links', () => {
+    const programs = [
+      { ...script('Renamed', language, 'print(1)', ['tractor-1']), scriptId: '#K7NP2X' },
+      { ...script('Second', language, 'print(2)', ['tractor-1']), scriptId: '#C4M6RH' },
+    ]
+    const first = job('tractor', 'tractor-1', '#K7NP2X')
+    const second = job('tractor', 'tractor-1', '#C4M6RH')
+    const source = language === 'python'
+      ? 'if field.has_soil:\n    ' + first + '\n    ' + second
+      : 'if (field.hasSoil) {\n  ' + first + ';\n  ' + second + ';\n}'
+    assert.deepEqual(names(plan(farm(), source, { programs, language })), ['Renamed', 'Second'])
+    const lookup = language === 'python' ? 'script_ids' : 'scriptIds'
+    const dynamic = 'machines.tractor().run(machines.tractor().' + lookup + '["Renamed"])'
+    assert.deepEqual(names(plan(farm(), dynamic, { programs, language })), ['Renamed'])
+    assert.throws(() => plan(farm(), first, { programs: [], language }), /No machine script with ID/)
+    assert.throws(() => plan(farm(), job('harvester', 'grain', '#C4M6RH'), { programs, language }), /Link “Second”/)
+  })
+}

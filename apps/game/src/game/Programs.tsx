@@ -25,6 +25,7 @@ import { bundledCodeSize, prepare } from './prepare'
 import { codeLimit } from './seasons'
 import { downloadProgram, programFilename } from './programFiles'
 import { SavedScriptsImport } from './SavedScriptsImport'
+import { newScriptId } from './scriptReferences'
 import { buildScriptShareUrl } from './scriptShare'
 import {
   assignProgram,
@@ -176,7 +177,7 @@ export function Programs({
         code,
         language,
         ...(active?.role && { role: active.role }),
-        ...(active?.role === 'machine' && { machines: [] }),
+        ...(active?.role === 'machine' && { machines: [], scriptId: newScriptId(programs) }),
       },
     ]
     save(
@@ -689,7 +690,7 @@ export function Programs({
                         type="checkbox"
                         aria-label={'Use ' + p.name + ' as helper'}
                         checked={!!p.helper}
-                        disabled={busy}
+                        disabled={busy || !p.code}
                         onChange={() =>
                           save(
                             programs.map((item) =>

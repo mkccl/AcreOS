@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { suggestions, diagnostic } from '../src/game/workspaceLanguage.ts'
+import { suggestions } from './editor-language.ts'
+import { bundle } from '../src/game/prepare.ts'
 
-test('Monaco replaces paired quotes with one escaped helper name', async () => {
+test('CodeMirror replaces paired quotes with one escaped helper name', async () => {
   const code = 'use("Ha")'
   const [item] = await suggestions(code, 7, 'python', ['Harvest "A"'])
   assert.equal(
@@ -27,15 +28,14 @@ test('workspace suggests documented members in row loops in both languages', asy
   }
 })
 
-test('workspace reports planner errors on the active script line without executing code', () => {
+test('the planner reports the source line without executing code', () => {
   const code = '# Load functions\nuse("Check")\ncheck()'
-  assert.equal(diagnostic(code, 'python', []).line, 2)
-  assert.equal(
-    diagnostic(code, 'python', [
+  assert.throws(() => bundle(code, false, 'python', []), /Line 2/)
+  assert.doesNotThrow(() =>
+    bundle(code, false, 'python', [
       { name: 'Check', fields: [], helper: true, code: 'def check():\n    print(1)' },
     ]),
-    undefined,
   )
-  assert.equal(diagnostic('const n: number = 1;\nconst x = ;', 'typescript', []).line, 2)
-  assert.equal(diagnostic('print(1)\nimport sys', 'python', []).line, 2)
+  assert.throws(() => bundle('const n: number = 1;\nconst x = ;', false, 'typescript', []), /Line 2/)
+  assert.throws(() => bundle('print(1)\nimport sys', false, 'python', []), /Line 2/)
 })

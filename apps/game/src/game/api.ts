@@ -513,6 +513,26 @@ function fleetApi(language: Language, role: FleetRole) {
   if (role === 'field')
     return [
       [
+        'machines.all · machines.tractors · machines.harvesters',
+        'List every vehicle you own across all fields, or just tractors or harvesters. Each vehicle has its own scripts and run method.',
+      ],
+      [
+        'machines.tractor().id · machines.tractor().name · machines.tractor().kind',
+        'Each vehicle has a stable ID, display name and kind (tractor or harvester). Use its ID when two vehicles have the same model.',
+      ],
+      [
+        'machines.tractor().model · machines.tractor().field',
+        'Read the model and assigned field name. Shared harvesters have no assigned field. A tractor runs on its assigned field.',
+      ],
+      [
+        'machines.tractor().scripts · machines.harvester("grain").scripts',
+        'List the script names linked to this vehicle. Call run with one of these names to run the saved version.',
+      ],
+      [
+        ts ? 'machines.tractor().scriptIds' : 'machines.tractor().script_ids',
+        'Look up each linked script’s short ID by name. Copy an ID or a complete run call from the script toolbar. The ID survives a rename.',
+      ],
+      [
         'machines.tractor() · machines.tractor("tractor-1")',
         'Choose the primary tractor here or specify a tractor assigned to this field by name or ID. Its scripts follow it when you move it.',
       ],
@@ -522,13 +542,13 @@ function fleetApi(language: Language, role: FleetRole) {
       ],
       [
         'machines.tractor().run("Plant", Crop.Wheat) · machines.harvester("grain").run("Harvest")',
-        'Run a saved script linked to the selected machine. The optional crop becomes job.crop and defaults to wheat. A third argument like "09:30" reserves that machine until this time before starting. The call returns true if the machine did work.',
+        'Run a saved script by ID or name on the selected machine. The optional crop becomes job.crop and defaults to wheat. A third argument like "09:30" reserves that machine until this time before starting. The call returns true if the machine did work.',
       ],
     ]
   const common = [
     [
       'job.crop',
-      'The crop passed by the field plan, or Crop.Wheat by default. Write your job at the top level or define a run function with one crop parameter.',
+      'The crop passed by the caller, or Crop.Wheat by default. Write your job at the top level or define a run function with one crop parameter.',
     ],
     [
       'machine.id · machine.name · machine.kind',
@@ -578,8 +598,9 @@ const tsApi = makeApi('typescript')
 export function apiFor(language: Language, role?: FleetRole) {
   const base = language === 'typescript' ? tsApi : api
   if (!role) return base
+  if (role === 'global') return [...base, ...fleetApi(language, 'field')]
   const entries = fleetApi(language, role)
-  // The reference and both editors draw from the same list. Remove old
+  // The reference and editor draw from the same list. Remove old
   // combined entries before adding their supported members individually.
   for (const [heading, description] of base) {
     if (/^(farm\.(wait|harvest)|tractor\.(attach|harvest))\(/.test(heading)) continue

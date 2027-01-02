@@ -12,7 +12,8 @@ import {
   seasonNumber,
   seasonStars,
 } from '@/game/seasons'
-import { stageReviewedDemoScript } from '@/game/scriptShare'
+import { linkedScript, readJobHash } from '@/game/scriptReferences'
+import { replaceBrowserHash, stageReviewedDemoScript } from '@/game/scriptShare'
 import { TitleSharedScriptDialog, useSharedScriptHash } from '@/game/SharedScriptDialog'
 import { backupFilename, createBackup, prepareRestore, restoreBackup } from '@/lib/backups'
 import type { FarmStore } from '@/lib/farmStore'
@@ -90,6 +91,29 @@ function Menu({
     window.addEventListener('storage', refresh)
     return () => window.removeEventListener('storage', refresh)
   }, [store, auth.account])
+
+  // Local links select an existing job only. Game consumes the hash once ready.
+  useEffect(() => {
+    if (!saves || busy) return
+    function openLinkedFarm() {
+      const link = readJobHash(window.location.hash)
+      if (!link) return
+      const entry = saves?.entries.find((item) => item.slot === link.slot)
+      const farm = entry?.farm
+      if (
+        entry && farm && farm !== 'unavailable' &&
+        linkedScript(farm.progress?.programs ?? [], link.machineId, link.scriptId)
+      ) {
+        onPlay({ slot: entry.slot, farm, store }, false)
+      } else {
+        replaceBrowserHash('')
+        setError('This script link needs the original saved farm and vehicle.')
+      }
+    }
+    openLinkedFarm()
+    window.addEventListener('hashchange', openLinkedFarm)
+    return () => window.removeEventListener('hashchange', openLinkedFarm)
+  }, [saves, busy, onPlay, store])
 
   function clearMessages() {
     setError(null)

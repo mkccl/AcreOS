@@ -41,8 +41,8 @@ function insertMethod(view: EditorView, option: Completion, from: number, to: nu
   })
 }
 
-// Only infer row and field names inside the loop that binds them.
-function loopItem({ state, pos }: CompletionContext, kind: 'row' | 'field' = 'row') {
+// Only infer a loop variable inside the loop that binds it.
+function loopItem({ state, pos }: CompletionContext, kind: 'row' | 'field' | 'vehicle' = 'row') {
   // Farm manager extends past CodeMirror's initial viewport. For runnable
   // scripts, bound parsing by the 12k code limit instead of a wall-clock race.
   const parsed = state.doc.length <= MAX_CODE && ensureSyntaxTree(state, pos, Infinity)
@@ -51,11 +51,16 @@ function loopItem({ state, pos }: CompletionContext, kind: 'row' | 'field' = 'ro
     if (node.name !== 'ForStatement') continue
     const header = state.sliceDoc(node.from, Math.min(pos, state.doc.lineAt(node.from).to))
     const match =
-      kind === 'field'
-        ? (/^for\s+(\w+)\s+in\s+(?:sorted\()?fields\.all\b/.exec(header) ??
-          /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+fields\.all\s*\)/.exec(header))
-        : (/^for\s+(\w+)\s+in\s+field\.rows(?:\[[^\]]*:[^\]]*\])?\s*:/.exec(header) ??
-          /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+field\.rows\s*\)/.exec(header))
+      kind === 'vehicle'
+        ? (/^for\s+(\w+)\s+in\s+machines\.(?:all|tractors|harvesters)\s*:/.exec(header) ??
+          /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+machines\.(?:all|tractors|harvesters)\s*\)/.exec(
+            header,
+          ))
+        : kind === 'field'
+          ? (/^for\s+(\w+)\s+in\s+(?:sorted\()?fields\.all\b/.exec(header) ??
+            /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+fields\.all\s*\)/.exec(header))
+          : (/^for\s+(\w+)\s+in\s+field\.rows(?:\[[^\]]*:[^\]]*\])?\s*:/.exec(header) ??
+            /^for\s*\(\s*(?:const|let|var)\s+(\w+)\s+of\s+field\.rows\s*\)/.exec(header))
     if (match) return match[1]
   }
 }
@@ -140,13 +145,20 @@ export function farmCompletions(
       const receiver = context.matchBefore(/\b(?:field\.rows\[[^\]\n]+\]|\w+(?:\.\w+)*)\.\w*$/)
       const row = rowArgument(context, role)
       let options: Completion[] | undefined
-      if (role === 'field' && context.matchBefore(/\.\w*$/)) {
+      if ((role === 'field' || role === 'global') && context.matchBefore(/\.\w*$/)) {
         const { state, pos } = context
         const handle = machineHandle(
           context,
           state.sliceDoc(state.doc.lineAt(pos).from, word.from - 1),
         )
-        if (handle) options = members.get('machines.' + handle.kind)
+        // Selectors and vehicles from the inventory expose the same members.
+        if (
+          handle ||
+          context.matchBefore(/\bmachines\.(?:all|tractors|harvesters)\[\d+\]\.\w*$/) ||
+          (receiver &&
+            receiver.text.slice(0, receiver.text.lastIndexOf('.')) === loopItem(context, 'vehicle'))
+        )
+          options = members.get('machines.tractor')
       }
       if (role === 'farm' && context.matchBefore(/\bfields\.(?:get\(\d+\)|all\[\d+\])\.\w*$/))
         options = members.get('fields.north')

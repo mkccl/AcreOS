@@ -1,10 +1,16 @@
-import { useMemo, useState } from 'react'
-import { CalendarClock, Code2, FilePlus2, ListTree, MapPin, Tractor, Wheat } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Code2, FilePlus2, ListTree, MapPin, Tractor, Wheat } from 'lucide-react'
 import { MAX_NAME, MAX_PROGRAMS, type Farm, type Field, type Program } from './farm'
-import { fleetExamples } from './machineExamples'
-import { availableName, createFleetFile, wheatRotation, type FleetTarget } from './fleetPrograms'
+import { importProgram } from './programFiles'
+import {
+  createFleetFile,
+  scriptKind,
+  wheatRotation,
+  type FleetTarget,
+  type ScriptSetup,
+} from './fleetPrograms'
 import { isLanguage, languages, type Language } from './language'
-import { machineById, type Machine } from './machines'
+import { machineById, machines, type Machine } from './machines'
 import './fleetControls.css'
 
 export function FleetControls({
@@ -14,8 +20,8 @@ export function FleetControls({
   selected,
   running,
   choose,
-  manage,
-  operations,
+  creating,
+  children,
   create,
 }: {
   roster: Machine[]
@@ -24,11 +30,11 @@ export function FleetControls({
   selected?: Machine
   running: boolean
   choose: (target?: FleetTarget) => void
-  manage: () => void
-  operations: () => void
+  creating?: ScriptSetup
+  children?: ReactNode
   create: (target: FleetTarget) => void
 }) {
-  const role = active?.role
+  const role = typeof creating === 'string' ? undefined : (creating?.role ?? active?.role)
   const Icon = selected
     ? selected.kind === 'tractor'
       ? Tractor
@@ -59,7 +65,7 @@ export function FleetControls({
             else choose({ role: 'machine', machineId: value })
           }}
         >
-          <option value="">Free script</option>
+          <option value="">Global scripts</option>
           {selected?.kind === 'tractor' && selected.fieldId !== field.id && (
             <option value={selected.id}>{selected.name} · another field</option>
           )}
@@ -92,7 +98,8 @@ export function FleetControls({
           </optgroup>
         </select>
       </label>
-      {target && (
+      {children}
+      {target && !creating && (
         <button
           type="button"
           disabled={running}
@@ -103,24 +110,6 @@ export function FleetControls({
           <FilePlus2 size={16} />
         </button>
       )}
-      <button
-        type="button"
-        onClick={manage}
-        aria-label="Machines"
-        title="Machines and their scripts"
-      >
-        <Tractor size={16} />
-        <span>Machines</span>
-      </button>
-      <button
-        type="button"
-        onClick={operations}
-        aria-label="Operations"
-        title="Operations and field plans"
-      >
-        <CalendarClock size={16} />
-        <span>Operations</span>
-      </button>
     </div>
   )
 }
@@ -132,178 +121,131 @@ export function NewFleetScript({
   language,
   code,
   rotation,
+  inline,
+  link,
   create,
 }: {
   farm: Farm
   programs: Program[]
-  target: FleetTarget
+  target: ScriptSetup
   language: Language
   code: string
-  rotation: boolean
+  rotation?: boolean
+  inline?: boolean
+  link?: (name: string) => void
   create: (programs: Program[], name: string) => void
 }) {
   const [lang, setLang] = useState(language)
   const [error, setError] = useState('')
   const [schedule, setSchedule] = useState(false)
-  const unit = target.role === 'machine' ? machineById(farm, target.machineId) : undefined
-  const field = target.role === 'field' ? farm.fields[target.fieldId] : undefined
-  const examples = fleetExamples(target.role === 'machine' ? unit!.kind : target.role, lang)
-  const [template, setTemplate] = useState(rotation ? 'rotation' : field ? 'simple' : '0')
-  const bundle = template === 'rotation'
-  const starter = useMemo(() => {
-    if (!bundle || !field) return
-    try {
-      return wheatRotation(farm, programs, field.id, lang, schedule)
-    } catch (e) {
-      return { error: (e as Error).message }
-    }
-  }, [bundle, field, farm, programs, lang, schedule])
-  const example = examples[Number(template)]
-  const scope = unit?.name ?? field?.name ?? 'Whole farm'
-  const assigned = field
-    ? programs.find((p) => p.fields.includes(field.id))
-    : programs.find((p) => p.enabled)
-  const [customName, setCustomName] = useState<string>()
-  const title = availableName(
-    programs,
-    example?.name ?? (field ? field.name + ' plan' : scope + ' script'),
-  )
-  const source =
-    template === 'copy'
-      ? code
-      : (example?.code ?? (lang === 'python' ? 'print(field.name)' : 'console.log(field.name);'))
+  const [name, setName] = useState('')
+  const fleet = typeof target === 'object' ? target : undefined
+  const unit = fleet?.role === 'machine' ? machineById(farm, fleet.machineId) : undefined
+  const field = fleet?.role === 'field' ? farm.fields[fleet.fieldId] : undefined
+  const plan = fleet && !unit
+  const saving = target === 'save'
+  const available = useMemo(() => {
+    if (!unit || !link) return []
+    const byId = new Map(machines(farm).map((m) => [m.id, m]))
+    return programs.filter((p) => {
+      if (p.role !== 'machine' || p.machines?.includes(unit.id)) return false
+      const kind = scriptKind(p, byId)
+      return kind === 'any' || kind === unit.kind
+    })
+  }, [farm, programs, unit, link])
+  const assigned = rotation && field && programs.find((p) => p.fields.includes(field.id))
   return (
     <form
       className="newFleetScript"
       onSubmit={(event) => {
         event.preventDefault()
         try {
-          if (starter) {
-            if ('error' in starter) throw Error(starter.error)
-            create(starter.programs, starter.name)
+          if (rotation && field) {
+            const result = wheatRotation(farm, programs, field.id, lang, schedule)
+            create(result.programs, result.name)
+          } else if (saving) {
+            const result = importProgram(programs, { code, language }, name)
+            create(result.programs, result.program.name)
           } else {
-            const result = createFleetFile(
-              farm,
-              programs,
-              target,
-              lang,
-              customName ?? title,
-              source,
-              schedule,
-            )
-            create(result, result.at(-1)!.name)
+            const next = createFleetFile(farm, programs, target, lang, name, '', false)
+            create(next, next.at(-1)!.name)
           }
         } catch (e) {
           setError((e as Error).message)
         }
       }}
     >
-      <header>
-        {unit?.kind === 'tractor' ? (
-          <Tractor />
-        ) : unit ? (
-          <Wheat />
-        ) : field ? (
-          <MapPin />
-        ) : (
-          <ListTree />
-        )}
-        <h2>{scope}</h2>
-      </header>
+      {!inline && (
+        <header>
+          {unit?.kind === 'tractor' ? (
+            <Tractor />
+          ) : unit ? (
+            <Wheat />
+          ) : field ? (
+            <MapPin />
+          ) : (
+            <ListTree />
+          )}
+          <h2>{unit?.name ?? field?.name ?? 'Whole farm'}</h2>
+        </header>
+      )}
+      {unit && link && !programs.some((p) => p.machines?.includes(unit.id)) && (
+        <p>No scripts linked to {unit.name} yet.</p>
+      )}
       <div className="fleetFormRow">
-        <label>
-          Language
-          <select
-            value={lang}
-            onChange={(e) => {
-              if (!isLanguage(e.target.value)) return
-              setLang(e.target.value)
-              setError('')
-              if (template === 'copy') setTemplate('simple')
-            }}
-          >
-            {Object.entries(languages).map(([id, option]) => (
-              <option key={id} value={id}>
-                {option.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Start with
-          <select
-            value={template}
-            onChange={(e) => {
-              setTemplate(e.target.value)
-              setError('')
-            }}
-          >
-            {field && <option value="rotation">Wheat rotation · 5 files</option>}
-            <option value="simple">Print the field name</option>
-            {examples.map((item, index) => (
-              <option value={index} key={item.name}>
-                {item.name}
-              </option>
-            ))}
-            {lang === language && <option value="copy">Copy the current editor</option>}
-          </select>
-        </label>
-      </div>
-      {bundle ? (
-        <p>
-          Creates a field plan, three tractor scripts for cultivating, planting and watering, and a
-          grain combine script for harvesting. Existing files stay unchanged.
-        </p>
-      ) : (
-        <>
+        {!rotation && (
           <label>
             Script name
             <input
+              autoFocus
               maxLength={MAX_NAME}
-              value={customName ?? title}
+              value={name}
               required
-              onChange={(e) => {
-                setCustomName(e.target.value)
+              onChange={(event) => {
+                setName(event.target.value)
                 setError('')
               }}
             />
           </label>
-          {field && example && (
-            <p>
-              This example calls existing Cultivate, Plant, Water and Harvest scripts. Choose Wheat
-              rotation to create the full set.
-            </p>
-          )}
-          {unit && (
-            <p>
-              Run this script on {unit.name} or call it by name from a field plan. You can link it
-              to more machines later.
-            </p>
-          )}
+        )}
+        {!saving && (
+          <label>
+            Language
+            <select
+              value={lang}
+              onChange={(event) => {
+                if (isLanguage(event.target.value)) setLang(event.target.value)
+              }}
+            >
+              {Object.entries(languages).map(([id, option]) => (
+                <option key={id} value={id}>
+                  {option.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {rotation && (
+        <>
+          <p>
+            Creates a wheat rotation plan and four linked jobs for cultivating, planting, watering
+            and harvesting.
+          </p>
+          <label className="scheduleChoice">
+            <input
+              type="checkbox"
+              checked={schedule}
+              onChange={(event) => setSchedule(event.target.checked)}
+            />
+            <span>
+              Run every morning at 06:00{assigned && ' · replaces “' + assigned.name + '”'}
+              <small>
+                Separate automatic harvest routes here pause while the plan is scheduled.
+              </small>
+            </span>
+          </label>
         </>
-      )}
-      <details>
-        <summary>{bundle ? 'Preview field plan' : 'Preview code'}</summary>
-        <pre>
-          {starter ? ('error' in starter ? starter.error : starter.programs.at(-1)!.code) : source}
-        </pre>
-      </details>
-      {!unit && (
-        <label className="scheduleChoice">
-          <input
-            type="checkbox"
-            checked={schedule}
-            onChange={(e) => setSchedule(e.target.checked)}
-          />
-          <span>
-            Run every morning at 06:00{assigned && ' · replaces “' + assigned.name + '”'}
-            <small>
-              {field
-                ? 'The plan controls machine calls on this field. Separate automatic harvest routes here pause while it is scheduled.'
-                : 'The farm plan runs first. Any scheduled field plans it skips run afterwards in priority order.'}
-            </small>
-          </span>
-        </label>
       )}
       {error && (
         <p className="warning" role="alert">
@@ -312,12 +254,33 @@ export function NewFleetScript({
       )}
       <div className="actions">
         <button type="submit" className="primary">
-          {bundle ? 'Create wheat rotation' : unit ? 'Create script' : 'Create plan'}
+          {rotation
+            ? 'Create wheat rotation'
+            : saving
+              ? 'Save script'
+              : plan
+                ? 'Create plan'
+                : 'Create script'}
         </button>
         <small>
           {programs.length} / {MAX_PROGRAMS} scripts
         </small>
       </div>
+      {!!available.length && (
+        <label>
+          Link existing script
+          <select value="" onChange={(event) => link?.(event.target.value)}>
+            <option value="" disabled>
+              Choose a script…
+            </option>
+            {available.map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </form>
   )
 }

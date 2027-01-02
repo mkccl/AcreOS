@@ -6,7 +6,15 @@ import { downloadBackup } from '@/components/start-menu/import-backup'
 import './simulation.css'
 import './operations.css'
 import './farm-hud.css'
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useEffectEvent,
+  useRef,
+  useCallback,
+  useMemo,
+} from 'react'
 import {
   ArrowLeft,
   Award,
@@ -45,6 +53,7 @@ import { activeOffer, canDeliver, capacity, deliver, stored, surplusPercent } fr
 import { mission, samplesFor, skipsRows } from './scripts'
 import { languages, type Language } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
+import { firstRowScripts, freshScripts, initialScripts, isFirstRowCaller } from './starterScripts'
 import { demoProgress } from './demo'
 import { ScriptIcon } from './ScriptIcon'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
@@ -57,7 +66,12 @@ import { Shop } from './Shop'
 import { Tutorial } from './tutorial/Tutorial'
 import { Contracts, Fields, Storage, type Trade } from './Business'
 import { editFile, programLanguage } from './programLibrary'
-import { NewScriptFile, ScriptFiles } from './ScriptFiles'
+import { ScriptReference } from './ScriptReference'
+import { linkedScript, readJobHash } from './scriptReferences'
+import { replaceBrowserHash } from './scriptShare'
+import { ScriptTabs } from './ScriptTabs'
+import { visitScript, reconcileTabs, lastVisited, type ScriptTab } from './openScripts'
+import { ScriptFiles } from './ScriptFiles'
 import { Programs } from './Programs'
 import { Production } from './ProductionPanel'
 import { Farms } from './Farms'
@@ -66,7 +80,14 @@ import { HarvesterGarage } from './HarvesterGarage'
 import { MachineManager } from './MachineManager'
 import { Operations } from './Operations'
 import { FleetControls, NewFleetScript } from './FleetControls'
-import { jobMachine, linkJob, type FleetTarget } from './fleetPrograms'
+import {
+  jobMachine,
+  linkJob,
+  preferredJob,
+  reconcileMachineFiles,
+  type FleetTarget,
+  type ScriptSetup,
+} from './fleetPrograms'
 import { machines, visibleMachine } from './machines'
 import { CropBook } from './CropBook'
 import { NewSeasonDialog } from './NewSeasonDialog'
@@ -117,7 +138,6 @@ const titles = {
   production: 'Production',
   stock: 'Storage & market',
   programs: 'Scripts & schedules',
-  newFile: 'New script file',
   report: 'Run report',
   preview: 'Script preview',
   newSeason: 'Start a new season',
@@ -212,14 +232,9 @@ export default function Game(props: GameProps) {
     }
   }, [sim.sceneReady, sim.fallback, editorReady])
 
-  const [editor, setEditor] = useState<EditorDrafts>(() => ({
-    language: progress?.language ?? 'python',
-    code: progress?.code ?? samplesFor('python')['First row'],
-    backup: progress?.backup,
-    loadedScript: progress?.loadedScript,
-    otherDrafts: progress?.otherDrafts,
-  }))
-  const [programs, setPrograms] = useState<Program[]>(progress?.programs ?? [])
+  const [startingScripts] = useState(() => initialScripts(farm, progress))
+  const [editor, setEditor] = useState<EditorDrafts>(startingScripts.editor)
+  const [programs, setPrograms] = useState<Program[]>(startingScripts.programs)
   const saveFileButton = useRef<HTMLButtonElement>(null)
   const [activeFile, setActiveFile] = useState(progress?.activeFile)
   const active = programs.find((p) => p.name === activeFile)
@@ -228,6 +243,31 @@ export default function Game(props: GameProps) {
   const selectedMachine =
     active?.role === 'machine' ? jobMachine(roster, active, fieldId, pickedId) : undefined
   const machineId = selectedMachine?.id
+  // Empty targets have no file to persist. Keep the setup form local to the panel.
+  const [setup, setSetup] = useState<ScriptSetup>()
+  const setupMachine =
+    typeof setup === 'object' && setup.role === 'machine'
+      ? roster.find((m) => m.id === setup.machineId)
+      : undefined
+  const [tabs, setTabs] = useState<ScriptTab[]>(() => visitScript([], fieldId))
+  useLayoutEffect(() => {
+    if (!setup && !running)
+      setTabs((current) => visitScript(current, fieldId, activeFile, machineId))
+  }, [activeFile, machineId, fieldId, setup, running])
+  const activeTab = tabs.find((tab) => tab.name === activeFile && tab.machineId === machineId)
+  const machineFiles = useRef(progress?.machineFiles ?? {})
+  const lastGlobal = useRef(active?.role ? undefined : activeFile)
+  // Before the workspace upgrade, loading a saved routine edits the language
+  // draft. Only an explicit save updates the routine and its schedules.
+  const [loadedName, setLoadedName] = useState<string>()
+  const loaded = !farm.workspace
+    ? programs.find((p) => !p.role && p.name === loadedName)
+    : undefined
+  const loadedDraft = useMemo(
+    () => (loaded && loaded.code !== editor.code ? { ...loaded, draft: editor.code } : loaded),
+    [loaded, editor.code],
+  )
+  const currentFile = active ?? loadedDraft
   const clockMachine = visibleMachine(roster, sim.focusedId, fieldId)
   const [creating, setCreating] = useState<{ target: FleetTarget; rotation: boolean; back: Menu }>()
   const [previewParent, setPreviewParent] = useState<'programs' | 'operations'>('programs')
@@ -240,11 +280,8 @@ export default function Game(props: GameProps) {
     language === 'typescript' ? 'tractor.driveToField()' : 'tractor.drive_to_field()'
   const samples = samplesFor(language)
   const [demoBase] = useState(() => (demo ? demoProgress() : undefined))
-  const starter = demo
-    ? ((demoBase?.language === language
-        ? demoBase.code
-        : demoBase?.otherDrafts?.[language]?.code) ?? samples['First row'])
-    : samples['First row']
+  const demoStarter =
+    demoBase?.language === language ? demoBase.code : demoBase?.otherDrafts?.[language]?.code
   const [wide, setWide] = useState(false)
   const [dispatching, setDispatching] = useState(false)
   const [expandPlayback, setExpandPlayback] = useState(false)
@@ -343,6 +380,9 @@ export default function Game(props: GameProps) {
   }
 
   useEffect(() => {
+    if (machineId && activeFile && machineFiles.current[machineId] !== activeFile) {
+      machineFiles.current = { ...machineFiles.current, [machineId]: activeFile }
+    }
     if (!autosave) return
     const last = autosave.pending ?? autosave.latest.progress
     autosave.pending = {
@@ -352,6 +392,7 @@ export default function Game(props: GameProps) {
       programs,
       activeFile,
       machineId,
+      machineFiles: machineFiles.current,
       speed,
       follow: closeUp,
       developerLimits,
@@ -569,14 +610,20 @@ export default function Game(props: GameProps) {
     [activeFile, cancelCoachRequest],
   )
   function scratchDraft(target: Language) {
-    const example =
-      code === starter ? samplesFor(target)['First row'] : mission(farm, fieldId, target).code
-    return selectDraft(editor, target, example)
+    return selectDraft(editor, target, mission(farm, fieldId, target).code)
   }
   function openFile(name?: string, unitId?: string, files = programs, at = fieldId) {
     invalidateHint()
     const file = files.find((p) => p.name === name)
-    if (file && !file.role && !farm.workspace) return
+    setSetup(undefined)
+    if (!file?.role) lastGlobal.current = name
+    if (file && !file.role && !farm.workspace) {
+      const next = loadDraft(selectDraft(editor, programLanguage(file), file.code), file.code)
+      loadedCode.current = next.code
+      setEditor(next)
+      setLoadedName(name)
+      name = undefined
+    }
     if (file?.role === 'field' && file.fields.length && !file.fields.includes(at))
       at = file.fields[0]
     if (file?.role === 'machine') {
@@ -584,12 +631,13 @@ export default function Game(props: GameProps) {
       setPickedId(unit?.id)
       sim.choose(unit?.fieldId ?? at)
       sim.focusMachine(unit?.id)
-      if (unit) sim.changeView('follow')
+      if (unit && (!sim.following || unit.id !== sim.focusedId)) sim.changeView('follow')
     } else {
       setPickedId(undefined)
       sim.focusMachine()
       if (fieldId !== at) sim.choose(at)
       if (file?.role) sim.changeView('overview')
+      else if (sim.following) sim.changeView('free')
     }
     setActiveFile(name)
     setWide(false)
@@ -597,6 +645,38 @@ export default function Game(props: GameProps) {
     show(null)
     setFinished(false)
   }
+
+  function selectTab(tab: ScriptTab) {
+    if (tab !== activeTab || setup) openFile(tab.name, tab.machineId, programs, tab.fieldId)
+  }
+  function closeTab(tab: ScriptTab) {
+    if (!tab.name) return
+    const remaining = tabs.filter((item) => item !== tab)
+    setTabs(remaining)
+    if (tab.name === lastGlobal.current) lastGlobal.current = undefined
+    if (tab === activeTab) selectTab(lastVisited(remaining))
+  }
+
+  const openJobLink = useEffectEvent(() => {
+    const link = readJobHash(window.location.hash)
+    if (!link) return
+    replaceBrowserHash('')
+    const file = linkedScript(programs, link.machineId, link.scriptId)
+    if (slot !== link.slot || !file) {
+      append('That script link is unavailable in this farm.', 'error')
+    } else if (running || menu || shopping || tutor.visible) {
+      append('Return to the idle editor before opening a script link.', 'sub')
+    } else {
+      openFile(file.name, link.machineId)
+    }
+  })
+  useEffect(() => {
+    if (!ready) return
+    openJobLink()
+    const onHashChange = () => openJobLink()
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [ready])
 
   function newFleetScript(target: FleetTarget, rotation = false) {
     if (running) return
@@ -609,36 +689,35 @@ export default function Game(props: GameProps) {
   }
 
   function linkedJob(id: string) {
-    return active?.machines?.includes(id) ? active : programs.find((p) => p.machines?.includes(id))
+    return preferredJob(programs, id, machineFiles.current, active)
   }
-  function pickOnMap(id: string) {
-    // The camera is already tracking the tapped model. Keep the current
-    // zoom and editor open while playback or a grid inspection is in progress.
+  function globalFile() {
+    if (farm.workspace) return programs.find((p) => !p.role && p.name === lastGlobal.current)?.name
+  }
+
+  function pickOnMap(id?: string) {
+    // Following a vehicle during playback must not replace the running file.
     sim.focusMachine(id)
     if (running) return
-    const job = linkedJob(id)
-    if (!job) {
-      if (active?.role === 'machine') {
-        invalidateHint()
-        setActiveFile(undefined)
-        setPickedId(undefined)
-      }
-      const machine = roster.find((m) => m.id === id)
-      if (machine) append(machine.name + ' · Choose Machines to create or link a script.', 'sub')
-      return
-    }
+    if (!id && !selectedMachine && !setupMachine) return
+    const job = id ? linkedJob(id) : undefined
     invalidateHint()
     setReference(false)
+    setFinished(false)
     setPickedId(id)
-    setActiveFile(job.name)
+    setActiveFile(id ? job?.name : globalFile())
+    setSetup(id && !job ? { role: 'machine', machineId: id } : undefined)
   }
+
   function pickMachine(id: string) {
     const job = linkedJob(id)
-    if (job) openFile(job.name, id)
-    else newFleetScript({ role: 'machine', machineId: id })
+    if (job) return openFile(job.name, id)
+    pickOnMap(id)
+    sim.changeView('follow')
   }
+
   function switchTarget(target?: FleetTarget) {
-    if (!target) return openFile()
+    if (!target) return openFile(globalFile())
     if (target.role === 'machine') return pickMachine(target.machineId)
     const plans = programs.filter((p) => p.role === target.role)
     const plan =
@@ -646,14 +725,26 @@ export default function Game(props: GameProps) {
         target.role === 'field' ? p.fields.includes(target.fieldId) : p.enabled,
       ) ?? plans.find((p) => !p.fields.length)
     if (plan) openFile(plan.name)
-    else
-      newFleetScript(target, target.role === 'field' && !programs.some((p) => p.role === 'machine'))
+    else {
+      openFile(globalFile())
+      setSetup(target)
+    }
   }
 
   function savePrograms(next: Program[], message: string, renamed?: string) {
+    setTabs((current) => reconcileTabs(current, next, renamed))
+    machineFiles.current = reconcileMachineFiles(machineFiles.current, next, renamed)
     setPrograms(next)
+    if (loadedName && !next.some((p) => p.name === loadedName)) setLoadedName(renamed)
+    if (lastGlobal.current && !next.some((p) => p.name === lastGlobal.current))
+      lastGlobal.current = renamed
     if (activeFile && !next.some((p) => p.name === activeFile)) {
       setActiveFile(renamed)
+      if (!renamed && machineId) {
+        setPickedId(undefined)
+        sim.focusMachine()
+        sim.changeView('free')
+      }
       invalidateHint()
     }
     report(message)
@@ -661,6 +752,7 @@ export default function Game(props: GameProps) {
 
   function openDraft(next: EditorDrafts, showReference = false) {
     openFile()
+    setLoadedName(undefined)
     loadedCode.current = next.loadedScript ? next.code : undefined
     setEditor(next)
     setReference(showReference)
@@ -668,6 +760,16 @@ export default function Game(props: GameProps) {
 
   function replace(value: string, target = language) {
     openDraft(loadDraft(selectDraft(editor, target, value), value))
+  }
+
+  function loadFirstRow() {
+    try {
+      const result = firstRowScripts(farm, fieldId, language, programs)
+      setPrograms(result.programs)
+      replace(result.code)
+    } catch (error) {
+      report((error as Error).message, true)
+    }
   }
 
   function complete({ before, after, fieldId: source, steps, days }: RunResult) {
@@ -757,6 +859,7 @@ export default function Game(props: GameProps) {
       sim.pause()
       return
     }
+    if (!days && (setup || !code.trim())) return
     if (!days && active?.role === 'machine' && !machineId) {
       show('machines')
       report('Link “' + active.name + '” to a machine before running it.', true)
@@ -848,11 +951,15 @@ export default function Game(props: GameProps) {
   }
   function choose(id: number) {
     if (id === fieldId) return
+    if (setup) {
+      setSetup(undefined)
+      sim.focusMachine()
+    }
     sim.choose(id)
     if (!running && selectedMachine?.kind === 'tractor') {
       const unit = roster.find((m) => m.fieldId === id && active?.machines?.includes(m.id))
       const plan = programs.find((p) => p.role === 'field' && p.fields.includes(id))
-      if (!unit) setActiveFile(plan?.name)
+      setActiveFile(unit ? linkedJob(unit.id)?.name : plan?.name)
       setPickedId(unit?.id)
       sim.focusMachine(unit?.id)
     } else if (!running && active?.role === 'field') {
@@ -870,24 +977,37 @@ export default function Game(props: GameProps) {
       show('contracts')
       trade(deliver, offer.name + ' delivered · +' + money(offer.reward))
     } else if (objective.action) show(objective.action, objective.machine)
-    else if (code === objective.code) run()
+    else if (!setup && code === objective.code) run()
     else replace(objective.code)
   }
   useEffect(() => {
     if (shopping) return () => shopTrigger.current?.focus()
   }, [shopping])
+  function cancelSetup() {
+    if (setupMachine && !active) openFile(globalFile())
+    else setSetup(undefined)
+  }
+  function saveEditor() {
+    if (running) return
+    if (currentFile) saveFileButton.current?.click()
+    else setSetup('save')
+  }
   function showWorkspace() {
     setWide(false)
     setExpandPlayback(false)
   }
-  useRunKeys(!ready || shopping || !!menu || !!shared.incoming || tutor.visible, run, showWorkspace)
+  useRunKeys(
+    !ready || shopping || !!menu || !!shared.incoming || tutor.visible,
+    run,
+    setup && !wide && !running ? cancelSetup : showWorkspace,
+  )
   const navigation = objective.action || objective.target !== undefined
-  const firstPreview = demo && farm === progress?.farm && code === starter
+  const firstPreview = demo && farm === progress?.farm && code === demoStarter
   const nextLabel = firstPreview
     ? 'Preview delivery'
     : navigation
       ? objective.title
-      : (code === objective.code ? 'Run · ' : 'Load · ') + objective.title
+      : (!setup && code === objective.code ? 'Run · ' : 'Load · ') + objective.title
   const weather = calendar(farm.day, farm.seed)
   const compactMax = codeLimit(farm, language)
   const tokenBudget =
@@ -1048,14 +1168,7 @@ export default function Game(props: GameProps) {
           machineId={machineId}
           programs={programs}
           openFile={farm.workspace || programs.some((p) => p.role) ? openFile : undefined}
-          choose={choose}
-          run={() => run()}
-          preview={() => run(0, true)}
-          save={() => {
-            if (running) return
-            if (active) saveFileButton.current?.click()
-            else show('programs')
-          }}
+          save={saveEditor}
           helpers={
             farm.workspace || active?.role
               ? programs
@@ -1063,54 +1176,90 @@ export default function Game(props: GameProps) {
                   .map((p) => p.name)
               : undefined
           }
+          openTabs={tabs}
           fileBar={
             <>
               <FleetControls
                 roster={roster}
                 field={field}
                 active={active}
-                selected={selectedMachine}
+                selected={setup ? setupMachine : selectedMachine}
                 running={running}
                 choose={switchTarget}
-                manage={() => show('machines')}
-                operations={() => show('operations')}
-                create={newFleetScript}
+                creating={setup}
+                create={setSetup}
+              >
+                {!setup && (
+                  <ScriptFiles
+                    saveRef={saveFileButton}
+                    farm={farm}
+                    programs={programs}
+                    machineId={machineId}
+                    active={currentFile}
+                    language={language}
+                    locked={running}
+                    busy={running}
+                    open={(name, scratch) =>
+                      scratch ? openDraft(scratchDraft(scratch)) : openFile(name)
+                    }
+                    newFile={!active?.role ? () => setSetup('global') : undefined}
+                    update={(file) => {
+                      setPrograms(programs.map((p) => (p.name === file.name ? file : p)))
+                      if (!active && loaded) {
+                        loadedCode.current = file.code
+                        setEditor({ ...editor, code: file.code, loadedScript: true })
+                      }
+                      invalidateHint()
+                      append(
+                        file.name + (file.code === currentFile?.code ? ' reverted' : ' saved'),
+                        'success',
+                      )
+                    }}
+                  />
+                )}
+              </FleetControls>
+              <ScriptTabs
+                tabs={tabs}
+                active={setup ? undefined : activeTab}
+                programs={programs}
+                roster={roster}
+                draftLanguage={editor.language ?? 'python'}
+                loaded={loadedDraft}
+                locked={running}
+                select={selectTab}
+                close={closeTab}
               />
-              {(farm.workspace || active?.role) && (
-                <ScriptFiles
-                  saveRef={saveFileButton}
-                  farm={farm}
-                  programs={
-                    !active?.role
-                      ? programs
-                      : programs.filter(
-                          (p) =>
-                            p === active ||
-                            (p.role === active.role &&
-                              (p.role !== 'machine' ||
-                                (machineId && p.machines?.includes(machineId)))),
-                        )
-                  }
-                  active={active}
-                  language={language}
-                  locked={running && !sim.automatic}
-                  busy={running}
-                  open={(name, scratch) =>
-                    scratch ? openDraft(scratchDraft(scratch)) : openFile(name)
-                  }
-                  newFile={farm.workspace && !active?.role ? () => show('newFile') : undefined}
-                  update={(file) => {
-                    setPrograms(programs.map((p) => (p === active ? file : p)))
-                    invalidateHint()
-                    append(
-                      file.name + (file.code === active?.code ? ' reverted' : ' saved'),
-                      'success',
-                    )
-                  }}
-                />
-              )}
             </>
           }
+          setup={
+            setup && (
+              <div className="scriptSetup" inert={running}>
+                <NewFleetScript
+                  key={setupMachine?.id ?? (typeof setup === 'string' ? setup : setup.role)}
+                  farm={farm}
+                  programs={programs}
+                  language={language}
+                  code={code}
+                  target={setup}
+                  inline
+                  link={
+                    setupMachine &&
+                    ((name) => {
+                      const next = linkJob(farm, programs, name, setupMachine.id, true)
+                      setPrograms(next)
+                      openFile(name, setupMachine.id, next)
+                    })
+                  }
+                  create={(next, name) => {
+                    setPrograms(next)
+                    openFile(name, setupMachine?.id, next)
+                  }}
+                />
+              </div>
+            )
+          }
+          setupTitle={setup === 'save' ? 'Save script' : 'New script'}
+          cancelSetup={cancelSetup}
           change={edit}
           onReady={editorMounted}
           reference={reference}
@@ -1122,15 +1271,25 @@ export default function Game(props: GameProps) {
           }}
           tokenBudget={tokenBudget}
         >
-          <button
-            title="Save and schedule script"
-            aria-label="Save and schedule script"
-            disabled={running}
-            className="icon"
-            onClick={() => show('programs')}
-          >
-            {farm.workspace ? <CalendarClock /> : <SaveIcon />}
-          </button>
+          {active?.scriptId && (
+            <ScriptReference
+              key={active.scriptId + machineId}
+              scriptId={active.scriptId}
+              unit={selectedMachine}
+              slot={slot}
+            />
+          )}
+          {!currentFile && (
+            <button
+              title="Save draft as a script"
+              aria-label="Save draft as a script"
+              disabled={running}
+              className="icon"
+              onClick={saveEditor}
+            >
+              <SaveIcon />
+            </button>
+          )}
           <button
             aria-label="Example scripts"
             title="Example scripts"
@@ -1171,6 +1330,7 @@ export default function Game(props: GameProps) {
         )}
         <RunBar
           sim={sim}
+          disabled={!running && (!!setup || !code.trim())}
           runText={
             active?.role === 'machine'
               ? 'Run job'
@@ -1234,7 +1394,7 @@ export default function Game(props: GameProps) {
                 {resumeLesson ? 'Resume lesson' : tutor.available ? 'Diagnose with Gemini' : 'Show local hint'}
               </button>
             )}
-            {!running && !active && backup !== undefined && backup !== code && (
+            {!running && !setup && !active && backup !== undefined && backup !== code && (
               <button
                 className="link"
                 onClick={() => {
@@ -1267,7 +1427,6 @@ export default function Game(props: GameProps) {
           className={cn(
             (managementPage ||
               menu === 'developer' ||
-              menu === 'newFile' ||
               menu === 'newSeason' ||
               menu === 'newFleetScript') &&
               'operationsMenu',
@@ -1364,7 +1523,7 @@ export default function Game(props: GameProps) {
                 setPrograms(next)
                 if (target.role === 'machine') openFile(name, target.machineId, next)
                 else openFile(name, undefined, next, target.fieldId)
-                append(name + ' saved · Preview or run it on the current farm.', 'success')
+                append(name + ' created.', 'success')
               }}
             />
           )}
@@ -1379,13 +1538,18 @@ export default function Game(props: GameProps) {
               assign={(name, id, enabled) => {
                 const next = linkJob(farm, programs, name, id, enabled)
                 savePrograms(next, name + (enabled ? ' linked' : ' unlinked'))
-                if (name === activeFile && enabled && !machineId) {
+                if (enabled && setupMachine?.id === id && !active) {
+                  setSetup(undefined)
+                  setActiveFile(name)
+                  setPickedId(id)
+                } else if (name === activeFile && enabled && !machineId) {
                   setPickedId(id)
                   sim.focusMachine(id)
                 } else if (name === activeFile && id === machineId && !enabled) {
-                  setActiveFile(undefined)
+                  setActiveFile(globalFile())
                   setPickedId(undefined)
                   sim.focusMachine()
+                  sim.changeView('free')
                 }
               }}
             />
@@ -1483,17 +1647,6 @@ export default function Game(props: GameProps) {
               load={replace}
             />
           )}
-          {menu === 'newFile' && farm.workspace && (
-            <NewScriptFile
-              programs={programs}
-              language={language}
-              code={code}
-              create={(next, name) => {
-                setPrograms(next)
-                openFile(name)
-              }}
-            />
-          )}
           {(menu === 'programs' || (schedulePreview && previewParent === 'programs')) && (
             <div hidden={schedulePreview}>
               <Programs
@@ -1536,9 +1689,10 @@ export default function Game(props: GameProps) {
                 </button>
               )}
               <p>
-                Choose Python or TypeScript above the editor. Each language keeps its own draft. The
-                API and examples follow your selection. Type <code>tractor.</code> to see available
-                commands. TypeScript accepts type annotations without checking types.
+                Choose Global scripts above the editor, then farm.py for Python or farm.ts for
+                TypeScript. Each language keeps its own draft. The API and examples follow your
+                selection. Type <code>tractor.</code> to see available commands. TypeScript accepts
+                type annotations without checking types.
               </p>
               <div className="entry">
                 <b>Find a tile</b>
@@ -1561,10 +1715,10 @@ export default function Game(props: GameProps) {
               <div className="entry">
                 <b>1. Supply the bakery</b>
                 <p>
-                  Run {languages[language].file} to cultivate row 1. The loop over{' '}
-                  <code>tractor.route</code> moves and works one 8 m section at a time. Five
-                  sections complete a row. Use “Load next script” to finish the field, then plant,
-                  grow and harvest. The tractor returns to the garage when your script ends.
+                  Run {languages[language].file} to list your vehicles and call the tractor’s First
+                  row job. Click the tractor to see how it moves and works one 8 m section at a
+                  time. Save your edits so the global script can use them. Choose “Load next script”
+                  to finish the field, then plant, grow and harvest.
                 </p>
               </div>
               <div className="entry">
@@ -1624,31 +1778,30 @@ export default function Game(props: GameProps) {
                   morning assignment to harvest, deliver and replant tomorrow.
                 </p>
                 <p>
-                  Choose a tractor or harvester above the editor to test its jobs. Machines lets you
-                  buy another unit, link jobs and transfer parked tractors. Plans call the saved
-                  version of a job. Open Operations to see which machine is waiting, set field
-                  priorities or write a farm plan.
+                  Choose a vehicle and save a job. Click its short ID above the editor, choose Copy
+                  run call and paste it into Global scripts. Click the underlined ID in the code to
+                  open the job. Use Operations to schedule plans and set field priorities.
                 </p>
                 <button className="link" onClick={() => show('operations')}>
                   Open Operations <ArrowRight />
                 </button>
               </div>
               <div className="entry">
-                <b>Advanced workspace</b>
+                <b>Switch between scripts</b>
                 <p>
-                  Select Advanced workspace in the editor toolbar to open Monaco. Press F1 for
-                  commands. Hover over farm API members for help or local variables while paused for
-                  their recorded values. Switch back to the standard editor at any time.
+                  Click an underlined ID to open a job in a tab. Select the previous tab to return
+                  to the caller. Closing a tab keeps your draft. An orange dot marks unsaved edits.
                 </p>
               </div>
               <div className="entry">
                 <b>Work with multiple files</b>
                 <p>
-                  After supplying two buyers, buy Script workspace under Shop → Farm. Choose New or
-                  open a saved script from the file picker. Run and Preview use your edits on the
-                  selected field. Save updates the code used by schedules and other files. To share
-                  code, enable Helper in Schedules and type <code>use(</code> in another file of the
-                  same language.
+                  Under Global scripts, choose New or open a saved script in the file picker. Save
+                  your changes before loading another script into the same language draft. After
+                  supplying two buyers, buy Script workspace under Shop → Farm to keep separate
+                  drafts for all saved files. Save updates the code used by schedules and other
+                  files. To share code, enable Helper in Schedules and type <code>use(</code> in
+                  another file of the same language.
                 </p>
               </div>
               <div className="entry">
@@ -1692,13 +1845,14 @@ export default function Game(props: GameProps) {
               </div>
               <p>
                 Drag to pan, right-drag to orbit and scroll to zoom. Click a tractor or harvester to
-                follow it. Click it again or pan to release the camera. Press Ctrl or ⌘ + Enter to
-                run or pause, and Ctrl or ⌘ + F inside the editor (or the search button above the
-                script) to find and replace. Click a dot beside a line or press F9 to pause before
-                it runs. Line steps through code, including calculations. Continue runs to the next
-                breakpoint. Step in an ordinary pause advances one action. Stop keeps completed
-                sections. Five horizontal moves count as one of the 300 commands per tractor per
-                run. Working immediately after a move is included.
+                see its jobs. Click it again or pan to return to Global scripts. During a run,
+                moving the camera leaves the script open. Press Ctrl or ⌘ + Enter to run or pause,
+                and Ctrl or ⌘ + F inside the editor (or the search button above the script) to find
+                and replace. Click a dot beside a line or press F9 to pause before it runs. Line
+                steps through code, including calculations. Continue runs to the next breakpoint.
+                Step in an ordinary pause advances one action. Stop keeps completed sections. Five
+                horizontal moves count as one of the 300 commands per tractor per run. Working
+                immediately after a move is included.
               </p>
               <Button className="primary" onClick={() => show('examples')} disabled={running}>
                 <FolderOpen /> Example scripts
@@ -1714,7 +1868,12 @@ export default function Game(props: GameProps) {
               {Object.entries(samples)
                 .filter(([name]) => name !== 'Shuttle wheat' || farm.depots.length)
                 .map(([k, v]) => (
-                  <button key={k} className="example" disabled={running} onClick={() => replace(v)}>
+                  <button
+                    key={k}
+                    className="example"
+                    disabled={running}
+                    onClick={() => (k === 'First row' ? loadFirstRow() : replace(v))}
+                  >
                     <ScriptIcon language={language} />
                     {k}
                     <ChevronRight />
@@ -1778,11 +1937,15 @@ export default function Game(props: GameProps) {
           {menu === 'restore' && (
             <>
               <p>
-                Replace your {languages[language].file} draft with the original{' '}
-                {demo ? 'delivery demo' : 'cultivation example'}? Your farm and saved scripts stay
-                as they are.
+                Restore the {languages[language].file} starter?{' '}
+                {demo
+                  ? 'This reloads the delivery demo.'
+                  : 'The global script calls First row on this field’s primary tractor. A new job is added if needed. Your saved scripts keep their edits.'}
               </p>
-              <Button className="primary" onClick={() => replace(starter)}>
+              <Button
+                className="primary"
+                onClick={() => (demoStarter ? replace(demoStarter) : loadFirstRow())}
+              >
                 Restore script
               </Button>
             </>
@@ -1803,10 +1966,14 @@ export default function Game(props: GameProps) {
                   setDeveloperLimits(undefined)
                   setWaiting([])
                   collect(resetAchievements(collected.current, farm))
-                  sim.commit(resetFarm(farm))
+                  const fresh = resetFarm(farm)
+                  const result = freshScripts(fresh, language)
+                  sim.commit(fresh)
                   sim.choose(0)
-                  setPrograms([])
-                  openDraft({ language, code: starter })
+                  setTabs(visitScript([], 0))
+                  machineFiles.current = {}
+                  setPrograms(result.programs)
+                  openDraft(result.editor)
                   sim.clearReport()
                   sim.setLogs(
                     activeSeason > 1
@@ -1886,7 +2053,10 @@ export default function Game(props: GameProps) {
           app={app}
           opening={tutorial === 'new'}
           worker={selectedMachine?.id}
-          starterLoaded={code === starter && field.rows[0].state === 'soil'}
+          starterLoaded={
+            !setup && !active && field.rows[0].state === 'soil' &&
+            isFirstRowCaller(farm, fieldId, programs, language, code)
+          }
           failed={!!err}
           covered={!!panel || reference || !!shared.incoming || tutor.visible}
           wide={wide}

@@ -4,7 +4,7 @@ import { isLanguage, type Language } from './language.ts'
 import { prepare } from './prepare.ts'
 import { importProgram } from './programFiles.ts'
 import { suggestCopyName } from './programLibrary.ts'
-import { samplesFor } from './scripts.ts'
+import { freshScripts } from './starterScripts.ts'
 
 export const SCRIPT_SHARE_PARAM = 'script'
 export const SCRIPT_SHARE_VERSION = '1'
@@ -316,25 +316,17 @@ export function addSharedScriptToSave(
   shared: Pick<SharedScript, 'code' | 'language'>,
   rawName: string,
 ): { save: Farm; program: Program; message: string } {
-  const existingProgress: Progress = save.progress ?? {
-    farm: initial(save.seed, save.events),
-    fieldId: 0,
-    language: 'python',
-    code: samplesFor('python')['First row'],
-    programs: [],
-    speed: 5,
-    follow: true,
+  const imported = importProgram(save.progress?.programs ?? [], shared, rawName)
+  let progress: Progress
+  if (save.progress) {
+    progress = { ...save.progress, programs: imported.programs }
+  } else {
+    const farm = initial(save.seed, save.events)
+    const { editor, programs } = freshScripts(farm, 'python', imported.programs)
+    progress = { farm, fieldId: 0, ...editor, programs, speed: 5, follow: true }
   }
-  const existingPrograms = existingProgress.programs ?? []
-  const imported = importProgram(existingPrograms, shared, rawName)
   return {
-    save: {
-      ...save,
-      progress: {
-        ...existingProgress,
-        programs: imported.programs,
-      },
-    },
+    save: { ...save, progress },
     program: imported.program,
     message: imported.message,
   }

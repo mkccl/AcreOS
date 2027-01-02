@@ -47,6 +47,7 @@ export function fieldCamera(
   overview: boolean,
   onMode: (mode: CameraMode) => void,
   bounds: () => { west: number; east: number; south: number; rows: number },
+  onRelease?: () => void,
 ) {
   const camera = new T.OrthographicCamera(-12, 12, 10, -10, 0.1, 350)
   const orbit = new MapControls(camera, canvas)
@@ -83,12 +84,20 @@ export function fieldCamera(
     onMode(next)
   }
 
+  // Only deliberate releases change the editor. Playback can also hide a
+  // vehicle or switch fields while the player is still editing its job.
+  function release() {
+    if (!locked) return
+    setMode('free')
+    onRelease?.()
+  }
+
   // Panning changes the orbit target. Zooming and rotating leave it alone.
   orbit.addEventListener('change', () => {
     if (placing) return
     flight = undefined
     autoFit = false
-    if (locked && orbit.target.distanceToSquared(center) > 1e-10) setMode('free')
+    if (locked && orbit.target.distanceToSquared(center) > 1e-10) release()
   })
 
   function fit() {
@@ -265,8 +274,9 @@ export function fieldCamera(
       return orthographic
     },
     view,
+    release,
     select(target: T.Object3D, now = performance.now()) {
-      if (target === locked) return setMode('free')
+      if (target === locked) return release()
       setMode('follow', target)
       autoFit = false
       // Keep the lens, zoom and orbit angle, including when selecting from the map.
