@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { coachDemoProgress, harvestExample, harvestGoal, starters } from '../src/game/coachDemo.ts'
 import { newGame } from '../src/game/farm.ts'
+import { guestDailyLimit } from '../src/game/guestCoach.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { practiceCoach } from '../src/game/practice/coach.ts'
 import { lessons } from '../src/game/practice/lessons.ts'
@@ -202,7 +203,7 @@ test('a guest on /debug confirms once and gets a diagnosis without an image', as
   assert.equal(ready.guestOffered, true)
   await ready.open(true, example)
   const { guest } = tutor.now.gate
-  assert.deepEqual([guest.confirmed, guest.left], [false, 3])
+  assert.deepEqual([guest.confirmed, guest.left], [false, guestDailyLimit])
   await confirmCoach(guest.session, true)
   tutor.now.enable(guest.session)
   assert.equal((await tutor.settle()).answer.label, 'Gemini')
@@ -218,7 +219,7 @@ test('a guest on /debug confirms once and gets a diagnosis without an image', as
   assert.equal(posts.length, 2)
 
   // After the allowance the gate offers sign-in.
-  db.exec('UPDATE gemini_usage SET calls = 3')
+  db.exec(`UPDATE gemini_usage SET calls = ${guestDailyLimit}`)
   assert.equal((await coach(demo).settle()).guestOffered, false)
   tutor.now.clear()
   await tutor.now.open(true, example)
@@ -235,7 +236,7 @@ test('an allowance used up elsewhere also leads to sign-in', async () => {
   await tutor.settle()
   const forward = globalThis.fetch
   globalThis.fetch = (url, init) => {
-    if (init.method === 'POST') db.exec('UPDATE gemini_usage SET calls = 3')
+    if (init.method === 'POST') db.exec(`UPDATE gemini_usage SET calls = ${guestDailyLimit}`)
     return forward(url, init)
   }
   await tutor.now.open(true, example)
@@ -390,7 +391,7 @@ test('a guest gets a second attempt without spending another diagnosis', async (
   assert.equal(sent[1].failedFix.code, 'tractor.drive_to_field()')
   assert.match(sent[1].failedFix.failure, /3 of 6 wheat crates/)
   const { coachAccess } = await server.ssrLoadModule('/src/game/coach.ts')
-  assert.equal((await coachAccess(undefined, true)).guest.left, 2)
+  assert.equal((await coachAccess(undefined, true)).guest.left, guestDailyLimit - 1)
 })
 
 test('a fix for a called job is tested through its caller', async () => {

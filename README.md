@@ -70,7 +70,7 @@ Choose **Debug with Gemini** on the main menu or open [the debug demo](https://p
 1. Choose **Run script**. The combine picks up three of the six wheat crates. Watch it return to its parking spot.
 2. Choose **Diagnose with Gemini** for a live diagnosis, or **See Gemini example** in the console for a saved one. When live Gemini is off, **See Gemini example** is the main button. The coach opens in the center of the screen with the line to inspect and a question. Choose an answer for an explanation. **View rows 2, 4, 6** takes you back to the field, and **Resume lesson** reopens the coach with your answer intact.
 3. Edit the loop yourself or choose **Review fix** and **Use this script**. The coach has already tested the fix in the simulator and shows the result, such as 3 of 6 crates → 6 of 6. Choose **Run script** again. The combine finishes the three remaining rows on the same field.
-4. Switch to **TypeScript** for a fresh field and a different bug. Switching languages keeps both drafts. Restarting clears them.
+4. Switch to **TypeScript** for a fresh field and a different bug, or pick **Short rows** or **Stuck on row 1** under the goal bar to test live Gemini on two other silent harvest bugs. Switching languages keeps both drafts. Switching scenarios or restarting clears them.
 
 ![The saved Gemini example connects three unfinished wheat rows to the slice on line 4](apps/landing/public/debug-harvest.webp)
 
@@ -94,7 +94,7 @@ The [instructions](apps/game/src/game/coachPrompt.ts) list the game commands for
 
 The [Gemini API adapter](apps/game/src/game/gemini.server.ts) asks for structured JSON. The answer has a short observation, the affected rows, a source line, a prediction question with two choices, an explanation and a replacement script. Gemini is asked to change as little as possible. The server rejects an answer whose row or line numbers fall outside what was submitted.
 
-The coach labels the answer **Live Gemini**. **View rows** closes the dialog so you can inspect the affected rows. Their outlines follow the camera and also appear in the fallback table. Editing the script clears the highlights and prevents applying a stale fix.
+The coach labels the answer **Live Gemini**. While you wait, it lists what it sent and shows each step of the check. Expand **What Gemini inspected** on the answer to see the script role, row count, called files, whether a field image was included, and the simulator test status. **View rows** closes the dialog so you can inspect the affected rows. Their outlines follow the camera and also appear in the fallback table. Editing the script clears the highlights and prevents applying a stale fix.
 
 **Review fix** shows the suggested change, and **Use this script** puts it in the editor. In a saved file the fix is saved right away, and **Restore previous script** in the console undoes it. When the fault is in a called script, the coach names that file and opens it with the fix. The game never runs a suggestion on your farm automatically.
 
@@ -230,7 +230,7 @@ Install once from the workspace root with `pnpm install --frozen-lockfile`. Use 
 
 `pnpm preview` serves both built apps on ports 4173 (game) and 4174 (landing). For a fully local preview, build with `VITE_GAME_URL=http://localhost:4173 VITE_LANDING_URL=http://localhost:4174 pnpm build`.
 
-After a deploy, run `pnpm check:live`. It requests the game links in this README and confirms that the canonical link, `og:url` and `og:image` of each public page and one achievement page load from the game origin. For a game built with `VITE_GAME_URL`, pass the same origin, for example `pnpm check:live http://localhost:4173`.
+After a deploy, run `pnpm check:live`. It requests the game links in this README and confirms that the canonical link, `og:url` and `og:image` of each public page and one achievement page load from the game origin. Add `--require-gemini` to verify that `/api/coach?scenario=debug` reports active live guest diagnoses, and `--landing` to check `/` and `/changelog` on the landing site. For a game built with `VITE_GAME_URL`, pass the same origin, for example `pnpm check:live http://localhost:4173`.
 
 ## First delivery
 
@@ -842,15 +842,15 @@ Before enabling live assistance, review the [Gemini API terms](https://ai.google
 
 For an eligible installation, configure [Google sign-in](#google-sign-in-and-cloud-saves) and the shared persistent database, then set `ACREOS_GEMINI_ENABLED=true` and `GEMINI_API_KEY` in the server environment or in `apps/game/.env.local` for development. Restart the server. Optionally set `GEMINI_MODEL` to a multimodal model supporting structured output. Keep keys on the server. Set the flag to `false` and restart to disable live calls without affecting saves.
 
-The server allows 15 requests per Google account and 300 across the site per UTC day, with 20 seconds between requests per account. It counts dispatched requests even if the provider fails. The SQLite usage record holds the most recent usage day, count and last request time for each account. At the limit or during an outage, players can still use local hints. The coach says whether they need to wait a few seconds or until the daily reset, and whether Gemini timed out, was busy or failed for another reason. Change the daily limits with `ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT` and `ACREOS_GEMINI_SITE_DAILY_LIMIT`. A blank or invalid value keeps the default, and `0` refuses every request.
+The server allows 15 requests per Google account and 300 across the site per UTC day, with 8 seconds between requests per account. It counts dispatched requests even if the provider fails. The SQLite usage record holds the most recent usage day, count and last request time for each account. At the limit or during an outage, players can still use local hints. The coach says whether they need to wait a few seconds or until the daily reset, and whether Gemini timed out, was busy or failed for another reason. Change the daily limits with `ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT` and `ACREOS_GEMINI_SITE_DAILY_LIMIT`, and the wait between requests with `ACREOS_GEMINI_COOLDOWN_SECONDS`. A blank or invalid value keeps the default, `0` on a daily limit refuses every request, and `0` on the cooldown removes the wait.
 
-Each successful diagnosis allows one second attempt within two minutes, from the same browser session. The server keeps the original request and the first fix in memory for that time and accepts only an error message of up to 500 characters from the browser. The second attempt passes the same access checks, skips the 20-second wait and does not use another of the player's requests. It counts toward the site limit.
+Each successful diagnosis allows one second attempt within two minutes, from the same browser session. The server keeps the original request and the first fix in memory for that time and accepts only an error message of up to 500 characters from the browser. The second attempt passes the same access checks, skips the 8-second wait and does not use another of the player's requests. It counts toward the site limit.
 
 #### Guest diagnoses in the demo
 
 In the [debug demo](#debug-the-harvest-with-gemini), players can try live Gemini without a Google account. Farms and coding practice still require Google sign-in. Guests tick the same 18+ confirmation. AcreOS stores its timestamp against the anonymous browser session, which lasts 24 hours from then, and checks it on every guest request. Signing in later does not carry it over to the account.
 
-The server allows 3 guest diagnoses per session and 60 across the site per UTC day, with 20 seconds between requests per session. Guest requests also count toward the site limit above. A second attempt after a failed fix does not use one of the guest's 3 diagnoses, but it counts toward the shared guest limit and the site limit. Guests report that failure as a short error or a crate count. When the guest allowance runs out, the coach offers Google sign-in. AcreOS stores no IP addresses, so clearing cookies starts a new session within the shared limit of 60.
+The server allows 6 guest diagnoses per session and 200 across the site per UTC day, with 8 seconds between requests per session. Change the guest limits with `ACREOS_GEMINI_GUEST_DAILY_LIMIT` and `ACREOS_GEMINI_GUEST_SITE_DAILY_LIMIT`. Guest requests also count toward the site limit above. A second attempt after a failed fix does not use one of the guest's 6 diagnoses, but it counts toward the shared guest limit and the site limit. Guests report that failure as a short error or a crate count. When the guest allowance runs out, the coach offers Google sign-in. AcreOS stores no IP addresses, so clearing cookies starts a new session within the shared limit of 200.
 
 The [guest handler](apps/game/src/server/guestCoach.server.ts) accepts only the demo scenario. It builds the farm report from the demo's six rows and a few checked values, such as row states, the rows the last run worked, the error and eight short log lines. Guests can send scripts up to 2,000 characters and no field image. Guest access is on whenever live assistance is. Set `ACREOS_GEMINI_GUESTS_ENABLED=false` and restart to require sign-in in the demo too.
 
@@ -862,7 +862,7 @@ The server gives Gemini 45 seconds in total. After a rate limit or a temporary s
 
 Every call writes one JSON line with `"event":"gemini_call"` to the server log. It holds the outcome, failure reason, HTTP status, finish reason, latency, model, thinking level, number of attempts and token usage. It never holds scripts, reports, images, model output, account details or keys.
 
-To check a key or a new model, run `GEMINI_API_KEY=... node apps/game/benchmarks/gemini-smoke.mjs`, or `node --env-file=apps/game/.env.local apps/game/benchmarks/gemini-smoke.mjs`. This sends the two `/debug` starters to Gemini as live requests and prints the latency and whether each fix harvests all six crates. `pnpm test` does not run it.
+To check a key or a new model, run `GEMINI_API_KEY=... node apps/game/benchmarks/gemini-smoke.mjs`, or `node --env-file=apps/game/.env.local apps/game/benchmarks/gemini-smoke.mjs`. This sends the two `/debug` starters to Gemini as live requests and prints the latency and whether each fix harvests all six crates. For a broader evaluation across 15 debug, practice and multi-file farm faults, including second-attempt recovery and p50/p95 latency, run `GEMINI_API_KEY=... node apps/game/benchmarks/gemini-eval.mjs`. `pnpm test` runs neither live benchmark over the network.
 
 ## Main menu
 

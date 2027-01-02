@@ -36,6 +36,20 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'coach-inspection-and-debug-presets',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'The Gemini coach now shows each step while checking your run, and What Gemini inspected lists the script, rows, called scripts, field snapshot, and simulator test result.',
+        link: { label: 'How the coach works', doc: 'README.md#how-the-coach-works' },
+      },
+      {
+        text: 'The debug demo now has three silent harvest bugs to try in Python and TypeScript, and guests can run up to six live Gemini diagnoses a day without signing in.',
+        link: { label: 'Try the debug demo', to: '/debug' },
+      },
+    ],
+  },
+  {
     id: 'adaptive-coding-course',
     date: '2027-01-02',
     features: [
