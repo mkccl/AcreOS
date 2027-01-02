@@ -5,7 +5,7 @@ import { renderChangelog } from './src/changelog/render.ts'
 export default defineConfig(({ mode, command, isPreview }) => {
   const { VITE_GAME_URL } = loadEnv(mode, process.cwd(), 'VITE_GAME_URL')
   const local = command === 'serve' && !isPreview
-  const game = new URL(VITE_GAME_URL || (local ? 'http://localhost:3100' : 'https://acreos.hivedale.com'))
+  const game = new URL(VITE_GAME_URL || (local ? 'http://localhost:3100' : 'https://play.acreos.hivedale.com'))
     .origin
 
   return {

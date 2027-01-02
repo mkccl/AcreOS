@@ -1,4 +1,3 @@
-import { SITE_ORIGIN } from '@/lib/seo'
 import { pixelIcon, type IconName } from './packetIcons'
 import { isRare, type Achievement, type AchievementId, type Tier } from './achievements'
 
@@ -478,7 +477,9 @@ function packetAt(c: Context, art: Art, a: Achievement, x: number, y: number, wi
 }
 
 export type CardDetails = { when?: string; farm?: string; seed?: string }
-const site = new URL(SITE_ORIGIN).host
+// The landing site introduces the game to people who see only the picture. The address is
+// fixed so that drawn cards match the pre-rendered ones in public/achievements.
+const site = 'acreos.hivedale.com'
 
 function packetCard(c: Context, art: Art, a: Achievement, { when, farm, seed }: CardDetails) {
   const look = looks[a.id]

@@ -49,7 +49,7 @@ test('the static build ships media, in-page destinations, and configurable game 
     process.env.VITE_GAME_URL = url
     const result = await build({ logLevel: 'silent', build: { write: false } })
     const html = result.output.find((file) => file.fileName === 'index.html').source
-    checkLinks(html, url ? new URL(url).origin : 'https://acreos.hivedale.com')
+    checkLinks(html, url ? new URL(url).origin : 'https://play.acreos.hivedale.com')
     assert.doesNotMatch(html, /%VITE_/)
     // The opening frame must be discoverable before the playback script runs.
     const still = html.match(/<img\b[^>]*class="landscape"[^>]*>/)?.[0]

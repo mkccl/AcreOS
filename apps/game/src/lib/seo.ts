@@ -1,4 +1,8 @@
-export const SITE_ORIGIN = 'https://acreos.hivedale.com'
+// Deployments override the game origin with VITE_GAME_URL at build time.
+// Plain Node imports this file too, and there import.meta.env is undefined.
+export const SITE_ORIGIN = new URL(
+  import.meta.env?.VITE_GAME_URL || 'https://play.acreos.hivedale.com',
+).origin
 export const SITE_NAME = 'AcreOS'
 export const DEFAULT_PREVIEW_IMAGE = '/og-preview.jpg'
 export const DEFAULT_PREVIEW_IMAGE_ALT =

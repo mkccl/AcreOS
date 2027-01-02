@@ -1,0 +1,119 @@
+// Checks the public links and link previews of a deployed game.
+// Run from the repository root: pnpm check:live [origin]
+import { readFileSync, realpathSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+import { achievements } from '../src/game/achievements.ts'
+import { achievementUrl } from '../src/game/achievementShare.ts'
+import { SITE_ORIGIN, publicPageMeta } from '../src/lib/seo.ts'
+
+type Fetch = (url: string) => Promise<Response>
+type Page = { status: number | string; url: string; type: string; body: string }
+
+export const readme = () => readFileSync(new URL('../../../README.md', import.meta.url), 'utf8')
+
+/** Every absolute http(s) address in a Markdown text, without duplicates. */
+export function addresses(markdown: string): URL[] {
+  const found = markdown.match(/https?:\/\/[^\s<>()[\]"'`|]+/g) ?? []
+  const unique = new Set<string>()
+  for (const text of found) {
+    const address = text.replace(/[.,;:!?*_]+$/, '')
+    if (URL.canParse(address)) unique.add(new URL(address).href)
+  }
+  return [...unique].map((href) => new URL(href))
+}
+
+export const checkedPages = [
+  ...Object.values(publicPageMeta).map((page): string => page.path),
+  new URL(achievementUrl(SITE_ORIGIN, achievements[0].id, {})).pathname,
+]
+
+function previewTags(html: string) {
+  const tags = new Map<string, string>()
+  for (const [tag] of html.matchAll(/<(?:meta|link)\b[^>]*>/gi)) {
+    const attributes = new Map<string, string>()
+    for (const [, name, value] of tag.matchAll(/([\w:-]+)\s*=\s*"([^"]*)"/g))
+      attributes.set(name.toLowerCase(), value.replaceAll('&amp;', '&'))
+    const key = attributes.get('property') ?? attributes.get('rel')
+    const value = attributes.get('content') ?? attributes.get('href')
+    if (key && value !== undefined && !tags.has(key)) tags.set(key, value)
+  }
+  return tags
+}
+
+const trimSlash = (path: string) => path.replace(/\/+$/, '') || '/'
+
+const get: Fetch = (url) => fetch(url, { signal: AbortSignal.timeout(20_000) })
+
+/** Returns one line per problem. An empty list means every check passed. */
+export async function checkLive({
+  origin = SITE_ORIGIN,
+  markdown = readme(),
+  load = get,
+}: { origin?: string; markdown?: string; load?: Fetch } = {}): Promise<string[]> {
+  const problems: string[] = []
+  const loaded = new Map<string, Promise<Page>>()
+  const open = (url: string) => {
+    let page = loaded.get(url)
+    if (!page) {
+      page = load(url).then(
+        async (response) => {
+          const type = response.headers.get('content-type') ?? ''
+          const body = await response.text()
+          return { status: response.status, url: response.url || url, type, body }
+        },
+        (error) => ({ status: String(error?.cause?.message ?? error), url, type: '', body: '' }),
+      )
+      loaded.set(url, page)
+    }
+    return page
+  }
+  const expectOk = async (label: string, url: string) => {
+    const page = await open(url)
+    if (page.status !== 200) problems.push(`${label}: ${url} returned ${page.status}`)
+    else if (new URL(page.url).origin !== origin)
+      problems.push(`${label}: ${url} redirects to ${page.url}`)
+    else return page
+  }
+
+  // README links name the production host. Another deployment is checked on the same paths.
+  const links = addresses(markdown).filter((link) => link.origin === SITE_ORIGIN)
+  if (!links.length) problems.push(`README: no links to ${SITE_ORIGIN}`)
+  for (const link of links) await expectOk('README link', origin + link.pathname + link.search)
+
+  for (const path of checkedPages) {
+    const page = await expectOk(path, origin + path)
+    if (!page) continue
+    const tags = previewTags(page.body)
+    for (const name of ['canonical', 'og:url', 'og:image']) {
+      const label = `${path} ${name}`
+      const value = tags.get(name)
+      if (!value) {
+        problems.push(`${label}: missing`)
+        continue
+      }
+      const target = URL.canParse(value) ? new URL(value) : undefined
+      if (target?.origin !== origin) {
+        problems.push(`${label}: ${value} is not on ${origin}`)
+        continue
+      }
+      const isImage = name === 'og:image'
+      if (!isImage && trimSlash(target.pathname) !== path)
+        problems.push(`${label}: ${value} points to another page`)
+      const result = await expectOk(label, target.href)
+      if (result && isImage && !result.type.startsWith('image/'))
+        problems.push(`${label}: ${value} is ${result.type || 'untyped'}, not an image`)
+    }
+  }
+  return problems
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const origin = new URL(process.argv[2] || SITE_ORIGIN).origin
+  const problems = await checkLive({ origin })
+  for (const problem of problems) console.error('FAIL ' + problem)
+  if (problems.length) {
+    console.error(`${problems.length} problem(s) found on ${origin}`)
+    process.exitCode = 1
+  } else console.log(`README links and previews of ${checkedPages.join(', ')} work on ${origin}`)
+}
