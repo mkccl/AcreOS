@@ -199,7 +199,6 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
   if (!answer) return null
   const { lesson, label, target } = answer
   const source = target?.source ?? answer.source
-  const blocked = !!target && (!applyToFile || tutor.unsaved)
   const { line, rows, quiz } = lesson
   const right = quiz && picked === quiz.correct
 
@@ -235,7 +234,7 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
             {target && !stale && (
               <p className="lessonStatus">
                 {tutor.unsaved
-                  ? `${target.name} has unsaved edits, so this fix can’t replace them. Copy the change by hand, or save or discard those edits and diagnose again.`
+                  ? `This replaces your unsaved edits in ${target.name}. Choose Restore previous script in the console to get them back.`
                   : `This opens ${target.name} with the fix as an unsaved draft. Save it before running the caller again.`}
               </p>
             )}
@@ -286,7 +285,7 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
             </PixelButton>
             <PixelButton
               tone="primary"
-              disabled={!!stale || !!phase || blocked || source === lesson.code}
+              disabled={!!stale || !!phase || (!!target && !applyToFile) || source === lesson.code}
               onClick={() => (target ? applyToFile?.(lesson.code, target) : apply(lesson.code))}
             >
               <Copy /> Use this script

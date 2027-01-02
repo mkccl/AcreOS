@@ -701,12 +701,6 @@ export default function Game(props: GameProps) {
     setFinished(false)
   }
 
-  function applyToCalledFile(value: string, target: CalledTarget) {
-    const next = editFile(programs, target.name, value)
-    setPrograms(next)
-    openFile(target.name, target.machineId, next, target.fieldId)
-  }
-
   function selectTab(tab: ScriptTab) {
     if (tab !== activeTab || setup) openFile(tab.name, tab.machineId, programs, tab.fieldId)
   }
@@ -821,12 +815,13 @@ export default function Game(props: GameProps) {
     openDraft(loadDraft(selectDraft(editor, target, value), value))
   }
 
-  function applyFix(value: string) {
-    const fixed = fixFile(programs, active?.name, value, replaced)
-    if (!fixed) return replace(value)
+  function applyFix(value: string, called?: CalledTarget) {
+    const fixed = fixFile(programs, called ? called.name : active?.name, value, replaced)
+    if (!fixed) return called ? undefined : replace(value)
     invalidateHint()
     setPrograms(fixed.programs)
     setReplaced(fixed.replaced)
+    if (called) return openFile(called.name, called.machineId, fixed.programs, called.fieldId)
     setSetup(undefined)
     setWide(false)
     setReference(false)
@@ -2301,7 +2296,7 @@ export default function Game(props: GameProps) {
       <CoachPanel
         tutor={coach}
         apply={applyFix}
-        applyToFile={applyToCalledFile}
+        applyToFile={applyFix}
         localFarm={!demo && !player}
       />
       {menu === 'advance' && (

@@ -14,7 +14,8 @@ import { buyMachine, machines } from '../src/game/machines.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { pythonRunner } from '../src/game/python.ts'
 import { advise } from '../src/game/scripts.ts'
-import { freshScripts } from '../src/game/starterScripts.ts'
+import { runSummary } from '../src/game/runHistory.ts'
+import { freshScripts, tractorStarter } from '../src/game/starterScripts.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
 import { withParking } from '../src/game/yard.ts'
 
@@ -547,6 +548,28 @@ test('the report summarizes the last run and keeps recent errors and prints', ()
   assert.equal(JSON.parse(fallback).rows.length, 6)
 })
 
+test('worked rows stay with their own machine and day', () => {
+  const farm = ripen(newGame(), 0)
+  const code = 'farm.harvest(Crop.Wheat)\n' + tractorStarter('python', farm)
+  const { error, run } = attempt(farm, code, 'python', { programs: [] })
+  assert.equal(error, '')
+  const { work } = runSummary(run, code)
+  assert.deepEqual(
+    work.map((w) => w.rows),
+    ['1', '1-6'],
+  )
+  const routine = {
+    name: 'Daily',
+    code: 'tractor.move(parking.get(3))\ntractor.attach()\ntractor.drive_to_field()\ntractor.move(field.rows[farm.day - 2])\nfor d in tractor.route:\n    tractor.move(d)\n    tractor.work()\ntractor.park(3)\ntractor.detach()',
+    fields: [0],
+  }
+  const days = attempt(newGame(), 'farm.wait(2)', 'python', { programs: [routine] })
+  assert.deepEqual(
+    runSummary(days.run, 'farm.wait(2)').work.map((w) => w.rows),
+    ['1', '2'],
+  )
+})
+
 test('a fix for a called file goes stale when that file changes', () => {
   const target = { name: 'Job', source: 'a', fieldId: 0 }
   const file = { name: 'Job', code: 'a', fields: [] }
@@ -610,6 +633,13 @@ for (const language of languages) {
     const harvest = coachHint(snap(ripe), programs[0].code, language, '', true, library)
     assert.equal(harvest.noFix, true)
     assert.match(harvest.note, /cannot harvest/)
+    const skipping =
+      language === 'python'
+        ? 'for row in field.rows[::2]:\n    pass'
+        : 'for (const row of field.rows) {\n  if (row.index % 2 === 1) continue;\n}'
+    const skipped = coachHint(snap(ripe), skipping, language, '', true, library)
+    assert.deepEqual(skipped.rows, [1])
+    assert.equal(skipped.noFix, true)
 
     const growing = newGame()
     growing.fields[0].rows = growing.fields[0].rows.map((r) => sown(r, 'wheat', 1, false))

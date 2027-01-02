@@ -400,8 +400,8 @@ export function targetState(target: CalledTarget, programs: Program[], fix: stri
   const program = programs.find((p) => p.name === target.name)
   return {
     stale: !program || program.code !== target.source,
-    unsaved:
-      program?.draft !== undefined && program.draft !== target.source && program.draft !== fix,
+    // Applying the fix replaces unsaved edits in that file.
+    unsaved: program?.draft !== undefined && program.draft !== fix,
   }
 }
 

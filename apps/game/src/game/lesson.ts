@@ -53,7 +53,7 @@ export function localLesson(
       rows: [],
       nextDay: goal.lesson === 'nextDay',
     }
-  if (error || !hint.rows.length || !skipsRows(code, language)) {
+  if (error || hint.noFix || !hint.rows.length || !skipsRows(code, language)) {
     return { ...hint, line }
   }
   const python = language === 'python'

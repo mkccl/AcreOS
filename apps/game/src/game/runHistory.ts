@@ -1,4 +1,4 @@
-import type { Farm, Step } from './farm.ts'
+import { tractorName, type Farm, type Step } from './farm.ts'
 import { newReport, recordCommit } from './runReport.ts'
 
 // The committed steps of the latest run, kept for the coach.
@@ -38,29 +38,40 @@ export function runSummary(run: RunHistory, code: string, detail = 1) {
   report.days.push({ day: before.day, tractors: [] })
   const actions: Record<string, number> = {}
   const touched = new Map<string, Set<number>>()
+  // Group rows the same way recordCommit groups work.
   const key = (
-    file: string | undefined,
-    machine: string | undefined,
-    field: number,
-    line?: number,
-  ) => JSON.stringify([file, machine, field, line])
+    day: number,
+    e: {
+      program?: string
+      machineId?: string
+      model: string
+      fieldId: number
+      planName?: string
+      planLine?: number
+    },
+  ) => JSON.stringify([day, e.program, e.machineId, e.model, e.fieldId, e.planName, e.planLine])
   let prior = before
   for (const step of steps) {
     recordCommit(report, prior, step)
+    const field = step.vehicle?.from ?? prior.fields[step.field]
     prior = step.state
     actions[step.kind] = (actions[step.kind] ?? 0) + 1
     if (step.kind !== 'work') continue
-    const id = key(step.program, step.machineId, step.field, step.planLine)
+    const id = key(report.days.at(-1)!.day, {
+      ...step,
+      model: step.machineName ?? tractorName(field),
+      fieldId: field.id,
+    })
     const rows = touched.get(id) ?? new Set<number>()
     for (const row of step.worked ?? []) rows.add(row)
     touched.set(id, rows)
   }
   const entries = report.days.flatMap((day) => day.tractors)
-  const work = entries
-    .filter((e) => e.work.length || e.machineId)
+  const work = report.days
+    .flatMap((day) => day.tractors.map((e) => ({ e, rows: touched.get(key(day.day, e)) })))
+    .filter(({ e }) => e.work.length || e.machineId)
     .slice(-keep(8))
-    .map((e) => {
-      const rows = touched.get(key(e.program, e.machineId, e.fieldId, e.planLine))
+    .map(({ e, rows }) => {
       return {
         ...(e.program && { script: e.program }),
         machine: e.machineId ?? e.model,
