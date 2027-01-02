@@ -780,7 +780,6 @@ export function compilePlan(
   function canWorkHarvester(index: number) {
     const { here } = harvesterJob()
     if (!here.rows[index]) throw Error('Choose a row in field.rows.')
-    if (here.last === -1) return false
     try {
       checkHarvester(state, { ...here, pendingSection: undefined }, index)
       return true

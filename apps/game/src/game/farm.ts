@@ -1279,7 +1279,7 @@ function harvesterStep(
 // Minutes this machine needs to harvest what is left of a row.
 export function harvesterMinutes(farm: Farm, kind: Harvester, row: Row) {
   const left = SECTIONS - (row.progress?.sections.length ?? 0)
-  const next = meter(farm, kind, left, true)
+  const next = meter({ ...farm, runLimits: undefined }, kind, left, true)
   return machineLog(next.fleet, kind).minutes - machineLog(farm.fleet, kind).minutes
 }
 
@@ -1378,15 +1378,18 @@ export function checkHarvester(farm: Farm, pose: Field, index: number) {
     throw new IneligibleRow(
       'Row ' + (index + 1) + ' needs the ' + harvesterNames[harvesterFor[row.crop]] + '.',
     )
-  const done = row.progress?.sections ?? []
-  const section = pose.pendingSection
-  meter(farm, kind, section === undefined ? SECTIONS - done.length : done.includes(section) ? 0 : 1)
   if (index !== currentRow(pose))
     throw new IneligibleRow(
       'Harvester is on row ' +
         (currentRow(pose) + 1) +
         '. Call harvester.move(row) before working another row.',
     )
+  const done = row.progress?.sections ?? []
+  const section = pose.pendingSection
+  const count = section === undefined ? SECTIONS - done.length : done.includes(section) ? 0 : 1
+  // A plain error, so an idle scan can explain that the shift ran out.
+  if (machineLog(meter(farm, kind, count, true).fleet, kind).minutes > SHIFT_MINUTES)
+    throw Error(harvesterNames[kind] + ' is out of shift time. Try again tomorrow.')
   if (rowYield(row, pose) > room(farm, pose.id))
     throw Error('Not enough storage on ' + pose.name + '. Sell or haul crates.')
   return row.crop

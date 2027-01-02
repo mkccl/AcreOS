@@ -282,3 +282,19 @@ test('unlimited shifts stay free while driving a harvester', () => {
   assert.equal(end(steps).harvests, 2)
   assert.equal(log(steps).minutes, 0)
 })
+
+test('an idle scan with can_work explains why nothing was harvested', () => {
+  const notice = (steps) => steps.filter((s) => s.kind === 'notice').map((s) => s.message)
+  assert.match(
+    notice(run(ripe(), 'print(harvester.can_work(field.rows[0]))'))[0],
+    /No passes · Drive to the field first with harvester/,
+  )
+  const late = {
+    ...ripe(),
+    fleet: { grain: { fuel: tank, minutes: SHIFT_MINUTES - 2 * bayTravel, metres: 0, cost: 0 } },
+  }
+  assert.deepEqual(
+    notice(run(late, 'harvester.drive_to_field()\nprint(harvester.can_work(field.rows[0]))')),
+    ['No passes · Grain combine is out of shift time. Try again tomorrow.'],
+  )
+})
