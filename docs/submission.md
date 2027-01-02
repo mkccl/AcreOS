@@ -32,7 +32,7 @@ The course teaches six concepts in Python or TypeScript: loops, conditions, coun
 
 Two learners who struggle differently on the same exercise get different follow-ups. The comparison page shows this side by side.
 
-The same simulator powers an open campaign with 20 crops, 14 harvesters and 19 buyers, where Gemini debugs the player's own scripts.
+The same simulator powers a three-bug debug demo, 12 coding practice exercises and an open campaign with 20 crops, 14 harvesters and 19 buyers, where Gemini diagnoses the player's own scripts and tests every fix before offering it.
 
 AcreOS was built during the hackathon. The [development history](../README.md#hackathon-development-history) links to the first commit and pull requests.
 
@@ -60,6 +60,7 @@ Each browser gets 20 Gemini requests a day. A card labelled **Built-in exercise*
 ### Try the rest
 
 - **Debug demo.** Open https://play.acreos.hivedale.com/debug, choose one of the three silent harvest bugs, run the script and choose **Diagnose with Gemini**. Expand **What Gemini inspected** to see the simulation inputs and simulator check. Guests get six diagnoses a day, 8 seconds apart, with no account needed.
+- **Coding practice.** Open https://play.acreos.hivedale.com/practice, choose **Run script** and then **Diagnose with Gemini** in the console. The first three exercises share your guest access from the debug demo, and signing in with Google unlocks the rest.
 - **Automation demo.** Open https://play.acreos.hivedale.com/demo and choose **Preview delivery**, then **Run all**.
 - **Your own farm.** Open https://play.acreos.hivedale.com/ and choose **New Game**.
 
@@ -169,7 +170,7 @@ The automated tests use simulated Gemini responses. Check the course against the
 - [ ] Run `GEMINI_API_KEY=... node apps/game/benchmarks/learn-bench.mjs --json learn-bench.json` and `GEMINI_API_KEY=... node apps/game/benchmarks/gemini-eval.mjs` with the production model settings. Fix the causes of frequent fallbacks and add the acceptance rate and median latency to the write-up.
 - [ ] On `/learn` in a private window, follow the judge steps above. Confirm **Designed by Gemini** and **Written by Gemini**.
 - [ ] Run the comparison at `/learn?demo=compare` several times and confirm both cards come from Gemini and differ.
-- [ ] On `/debug` in a private window, test a guest diagnosis in Python and TypeScript and confirm **Live Gemini** and **What Gemini inspected**.
+- [ ] On `/debug` and `/practice` exercise 1 in a private window, test a guest diagnosis and confirm **Live Gemini** and **What Gemini inspected**.
 - [ ] Run the [learner study](learner-study.md) and add its results to the description and the video.
 - [ ] Check the `gemini_call` lines in the server log for failures and slow responses. Confirm that any proxy keeps `/api/learn` and `/api/coach` open for at least 55 seconds.
 - [ ] Run `pnpm check:live --require-gemini --landing` after the final deploy.

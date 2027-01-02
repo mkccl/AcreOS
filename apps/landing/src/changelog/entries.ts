@@ -44,8 +44,17 @@ export const changelog: ChangelogEntry[] = [
         link: { label: 'How the coach works', doc: 'README.md#how-the-coach-works' },
       },
       {
-        text: 'The debug demo now has three silent harvest bugs to try in Python and TypeScript, and guests can run up to six live Gemini diagnoses a day without signing in.',
+        text: 'The debug demo now has three silent harvest bugs in Python and TypeScript, and Restore previous script in the console undoes an applied fix.',
         link: { label: 'Try the debug demo', to: '/debug' },
+      },
+      {
+        text: 'Guests can now run up to six live Gemini diagnoses a day across the debug demo and the first three coding practice exercises without signing in.',
+        link: { label: 'Open coding practice', to: '/practice' },
+      },
+    ],
+    fixes: [
+      {
+        text: 'Stopping a live Gemini request in the debug demo now finishes testing the saved example fix so Review fix stays available.',
       },
     ],
   },

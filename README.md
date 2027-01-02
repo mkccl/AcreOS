@@ -69,7 +69,7 @@ Choose **Debug with Gemini** on the main menu or open [the debug demo](https://p
 
 1. Choose **Run script**. The combine picks up three of the six wheat crates. Watch it return to its parking spot.
 2. Choose **Diagnose with Gemini** for a live diagnosis, or **See Gemini example** in the console for a saved one. When live Gemini is off, **See Gemini example** is the main button. The coach opens in the center of the screen with the line to inspect and a question. Choose an answer for an explanation. **View rows 2, 4, 6** takes you back to the field, and **Resume lesson** reopens the coach with your answer intact.
-3. Edit the loop yourself or choose **Review fix** and **Use this script**. The coach has already tested the fix in the simulator and shows the result, such as 3 of 6 crates → 6 of 6. Choose **Run script** again. The combine finishes the three remaining rows on the same field.
+3. Edit the loop yourself or choose **Review fix** and **Use this script**. Choose **Restore previous script** in the console to undo it before finishing. The coach has already tested the fix in the simulator and shows the result, such as 3 of 6 crates → 6 of 6. Choose **Run script** again. The combine finishes the three remaining rows on the same field.
 4. Switch to **TypeScript** for a fresh field and a different bug, or pick **Short rows** or **Stuck on row 1** under the goal bar to test live Gemini on two other silent harvest bugs. Switching languages keeps both drafts. Switching scenarios or restarting clears them.
 
 ![The saved Gemini example connects three unfinished wheat rows to the slice on line 4](apps/landing/public/debug-harvest.webp)
@@ -137,7 +137,7 @@ Practice and challenges harvest differently from your own farm. The tractor coll
 
 ### Get help from the coach in practice
 
-Choose **Gemini coach** above the console, or **Diagnose with Gemini** in the console after an attempt that fell short. Live diagnoses use the same Google sign-in, 18+ confirmation and daily limits as your farm. Guest access from the demo does not apply here, and challenges have no coach.
+Choose **Gemini coach** above the console, or **Diagnose with Gemini** in the console after an attempt that fell short. The first three exercises share [guest access](#guest-diagnoses-in-the-demo) with the debug demo, so you can try live diagnoses there without signing in. Later exercises use the same Google sign-in, 18+ confirmation and daily limits as your farm. Challenges have no coach.
 
 Without Gemini, the coach shows the feedback from your last attempt and the exercise's two hints. It offers no replacement script.
 
@@ -848,11 +848,11 @@ Each successful diagnosis allows one second attempt within two minutes, from the
 
 #### Guest diagnoses in the demo
 
-In the [debug demo](#debug-the-harvest-with-gemini), players can try live Gemini without a Google account. Farms and coding practice still require Google sign-in. Guests tick the same 18+ confirmation. AcreOS stores its timestamp against the anonymous browser session, which lasts 24 hours from then, and checks it on every guest request. Signing in later does not carry it over to the account.
+In the [debug demo](#debug-the-harvest-with-gemini) and the first three [coding practice](#get-help-from-the-coach-in-practice) exercises, players can try live Gemini without a Google account. Farms and later practice exercises still require Google sign-in. Guests tick the same 18+ confirmation once for both areas. AcreOS stores its timestamp against the anonymous browser session, which lasts 24 hours from then, and checks it on every guest request. Signing in later does not carry it over to the account.
 
-The server allows 6 guest diagnoses per session and 200 across the site per UTC day, with 8 seconds between requests per session. Change the guest limits with `ACREOS_GEMINI_GUEST_DAILY_LIMIT` and `ACREOS_GEMINI_GUEST_SITE_DAILY_LIMIT`. Guest requests also count toward the site limit above. A second attempt after a failed fix does not use one of the guest's 6 diagnoses, but it counts toward the shared guest limit and the site limit. Guests report that failure as a short error or a crate count. When the guest allowance runs out, the coach offers Google sign-in. AcreOS stores no IP addresses, so clearing cookies starts a new session within the shared limit of 200.
+The server allows 6 guest diagnoses per session and 200 across the site per UTC day, with 8 seconds between requests per session. Change the guest limits with `ACREOS_GEMINI_GUEST_DAILY_LIMIT` and `ACREOS_GEMINI_GUEST_SITE_DAILY_LIMIT`. Guest requests also count toward the site limit above. A second attempt after a failed fix does not use one of the guest's 6 diagnoses, but it counts toward the shared guest limit and the site limit. Guests report that failure as a short error, a crate count or bounded exercise feedback. When the guest allowance runs out, the coach offers Google sign-in. AcreOS stores no IP addresses, so clearing cookies starts a new session within the shared limit of 200.
 
-The [guest handler](apps/game/src/server/guestCoach.server.ts) accepts only the demo scenario. It builds the farm report from the demo's six rows and a few checked values, such as row states, the rows the last run worked, the error and eight short log lines. Guests can send scripts up to 2,000 characters and no field image. Guest access is on whenever live assistance is. Set `ACREOS_GEMINI_GUESTS_ENABLED=false` and restart to require sign-in in the demo too.
+The [guest handler](apps/game/src/server/guestCoach.server.ts) accepts only the demo scenario and the first three practice exercises (`sections`, `water` and `quota`). On `/debug` it builds the farm report from the demo's six rows and a few checked values, such as row states, the rows the last run worked, the error and eight short log lines; in practice it builds the exercise context on the server. Guests can send scripts up to 2,000 characters and no field image. Guest access is on whenever live assistance is. Set `ACREOS_GEMINI_GUESTS_ENABLED=false` and restart to require sign-in everywhere.
 
 #### Gemini calls and logs
 
@@ -915,7 +915,7 @@ pnpm build
 pnpm preview
 ```
 
-The [CI workflow](.github/workflows/ci.yml) runs `pnpm typecheck`, `pnpm test` and `pnpm build` on GitHub Actions for every pull request and every push to `main`.
+The [CI workflow](.github/workflows/ci.yml) runs `pnpm typecheck`, `pnpm test` and `pnpm build` on GitHub Actions for every pull request and every push to `main`. Locally, `CHROME=/path/to/chrome node apps/game/scripts/check-ui.mjs` checks every public game and landing page in headless Chrome across desktop, split-pane and mobile widths, including WebGL-off fallback tables and row highlights.
 
 Challenges live in `apps/game/src/game/challenges`. `registry.ts` holds the farms, goals and medal limits, and `scoreRun` in `score.ts` scores planned steps without React or a browser. `apps/game/tests/fixtures/challenge-solutions.mjs` keeps a script for every medal in both languages. If a rule or limit changes, `pnpm test` shows whether each medal is still reachable. `daily.ts` builds the daily challenge and its limits from the UTC date. The tests earn every medal in both languages on the first 120 days. Set `DAYS=2000` to check further ahead. Changing a job in `daily.ts` also changes past days.
 
