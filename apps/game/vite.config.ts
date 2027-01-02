@@ -3,7 +3,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command, isPreview }) => {
   // Only server handlers read these. Never expose secrets as VITE_ variables.
   const names = [
     'ACREOS_GEMINI_ENABLED',
@@ -19,7 +19,11 @@ export default defineConfig(({ mode }) => {
   for (const name of names) {
     if (env[name]) process.env[name] ??= env[name]
   }
+  const { VITE_LANDING_URL } = loadEnv(mode, process.cwd(), 'VITE_LANDING_URL')
+  const local = command === 'serve' && !isPreview
+  const landing = VITE_LANDING_URL || (local ? 'http://localhost:3101' : 'https://acreos.hivedale.com')
   return {
+    define: { 'import.meta.env.VITE_LANDING_URL': JSON.stringify(new URL(landing).origin) },
     // Discover the worker's lazy runtimes up front so the first run doesn't reload the game.
     optimizeDeps: {
       include: [
