@@ -330,7 +330,7 @@ Click a tractor or harvester to see its jobs in the editor. Click it again or ch
 
 Use `machines.all` to list every owned vehicle, or `machines.tractors` and `machines.harvesters` to filter by type. Each vehicle has a stable ID and a `scripts` list. Choose **Run job** to test a machine script directly. To call a job from a global script, save it and click its short ID above the editor. Choose **Copy run call**, then paste the call where you want the job to run. The ID survives a rename. Calls by name still work.
 
-Click an underlined script ID in a run call to open the job. **Copy link to script** opens that job in the original save slot without running it. Use the separate share button to send someone a copy of the code.
+Click an underlined script ID in a run call to open the job. **Copy link to script** opens that job in the original save slot without running it. Use the separate share button to send someone a copy of the code [together with the jobs it calls](#share-scripts-with-their-dependencies).
 
 Each saved global file has its own draft alongside `farm.py` and `farm.ts`. Examples and shared links open in those original drafts. Switching files keeps unfinished edits, even after reloading.
 
@@ -400,7 +400,7 @@ use("Visits")
 visit()
 ```
 
-Put each `use` on its own line with the exact double-quoted name. Update callers after renaming a helper. Helpers can use other helpers without cycles. Each loads once before the caller in the same fresh scope, so choose distinct function names. Top-level commands run too. Only enable code you trust. Imported files start unassigned with Helper off. Python classes can define `__init__` and ordinary methods. Imports and system access remain disabled.
+Put each `use` on its own line with the exact double-quoted name. Update callers after renaming a helper. Helpers can use other helpers without cycles. Each loads once before the caller in the same fresh scope, so choose distinct function names. Top-level commands run too. Only enable code you trust. Imported `.py` and `.ts` files start unassigned with Helper off. A [shared bundle](#share-scripts-with-their-dependencies) turns on only the helpers its own files load. Python classes can define `__init__` and ordinary methods. Imports and system access remain disabled.
 
 ## Debug a script
 
@@ -709,6 +709,14 @@ if surplus > 0:
 **Stop** keeps completed sections and skips the rest of the run. To finish an interrupted morning, load a state-aware saved routine and run it manually. Each save keeps its own farm, draft, program library, assignments, field selection, speed and camera preference. Existing single-field saves retain their crops, upgrades, finances and editor contents.
 
 Open **Settings** with the gear at the right end of the bottom bar. Choose **Quit to main menu** to save and return to the title screen. During a run, **Stop run & quit to main menu** saves completed sections and skips the rest. Choose **Manage save & exit** to open the farm’s save details, where you can rename or delete it.
+
+### Share scripts with their dependencies
+
+When a script is a machine script or a plan, or it calls saved jobs or loads helpers, **Copy link** and **Download** include its role, its machine type and every saved job and helper it needs. **Download** then saves one `.acreos.json` file, which you open with the same **Import** button. A bundle holds up to 20 scripts and 48,000 characters. It follows `use()` calls, `.run()` calls with a quoted name or ID, and script IDs stored as text. It cannot follow job names built at run time. A farm plan travels without the plans scheduled on your fields. Plain scripts still use the original link format and `.py` or `.ts` files.
+
+The review lists every included file and where it will go. Adding the bundle gives each job a new ID, renames files whose names are taken and updates the references between the imported files. Jobs are linked to a tractor on your current field or to one of your harvesters, preferring the same machine or model. Plans stay unscheduled and nothing runs. Helpers that the bundle loads arrive turned on. An imported helper or job never takes a name that your own scripts or drafts already call, so only the reviewed files use it. Parking spot numbers stay as the sender wrote them, so check them before you run.
+
+The demo accepts the whole bundle. Practice and challenges hold one script, so you choose which file to load there.
 
 ## Visual debugging demo
 

@@ -79,3 +79,117 @@
   background: var(--game-ink);
   color: var(--game-gold);
 }
+
+.bundleReview {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.programImportForm .bundleReview {
+  margin: 0;
+}
+
+.bundleReview p {
+  margin: 0;
+}
+
+.bundleHeading {
+  font-weight: 600;
+  color: var(--game-light);
+}
+
+.bundleReview small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--game-muted);
+}
+
+.bundleReview details,
+.bundleFile {
+  min-width: 0;
+  background: var(--screen, var(--game-ink));
+  border: 1px solid var(--border, var(--game-line));
+}
+
+.bundleReview summary,
+.bundleReview .bundleFile .bundleHeading {
+  padding: 8px 10px;
+  color: var(--game-light);
+}
+
+.bundleReview summary {
+  cursor: pointer;
+}
+
+.bundleReview summary small {
+  padding-left: 16px;
+}
+
+.bundleReview pre {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 200px;
+  overflow: auto;
+  border-top: 1px solid var(--border, var(--game-line));
+  font: 12px/1.55 var(--mono, var(--font-mono));
+  color: #dce7df;
+  white-space: pre;
+  overflow-wrap: normal;
+  tab-size: 4;
+  scrollbar-width: thin;
+}
+
+.bundleReview :is(summary, pre, select):focus-visible {
+  outline: 2px solid var(--leaf, var(--game-gold));
+  outline-offset: -2px;
+}
+
+.bundleNote {
+  color: var(--game-muted);
+  line-height: 1.45;
+}
+
+.bundleWarning {
+  color: var(--game-gold, #e8c36a);
+  line-height: 1.45;
+}
+
+.bundlePick {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.bundlePick select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 5px 10px;
+  background: var(--screen, var(--game-ink));
+  border: 1px solid var(--game-line);
+  color: var(--game-light);
+  font: inherit;
+  font-weight: 400;
+}
+
+.saveReview .bundleReview {
+  --screen: var(--game-ink);
+  --border: #414461;
+  --leaf: var(--game-gold);
+  margin: 0;
+  font-size: 1rem;
+}
+
+.saveReview .bundleReview small {
+  font-size: 0.875rem;
+}
+
+.saveReview .bundleReview pre {
+  font-size: 0.8125rem;
+}

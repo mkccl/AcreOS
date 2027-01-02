@@ -5,6 +5,7 @@ import Game from '@/game/Game'
 import { demoProgress } from '@/game/demo'
 import { loadDraft, selectDraft } from '@/game/drafts'
 import {
+  addBundleToDemo,
   clearReviewedDemoScript,
   peekReviewedDemoScript,
   type SharedScript,
@@ -20,6 +21,13 @@ export const Route = createFileRoute('/demo')({
 function initialDemoProgress(reviewed?: SharedScript): Progress {
   const base = demoProgress()
   if (!reviewed) return base
+  if (reviewed.bundle) {
+    try {
+      return addBundleToDemo(base, reviewed.bundle)
+    } catch {
+      // The title screen checks this first. Fall back to the plain draft.
+    }
+  }
   const draft = loadDraft(selectDraft(base, reviewed.language, reviewed.code), reviewed.code)
   return { ...base, ...draft }
 }

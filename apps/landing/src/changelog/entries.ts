@@ -35,6 +35,16 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'share-script-bundles',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'Share links and downloads now include a script’s role and the machine scripts and helpers it uses. You review every file before adding them, and imported plans stay unscheduled.',
+        link: { label: 'Read about sharing scripts', doc: 'README.md#share-scripts-with-their-dependencies' },
+      },
+    ],
+  },
+  {
     id: 'coach-fix-open-file',
     date: '2027-01-02',
     fixes: [

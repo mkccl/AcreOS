@@ -424,10 +424,8 @@ export function ChallengeField({
         <PracticeSharedScriptDialog
           incoming={ready ? shared.incoming : null}
           lessonTitle={challenge.title}
-          contextHint={
-            shared.incoming?.ok
-              ? `Loading replaces your ${languages[shared.incoming.script.language].name} draft for ${challenge.title} without running it or changing your personal bests. If you run it and it beats your best, it replaces your best score and script.`
-              : undefined
+          contextHint={(picked) =>
+            `Loading replaces your ${languages[picked].name} draft for ${challenge.title} without running it or changing your personal bests. If you run it and it beats your best, it replaces your best score and script.`
           }
           busy={running}
           onLoadEditor={(sharedCode, sharedLanguage) => {

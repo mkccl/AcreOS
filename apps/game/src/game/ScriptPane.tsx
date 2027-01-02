@@ -32,7 +32,7 @@ import { copySnippet } from './apiSearch'
 import { tabKey, type ScriptTab } from './openScripts'
 import type { EditorHandle, EditorViews } from './Editor'
 import { isLanguage, languages, type Language } from './language'
-import { buildScriptShareUrl } from './scriptShare'
+import { buildScriptShareUrl, shareInput, type SharedScript } from './scriptShare'
 import { ManualCopyUrlDialog } from './SharedScriptDialog'
 import type { useSimulation } from './useSimulation'
 import { ScriptIcon } from './ScriptIcon'
@@ -198,7 +198,11 @@ export function ScriptPane({
     if (!share || !code.trim()) return
     try {
       const base = share.baseUrl ?? window.location.origin + window.location.pathname
-      const url = await buildScriptShareUrl(base, { code, language, name: share.name })
+      const input: SharedScript = { code, language, name: share.name }
+      // Only farms have a library of their own to share from.
+      const shared = openFile ? shareInput(sim.farm, programs, input, active) : input
+      const more = (shared.bundle?.scripts.length ?? 1) - 1
+      const url = await buildScriptShareUrl(base, shared)
       const method = await copySnippet(url)
       if (method === 'manual') {
         setManualUrl(url)
@@ -207,7 +211,11 @@ export function ScriptPane({
         setCopiedLink(true)
         window.clearTimeout(copyTimer.current)
         copyTimer.current = window.setTimeout(() => setCopiedLink(false), 2000)
-        share.onStatus?.('Script link copied. Opening it shows the code for review before running.')
+        share.onStatus?.(
+          more
+            ? `Script link copied with ${more} more ${more === 1 ? 'script' : 'scripts'} it needs. Opening it shows every file for review before running.`
+            : 'Script link copied. Opening it shows the code for review before running.',
+        )
       }
     } catch (error) {
       share.onStatus?.((error as Error).message, true)

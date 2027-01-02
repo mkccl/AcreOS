@@ -499,7 +499,7 @@ test('Programs renders the Saved scripts Import control even when the library is
   assert.ok(emptyHtml.includes('Saved scripts'))
   assert.ok(emptyHtml.includes('0 / ' + MAX_PROGRAMS))
   assert.ok(emptyHtml.includes('Import'))
-  assert.ok(emptyHtml.includes('accept=".py,.ts"'))
+  assert.ok(emptyHtml.includes('accept=".py,.ts,.acreos.json"'))
   assert.ok(emptyHtml.includes('No saved scripts yet.'))
 
   const busyHtml = renderToStaticMarkup(
@@ -524,7 +524,7 @@ test('Programs renders the Saved scripts Import control even when the library is
     }),
   )
   assert.match(busyHtml, /class="smallButton programImportButton" disabled=""/)
-  assert.match(busyHtml, /type="file" accept="\.py,\.ts"[^>]*disabled=""/)
+  assert.match(busyHtml, /type="file" accept="\.py,\.ts,\.acreos\.json"[^>]*disabled=""/)
   // Download lives inside the expanded Code section, keeping the collapsed card actions uncluttered.
   assert.ok(!busyHtml.includes('programCodeDownload'))
 })
