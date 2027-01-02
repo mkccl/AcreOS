@@ -339,7 +339,7 @@ export default memo(function Editor({
       v.destroy()
       editor.current = null
     }
-  }, [language, role, viewKey, views])
+  }, [language, role, practice, viewKey, views])
   useEffect(() => {
     const v = editor.current!
     if (v.state.doc.toString() !== code)

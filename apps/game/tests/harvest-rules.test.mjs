@@ -192,3 +192,10 @@ test('the field report on a farm estimates the harvester’s trip', () => {
   farm.stock.wheat = 24
   assert.match(rowReport(farm, field, 0).blocker, /Not enough storage/)
 })
+
+test('the field report in practice and challenges leaves out fleet harvesters', () => {
+  for (const farm of [lesson('harvest').start(), findChallenge('dry-spell').start()])
+    assert.doesNotMatch(rowReport(farm, farm.fields[0], 0, false).facts.join(' '), /Fleet/)
+  const debug = coachDemoProgress().farm
+  assert.match(rowReport(debug, debug.fields[0], 0).facts.join(' '), /Fleet/)
+})

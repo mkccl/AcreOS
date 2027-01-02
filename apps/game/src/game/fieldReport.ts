@@ -213,7 +213,7 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
   if (row.state === 'growing') {
     const count = rowYield(row, field)
     if (machine) facts.push('Fleet · ' + harvesterNames[machine] + ' will harvest this row.')
-    else if (row.crop) facts.push('Fleet · ' + harvesterNames[harvesterFor[row.crop]] + ' has its own shift. The directions below use the tractor.')
+    else if (row.crop && !farm.tractorHarvest) facts.push('Fleet · ' + harvesterNames[harvesterFor[row.crop]] + ' has its own shift. The directions below use the tractor.')
     facts.push('Expected harvest · ' + count + (count === 1 ? ' crate.' : ' crates.'))
     facts.push(
       status.dry && coveredByRain
@@ -245,7 +245,7 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
           member(row.crop!) +
           ').',
       )
-    else if (row.crop) facts.push('Fleet · ' + harvesterNames[harvesterFor[row.crop]] + ' has its own shift. The directions below use the tractor.')
+    else if (row.crop && !farm.tractorHarvest) facts.push('Fleet · ' + harvesterNames[harvesterFor[row.crop]] + ' has its own shift. The directions below use the tractor.')
     facts.push(
       'Ready to harvest. ' +
         count +
