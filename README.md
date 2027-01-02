@@ -703,7 +703,7 @@ With **Sign in with Google**, you get separate cloud saves with 20 MB in total p
 
 To move a farm using a file, open **Load Game**, select the farm and choose **Download backup**. On the other browser choose **Load Game → Import backup**. Review the progress and scripts and select **Restore farm** to add it as a new farm. The JSON file can be up to 5 MB. Restoring keeps the scripts in your library and clears their assignments by default. Keep schedules on only for scripts you trust. Nothing runs during import.
 
-Before switching devices, choose **Settings → Quit to main menu** and wait for the menu to appear. If a save fails, keep the tab open and choose **Settings → Download recovery copy** to keep your farm, assignments and drafts. Retry after reconnecting. If the slot changed elsewhere or your sign-in expired, download the recovery copy before reloading. You can import the file as a new farm without overwriting newer progress.
+Before switching devices, choose **Settings → Quit to main menu** and wait for the menu to appear. If a save fails, keep the tab open and choose **Settings → Download recovery copy** to keep your farm, assignments and drafts. Cloud saves retry on their own while the server is unreachable, and you can also choose **Retry save**. If the slot changed elsewhere or your sign-in expired, download the recovery copy before reloading. You can import the file as a new farm without overwriting newer progress.
 
 Use the arrow keys and Enter to choose an option, or click or tap it. Escape goes back. **Settings** controls sound, in-game music and fullscreen on supported browsers.
 

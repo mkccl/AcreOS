@@ -143,6 +143,14 @@ async function readJson(request: Request, limit: number) {
 
 const cloudBytes = `SELECT COALESCE(SUM(length(CAST(data AS BLOB))), 0) FROM farms WHERE subject = ?`
 
+type WriteAttempt = { id: string; attempt: number }
+
+function writeAttempt(value: unknown): WriteAttempt | undefined {
+  const { id, attempt } = (value ?? {}) as Partial<WriteAttempt>
+  if (typeof id === 'string' && /^[\w-]{1,64}$/.test(id) && Number.isSafeInteger(attempt))
+    return attempt! > 0 ? { id, attempt: attempt! } : undefined
+}
+
 function writeSlot(
   db: DatabaseSync,
   subject: string,
@@ -150,10 +158,25 @@ function writeSlot(
   revision: string | null,
   data: string | null,
   includeData = false,
+  retry?: WriteAttempt,
 ) {
   // Comparing the revision inside the write also protects against a deleted and recreated slot.
-  const next = data === null ? null : randomUUID()
+  let next = data === null ? null : randomUUID()
   const size = data === null ? 0 : Buffer.byteLength(data)
+  if (retry && revision !== null) {
+    // A client repeats one id for every attempt from the same revision until one is
+    // confirmed. Recording it in the new revision lets a later attempt replace an
+    // earlier one whose reply was lost. Any other write assigns an untagged revision.
+    const tag = digest(JSON.stringify([subject, slot, revision, retry.id]))
+    if (next) next += `.${tag}.${retry.attempt}`
+    if (retry.attempt > 1) {
+      const current = db
+        .prepare('SELECT revision FROM farms WHERE subject = ? AND slot = ?')
+        .get(subject, slot)?.revision as string | undefined
+      const [, storedTag, storedAttempt] = current?.split('.') ?? []
+      if (current && storedTag === tag && Number(storedAttempt) < retry.attempt) revision = current
+    }
+  }
   let result
   if (data === null) {
     result = db
@@ -373,7 +396,15 @@ export async function accountRequest(
         return reply(null, 400)
       }
     }
-    return writeSlot(db, session.subject, body.slot, body.revision, data)
+    return writeSlot(
+      db,
+      session.subject,
+      body.slot,
+      body.revision,
+      data,
+      false,
+      writeAttempt(body.write),
+    )
   }
 
   return reply(null, 405)

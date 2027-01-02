@@ -111,7 +111,9 @@ test('an exit waits for the newest progress, sending one cloud write at a time i
   const responses: ((value: Response) => void)[] = []
   const writes: unknown[] = []
   t.mock.method(globalThis, 'fetch', (_url: string, init: RequestInit) => {
-    writes.push(JSON.parse(String(init.body)))
+    const { write, ...body } = JSON.parse(String(init.body))
+    assert.equal(write.attempt, 1)
+    writes.push(body)
     return new Promise<Response>((resolve) => responses.push(resolve))
   })
   autosave.pending = progress
@@ -185,4 +187,53 @@ test('creating a cloud farm moves past a slot another device just took', async (
   assert.equal(store.cloudBytes(), 2 * JSON.stringify(farm).length)
   t.mock.method(globalThis, 'fetch', async () => Response.json(null, { status: 413 }))
   await assert.rejects(store.create(farm), /20 MB of cloud storage is full/)
+})
+
+test('unreachable saves retry in the background until they succeed or are refused', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = cloud()
+  const events: SaveStatus[] = []
+  const autosave = new FarmAutosave(store, slot, farm, (status) => events.push(status))
+  const stop = autosave.keepRetrying()
+  let status = 503
+  const fetch = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ revision: 'next' }, { status }),
+  )
+  const wait = async (ms: number) => {
+    t.mock.timers.tick(ms)
+    await new Promise((resolve) => setImmediate(resolve))
+  }
+  autosave.pending = progress
+  assert.equal(await autosave.flush(), false)
+  await wait(1_999)
+  assert.equal(fetch.mock.callCount(), 1)
+  await wait(1)
+  assert.equal(fetch.mock.callCount(), 2)
+  await wait(3_999)
+  assert.equal(fetch.mock.callCount(), 2)
+  status = 200
+  await wait(1)
+  assert.equal(fetch.mock.callCount(), 3)
+  assert.equal(autosave.pending, null)
+  assert.deepEqual(
+    events.map((e) => (typeof e === 'object' ? 'error' : e)),
+    ['saving', 'error', 'error', 'saved'],
+  )
+
+  status = 503
+  autosave.pending = { ...progress, speed: 5 }
+  await autosave.flush()
+  status = 409
+  autosave.reconnect()
+  await wait(0)
+  assert.equal(fetch.mock.callCount(), 5)
+  autosave.reconnect()
+  await wait(60_000)
+  assert.equal(fetch.mock.callCount(), 5)
+
+  status = 503
+  await autosave.flush()
+  stop()
+  await wait(60_000)
+  assert.equal(fetch.mock.callCount(), 6)
 })

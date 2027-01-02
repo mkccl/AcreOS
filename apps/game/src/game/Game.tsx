@@ -441,6 +441,8 @@ export default function Game(props: GameProps) {
     function onVisibilityChange() {
       if (document.hidden) flush()
     }
+    const stopRetrying = autosave.keepRetrying()
+    const reconnect = () => autosave.reconnect()
     function beforeLeave(event: BeforeUnloadEvent) {
       flush()
       // Guest writes finish synchronously. An unconfirmed upload still needs this tab.
@@ -452,13 +454,20 @@ export default function Game(props: GameProps) {
     window.addEventListener('beforeunload', beforeLeave)
     window.addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('online', reconnect)
     return () => {
+      stopRetrying()
+      window.removeEventListener('online', reconnect)
       window.removeEventListener('beforeunload', beforeLeave)
       window.removeEventListener('pagehide', flush)
       document.removeEventListener('visibilitychange', onVisibilityChange)
       flush()
     }
   }, [autosave])
+  useEffect(() => {
+    // A background retry can succeed while the player decides whether to leave.
+    if (panel === 'discard' && saveStatus === 'saved') setPanel('settings')
+  }, [panel, saveStatus])
   useEffect(() => {
     if (!player || !autosave || typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel(accountChannel)
