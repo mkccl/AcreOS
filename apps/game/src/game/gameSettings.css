@@ -200,6 +200,9 @@ main.app.gameMenu.settingsMenu {
     font: var(--label);
     min-height: 52px;
     padding-inline: 16px 18px;
+    &:not(:focus-visible) {
+      background: var(--game-ink);
+    }
     &[data-tone] {
       color: var(--game-ink);
     }

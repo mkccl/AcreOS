@@ -443,8 +443,8 @@ export default function Game(props: GameProps) {
   }
   async function exitFarm(destination: ExitDestination) {
     if (demo) return onExit()
-    if (running) sim.stop()
     if (saveError) return show('discard')
+    if (running) sim.stop()
     setCommitting(true)
     if (await persist()) onExit(destination)
     else report('This tab could not save. Your changes are still here.', true)
