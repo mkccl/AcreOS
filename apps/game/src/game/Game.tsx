@@ -2020,7 +2020,8 @@ export default function Game(props: GameProps) {
                   morning assignment to harvest, deliver and replant tomorrow.
                 </p>
                 <p>
-                  Choose a vehicle and save a job. Click its short ID above the editor, choose Copy
+                  Choose a vehicle and save a job, or start one from an example under Start with.
+                  Click its short ID above the editor, choose Copy
                   run call and paste it into Global scripts. Click the underlined ID in the code to
                   open the job. Use Operations to schedule plans and set field priorities.
                 </p>
@@ -2068,7 +2069,7 @@ export default function Game(props: GameProps) {
                   <code>
                     {language === 'typescript' ? 'farm.hasComputer' : 'farm.has_computer'}
                   </code>
-                  .
+                  . Load “Farm computer” to try choosing an order your field can fill.
                 </p>
               </div>
               <div className="entry">

@@ -739,9 +739,10 @@ test('a machine without jobs stays selected and offers compatible links in the p
   assert.match(form, /Create script/)
   assert.match(form, /Script name/)
   assert.match(form, /Language/)
+  assert.match(form, /Start with.*value="" selected="">Blank script.*Cultivate example/)
   assert.doesNotMatch(
     form,
-    /Reap|Start with|Copy the current editor|Preview code|Cultivate|Run every morning/,
+    /Reap|Harvest example|Copy the current editor|Preview code|Run every morning/,
   )
   const global = renderToStaticMarkup(
     createElement(NewFleetScript, {

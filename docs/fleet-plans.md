@@ -17,7 +17,7 @@ The editor runs your draft. Global scripts and plans call the last **saved** ver
 
 Click a machine on the map or choose it above the editor. The file picker shows only jobs linked to that unit. Each vehicle reopens its last selected script, even after you reload the farm. Click the machine again, click empty ground, or pan to return to **Global scripts**. During a run, camera movement leaves the running file open.
 
-To add a job, use the new script button beside the picker. If the machine has no jobs, the form opens automatically. Enter a name and choose a language to open a blank script. You can also choose **Link existing script** when a compatible job is available. Linking shares one copy. Saving a change updates every machine using that file. Unlinking keeps the code.
+To add a job, use the new script button beside the picker. If the machine has no jobs, the form opens automatically. Enter a name and choose a language to open a blank script. To begin with working code, pick an example under **Start with**. The list matches what you are creating: **Cultivate**, **Plant** or **Water** for a tractor, **Harvest** for a harvester, a wheat rotation for a field plan, and **Farm priorities** or **Ripe fields first** for a farm plan. Tractor examples use the parking spots where that field keeps its tools. You can also choose **Link existing script** when a compatible job is available. Linking shares one copy. Saving a change updates every machine using that file. Unlinking keeps the code.
 
 ## See which vehicles you own
 
@@ -54,7 +54,7 @@ Choose **Run job** to run the open machine script directly. To control when it r
 
 ## Program the machines
 
-The wheat rotation example adds three tractor jobs. **Cultivate** prepares bare soil. **Plant** uses `job.crop`, which defaults to `Crop.Wheat`. Interrupted rows keep their paid seed. **Water** considers moisture, tonight’s rain and frost. Each job fetches its tool from the parking yard, puts it back afterwards, and leaves time for the return trip. A direct drill lets the seeder work fresh soil in one pass.
+The wheat rotation example uses three tractor jobs. **Cultivate** prepares bare soil. **Plant** uses `job.crop`, which defaults to `Crop.Wheat`. Interrupted rows keep their paid seed. **Water** considers moisture, tonight’s rain and frost. Each job fetches its tool from the parking yard, puts it back afterwards, and leaves time for the return trip. A direct drill lets the seeder work fresh soil in one pass.
 
 The grain combine has a **Harvest** job. In a harvester script, collect rows in the order you want. Passing the list makes one round trip. Calling once for each row spends travel time on every call. Here is a wheat-only version.
 
@@ -79,6 +79,8 @@ A check tests one row against current space and shift time. The machine checks a
 Open **API** with a job selected to see its commands. Both kinds of machine expose `machine.id`, `machine.name`, `machine.kind`, `machine.fuel`, `machine.tank`, `machine.metres` and `machine.minutes_left` (`machine.minutesLeft` in TypeScript). You can write top-level commands or define `def run(crop):` or `function run(crop) { ... }` to receive the requested crop automatically.
 
 ## Write a field plan
+
+To start a field plan from the wheat rotation example, choose **New plan** in **Operations** and pick the rotation under **Start with**. The plan calls four jobs. AcreOS reuses an unchanged example job already linked to the same machine, adds any that are missing and calls each one by its ID. The form lists those jobs before you create the plan. Your own jobs stay untouched, even when they share a name with an example.
 
 Here is a short version of **North rotation**. Each call sees the changes made by the previous job. The combine can clear soil for the tractor to cultivate and plant the same day.
 
@@ -160,7 +162,7 @@ fields.north.priority = 2;
 if (fields.east.scheduled) fields.east.runPlan();
 ```
 
-Use `fields.all` to loop over owned fields or `fields.get(0)` to select the first. **Run farm** executes only the plans you explicitly call. At 06:00, after overnight growth and any eligible automatic harvester routes, the enabled farm plan runs. Each remaining assignment then runs once in priority order. A scheduled field plan pauses separate automatic harvester routes on its field so it controls the order of work.
+The **Farm priorities** example does the same for North Field and then runs every scheduled field plan. Use `fields.all` to loop over owned fields or `fields.get(0)` to select the first. **Run farm** executes only the plans you explicitly call. At 06:00, after overnight growth and any eligible automatic harvester routes, the enabled farm plan runs. Each remaining assignment then runs once in priority order. A scheduled field plan pauses separate automatic harvester routes on its field so it controls the order of work.
 
 **Run morning** advances the day. Jobs and plans cannot call `farm.wait()`. A failed morning routine leaves its own planned work uncommitted. Other fields can still run. During playback, **Stop** keeps completed steps. Preview the field plan again to finish the remaining sections.
 
@@ -168,7 +170,7 @@ A new season keeps your files, clears the links to the old fleet and turns off s
 
 ## Read more with the Farm computer
 
-Buy the Farm computer in **Shop → Farm** after supplying two buyers. Plans can then read `unit.fuel` and `unit.minutes_left` (`minutesLeft` in TypeScript) for any machine, and farm plans can check `fields.east.has_ripe(Crop.Wheat)`, `has_soil`, `has_tilled` and `needs_water`. Check `farm.has_computer` first if you carry the plan into a new season.
+Buy the Farm computer in **Shop → Farm** after supplying two buyers. Plans can then read `unit.fuel` and `unit.minutes_left` (`minutesLeft` in TypeScript) for any machine, and farm plans can check `fields.east.has_ripe(Crop.Wheat)`, `has_soil`, `has_tilled` and `needs_water`. Check `farm.has_computer` first if you carry the plan into a new season. The **Ripe fields first** farm plan example works this way. It runs fields with ripe crops first and thirsty fields next, and keeps your priorities when the farm has no computer. For a global script that compares orders, open **Example scripts → Farm computer**.
 
 ```python
 if farm.has_computer:

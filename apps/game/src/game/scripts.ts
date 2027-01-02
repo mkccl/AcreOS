@@ -44,6 +44,7 @@ import {
 } from './market.ts'
 import { tendPython, businessRoutine, cropList, productList } from './routines.ts'
 import { eventRoutine } from './eventRoutine.ts'
+import { computerExample } from './computerExample.ts'
 import { productionScript } from './productionScript.ts'
 import { member } from './pythonValues.ts'
 import { forFarm, usesYard } from './yardScripts.ts'
@@ -306,6 +307,7 @@ if surplus > 0:
     '            farm.accept(buyer)',
     '            break',
   ].join('\n'),
+  'Farm computer': computerExample('python'),
   'Farm manager': businessRoutine('python'),
   'Prepare for events': eventRoutine('python'),
   'Plant carrots': scriptFor('tilled', 'carrot'),

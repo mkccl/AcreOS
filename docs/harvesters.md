@@ -8,9 +8,9 @@ To buy from a script, call `farm.buy_harvester(Crop.Carrot)` in Python or `farm.
 
 ## Script a specific machine
 
-Choose **Machines** and select a harvester. Create a script using the **Harvest** example or link an existing harvester job. Use **Run job** to test it on the current field. The script chooses the order of rows with `harvester.harvest(rows)`. Each list costs one round trip. Check compatibility and resources with `harvester.can_harvest(row)` in Python or `harvester.canHarvest(row)` in TypeScript.
+Choose **Machines**, select a harvester and choose **New script**. Under **Start with**, pick **Harvest example** and choose **Create script**. You can also link an existing harvester job. The example collects every ripe row the machine can harvest that fits in storage. Use **Run job** to test it on the current field. The script chooses the order of rows with `harvester.harvest(rows)`. Each list costs one round trip. Check compatibility and resources with `harvester.can_harvest(row)` in Python or `harvester.canHarvest(row)` in TypeScript.
 
-In a field plan, `machines.harvester("grain").run("Harvest")` calls the saved job on your original grain combine. **Buy extra unit** adds another machine with its own shift and service history. Reference it by name or stable ID. A single script can be linked to both units. See [Machine scripts and plans](fleet-plans.md) for examples in both languages.
+In a field plan, `machines.harvester("grain").run("Harvest")` calls the saved job named Harvest on your original grain combine. The wheat rotation example creates that job and calls it by its ID. **Buy extra unit** adds another machine with its own shift and service history. Reference it by name or stable ID. A single script can be linked to both units. See [Machine scripts and plans](fleet-plans.md) for examples in both languages.
 
 ## Use the Fleet screen
 
