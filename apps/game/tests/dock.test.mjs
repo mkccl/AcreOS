@@ -42,7 +42,7 @@ test('the field dock ends with the seed rack of a saved farm and a settings gear
   // Demo farms are never saved, so they have no achievements to collect.
   const demo = render({ slot: null, save: { name: 'Clover', progress: demoProgress() } })
   assert.deepEqual(demo.labels, actions)
-  assert.match(demo.dock, /Storage 40/)
+  assert.match(demo.dock, /Storage 23/)
 
   const progress = {
     farm: { ...initial(), served: ['bakery'], deliveries: 1, contract: null, day: 4 },

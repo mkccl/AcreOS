@@ -637,7 +637,7 @@ function PracticeField({
               <>
                 <p>
                   You solved all {lessons.length} coding exercises, from single-row loops to
-                  two-field coordination. Try the three-tractor demo or start a farm from the main
+                  two-field coordination. Try the automation demo or start a farm from the main
                   menu.
                 </p>
                 <p>

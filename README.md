@@ -87,9 +87,11 @@ To share a challenge attempt, use **Copy link** or **Copy result** in **Medals**
 
 ## Try the automation demo
 
-Open [Clover Steps on day 39](https://play.acreos.hivedale.com/demo) or choose **How to Play → Try automation demo**. This farm has three tractors, six buyers supplied and one morning left to fill the supermarket order. Two corn crates are in storage. South Field has eight more ripening overnight.
+Open [Clover Steps on day 39](https://play.acreos.hivedale.com/demo) or choose **How to Play → Try automation demo**. This mid-game farm has eight buyers supplied and one morning left to fill an order from the Growers’ co-op for six crates each of soybeans and sunflowers. Three soybean crates and two sunflower crates are in storage. The rest ripen overnight on North Field. East Field grows tomatoes and rice, South Field grows grapes and cotton, and an oil press and a textile mill process the harvest.
 
-Choose **Preview delivery**, review the plan and select **Run all**. Switch fields to follow the tractors, then open **Run report** to see how the Python and TypeScript routines worked together. The supermarket pays $2,500. After $416 in overnight upkeep and $780 for seed, you have $27,677. This completes the demo with seven buyers supplied. Twelve more buyers remain in the full campaign. **Settings → Restart demo** puts you back on day 39.
+Choose **Preview delivery**, review the plan and select **Run all**. A [farm plan](docs/fleet-plans.md) runs one field plan per field. Each field plan sends the matching harvesters and then gives the tractors their jobs. On North Field a second tractor sows behind the one that tills. Switch fields to watch them work at the same time. Afterwards the farm plan delivers the order, sells finished goods, starts new batches and ships more crops to the plants. Open **Run report** to see how the Python and TypeScript scripts worked together, or choose a plan or machine above the editor to read its code.
+
+The co-op pays $2,100 and sales bring in $4,550. After $320 in overnight upkeep, $820 for seed and $325 for processing and freight, you have $23,645. This completes the demo with nine buyers supplied. Ten more buyers remain in the full campaign. The plans keep running if you advance further. **Settings → Restart demo** puts you back on day 39.
 
 The demo runs in memory. You can edit and test its scripts without changing any saved farm. Reloading or leaving resets the demo.
 

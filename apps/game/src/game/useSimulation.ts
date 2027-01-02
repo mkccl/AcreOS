@@ -100,8 +100,10 @@ export function useSimulation(
     if (kind === 'practice' || kind === 'debug') return []
     if (kind === 'demo')
       return [
-        { text: 'Automation demo · Supply the supermarket', tone: 'success' },
-        { text: 'Preview the delivery, then choose Run all. Watch South Field harvest the corn.' },
+        { text: 'Automation demo · Supply the Growers’ co-op', tone: 'success' },
+        {
+          text: 'Preview the delivery, then choose Run all. Field plans send harvesters and tractors to work on all three fields.',
+        },
         { text: 'Demo changes are temporary. Your saves stay untouched.', tone: 'sub' },
       ]
     if (!progress) return welcome
@@ -328,6 +330,8 @@ export function useSimulation(
         if (kind === 'debug')
           w.view(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'rows' : 'follow')
         else if (progress?.machineId && progress.follow) w.view('follow')
+        // Frame the crops. The free camera would open on the parked tractors.
+        else if (kind === 'demo') w.view('rows')
         if (initial.id !== selected.current || farm !== current.current) draw()
         if (w.acceleration === 'software' && !practiceStart)
           append('Software rendering detected. See Settings for GPU acceleration tips.', 'sub')
