@@ -86,6 +86,7 @@ import { GameMenu } from './GameMenu'
 import { GameSettings, type ExitDestination } from './GameSettings'
 import { Shop } from './Shop'
 import { Tutorial } from './tutorial/Tutorial'
+import { tutorialJob } from './tutorial/lessons'
 import { Contracts, Fields, Storage, type Trade } from './Business'
 import { editFile, programLanguage } from './programLibrary'
 import { ScriptReference } from './ScriptReference'
@@ -93,7 +94,7 @@ import { linkedScript, readJobHash } from './scriptReferences'
 import { replaceBrowserHash } from './scriptShare'
 import { draftSources } from './scriptBundle'
 import { ScriptTabs } from './ScriptTabs'
-import { visitScript, reconcileTabs, lastVisited, type ScriptTab } from './openScripts'
+import { visitScript, reconcileTabs, lastVisited, tabKey, type ScriptTab } from './openScripts'
 import { ScriptFiles } from './ScriptFiles'
 import { Programs } from './Programs'
 import { Production } from './ProductionPanel'
@@ -700,6 +701,36 @@ export default function Game(props: GameProps) {
     setReference(false)
     show(null)
     setFinished(false)
+  }
+
+  // The file to return to after the tutorial opens a job to show its ID.
+  const beforeJob = useRef<{ name?: string; machineId?: string; shown: string; tabbed: boolean }>(
+    undefined,
+  )
+  function showTutorialJob() {
+    if (setup || (active?.scriptId && selectedMachine)) return
+    const job = tutorialJob(farm, fieldId, programs, code)
+    if (!job) return
+    beforeJob.current = {
+      name: activeFile,
+      machineId,
+      shown: tabKey(job.name, job.unit.id),
+      tabbed: tabs.some((tab) => tab.name === job.name && tab.machineId === job.unit.id),
+    }
+    openFile(job.name, job.unit.id)
+    setFinished(finished)
+  }
+  function leaveTutorialJob() {
+    const back = beforeJob.current
+    beforeJob.current = undefined
+    // Keep a file the player opened on their own.
+    if (!back || setup || tabKey(activeFile, machineId) !== back.shown) return
+    if (!back.tabbed)
+      setTabs((current) => current.filter((tab) => tabKey(tab.name, tab.machineId) !== back.shown))
+    const kept = programs.some((p) => p.name === back.name)
+    openFile(kept ? back.name : undefined, kept ? back.machineId : undefined)
+    setFinished(finished)
+    setWide(wide)
   }
 
   function selectTab(tab: ScriptTab) {
@@ -1893,6 +1924,16 @@ export default function Game(props: GameProps) {
                 type annotations without checking types.
               </p>
               <div className="entry">
+                <b>Call a job from a global script</b>
+                <p>
+                  A job drives one machine. Pick a tractor or harvester above the editor to open
+                  its jobs. Click the job’s ID at the top of the editor, choose Copy run call and
+                  paste it into your global script. Copy script ID copies only the ID, which stays
+                  the same if you rename the job. Save edits to a job so the global script uses
+                  them.
+                </p>
+              </div>
+              <div className="entry">
                 <b>Find a tile</b>
                 <p>
                   {sim.fallback
@@ -2348,6 +2389,13 @@ export default function Game(props: GameProps) {
             !setup && !active && field.rows.some((row) => row.state === 'soil') &&
             isStarterCaller(farm, fieldId, programs, language, code)
           }
+          job={
+            !setup && active?.scriptId && selectedMachine
+              ? { name: active.name, scriptId: active.scriptId, unit: selectedMachine }
+              : undefined
+          }
+          showJob={showTutorialJob}
+          leaveJob={leaveTutorialJob}
           failed={!!err}
           covered={!!panel || reference || !!shared.incoming || tutor.visible}
           wide={wide}

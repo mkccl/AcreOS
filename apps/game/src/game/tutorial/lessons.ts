@@ -1,18 +1,52 @@
-import { money, type Farm } from '../farm.ts'
+import { money, type Farm, type Program } from '../farm.ts'
 import { harvesterNames } from '../harvesters.ts'
-import { machines, primaryName, tractorId } from '../machines.ts'
+import { machines, primaryName, tractorId, type Machine } from '../machines.ts'
 import { activeOffer } from '../market.ts'
+import { machineCall } from '../scriptReferences.ts'
 
 export type Lesson = {
   title: string
+  // Backticks mark the job ID.
   text: string
+  // A line of code shown below the text.
+  example?: string
   // The card sits below a machine in the scene, or points at a control.
   machine?: string
-  control?: 'scripts' | 'coach' | 'nextDay' | 'shop'
+  control?: 'run' | 'scripts' | 'scriptId' | 'coach' | 'nextDay' | 'shop'
+}
+
+export type TutorialJob = { name: string; scriptId: string; unit: Machine }
+
+// A job whose ID the tutorial can show without leaving this field. Prefer one the open code calls.
+export function tutorialJob(
+  farm: Farm,
+  fieldId: number,
+  programs: Program[],
+  code: string,
+): TutorialJob | undefined {
+  const here = machines(farm).filter((m) => m.kind === 'harvester' || m.fieldId === fieldId)
+  const primary = tractorId(farm.fields[fieldId])
+  const jobs = [
+    ...here.filter((m) => m.id === primary),
+    ...here.filter((m) => m.id !== primary),
+  ].flatMap((unit) =>
+    programs.flatMap(({ name, role, scriptId, machines }) =>
+      role === 'machine' && scriptId && machines?.includes(unit.id)
+        ? [{ name, scriptId, unit }]
+        : [],
+    ),
+  )
+  return jobs.find((job) => code.includes(job.scriptId)) ?? jobs[0]
 }
 
 // Read the names and order from the farm, so a replay matches what the player owns now.
-export function lessons(farm: Farm, fieldId: number, starterLoaded: boolean): Lesson[] {
+// `job` is the machine job open in the editor.
+export function lessons(
+  farm: Farm,
+  fieldId: number,
+  starterLoaded: boolean,
+  job?: TutorialJob,
+): Lesson[] {
   const field = farm.fields[fieldId]
   const harvester = machines(farm).find((m) => m.kind === 'harvester')!
   const named = harvester.name !== harvesterNames[harvester.model]
@@ -29,13 +63,32 @@ export function lessons(farm: Farm, fieldId: number, starterLoaded: boolean): Le
       machine: harvester.id,
     },
     {
-      title: 'Find your scripts',
+      title: 'How scripts work',
       text:
-        'Pick a tractor or harvester here to write or open its scripts. ' +
+        'A script is a list of commands that runs from top to bottom. ' +
+        (starterLoaded ? 'Press Run script to till every row. ' : 'Run plays the open script. ') +
+        'Preview shows what will happen without changing the farm. The API tab above the code lists every command.',
+      control: 'run',
+    },
+    {
+      title: 'Global scripts',
+      text:
+        'Your global script runs the farm. It calls jobs, and each job drives one machine. ' +
+        'Pick a tractor or harvester here to open or add its jobs. ' +
         (starterLoaded
-          ? 'Click the underlined ID to open the tractor’s job, then use the global tab to return. Press Run script to till every row.'
-          : 'Preview shows what a script will do before you run it.'),
+          ? 'Click the underlined ID in the code to open the tractor’s job. Save any edits so the global script uses them.'
+          : 'Save a job after editing so the global script uses the new code.'),
       control: 'scripts',
+    },
+    {
+      title: 'Copy a job ID',
+      text:
+        (job
+          ? `Every job has an ID. Click \`${job.scriptId}\` at the top of the editor`
+          : 'Every job has an ID. Open a job on a tractor or harvester, click its ID at the top of the editor') +
+        ' and choose Copy run call. Paste the call into your global script to run the job from there. Copy script ID copies only the ID, which stays the same if you rename the job.',
+      example: job && machineCall(job.unit, job.scriptId),
+      control: 'scriptId',
     },
     {
       title: 'Ask the coach',
