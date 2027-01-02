@@ -20,6 +20,7 @@ import {
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { CoachPanel, CoachTools, Star } from '../CoachPanel'
 import { clockTime, harvestNote } from '../farm'
 import { GameMenu } from '../GameMenu'
 import { FieldMap } from '../FieldMap'
@@ -30,7 +31,9 @@ import { RunPreview } from '../RunPreview'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from '../ScriptPane'
 import { Workspace } from '../Workspace'
 import { PracticeSharedScriptDialog, useSharedScriptHash } from '../SharedScriptDialog'
+import { useCoach } from '../useCoach'
 import { useSimulation, type RunResult } from '../useSimulation'
+import { practiceCoach, type Attempt } from './coach'
 import {
   applySolved,
   lessonIds,
@@ -165,6 +168,9 @@ function PracticeField({
   const [hints, setHints] = useState(false)
   const [result, setResult] = useState<Result>()
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState<Attempt>()
+  // The draft a coach fix replaced.
+  const [replaced, setReplaced] = useState<string>()
   const [panel, show] = useState<keyof typeof titles | null>(null)
   const shared = useSharedScriptHash()
   const pickerButton = useRef<HTMLButtonElement>(null)
@@ -179,7 +185,23 @@ function PracticeField({
   const solved = session.filter((entry) => entry.solved).length
   const nextLabel = passed ? (next === undefined ? 'View results' : 'Next exercise') : 'Show hints'
 
-  useRunKeys(!!panel || (ready && !!shared.incoming), run, () => setWide(false))
+  const tutor = useCoach(sim, code, language, error, {
+    practice: practiceCoach(lesson, setup.farm, code, language, attempt),
+  })
+  // The coach's rows belong to the field the script controls.
+  const coachRows = field.id === 0 ? tutor.rows : undefined
+  const coach = {
+    ...tutor,
+    viewRows() {
+      sim.choose(0)
+      tutor.viewRows()
+      // On narrow screens the field sits above the editor. Wait for focus to return.
+      requestAnimationFrame(() => consoleArea.current?.closest('main')?.scrollTo({ top: 0 }))
+    },
+  }
+  const resumeLesson = !!tutor.answer && !tutor.stale
+
+  useRunKeys(!!panel || tutor.visible || (ready && !!shared.incoming), run, () => setWide(false))
   useEffect(() => {
     if (editorReady && sim.sceneReady) setReady(true)
   }, [editorReady, sim.sceneReady])
@@ -194,7 +216,7 @@ function PracticeField({
   }, [panel, index])
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
-  }, [sim.logs, result, hints])
+  }, [sim.logs, result, hints, replaced])
 
   function close() {
     if (panel === 'preview' && running) sim.stop(true)
@@ -215,30 +237,71 @@ function PracticeField({
     exerciseButtons.current[target]?.scrollIntoView({ block: 'nearest' })
   }
 
+  function forgetAttempt() {
+    tutor.clear()
+    setAttempt(undefined)
+  }
+
+  function edit(value: string) {
+    tutor.cancel()
+    change(value)
+  }
+
   function run(inspect = false) {
     if (!ready || mode === 'loading') return
     if (running) return sim.pause()
     setReference(false)
     setHints(false)
     setError('')
-    if (inspect) show('preview')
-    else {
+    if (inspect) {
+      tutor.cancel()
+      show('preview')
+    } else {
+      forgetAttempt()
       sim.setLogs([])
       setResult(undefined)
     }
-    function finish({ after, steps }: RunResult) {
+    function finish({ before, after, steps }: RunResult) {
       const outcome = lesson.check(after, steps)
       setResult(outcome)
+      setAttempt({ code, result: outcome, before, after, steps })
       if (outcome.done) {
+        setReplaced(undefined)
         if (!session[index].solved) sound.play('achievement')
         solve()
       }
     }
-    sim.run(code, language, lesson.programs?.[language] ?? [], 0, finish, setError, inspect)
+    function fail(message: string) {
+      tutor.clear()
+      setError(message)
+      setAttempt({ code, error: message })
+    }
+    sim.run(code, language, lesson.programs?.[language] ?? [], 0, finish, fail, inspect)
+  }
+
+  // Swaps the draft and returns to the original field for the next run.
+  function swapDraft(value: string, previous?: string) {
+    forgetAttempt()
+    change(value)
+    setReplaced(previous)
+    sim.commit(setup.farm)
+    sim.setLogs([])
+    sim.setLine(0)
+    setError('')
+    setHints(false)
+    setResult(undefined)
+    setReference(false)
+    setWide(false)
+  }
+
+  function applyFix(value: string) {
+    swapDraft(value, code)
+    sim.append('The coach’s fix is in your editor. Run it to solve the exercise.', 'success')
   }
 
   function play(single: boolean) {
     if (!sim.preview?.length) return
+    forgetAttempt()
     setResult(undefined)
     sim.setLogs([])
     show(null)
@@ -362,6 +425,7 @@ function PracticeField({
         </header>
         <FieldView
           sim={sim}
+          coachRows={coachRows}
           wide={wide}
           setWide={setWide}
           action={runLabel(mode)}
@@ -379,11 +443,14 @@ function PracticeField({
             sim={sim}
             language={language}
             code={code}
-            change={change}
+            change={edit}
+            coachLine={tutor.line}
             onReady={() => setEditorReady(true)}
             reference={reference}
             setReference={setReference}
             switchLanguage={(value) => {
+              forgetAttempt()
+              setReplaced(undefined)
               setLanguage(value)
               setResult(undefined)
               setError('')
@@ -436,6 +503,12 @@ function PracticeField({
                 <Lightbulb />
                 Hints
               </button>
+              <CoachTools
+                tutor={tutor}
+                disabled={running}
+                onOpen={() => void tutor.open()}
+                compact
+              />
               <div className="spacer" />
               <button
                 type="button"
@@ -444,7 +517,11 @@ function PracticeField({
                 onClick={() => show(solved === lessons.length ? 'complete' : 'exercises')}
                 disabled={running}
               >
-                <Trophy size={14} /> {solved}/{lessons.length} solved
+                <Trophy size={14} />
+                <span>
+                  {solved}/{lessons.length}
+                  <span className="solvedWord"> solved</span>
+                </span>
               </button>
             </nav>
             {hints ? (
@@ -507,6 +584,23 @@ function PracticeField({
                   <button className="link" onClick={advance}>
                     {nextLabel}
                     <ArrowRight />
+                  </button>
+                )}
+                {(result || error) && !running && !passed && (tutor.available || resumeLesson) && (
+                  <button
+                    className="link"
+                    disabled={!!tutor.phase}
+                    aria-haspopup="dialog"
+                    onClick={() => void tutor.open(!resumeLesson)}
+                  >
+                    <Star />
+                    {resumeLesson ? 'Resume lesson' : 'Diagnose with Gemini'}
+                  </button>
+                )}
+                {replaced !== undefined && replaced !== code && !running && (
+                  <button className="link" onClick={() => swapDraft(replaced)}>
+                    <RotateCcw />
+                    Restore previous script
                   </button>
                 )}
               </div>
@@ -618,6 +712,8 @@ function PracticeField({
                 <button
                   className="example"
                   onClick={() => {
+                    forgetAttempt()
+                    setReplaced(undefined)
                     change(lesson.starter[language])
                     sim.commit(setup.farm)
                     sim.setLogs([])
@@ -666,6 +762,8 @@ function PracticeField({
           lessonTitle={lesson.title}
           busy={running}
           onLoadEditor={(sharedCode, sharedLanguage) => {
+            forgetAttempt()
+            setReplaced(undefined)
             loadDraft(sharedCode, sharedLanguage)
             sim.commit(setup.farm)
             sim.setLogs([])
@@ -682,6 +780,7 @@ function PracticeField({
           onClose={shared.dismiss}
         />
       </main>
+      <CoachPanel tutor={coach} apply={applyFix} />
     </>
   )
 }

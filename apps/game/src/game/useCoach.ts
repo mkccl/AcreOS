@@ -18,6 +18,7 @@ import type { Language } from './language'
 import type { Lesson } from './lesson'
 import { runnable } from './planRequest'
 import { createPlanner } from './playback'
+import type { PracticeCoach } from './practice/coach'
 import type { useSimulation } from './useSimulation'
 
 type Answer = {
@@ -89,7 +90,8 @@ export function useCoach(
     demo = false,
     example: saved,
     limits,
-    goal,
+    goal: given,
+    practice,
   }: {
     playerSession?: string
     checkOnMount?: boolean
@@ -103,8 +105,11 @@ export function useCoach(
     limits?: RunLimits
     // A pass/fail goal for suggested fixes. Without one a fix only has to run.
     goal?: FixGoal
+    // A coding exercise, with its own hints, request and goal.
+    practice?: PracticeCoach
   } = {},
 ) {
+  const goal = practice?.goal ?? given
   const [visible, setVisible] = useState(false)
   const [gate, setGate] = useState<CoachAccess>()
   const [session, setSession] = useState<string | null>()
@@ -141,8 +146,9 @@ export function useCoach(
   const basis: Basis = {
     code,
     language,
-    farm: sim.farm,
-    fieldId: sim.fieldId,
+    // An exercise always runs from its own start on the first field.
+    farm: practice?.start ?? sim.farm,
+    fieldId: practice ? 0 : sim.fieldId,
     file: library?.file,
     machineId: library?.machineId,
     programs: library?.programs,
@@ -278,10 +284,13 @@ export function useCoach(
     } else void test(shown, retry)
   }
 
+  const localHint = () =>
+    practice ? practice.hint() : coachHint(sim, code, language, error, teach, library)
+
   function hint(example?: Lesson) {
     cancel()
     if (example) display(example, 'Saved Gemini example')
-    else display(coachHint(sim, code, language, error, teach, library), 'Local hint')
+    else display(localHint(), 'Local hint')
   }
 
   // On /debug a live diagnosis that doesn't happen leaves the saved example.
@@ -289,10 +298,7 @@ export function useCoach(
     if (!demo) return
     setDeclined(true)
     if (!answer || answer.source !== code)
-      display(
-        saved ?? coachHint(sim, code, language, error, teach, library),
-        saved ? 'Saved Gemini example' : 'Local hint',
-      )
+      display(saved ?? localHint(), saved ? 'Saved Gemini example' : 'Local hint')
   }
 
   function askForAccess(access: CoachAccess) {
@@ -368,14 +374,9 @@ export function useCoach(
       setSession(token)
       if (!diagnose) return
       setPhase('thinking')
-      const { request: body, targets } = diagnosis(
-        sim,
-        code,
-        language,
-        error,
-        sim.capture(),
-        library,
-      )
+      const { request: body, targets } = practice
+        ? { request: practice.request(), targets: [] as CalledTarget[] }
+        : diagnosis(sim, code, language, error, sim.capture(), library)
       let again: string | undefined
       const lesson = await coach(token, body, (offered) => (again = offered))
       const place = (lesson: Lesson) => {
@@ -456,6 +457,7 @@ export function useCoach(
     available: offered && session !== null,
     declined,
     guestOffered,
+    practice: !!practice,
     tooLongForGuest: demo && code.length > guestCodeLimit,
     rows: hidden ? undefined : active?.rows,
     line: (!answer?.target && active?.line) || undefined,

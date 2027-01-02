@@ -36,9 +36,11 @@ export type FixGoal = {
     steps?: readonly Step[],
   ) => { done: boolean; progress: string; feedback: string }
   // Set for an exercise. Every run then starts from this field under practice
-  // rules, and added purchases, sales, orders and time advances are allowed.
+  // rules, and the exercise's check alone decides whether a finished run passes.
   start?: () => Farm
   programs?: Program[]
+  // Commands the exercise needs, so adding them raises no warning.
+  needs?: readonly Step['kind'][]
 }
 
 export type RunTotals = {
@@ -130,7 +132,7 @@ function measure(before: Farm, steps: Step[]) {
 
 // "3 of 6 crates" and "6 of 6 crates" read as "3 of 6 crates → 6 of 6".
 export function progressChange(before: string, after: string) {
-  const unit = /\d( [a-z]+)$/i.exec(before)?.[1]
+  const unit = /\d( [a-z]+(?: [a-z]+)*)$/i.exec(before)?.[1]
   const short =
     unit && after.endsWith(unit) && /\d$/.test(after.slice(0, -unit.length))
       ? after.slice(0, -unit.length)
@@ -204,11 +206,14 @@ export function createFixCheck(setup: FixSetup, plan: Planner, goal?: FixGoal) {
       ? programs.map((p) => (p === target ? { ...p, code: fix.code } : p))
       : programs
     const result = await run(target ? code : fix.code, library)
+    const notice = goal
+      ? result.steps?.find((s) => s.error && s.kind === 'notice')?.message
+      : undefined
     const error =
       result.error ??
       (target && result.steps ? crashIn(target.name, result.steps, library) : undefined) ??
       // A missed deadline is left to the goal's own check.
-      (goal ? result.steps?.find((s) => s.error && s.kind === 'notice')?.message : undefined)
+      (practice ? undefined : notice)
     if (error !== undefined || result.error !== undefined) {
       const failure = error || 'The script failed.'
       return { passed: false, error: failure, failure, after: farm }
@@ -219,22 +224,21 @@ export function createFixCheck(setup: FixSetup, plan: Planner, goal?: FixGoal) {
     let mine: Run | undefined
     if (goal) {
       const verdict = goal.check(after, steps)
-      if (!verdict.done)
+      if (!verdict.done) {
+        const why = [verdict.feedback, notice].filter(Boolean).join(' ')
         return {
           passed: false,
-          failure:
-            `The fix ran but missed the goal (${verdict.progress}). ${verdict.feedback}`.trim(),
-          detail: `Result: ${verdict.progress}. ${verdict.feedback}`.trim(),
+          failure: `The fix ran but missed the goal (${verdict.progress}). ${why}`.trim(),
+          detail: `Result: ${verdict.progress}. ${why}`.trim(),
           after,
         }
+      }
       // An exercise compares with the player's attempt. Elsewhere the fix continues from here.
       if (practice) mine = await own()
       const earlier =
         mine && mine.error === undefined ? goal.check(mine.after, mine.steps) : goal.check(farm)
       progress = progressChange(earlier.progress, verdict.progress)
     }
-    if (practice) return { passed: true, progress, totals, added: [] }
-
     const lang = target ? (target.language ?? 'python') : language
     const had = written(target?.code ?? code, lang, programs)
     const has = written(fix.code, lang, library)
@@ -249,7 +253,11 @@ export function createFixCheck(setup: FixSetup, plan: Planner, goal?: FixGoal) {
       for (const kind of done(mine.steps)) had.add(kind)
       for (const kind of executed) has.add(kind)
     }
-    const added = [...new Set([...has].filter((k) => !had.has(k)).map((k) => labels.get(k)!))]
+    const added = [
+      ...new Set(
+        [...has].filter((k) => !had.has(k) && !goal?.needs?.includes(k)).map((k) => labels.get(k)!),
+      ),
+    ]
 
     if (goal) return { passed: true, progress, totals, added }
     if (applied)

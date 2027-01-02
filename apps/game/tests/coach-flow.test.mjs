@@ -6,6 +6,8 @@ import { createServer } from 'vite'
 import { coachDemoProgress, harvestExample, harvestGoal, starters } from '../src/game/coachDemo.ts'
 import { newGame } from '../src/game/farm.ts'
 import { compilePlan } from '../src/game/planner.ts'
+import { practiceCoach } from '../src/game/practice/coach.ts'
+import { lessons } from '../src/game/practice/lessons.ts'
 import { freshScripts } from '../src/game/starterScripts.ts'
 import { openAccounts } from '../src/server/accounts.server.ts'
 import { coachRequest } from '../src/server/coach.server.ts'
@@ -489,4 +491,62 @@ test('an unavailable simulator is not blamed on the fix', async () => {
   worker.broken = false
   tutor.now.retest()
   assert.equal((await tested(tutor)).answer.test.result.passed, true)
+})
+
+function practice(id = 'fleet') {
+  const exercise = lessons.find((l) => l.id === id)
+  const code = exercise.starter.python
+  const before = exercise.start()
+  const programs = exercise.programs?.python ?? []
+  const steps = compilePlan(runners, code, before, { language: 'python', programs })
+  const after = steps.at(-1).state
+  const result = exercise.check(after, steps)
+  const settings = {
+    practice: practiceCoach(exercise, before, code, 'python', {
+      code,
+      result,
+      before,
+      after,
+      steps,
+    }),
+  }
+  return { exercise, code, result, tutor: coach(settings, code, after) }
+}
+
+test('practice shows the exercise’s hints and asks for sign-in without guest access', async () => {
+  const { exercise, result, tutor } = practice()
+  await tutor.now.open()
+  assert.equal(tutor.now.answer.label, 'Local hint')
+  assert.ok(tutor.now.answer.lesson.note.includes(result.feedback))
+  assert.deepEqual(tutor.now.answer.lesson.hints, [...exercise.hints.python])
+  await tutor.now.open(true)
+  assert.equal(tutor.now.gate.player, null)
+  assert.equal(tutor.now.gate.guest, undefined)
+  assert.equal(posts.length, 0)
+  tutor.now.dismissGate()
+  assert.equal(tutor.now.answer.label, 'Local hint')
+})
+
+test('practice tests a fix against the exercise and retries once', async () => {
+  signIn(true)
+  const { exercise, code, result, tutor } = practice()
+  const fix = code.replace('farm.need(crop)', 'farm.shortage(crop)')
+  answers(lesson('First', code), lesson('Second', fix))
+  await tutor.now.open(true)
+  const { answer: shown } = await tested(tutor)
+  assert.equal(posts.length, 2)
+  assert.equal(posts[0].url, '/api/coach')
+  assert.equal(posts[0].body.exercise, exercise.id)
+  assert.equal(posts[0].body.attempt.feedback, result.feedback)
+  assert.equal(captured, 0)
+  assert.match(sent[1].failedFix.failure, /6\/10 crates packed/)
+  assert.equal(shown.test.retried, true)
+  assert.equal(shown.test.result.progress, '6/10 crates packed → Order delivered')
+  assert.equal(worker.jobs[0].programs[0].name, 'East harvester')
+  assert.equal(worker.jobs[0].farm.day, 3)
+
+  // Looking at the other field keeps the result.
+  tutor.sim.fieldId = 1
+  tutor.sim.farm = { ...tutor.sim.farm }
+  assert.equal(tutor.update().outdated, false)
 })

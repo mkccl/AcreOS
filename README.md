@@ -6,7 +6,7 @@ AcreOS is a programmable farm simulation in which you write Python or TypeScript
 
 People learning to code get stuck when a program runs without errors and still does the wrong thing. There is no error message to follow. In AcreOS that mistake is visible in the field. A loop that skips every other row finishes cleanly and leaves half the wheat standing.
 
-Gemini debugs your code against the live world model of the simulation. When you ask for a diagnosis on your farm or in the debug demo, Gemini reads your script together with a report on the simulation, including the state of each row, the tractor, the weather and your stock. It points out the affected rows and the line responsible, asks you to predict what the code does and explains the answer. It also proposes a small fix for you to review. AcreOS tests that fix on a copy of your farm and never runs it on your real farm. [Debug the harvest](#debug-the-harvest-with-gemini) to see how a single line changes the field.
+Gemini debugs your code against the live world model of the simulation. When you ask for a diagnosis on your farm, in coding practice or in the debug demo, Gemini reads your script together with a report on the simulation, including the state of each row, the tractor, the weather and your stock. It points out the affected rows and the line responsible, asks you to predict what the code does and explains the answer. It also proposes a small fix for you to review. AcreOS tests that fix on a copy of your farm and never runs it on your real farm. [Debug the harvest](#debug-the-harvest-with-gemini) to see how a single line changes the field.
 
 In the campaign you start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and coordinate a fleet across seven fields on three farms. Supply 19 buyers, up to the national retailers with their 320-crate order.
 
@@ -35,7 +35,7 @@ Choose **Debug with Gemini** on the main menu or open [the debug demo](https://p
 
 The demo includes two [saved Gemini Hydrogen responses](apps/game/src/game/coachDemo.ts), one per language. The Python diagnosis used a field image, the script and a structured report. The TypeScript diagnosis used the script and report. Each replay is labelled **Saved Gemini example** and appears only for its matching starter and field result. Replaying a response makes no model call. **Local hint** comes from game rules.
 
-On a [configured installation](#optional-gemini-setup), **Diagnose with Gemini** requests a new diagnosis in the demo or a regular farm. In the demo it is the main button after a run. If you cancel, reach a limit or get no answer, the coach shows the saved example or a local hint. The [server](apps/game/src/server/coach.server.ts) checks sign-in or [guest access](#guest-diagnoses-in-the-demo), age confirmation and request limits. The [Gemini API adapter](apps/game/src/game/gemini.server.ts) supplies the selected language’s game API, the script, row states, a summary of the last run, recent logs and errors, plus a JPEG of the field when WebGL is available. The response identifies affected rows and a source line, asks a two-choice prediction question, explains the answer and proposes an editable script.
+On a [configured installation](#optional-gemini-setup), **Diagnose with Gemini** requests a new diagnosis in the demo, a regular farm or [coding practice](#get-help-from-the-coach-in-practice). In the demo it is the main button after a run. If you cancel, reach a limit or get no answer, the coach shows the saved example or a local hint. The [server](apps/game/src/server/coach.server.ts) checks sign-in or [guest access](#guest-diagnoses-in-the-demo), age confirmation and request limits. The [Gemini API adapter](apps/game/src/game/gemini.server.ts) supplies the selected language’s game API, the script, row states, a summary of the last run, recent logs and errors, plus a JPEG of the field when WebGL is available. The response identifies affected rows and a source line, asks a two-choice prediction question, explains the answer and proposes an editable script.
 
 On a farm, the [coach context](apps/game/src/game/coachFiles.ts) adds the script’s role, so a tractor job, harvester job, field plan or farm plan gets the commands and an example for that role. It also includes the machine roster and the saved source of up to eight jobs, plans and helpers the script calls. When the fault is in one of those files, the coach names it and **Use this script** opens that file with the fix as an unsaved draft. Local hints for harvester jobs and plans explain the problem without offering a replacement script.
 
@@ -47,9 +47,9 @@ Before the coach offers a fix from Gemini, live or saved, the [fix check](apps/g
 
 In the demo, a fix has to finish the harvest, and the coach shows the crates before and after. On a farm, the coach shows whether the fix runs and reports rows worked, crates harvested, cash and errors. It puts your own script beside the fix when both can start from the same farm. If your script already ran and changed the farm, the coach shows only the fix. It also warns when a fix adds purchases, sales, contract changes, deliveries or time advances that your script did not contain.
 
-When a live fix fails to run or misses the demo's goal, the coach sends the failure to Gemini once and tests the second attempt. If that fails too, the coach says so and does not offer the fix. You can stop a test at any time. Editing the script or changing the farm discards the result.
+When a live fix fails to run or misses the goal of the demo or a practice exercise, the coach sends the failure to Gemini once and tests the second attempt. If that fails too, the coach says so and does not offer the fix. You can stop a test at any time. Editing the script or changing the farm discards the result.
 
-A later mode can pass a `FixGoal` to the check. With `start` set, every test begins on that field under practice rules, and `check` takes the same form as a practice exercise's check.
+A mode with a goal passes a `FixGoal` to the check. Coding practice sets `start`, so every test begins on the exercise's original field under practice rules, and `check` is the exercise's own check. `needs` lists the commands an exercise requires, which raise no warning when a fix adds them.
 
 ## Practice on a fresh field
 
@@ -73,6 +73,16 @@ Choose **Coding practice** in the main menu or open [Coding practice](https://pl
 Each run starts on the original field. Use the header picker (or previous/next buttons) to browse exercises in order and see your progress. **Preview** lets you inspect the plan and **Hints** offers two clues. Finish the run to check your solution. You can try the exercises in any order and keep a separate draft for each language. Solved exercises are remembered in your browser without using any farm save slot. Use **Download script** in the editor to keep a copy of a draft before leaving or reloading.
 
 Practice and challenges harvest differently from your own farm. The tractor collects crops with `Attachment.Harvester`, and `farm.harvest()` is turned off. If the tractor holds another tool, call `tractor.park()` and `tractor.attach(Attachment.Harvester)`, then drive over each ripe row and call `tractor.work()`.
+
+### Get help from the coach in practice
+
+Choose **Gemini coach** above the console, or **Diagnose with Gemini** in the console after an attempt that fell short. Live diagnoses use the same Google sign-in, 18+ confirmation and daily limits as your farm. Guest access from the demo does not apply here, and challenges have no coach.
+
+Without Gemini, the coach shows the feedback from your last attempt and the exercise's two hints. It offers no replacement script.
+
+For a live diagnosis, the browser sends your script, the exercise ID and the result of your last attempt, including its feedback, errors, printed output and the rows it left. The [server](apps/game/src/game/practice/coachGuide.ts) adds the goal, the [constraints and concept](apps/game/src/game/practice/coachNotes.ts) of the exercise, its hints, the starting field and any partner script. Practice sends no field image. Gemini is asked for the smallest change that solves the whole exercise from the original field and keeps the concept it teaches. It follows the practice rules for tractor harvesting and may add `farm.wait()` or `farm.deliver()` when the exercise needs them.
+
+The coach [tests the fix](#tested-fixes) against the exercise's goal and shows your progress before and after, such as 1/5 sections cultivated → 5/5. A fix that misses the goal goes back to Gemini once. **Use this script** replaces only the draft for this exercise and language. Choose **Restore previous script** in the console to get your draft back before you solve the exercise.
 
 ## Earn medals in challenges
 
@@ -774,7 +784,7 @@ Each successful diagnosis allows one second attempt within two minutes, from the
 
 #### Guest diagnoses in the demo
 
-In the [debug demo](#debug-the-harvest-with-gemini), players can try live Gemini without a Google account. Farms still require Google sign-in. Guests tick the same 18+ confirmation. AcreOS stores its timestamp against the anonymous browser session, which lasts 24 hours from then, and checks it on every guest request. Signing in later does not carry it over to the account.
+In the [debug demo](#debug-the-harvest-with-gemini), players can try live Gemini without a Google account. Farms and coding practice still require Google sign-in. Guests tick the same 18+ confirmation. AcreOS stores its timestamp against the anonymous browser session, which lasts 24 hours from then, and checks it on every guest request. Signing in later does not carry it over to the account.
 
 The server allows 3 guest diagnoses per session and 60 across the site per UTC day, with 20 seconds between requests per session. Guest requests also count toward the site limit above. A second attempt after a failed fix does not use one of the guest's 3 diagnoses, but it counts toward the shared guest limit and the site limit. Guests report that failure as a short error or a crate count. When the guest allowance runs out, the coach offers Google sign-in. AcreOS stores no IP addresses, so clearing cookies starts a new session within the shared limit of 60.
 

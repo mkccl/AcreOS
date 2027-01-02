@@ -10,12 +10,14 @@ export function GeminiAccess({
   initial,
   localFarm,
   tooLong = false,
+  practice = false,
   onReady,
   onCancel,
 }: {
   initial: CoachAccess
   localFarm: boolean
   tooLong?: boolean
+  practice?: boolean
   onReady: (session: string) => void
   onCancel: () => void
 }) {
@@ -100,6 +102,12 @@ export function GeminiAccess({
       {asGuest ? (
         <p>
           AcreOS shares your script, farm state and recent log with Google Gemini. If the suggested
+          fix fails a test run, AcreOS sends the result back once for a second attempt.
+        </p>
+      ) : practice ? (
+        <p>
+          When you request a diagnosis, AcreOS shares your script, the exercise and the result of
+          your last attempt, including its errors and output, with Google Gemini. If the suggested
           fix fails a test run, AcreOS sends the result back once for a second attempt.
         </p>
       ) : (

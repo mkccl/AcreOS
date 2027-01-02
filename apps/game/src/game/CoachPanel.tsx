@@ -45,17 +45,36 @@ export function CoachTools({
   tutor,
   disabled,
   onOpen,
+  compact = false,
 }: {
   tutor: Tutor
   disabled: boolean
   onOpen: () => void
+  // Lets a narrow toolbar hide "Gemini" and keep "Coach".
+  compact?: boolean
 }) {
   const toggle = tutor.hidden ? 'Show highlighted rows' : 'Hide highlighted rows'
   return (
     <>
-      <button aria-haspopup="dialog" disabled={disabled} onClick={onOpen}>
-        <Star /> Gemini coach
-      </button>
+      {compact ? (
+        <button
+          className="coachTab"
+          aria-haspopup="dialog"
+          aria-label="Gemini coach"
+          disabled={disabled}
+          onClick={onOpen}
+        >
+          <Star />
+          <span>
+            <span className="coachBrand">Gemini </span>
+            <span className="coachWord">coach</span>
+          </span>
+        </button>
+      ) : (
+        <button aria-haspopup="dialog" disabled={disabled} onClick={onOpen}>
+          <Star /> Gemini coach
+        </button>
+      )}
       {!disabled && !tutor.stale && !!tutor.answer?.lesson.rows.length && (
         <button className="icon" aria-label={toggle} title={toggle} onClick={tutor.toggleRows}>
           {tutor.hidden ? <EyeOff /> : <Eye />}
@@ -333,6 +352,7 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
         initial={gate}
         localFarm={localFarm}
         tooLong={tutor.tooLongForGuest}
+        practice={tutor.practice}
         onReady={tutor.enable}
         onCancel={tutor.dismissGate}
       />
@@ -442,6 +462,17 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
                 )}
               </>
             )}
+            {lesson.hints?.length ? (
+              <>
+                <p>{inlineCode(lesson.hints[0])}</p>
+                {lesson.hints[1] && (
+                  <details>
+                    <summary>Show a second hint</summary>
+                    <p>{inlineCode(lesson.hints[1])}</p>
+                  </details>
+                )}
+              </>
+            ) : null}
             {outcome}
           </>
         )}

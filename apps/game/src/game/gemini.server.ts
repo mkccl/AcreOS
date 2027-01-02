@@ -3,6 +3,7 @@ import type { CoachContext } from './coachContext.ts'
 import { coachInput, coachPrompt, fileKey, mainFile } from './coachPrompt.ts'
 import type { FailedFix } from './coachRetry.ts'
 import type { Language } from './language.ts'
+import { practiceGuide } from './practice/coachGuide.ts'
 import { generate, thinkingSettings, type GeminiOptions } from './geminiTransport.server.ts'
 
 export type Context = {
@@ -12,6 +13,8 @@ export type Context = {
   report: string
   // Absent on /debug and in tabs opened before roles were sent.
   context?: CoachContext
+  // The practice exercise. Only the server sets this, after checking the request.
+  exercise?: string
 }
 
 const text = { type: 'STRING' }
@@ -92,7 +95,8 @@ export async function getAdvice(
   failed?: FailedFix,
 ) {
   const language = data.language ?? 'python'
-  const prompt = coachPrompt(language, data.report, data.context, undefined, !!failed)
+  const guide = data.exercise === undefined ? undefined : practiceGuide(data.exercise, language)
+  const prompt = coachPrompt(language, data.report, data.context, guide, !!failed)
   const schema = schemaFor(data)
   const parts: object[] = [
     { text: JSON.stringify(coachInput(data.code, data.report, data.context, failed)) },
