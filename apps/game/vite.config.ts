@@ -13,6 +13,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
     'GEMINI_THINKING_LEVEL',
     'ACREOS_GEMINI_SITE_DAILY_LIMIT',
     'ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT',
+    'ACREOS_GEMINI_GUESTS_ENABLED',
     'GOOGLE_CLIENT_ID',
     'ACREOS_DEV_EMAIL',
     'ACREOS_ORIGIN',

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { coach, coachAccess, CoachError, type CoachAccess } from './coach'
+import { coach, coachAccess, CoachError, guestCoach, type CoachAccess } from './coach'
 import { targetState, type CalledTarget, type CoachLibrary } from './coachFiles'
 import { coachHint, diagnosis } from './coachRequest'
+import { guestCodeLimit, guestRequest } from './guestCoach'
 import type { Language } from './language'
 import type { Lesson } from './lesson'
 import type { useSimulation } from './useSimulation'
@@ -25,11 +26,17 @@ export function useCoach(
     checkOnMount = false,
     teach = false,
     library,
+    demo = false,
+    example: saved,
   }: {
     playerSession?: string
     checkOnMount?: boolean
     teach?: boolean
     library?: CoachLibrary
+    // The /debug demo, where guests may ask for a few diagnoses.
+    demo?: boolean
+    // Saved response shown when a live diagnosis on /debug doesn't happen.
+    example?: Lesson
   } = {},
 ) {
   const [visible, setVisible] = useState(false)
@@ -37,12 +44,15 @@ export function useCoach(
   const [session, setSession] = useState<string | null>()
   // Only offer the demo’s live action when the server supports it.
   const [offered, setOffered] = useState(!checkOnMount)
+  const [guestOffered, setGuestOffered] = useState(false)
   useEffect(() => {
     if (!checkOnMount) return
     let cancelled = false
-    coachAccess().then(
+    coachAccess(undefined, demo).then(
       (access) => {
-        if (!cancelled) setOffered(!!access)
+        if (cancelled) return
+        setOffered(!!access)
+        setGuestOffered(!!access && !access.player && !!access.guest)
       },
       () => {
         if (!cancelled) setOffered(false)
@@ -51,12 +61,16 @@ export function useCoach(
     return () => {
       cancelled = true
     }
-  }, [checkOnMount])
+  }, [checkOnMount, demo])
   const [phase, setPhase] = useState<'checking' | 'thinking'>()
   const [message, setMessage] = useState('')
   const [answer, setAnswer] = useState<Answer>()
   const [hidden, setHidden] = useState(false)
+  // True once the player declined a live diagnosis or it failed for this run.
+  const [declined, setDeclined] = useState(false)
   const request = useRef(0)
+  // The run the player asked to diagnose before the gate opened. Used once.
+  const pending = useRef<{ code: string; language: Language }>(undefined)
   useEffect(
     () => () => {
       request.current++
@@ -66,10 +80,12 @@ export function useCoach(
 
   const cancel = useCallback(() => {
     request.current++
+    pending.current = undefined
     setPhase(undefined)
   }, [])
 
   function close() {
+    if (gate) fallBack()
     cancel()
     setGate(undefined)
     setVisible(false)
@@ -79,6 +95,7 @@ export function useCoach(
     close()
     setAnswer(undefined)
     setMessage('')
+    setDeclined(false)
   }
 
   function display(lesson: Lesson, label: Answer['label'], target?: CalledTarget) {
@@ -93,30 +110,67 @@ export function useCoach(
     else display(coachHint(sim, code, language, error, teach, library), 'Local hint')
   }
 
+  // On /debug a live diagnosis that doesn't happen leaves the saved example.
+  function fallBack() {
+    if (!demo) return
+    setDeclined(true)
+    if (answer && answer.source !== code)
+      display(
+        saved ?? coachHint(sim, code, language, error, teach, library),
+        saved ? 'Saved Gemini example' : 'Local hint',
+      )
+  }
+
+  function askForAccess(access: CoachAccess) {
+    pending.current = { code, language }
+    setGate(access)
+  }
+
   // Reopening a lesson is local. Only a diagnosis request may capture a frame
-  // or submit a script, even after sign-in or confirmation.
-  async function open(diagnose = false, example?: Lesson) {
+  // or submit a script. `granted` continues such a request after the gate.
+  async function open(diagnose = false, example?: Lesson, granted?: string) {
     if (sim.running || phase) return
     setVisible(true)
     // Edits make the previous lesson stale, but the player may still want to
     // read it. Replace it only on an explicit hint or a successful diagnosis.
     if (!diagnose && answer) return
-    if (!answer) hint(example)
+    if (!answer) hint(example ?? saved)
     if (!diagnose && checkOnMount) return
     const id = ++request.current
     setPhase('checking')
     setMessage('')
+    let asGuest = false
     try {
-      const access = await coachAccess(playerSession ?? session ?? undefined)
+      // /debug has no cloud farm, so it reads whichever access the browser has now.
+      const access = await coachAccess(
+        playerSession ?? granted ?? (demo ? undefined : (session ?? undefined)),
+        demo,
+      )
       if (request.current !== id) return
       if (!access) {
         setSession(null)
+        if (diagnose) fallBack()
         setMessage('Live Gemini assistance is off.')
+        return
+      }
+      const visitor = demo && !access.player ? access.guest : undefined
+      if (visitor && visitor.confirmed && visitor.left > 0 && code.length <= guestCodeLimit) {
+        if (!diagnose) return
+        asGuest = true
+        setPhase('thinking')
+        const lesson = await guestCoach(
+          visitor.session,
+          guestRequest(sim.farm, language, code, error, sim.logs),
+        )
+        if (id === request.current) {
+          setDeclined(false)
+          display(lesson, 'Gemini')
+        }
         return
       }
       if (!access.player || !access.confirmed) {
         setSession(undefined)
-        if (diagnose) setGate(access)
+        if (diagnose) askForAccess(access)
         return
       }
       const token = access.player.session
@@ -134,15 +188,31 @@ export function useCoach(
       const lesson = await coach(token, body)
       const target = targets.find((t) => t.name === lesson.file)
       if (lesson.file !== undefined && !target) throw Error('Unknown file')
-      if (id === request.current) display(lesson, 'Gemini', target)
+      if (id === request.current) {
+        setDeclined(false)
+        display(lesson, 'Gemini', target)
+      }
     } catch (e) {
       if (id !== request.current) return
       setSession(undefined)
+      // Another tab or other guests used up the allowance. Offer sign-in.
+      if (
+        asGuest &&
+        e instanceof CoachError &&
+        (e.reason === 'daily_limit' || e.reason === 'site_limit')
+      ) {
+        const access = await coachAccess(undefined, true).catch(() => null)
+        if (id !== request.current) return
+        if (access && !access.player && access.guest?.left === 0) return askForAccess(access)
+      }
+      if (diagnose) fallBack()
       setMessage(
         e instanceof CoachError
           ? e.status === 401 && playerSession
             ? 'Your sign-in changed. Back up unsaved changes, then reload and sign in again.'
-            : e.message
+            : e.status === 401 && demo
+              ? 'Your access changed. Select “Diagnose with Gemini” to try again.'
+              : e.message
           : 'Gemini is unavailable.',
       )
     } finally {
@@ -170,6 +240,9 @@ export function useCoach(
     stale,
     hidden,
     available: offered && session !== null,
+    declined,
+    guestOffered,
+    tooLongForGuest: demo && code.length > guestCodeLimit,
     rows: hidden ? undefined : active?.rows,
     line: (!answer?.target && active?.line) || undefined,
     unsaved: !!called?.unsaved,
@@ -179,13 +252,25 @@ export function useCoach(
       changeView('rows')
       close()
     },
-    dismissGate: () => setGate(undefined),
+    dismissGate() {
+      fallBack()
+      pending.current = undefined
+      setGate(undefined)
+    },
     enable(token: string) {
+      const asked = pending.current
+      pending.current = undefined
       setGate(undefined)
       setSession(token)
-      setMessage('Gemini is ready. Select Diagnose with Gemini to share this run.')
+      if (asked && asked.code === code && asked.language === language && !sim.running)
+        void open(true, saved, token)
+      else setMessage('Gemini is ready. Select Diagnose with Gemini to share this run.')
     },
     cancel,
+    stop() {
+      fallBack()
+      cancel()
+    },
     clear,
     hint,
     open,

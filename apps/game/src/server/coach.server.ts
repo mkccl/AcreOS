@@ -1,14 +1,17 @@
 import { reportLimit } from '../game/coachReport.ts'
 import type { Context } from '../game/gemini.server.ts'
+import { guestBodyLimit } from '../game/guestCoach.ts'
 import { isLanguage } from '../game/language.ts'
 import { validCoachContext } from '../game/coachContext.ts'
 import { loginChallenge, readSession, reply, type AccountOptions } from './accounts.server.ts'
 import { dispatch, reserve, type UsageOptions } from './geminiUsage.server.ts'
+import { guestCoachRequest, guestsEnabled, wantsGuestAccess } from './guestCoach.server.ts'
 
 type Options = AccountOptions &
   UsageOptions & {
     enabled?: boolean
     key?: string
+    guests?: boolean | string
   }
 
 function validContext(data: unknown): data is Context {
@@ -38,16 +41,20 @@ export async function coachRequest(
     thinking: process.env.GEMINI_THINKING_LEVEL,
     siteLimit: process.env.ACREOS_GEMINI_SITE_DAILY_LIMIT,
     accountLimit: process.env.ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT,
+    guests: process.env.ACREOS_GEMINI_GUESTS_ENABLED,
   },
 ): Promise<Response> {
   const { method, headers } = request
   const { clientId, key } = options
   if (options.enabled !== true || !clientId || !key)
     return reply(null, method === 'GET' ? 200 : 503)
-  const context = await readSession(request, options, method === 'POST' ? 1_750_000 : 128)
+  const guests = guestsEnabled(options.guests) && wantsGuestAccess(request)
+  const limit = guests ? guestBodyLimit : 1_750_000
+  const context = await readSession(request, options, method === 'POST' ? limit : 128)
   if (context instanceof Response) return context
   const { db, session, cookie, body } = context
   if (!session?.subject) {
+    if (guests) return guestCoachRequest(request, context, clientId, key, options)
     return method === 'GET' && !headers.has('X-AcreOS-Session')
       ? loginChallenge(db, session, clientId, cookie)
       : reply(null, 401)

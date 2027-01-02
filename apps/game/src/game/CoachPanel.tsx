@@ -181,6 +181,7 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
       <GeminiAccess
         initial={gate}
         localFarm={localFarm}
+        tooLong={tutor.tooLongForGuest}
         onReady={tutor.enable}
         onCancel={tutor.dismissGate}
       />
@@ -192,7 +193,7 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
           Gemini is checking your code and field…
         </p>
         <footer>
-          <PixelButton onClick={tutor.cancel}>Stop waiting</PixelButton>
+          <PixelButton onClick={tutor.stop}>Stop waiting</PixelButton>
         </footer>
       </>
     )

@@ -54,15 +54,15 @@ function Harvest({ restart }: { restart: () => void }) {
   const [panel, show] = useState<keyof typeof titles | null>(null)
   const sim = useSimulation(start, ready, 'debug')
   const { field, farm, running, sound } = sim
-  const tutor = useCoach(sim, code, language, error, { checkOnMount: true })
-  const log = useRef<HTMLDivElement>(null)
   const count = farm.stock.wheat
   const done = count >= 6 && !running
   const attempted = farm !== start.farm || !!error || lastRun !== undefined
   const needsHelp = attempted && !done && !running
-  const edited = applied || tutor.stale || (lastRun !== undefined && lastRun !== code)
   const example =
     needsHelp && !error && lastRun === code ? harvestExample(farm, language, code) : undefined
+  const tutor = useCoach(sim, code, language, error, { checkOnMount: true, demo: true, example })
+  const log = useRef<HTMLDivElement>(null)
+  const edited = applied || tutor.stale || (lastRun !== undefined && lastRun !== code)
 
   useEffect(() => {
     if (sim.sceneReady && mounted) setReady(true)
@@ -144,8 +144,18 @@ function Harvest({ restart }: { restart: () => void }) {
       : example
         ? 'See Gemini example'
         : 'Inspect my run'
-  const next = done ? () => show('restart') : inspect ? help : () => run()
-  const nextLabel = done ? 'Play again' : inspect ? helpLabel : 'Run script'
+  // Live diagnosis leads until it succeeds, is declined or fails for this run.
+  const diagnosed = tutor.answer?.label === 'Gemini' && !tutor.stale
+  const live = tutor.available && !tutor.declined && !diagnosed
+  const diagnose = () => void tutor.open(true, example)
+  const next = done ? () => show('restart') : inspect ? (live ? diagnose : help) : () => run()
+  const nextLabel = done
+    ? 'Play again'
+    : inspect
+      ? live
+        ? 'Diagnose with Gemini'
+        : helpLabel
+      : 'Run script'
   const muteLabel = ready && sound.muted ? 'Unmute game' : 'Mute game'
 
   return (
@@ -252,14 +262,29 @@ function Harvest({ restart }: { restart: () => void }) {
                   ) : needsHelp ? (
                     <>
                       {example && <div>Three rows are still ripe. Can you spot the pattern?</div>}
-                      <button className="link" aria-haspopup="dialog" onClick={help}>
-                        <Star /> {helpLabel} <ArrowRight />
+                      {live && (
+                        <button className="link" aria-haspopup="dialog" onClick={diagnose}>
+                          <Star /> Diagnose with Gemini <ArrowRight />
+                        </button>
+                      )}
+                      <button
+                        className={live ? 'link secondary' : 'link'}
+                        aria-haspopup="dialog"
+                        onClick={help}
+                      >
+                        {live ? (
+                          helpLabel
+                        ) : (
+                          <>
+                            <Star /> {helpLabel} <ArrowRight />
+                          </>
+                        )}
                       </button>
-                      {tutor.available && !tutor.answer && (
+                      {tutor.available && !live && !diagnosed && (
                         <button
-                          className="link"
+                          className="link secondary"
                           aria-haspopup="dialog"
-                          onClick={() => void tutor.open(true, example)}
+                          onClick={diagnose}
                         >
                           Diagnose with Gemini
                         </button>
@@ -269,7 +294,13 @@ function Harvest({ restart }: { restart: () => void }) {
                     <>
                       <div className="success">The bakery needs six crates of wheat.</div>
                       <div>Run the script and watch which rows the combine visits.</div>
-                      <div className="sub">Saved Gemini example · No sign-in needed</div>
+                      <div className="sub">
+                        {tutor.guestOffered
+                          ? 'Live Gemini diagnosis · No sign-in needed'
+                          : tutor.available
+                            ? 'Live Gemini diagnosis'
+                            : 'Saved Gemini example · No sign-in needed'}
+                      </div>
                     </>
                   )}
                 </>

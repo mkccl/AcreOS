@@ -39,6 +39,11 @@
     gap: 8px;
     color: var(--game-gold);
   }
+  .logs .link.secondary {
+    color: var(--game-muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   @container (max-width: 480px) {
     .field .leaveDemo {
       font-size: 17px;
