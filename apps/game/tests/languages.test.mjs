@@ -1382,8 +1382,8 @@ test('Python rejects non-finite memory values before JSON encoding', () => {
 })
 
 for (const language of ['python', 'typescript']) {
-  test(language + ' workspace uses saved helper and routine versions across two tractors', () => {
-    const farm = run('farm.buy(Gear.Workspace)', purchase(unlocked(), 0, 'field'), { language }).at(-1).state
+  test(language + ' uses saved helper and routine versions across two tractors', () => {
+    const farm = run('farm.buy(Gear.Computer)', purchase(unlocked(), 0, 'field'), { language }).at(-1).state
     assert.equal(farm.workspace, true)
     const programs = [
       { language, name: 'Tools', helper: true, fields: [], code: 'print(field.name)', draft: 'missing()' },

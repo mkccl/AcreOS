@@ -259,17 +259,6 @@ export default function Game(props: GameProps) {
   const activeTab = tabs.find((tab) => tab.name === activeFile && tab.machineId === machineId)
   const machineFiles = useRef(startingScripts.machineFiles ?? progress?.machineFiles ?? {})
   const lastGlobal = useRef(active?.role ? undefined : activeFile)
-  // Before the workspace upgrade, loading a saved routine edits the language
-  // draft. Only an explicit save updates the routine and its schedules.
-  const [loadedName, setLoadedName] = useState<string>()
-  const loaded = !farm.workspace
-    ? programs.find((p) => !p.role && p.name === loadedName)
-    : undefined
-  const loadedDraft = useMemo(
-    () => (loaded && loaded.code !== editor.code ? { ...loaded, draft: editor.code } : loaded),
-    [loaded, editor.code],
-  )
-  const currentFile = active ?? loadedDraft
   const clockMachine = visibleMachine(roster, sim.focusedId, fieldId)
   const [creating, setCreating] = useState<{ target: FleetTarget; rotation: boolean; back: Menu }>()
   const [previewParent, setPreviewParent] = useState<'programs' | 'operations'>('programs')
@@ -632,13 +621,6 @@ export default function Game(props: GameProps) {
     const file = files.find((p) => p.name === name)
     setSetup(undefined)
     if (!file?.role) lastGlobal.current = name
-    if (file && !file.role && !farm.workspace) {
-      const next = loadDraft(selectDraft(editor, programLanguage(file), file.code), file.code)
-      loadedCode.current = next.code
-      setEditor(next)
-      setLoadedName(name)
-      name = undefined
-    }
     if (file?.role === 'field' && file.fields.length && !file.fields.includes(at))
       at = file.fields[0]
     if (file?.role === 'machine') {
@@ -707,7 +689,7 @@ export default function Game(props: GameProps) {
     return preferredJob(programs, id, machineFiles.current, active)
   }
   function globalFile() {
-    if (farm.workspace) return programs.find((p) => !p.role && p.name === lastGlobal.current)?.name
+    return programs.find((p) => !p.role && p.name === lastGlobal.current)?.name
   }
 
   function pickOnMap(id?: string) {
@@ -750,7 +732,6 @@ export default function Game(props: GameProps) {
     setTabs((current) => reconcileTabs(current, next, renamed))
     machineFiles.current = reconcileMachineFiles(machineFiles.current, next, renamed)
     setPrograms(next)
-    if (loadedName && !next.some((p) => p.name === loadedName)) setLoadedName(renamed)
     if (lastGlobal.current && !next.some((p) => p.name === lastGlobal.current))
       lastGlobal.current = renamed
     if (activeFile && !next.some((p) => p.name === activeFile)) {
@@ -767,7 +748,6 @@ export default function Game(props: GameProps) {
 
   function openDraft(next: EditorDrafts, showReference = false) {
     openFile()
-    setLoadedName(undefined)
     loadedCode.current = next.loadedScript ? next.code : undefined
     setEditor(next)
     setReference(showReference)
@@ -1010,7 +990,7 @@ export default function Game(props: GameProps) {
   }
   function saveEditor() {
     if (running) return
-    if (currentFile) saveFileButton.current?.click()
+    if (active) saveFileButton.current?.click()
     else setSetup('save')
   }
   function showWorkspace() {
@@ -1192,15 +1172,11 @@ export default function Game(props: GameProps) {
           filename={activeFile}
           machineId={machineId}
           programs={programs}
-          openFile={farm.workspace || programs.some((p) => p.role) ? openFile : undefined}
+          openFile={openFile}
           save={saveEditor}
-          helpers={
-            farm.workspace || active?.role
-              ? programs
-                  .filter((p) => p.helper && p !== active && programLanguage(p) === language)
-                  .map((p) => p.name)
-              : undefined
-          }
+          helpers={programs
+            .filter((p) => p.helper && p !== active && programLanguage(p) === language)
+            .map((p) => p.name)}
           openTabs={tabs}
           fileBar={
             <>
@@ -1220,7 +1196,7 @@ export default function Game(props: GameProps) {
                     farm={farm}
                     programs={programs}
                     machineId={machineId}
-                    active={currentFile}
+                    active={active}
                     language={language}
                     locked={running}
                     busy={running}
@@ -1230,13 +1206,9 @@ export default function Game(props: GameProps) {
                     newFile={!active?.role ? () => setSetup('global') : undefined}
                     update={(file) => {
                       setPrograms(programs.map((p) => (p.name === file.name ? file : p)))
-                      if (!active && loaded) {
-                        loadedCode.current = file.code
-                        setEditor({ ...editor, code: file.code, loadedScript: true })
-                      }
                       invalidateHint()
                       append(
-                        file.name + (file.code === currentFile?.code ? ' reverted' : ' saved'),
+                        file.name + (file.code === active?.code ? ' reverted' : ' saved'),
                         'success',
                       )
                     }}
@@ -1249,7 +1221,6 @@ export default function Game(props: GameProps) {
                 programs={programs}
                 roster={roster}
                 draftLanguage={editor.language ?? 'python'}
-                loaded={loadedDraft}
                 locked={running}
                 select={selectTab}
                 close={closeTab}
@@ -1304,7 +1275,7 @@ export default function Game(props: GameProps) {
               slot={slot}
             />
           )}
-          {!currentFile && (
+          {!active && (
             <button
               title="Save draft as a script"
               aria-label="Save draft as a script"
@@ -1864,12 +1835,28 @@ export default function Game(props: GameProps) {
               <div className="entry">
                 <b>Work with multiple files</b>
                 <p>
-                  Under Global scripts, choose New or open a saved script in the file picker. Save
-                  your changes before loading another script into the same language draft. After
-                  supplying two buyers, buy Script workspace under Shop → Farm to keep separate
-                  drafts for all saved files. Save updates the code used by schedules and other
-                  files. To share code, enable Helper in Schedules and type <code>use(</code> in
-                  another file of the same language.
+                  Under Global scripts, choose New or open a saved script in the file picker. Each
+                  file keeps its own draft when you switch tabs or reload. Save updates the code
+                  used by schedules and other files. To share code, enable Helper in Schedules and
+                  type <code>use(</code> in another file of the same language.
+                </p>
+              </div>
+              <div className="entry">
+                <b>Farm computer</b>
+                <p>
+                  After supplying two buyers, buy the Farm computer under Shop → Farm or with{' '}
+                  <code>farm.buy(Gear.Computer)</code>. Scripts can then compare buyers with{' '}
+                  <code>farm.orders</code>, read the week’s rain forecast with{' '}
+                  <code>weather.forecast(2)</code> and check a machine’s fuel and shift time from a
+                  plan. Farm plans can also inspect other fields with{' '}
+                  <code>
+                    {language === 'typescript' ? 'fields.east.hasRipe()' : 'fields.east.has_ripe()'}
+                  </code>
+                  . Each new season starts without the computer, so guard these commands with{' '}
+                  <code>
+                    {language === 'typescript' ? 'farm.hasComputer' : 'farm.has_computer'}
+                  </code>
+                  .
                 </p>
               </div>
               <div className="entry">

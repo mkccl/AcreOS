@@ -4,12 +4,15 @@ import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core'
 import { transform } from 'sucrase'
 import type { Care } from './growing.ts'
 import type { Bridge, Runner } from './planner.ts'
-import { member, pythonValues } from './pythonValues.ts'
+import { constantValue, gearAliases, member, pythonValues } from './pythonValues.ts'
 
 const constants = Object.fromEntries(
   Object.entries(pythonValues).map(([name, ids]) => [
     name,
-    Object.fromEntries(ids.map((id) => [member(id), id])),
+    {
+      ...Object.fromEntries(ids.map((id) => [member(id), constantValue(name, id)])),
+      ...(name === 'Gear' && gearAliases),
+    },
   ]),
 )
 
@@ -103,7 +106,8 @@ const library = String.raw`
     get seasonDay() { return get("season_day") },
     get year() { return get("year") },
     get rainExpected() { return get("rain") },
-    get rainMoisture() { return get("rain_moisture") }
+    get rainMoisture() { return get("rain_moisture") },
+    forecast(daysAhead = 0) { return get("forecast", 0, typeof daysAhead === "number" ? daysAhead : -1) }
   }
   const field = {
     get size() { return Object.freeze(JSON.parse(get("field_size"))) },
@@ -125,8 +129,12 @@ const library = String.raw`
     get hasTilled() { return this.rows.some(r => r.state === "tilled") }
   }
   const fieldChoice = "Choose an owned field from fields.all."
+  // Hidden from enumeration so copying or serializing a handle works without the Farm computer.
+  function hide(target, name, read) {
+    Object.defineProperty(target, name, { get: read })
+  }
   function fieldPlan(index) {
-    return {
+    const handle = {
       index,
       get name() { return get("field_name", index) },
       get scheduled() { return get("field_scheduled", index) },
@@ -139,8 +147,13 @@ const library = String.raw`
       runPlan() {
         send("run_field", index)
         return get("job_result")
-      }
+      },
+      hasRipe(crop) { return get("field_has_ripe", JSON.stringify([index, crop == null ? null : String(crop)])) }
     }
+    hide(handle, "needsWater", () => get("field_needs_water", index))
+    hide(handle, "hasSoil", () => get("field_has_soil", index))
+    hide(handle, "hasTilled", () => get("field_has_tilled", index))
+    return handle
   }
   const fields = new Proxy({
     get(index) {
@@ -157,7 +170,7 @@ const library = String.raw`
     }
   })
   function machinePlan(unit) {
-    return {
+    const handle = {
       ...unit,
       run(script, crop, at) {
         if (typeof script !== "string" || !script.trim()) throw Error("Choose a saved machine script by name or ID.")
@@ -175,6 +188,9 @@ const library = String.raw`
         return get("job_result")
       }
     }
+    hide(handle, "fuel", () => get("unit_fuel", unit.id))
+    hide(handle, "minutesLeft", () => get("unit_minutes_left", unit.id))
+    return handle
   }
   function selectMachine(kind, name) {
     if (typeof name !== "string") throw Error("Choose a machine by name or ID.")
@@ -312,6 +328,11 @@ const library = String.raw`
     get storagePercent() { return get("storage_percent") },
     get buyer() { return get("buyer") || null },
     supplied(buyer) { return get("supplied", buyer) },
+    get hasComputer() { return get("has_computer") },
+    get orders() {
+      return JSON.parse(get("orders")).map(([buyer, needs, reward, due, available, recurring]) =>
+        ({ buyer, needs, reward, due, available, recurring }))
+    },
     canAccept(buyer) { return get("can_accept", buyer) },
     accept(buyer) { send("accept", buyer) },
     get canDeliver() { return get("can_deliver") },

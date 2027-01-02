@@ -39,7 +39,7 @@ export const welcome: Log[] = [
 
 const milestones: Record<number, string> = {
   1: 'Carrots and two new orders unlocked.',
-  2: 'Corn, Direct drill, East Field, Script workspace and recurring orders unlocked.',
+  2: 'Corn, Direct drill, East Field, Farm computer and recurring orders unlocked.',
   3: 'Six crops, the flour mill and oil press unlocked. Open Production to build.',
   4: 'South Field, six crops, the sugar factory and regional distributor unlocked.',
   5: 'Cotton, sugarcane, strawberries, grapes, the winery and textile mill unlocked.',
@@ -360,10 +360,11 @@ export function useSimulation(
     if (!days) {
       for (const p of programs) {
         if (!p.helper && p.role !== 'machine' && !p.fields.length) continue
+        // Practice has one unnamed draft. On the farm every saved script has its own file.
         const key = scriptKey(
           p.language ?? 'python',
           p.code,
-          before.workspace || p.role ? p.name : undefined,
+          practiceStart && !p.role ? undefined : p.name,
         )
         const lines = breakpoints.get(key)
         if (lines?.length) fileLines.set(p.name, lines)

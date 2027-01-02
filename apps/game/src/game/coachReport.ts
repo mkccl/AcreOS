@@ -21,6 +21,7 @@ export function coachReport(farm: Farm, field: Field, error: string, logs: { tex
     ...(rules.length > 0 && { rules }),
     weather: calendar(farm.day, farm.seed),
     events: farm.events && upcomingEvents(farm),
+    ...(farm.workspace && { computer: true }),
     balance: farm.balance,
     order: farm.contract && { ...farm.contract, needs: activeOffer(farm)?.needs },
     site: siteName(field.id),

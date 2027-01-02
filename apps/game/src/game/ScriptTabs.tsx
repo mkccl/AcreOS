@@ -13,7 +13,6 @@ export function ScriptTabs({
   programs,
   roster,
   draftLanguage,
-  loaded,
   locked,
   select,
   close,
@@ -23,7 +22,6 @@ export function ScriptTabs({
   programs: Program[]
   roster: Machine[]
   draftLanguage: Language
-  loaded?: Program
   locked: boolean
   select: (tab: ScriptTab) => void
   close: (tab: ScriptTab) => void
@@ -44,7 +42,7 @@ export function ScriptTabs({
   return (
     <div className="scriptTabs" role="tablist" aria-label="Open scripts" ref={strip}>
       {tabs.map((tab, index) => {
-        const file = tab.name ? programs.find((p) => p.name === tab.name) : loaded
+        const file = tab.name ? programs.find((p) => p.name === tab.name) : undefined
         const machine = tab.machineId && roster.find((m) => m.id === tab.machineId)
         const label = file?.name ?? languages[draftLanguage].file
         const dirty = file?.draft !== undefined

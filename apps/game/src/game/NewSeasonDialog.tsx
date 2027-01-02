@@ -115,12 +115,12 @@ export function NewSeasonDialog({
 
         <div className="seasonCarry">
           <p>
-            <b>Carries over:</b> all saved scripts (unscheduled), editor drafts, the Script workspace if owned, and your season
+            <b>Carries over:</b> all saved scripts (unscheduled), editor drafts, and your season
             record ({history.length} completed {history.length === 1 ? 'season' : 'seasons'}).
           </p>
           <p>
             <b>Resets to Day 1:</b> $1,250 cash, North Field (6 rows), A84 tractor, upgrades,
-            plants, storage, farm memory, and buyers.
+            the Farm computer, plants, storage, farm memory, and buyers.
           </p>
           <p>
             <b>Active rules ({orderedRules.length}):</b>{' '}
@@ -167,11 +167,11 @@ export function NewSeasonDialog({
 
       <div className="seasonCarry">
         <p>
-          <b>Carries over:</b> saved scripts (unscheduled), editor drafts, the Script workspace if owned, and completed season
+          <b>Carries over:</b> saved scripts (unscheduled), editor drafts, and completed season
           history.
         </p>
         <p>
-          <b>Resets:</b> Day 1, $1,250, North Field (6 rows), A84 tractor, upgrades, plants,
+          <b>Resets:</b> Day 1, $1,250, North Field (6 rows), A84 tractor, upgrades, the Farm computer, plants,
           storage, farm memory, and buyers.
         </p>
       </div>

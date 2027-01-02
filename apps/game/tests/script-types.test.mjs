@@ -43,6 +43,8 @@ test('TypeScript checks samples and practice starters in independent tabs', () =
   const files = {
     'acre.d.ts': scriptTypes('typescript', 'global'),
     'starter.ts': starterJobScripts(initial(), 0, 'typescript', []).code + '\nfarm.wait(1);',
+    'computer.ts':
+      'farm.buy(Gear.Computer); farm.buy(Gear.Workspace); let best: Order | null = null; for (const order of farm.orders) { if (order.available && (!best || order.reward > best.reward)) best = order; for (const item in order.needs) console.log(order.needs[item as Item]); } if (best) farm.accept(best.buyer); console.log(farm.hasComputer && weather.forecast(1), machines.tractor().fuel, machines.tractor().minutesLeft)',
     'first.ts':
       'const row = field.rows[0]; tractor.plant(row, Crop.Corn); console.log(row.index); tractor.move("right")',
     'second.ts':
@@ -74,7 +76,8 @@ test('Pyright checks samples, practice starters and fleet examples', (t) => {
     join(dir, 'starter.py'),
     'from globalapi import *\n' +
       starterJobScripts(initial(), 0, 'python', []).code +
-      '\nfarm.wait(1)\ntractor.move("right")',
+      '\nfarm.wait(1)\ntractor.move("right")' +
+      '\nfarm.buy(Gear.Computer)\nfarm.buy(Gear.Workspace)\nbest = None\nfor order in farm.orders:\n    if order.available and (best is None or order.reward > best.reward):\n        best = order\n    for item in order.needs:\n        print(farm.stock(item), order.needs[item])\nif best:\n    farm.accept(best.buyer)\nprint(farm.has_computer and weather.forecast(1), machines.tractor().fuel, machines.tractor().minutes_left)',
   )
   for (const lesson of lessons)
     writeFileSync(
@@ -88,7 +91,11 @@ test('Pyright checks samples, practice starters and fleet examples', (t) => {
     const examples = fleetExamples(role, 'python')
       .map((item) => item.code)
       .join('\n')
-    writeFileSync(join(dir, role + '.py'), 'from ' + role + 'api import *\n' + examples)
+    const extra =
+      role === 'farm'
+        ? '\nprint(fields.north.has_ripe(), fields.north.has_ripe(Crop.Wheat), fields.north.needs_water)'
+        : ''
+    writeFileSync(join(dir, role + '.py'), 'from ' + role + 'api import *\n' + examples + extra)
   }
   writeFileSync(
     join(dir, 'errors.py'),

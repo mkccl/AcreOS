@@ -269,7 +269,7 @@ test('a seeded farm keeps its seed and events through saves and backups, and a b
   }
 })
 
-test('workspace recovery includes unfinished files without publishing them to tractors', () => {
+test('recovery includes unfinished files without publishing them to tractors', () => {
   const progress = {
     ...farm.progress!,
     farm: purchase(game, 0, 'workspace'),
@@ -277,6 +277,8 @@ test('workspace recovery includes unfinished files without publishing them to tr
     programs: farm.progress!.programs!.map((p, i) => ({ ...p, draft: i ? '('.repeat(12001) : '' })),
   }
   const recovered = parseBackup(recoveryBackup({ ...farm, progress }))
+  const free = { ...progress, farm: game }
+  assert.deepEqual(parseBackup(wrap({ ...farm, progress: free })).progress, free)
   assert.deepEqual(recovered.progress, progress)
   assert.equal(
     backupScripts(recovered).find((s) => s.title === 'Draft · Spare')?.code.length,
@@ -288,7 +290,6 @@ test('workspace recovery includes unfinished files without publishing them to tr
   assert.deepEqual(restored.programs![0], { ...progress.programs[0], fields: [] })
   for (const invalid of [
     { activeFile: 'Missing' },
-    { farm: game },
     { farm: { ...game, workspace: 1 } },
     { programs: [{ ...progress.programs[1], draft: false }] },
   ]) {

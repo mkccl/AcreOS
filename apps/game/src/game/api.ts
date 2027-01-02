@@ -8,6 +8,9 @@ import { EVENT_BUYERS, FROST_DELAY, FROST_MOISTURE, notice } from './events.ts'
 import { waterUse } from './growing.ts'
 import { buyerGoal, cropInfo, crops } from './market.ts'
 
+// Marks the entries that need the Farm computer.
+export const COMPUTER_ONLY = 'Requires the Farm computer. '
+
 function makeApi(language: Language) {
   const ts = language === 'typescript'
   return [
@@ -54,6 +57,11 @@ function makeApi(language: Language) {
         ? 'weather.rainExpected · weather.rainMoisture'
         : 'weather.rain_expected · weather.rain_moisture',
       'True when rain is forecast for tonight, and the moisture points rain adds before overnight growth (50 normally, 25 under Rule.Dry).',
+    ],
+    [
+      'weather.forecast(2)',
+      COMPUTER_ONLY +
+        `True when rain is forecast for the night after that day. Pass a whole number from 0 for tonight to ${OUTLOOK_DAYS - 1}, the same week the Crops forecast shows.`,
     ],
     [
       'farm.events',
@@ -325,6 +333,19 @@ function makeApi(language: Language) {
       'True only when you have no contract and this buyer is unlocked and available today. Check again after deliveries or day changes.',
     ],
     [
+      ts ? 'farm.hasComputer' : 'farm.has_computer',
+      `True once you own the Farm computer. ${buyerGoal(2)}, then buy Gear.Computer for $600. A new season starts without it, so check this before using its commands.`,
+    ],
+    [
+      'farm.orders',
+      COMPUTER_ONLY +
+        'Every order whose buyer milestone you have reached, including the active one. Read the list again after a delivery or a day change.',
+    ],
+    [
+      'order.buyer · order.needs · order.reward · order.due · order.available · order.recurring',
+      `Read these from each order in farm.orders. Needs maps each crop or product to its crates. Due is the deadline of the active order, or the one you would get by accepting today. Available matches ${ts ? 'farm.canAccept' : 'farm.can_accept'}.`,
+    ],
+    [
       'farm.accept(Buyer.Bakery)',
       'Take an available order at its current deadline. An unavailable buyer or an existing contract raises an error. Recurring orders stay active after delivery.',
     ],
@@ -506,6 +527,18 @@ function fleetApi(language: Language, role: FleetRole) {
         'Set a whole number from 1 to 99. Lower numbers get first use of shared machines and storage. Ties follow field order.',
       ],
       [
+        ts ? 'fields.north.hasRipe(Crop.Wheat)' : 'fields.north.has_ripe(Crop.Wheat)',
+        COMPUTER_ONLY +
+          'Check for ripe rows of this crop on that field. Omit the crop to check for any ripe row.',
+      ],
+      [
+        ts
+          ? 'fields.north.hasSoil · fields.north.hasTilled · fields.north.needsWater'
+          : 'fields.north.has_soil · fields.north.has_tilled · fields.north.needs_water',
+        COMPUTER_ONLY +
+          'Check whether any row on that field has bare soil, tilled soil or a thirsty crop.',
+      ],
+      [
         ts ? 'fields.north.runPlan()' : 'fields.north.run_plan()',
         'Run this field’s assignment once and return true if it did fieldwork. At dawn the remaining assignments follow in priority order. A manual farm plan runs only the fields you call.',
       ],
@@ -523,6 +556,13 @@ function fleetApi(language: Language, role: FleetRole) {
       [
         'machines.tractor().model · machines.tractor().field',
         'Read the model and assigned field name. Shared harvesters have no assigned field. A tractor runs on its assigned field.',
+      ],
+      [
+        ts
+          ? 'machines.tractor().fuel · machines.tractor().minutesLeft'
+          : 'machines.tractor().fuel · machines.tractor().minutes_left',
+        COMPUTER_ONLY +
+          'Litres remaining and shift minutes left on any machine from machines.all. Read them again after a job to choose the machine that can still finish.',
       ],
       [
         'machines.tractor().scripts · machines.harvester("grain").scripts',

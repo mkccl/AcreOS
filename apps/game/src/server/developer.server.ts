@@ -85,14 +85,7 @@ function start(progress: Progress, preset?: Preset) {
   delete progress.developerLimits
   delete progress.machineId
   delete progress.machineFiles
-  // Keep the editor usable without granting the workspace for a machine script.
   if (progress.programs) progress.programs = disableSchedules(progress.programs, 'new')
-  if (
-    progress.programs?.some(
-      (p) => !p.role && (p.name === progress.activeFile || p.draft !== undefined),
-    )
-  )
-    farm.workspace = true
   if (!preset || preset === 'fresh') return
   farm.contract = null
   if (preset === 'early' || preset === 'mid') {

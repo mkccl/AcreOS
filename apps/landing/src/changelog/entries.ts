@@ -35,6 +35,22 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'farm-computer',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'The $600 Farm computer replaces the Script workspace. It lets scripts compare orders with `farm.orders`, read the week’s rain with `weather.forecast()` and check machine fuel and other fields from plans.',
+        link: { label: 'Read about the Farm computer', doc: 'README.md#buy-the-farm-computer' },
+      },
+      {
+        text: 'Farms that bought the Script workspace now own the Farm computer, and `Gear.Workspace` still works. A new season starts without it, so check `farm.has_computer` or `farm.hasComputer` first.',
+      },
+      {
+        text: 'Every player can now keep saved global scripts open in their own tabs without losing unsaved edits.',
+      },
+    ],
+  },
+  {
     id: 'unlimited-farm-saves',
     date: '2027-01-02',
     features: [
