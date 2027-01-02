@@ -18,6 +18,8 @@ test('all public routes wire head() with canonical URL, description, Open Graph,
     logLevel: 'error',
     appType: 'custom',
     cacheDir: 'node_modules/.vite-test-seo',
+    // A local VITE_GAME_URL must not leak in, because SITE_ORIGIN here is the default.
+    envPrefix: [],
     optimizeDeps: { noDiscovery: true },
     resolve: { tsconfigPaths: true },
     server: { middlewareMode: true, hmr: false, ws: false },
@@ -68,5 +70,26 @@ test('preview image assets exist under public/ and resolve to absolute URLs on t
     assert.ok(asset.startsWith('/'))
     accessSync(join(process.cwd(), 'public', asset.slice(1)), constants.R_OK)
     assert.equal(absoluteAssetUrl(asset), `${SITE_ORIGIN}${asset}`)
+  }
+})
+
+test('VITE_GAME_URL overrides the game origin', async () => {
+  const previous = process.env.VITE_GAME_URL
+  process.env.VITE_GAME_URL = 'https://play.example.org/'
+  const vite = await createServer({
+    configFile: false,
+    logLevel: 'error',
+    appType: 'custom',
+    cacheDir: 'node_modules/.vite-test-seo',
+    optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, ws: false },
+  })
+  try {
+    const seo = await vite.ssrLoadModule('/src/lib/seo.ts')
+    assert.equal(seo.canonicalUrl('/demo'), 'https://play.example.org/demo')
+  } finally {
+    if (previous === undefined) delete process.env.VITE_GAME_URL
+    else process.env.VITE_GAME_URL = previous
+    await vite.close()
   }
 })

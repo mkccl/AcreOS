@@ -6,7 +6,7 @@ Write Python or TypeScript to drive tractors and harvesters in a 3D farming game
 
 A script can finish without errors and leave half the wheat standing. [Debug the harvest](#debug-the-harvest-with-gemini) to see how a single line changes the field.
 
-[Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Challenges](https://acreos.hivedale.com/challenges) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [Google sign-in](#google-sign-in-and-cloud-saves) · [First delivery](#first-delivery) · [Events](#farm-events) · [Scripting](#choose-a-language) · [Machine scripts and plans](#program-a-fleet) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
+[Play AcreOS](https://play.acreos.hivedale.com/) · [Coding practice](https://play.acreos.hivedale.com/practice) · [Challenges](https://play.acreos.hivedale.com/challenges) · [Try the automation demo](https://play.acreos.hivedale.com/demo) · [Run locally](#run-locally) · [Google sign-in](#google-sign-in-and-cloud-saves) · [First delivery](#first-delivery) · [Events](#farm-events) · [Scripting](#choose-a-language) · [Machine scripts and plans](#program-a-fleet) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
 
 ![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
 
@@ -18,7 +18,7 @@ The [first commit](https://github.com/mkccl/AcreOS/commit/2397ee44c32a71b7a9054b
 
 ## Debug the harvest with Gemini
 
-Choose **Debug with Gemini** on the main menu or open [the local demo](http://localhost:3100/debug) after [starting the game](#run-locally). No save slot or sign-in is needed.
+Choose **Debug with Gemini** on the main menu or open [the debug demo](https://play.acreos.hivedale.com/debug). No save slot or sign-in is needed.
 
 1. Choose **Run script**. The combine picks up three of the six wheat crates. Watch it return to its parking spot.
 2. Choose **See Gemini example**. The coach opens in the center of the screen with the line to inspect and a question. Choose an answer for an explanation. **View rows 2, 4, 6** takes you back to the field, and **Resume lesson** reopens the coach with your answer intact.
@@ -37,7 +37,7 @@ AcreOS checks that row and line numbers fit the submitted snapshot. The highligh
 
 ## Practice on a fresh field
 
-Choose **Coding practice** in the main menu or open [Coding practice](https://acreos.hivedale.com/practice). Pick Python or TypeScript, run the starter and check the field. Twelve progressive exercises build from single-row loops up to multi-field coordination, and each starter leaves a job unfinished.
+Choose **Coding practice** in the main menu or open [Coding practice](https://play.acreos.hivedale.com/practice). Pick Python or TypeScript, run the starter and check the field. Twelve progressive exercises build from single-row loops up to multi-field coordination, and each starter leaves a job unfinished.
 
 | # | Exercise | What to change |
 | ---: | --- | --- |
@@ -58,7 +58,7 @@ Each run starts on the original field. Use the header picker (or previous/next b
 
 ## Earn medals in challenges
 
-Choose **Challenges** in the main menu or open [Challenges](https://acreos.hivedale.com/challenges). Each of the six challenges starts from its own fixed farm, and every run starts fresh.
+Choose **Challenges** in the main menu or open [Challenges](https://play.acreos.hivedale.com/challenges). Each of the six challenges starts from its own fixed farm, and every run starts fresh.
 
 | Challenge | Job | Scored on |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ To share a challenge attempt, use **Copy link** or **Copy result** in **Medals**
 
 ## Try the automation demo
 
-Open [Clover Steps on day 39](https://acreos.hivedale.com/demo) or choose **How to Play → Try automation demo**. This farm has three tractors, six buyers supplied and one morning left to fill the supermarket order. Two corn crates are in storage. South Field has eight more ripening overnight.
+Open [Clover Steps on day 39](https://play.acreos.hivedale.com/demo) or choose **How to Play → Try automation demo**. This farm has three tractors, six buyers supplied and one morning left to fill the supermarket order. Two corn crates are in storage. South Field has eight more ripening overnight.
 
 Choose **Preview delivery**, review the plan and select **Run all**. Switch fields to follow the tractors, then open **Run report** to see how the Python and TypeScript routines worked together. The supermarket pays $2,500. After $416 in overnight upkeep and $780 for seed, you have $27,677. This completes the demo with seven buyers supplied. Twelve more buyers remain in the full campaign. **Settings → Restart demo** puts you back on day 39.
 
@@ -107,7 +107,7 @@ AcreOS works without Google credentials. To enable **Sign in with Google** on th
 
 1. Follow [Google’s web setup guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid) to configure the consent screen and create a **Web application** OAuth client. Under **Authorized JavaScript origins**, add `http://localhost`, `http://localhost:3100` and the public HTTPS origin for each deployment you use. Add test users if the Google project is in testing.
 2. Copy [`.env.example`](apps/game/.env.example) to `apps/game/.env.local`, set `GOOGLE_CLIENT_ID` to the web client ID and restart the dev server. The Google button uses a popup and JavaScript callback. It needs no client secret, redirect URI, Gemini key or Drive permissions.
-3. For a hosted build, set `GOOGLE_CLIENT_ID`, `ACREOS_ORIGIN` (for example `https://acreos.hivedale.com`) and `ACREOS_DB_PATH` in the server process. Use a private writable directory outside the web root on a persistent volume. The default database is `~/.local/share/acreos/farms.sqlite`. AcreOS creates the tables on first use. All requests must reach the same database. Separate ephemeral instances will lose or split sessions and saves.
+3. For a hosted build, set `GOOGLE_CLIENT_ID`, `ACREOS_ORIGIN` (for example `https://play.acreos.hivedale.com`) and `ACREOS_DB_PATH` in the server process. Use a private writable directory outside the web root on a persistent volume. The default database is `~/.local/share/acreos/farms.sqlite`. AcreOS creates the tables on first use. All requests must reach the same database. Separate ephemeral instances will lose or split sessions and saves.
 4. Sign in, create a farm and choose **Settings → Manage save & exit**. In a separate browser sign in with the same account and check **Continue**. Sign out from **Cloud saves** to return to the original browser slots.
 
 The server [verifies Google ID tokens](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) and keys farms by the verified Google subject and slot. It refuses writes that would take one account past 20 MB. The database holds each farm, including its scripts and drafts. Sessions last 30 days and use an HTTP-only cookie. AcreOS stores the verified email for account display and optional developer access during the session and discards the Google credential after verification. Sign-out revokes the current session and keeps the farms.
@@ -133,11 +133,13 @@ Reset and presets keep your scripts and drafts, unlink machinery and disable sch
 
 Install once from the workspace root with `pnpm install --frozen-lockfile`. Use the same lockfile for both apps.
 
-- **Game** — Run `pnpm build:game` and deploy the TanStack Start server and client from `apps/game/dist`. Keep the game on its existing origin so browser saves and shared links continue to work. Move any existing game `.env.local` into `apps/game`. The **Changelog** link defaults to `https://acreos.hivedale.com` in production and `http://localhost:3101` in development. To change it, set `VITE_LANDING_URL` to the landing origin before starting Vite or building the game.
-- **Landing page** — Run `pnpm build:landing` and publish `apps/landing/dist` at the root of a static site. The trailer and field example are included. Game links default to `https://acreos.hivedale.com` in production and `http://localhost:3100` in development. To change the destination, set `VITE_GAME_URL` to the game origin before starting Vite or building the page. The landing site needs no game server or keys to render.
+- **Game** — Run `pnpm build:game` and deploy the TanStack Start server and client from `apps/game/dist`. Keep the game on its existing origin so browser saves and shared links continue to work. Move any existing game `.env.local` into `apps/game`. The **Changelog** link defaults to `https://acreos.hivedale.com` in production and `http://localhost:3101` in development. To change it, set `VITE_LANDING_URL` to the landing origin before starting Vite or building the game. Canonical links and link previews use `https://play.acreos.hivedale.com`. To change that, set `VITE_GAME_URL` to the game origin before building the game.
+- **Landing page** — Run `pnpm build:landing` and publish `apps/landing/dist` at the root of a static site. The trailer and field example are included. Game links default to `https://play.acreos.hivedale.com` in production and `http://localhost:3100` in development. To change the destination, set `VITE_GAME_URL` to the game origin before starting Vite or building the page. The landing site needs no game server or keys to render.
 - **Changelog** — The landing build writes `changelog.html`. Configure the static host to serve it at `/changelog`. Both builds read `apps/landing/src/changelog/entries.ts`, so build from the full repository and deploy both apps together after changing it.
 
 `pnpm preview` serves both built apps on ports 4173 (game) and 4174 (landing). For a fully local preview, build with `VITE_GAME_URL=http://localhost:4173 VITE_LANDING_URL=http://localhost:4174 pnpm build`.
+
+After a deploy, run `pnpm check:live`. It requests the game links in this README and confirms that the canonical link, `og:url` and `og:image` of each public page and one achievement page load from the game origin. For a game built with `VITE_GAME_URL`, pass the same origin, for example `pnpm check:live http://localhost:4173`.
 
 ## First delivery
 
@@ -750,7 +752,7 @@ Entries live in [`entries.ts`](apps/landing/src/changelog/entries.ts). [AGENTS.m
 
 ### Model gallery
 
-Choose **Model Gallery** on the main menu or visit [the gallery](http://localhost:3100/models) without opening a save. Choose **Harvesters** to see all 14 self-propelled variants. Select a preview to inspect it. Drag or use the arrow keys to rotate, scroll or pinch to zoom, and right-drag or use two fingers to pan. Escape closes the viewer.
+Choose **Model Gallery** on the main menu or visit [the gallery](https://play.acreos.hivedale.com/models) without opening a save. Choose **Harvesters** to see all 14 self-propelled variants. Select a preview to inspect it. Drag or use the arrow keys to rotate, scroll or pinch to zoom, and right-drag or use two fingers to pan. Escape closes the viewer.
 
 The gallery discovers `.glb` and `.gltf` files under `apps/game/public/models` at build time. New files appear under **Other**. For a custom label, a bundled scene with multiple machines, or a model generated in code, add an entry in [the catalog](apps/game/src/components/models/catalog.ts).
 

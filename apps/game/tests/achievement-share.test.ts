@@ -12,7 +12,7 @@ import {
   shareLinks,
 } from '../src/game/achievementShare.ts'
 
-const origin = 'https://acreos.hivedale.com'
+const origin = 'https://play.acreos.hivedale.com'
 const open = (url: string) => readDetails(parseSearchWith(JSON.parse)(new URL(url).search))
 
 test('a shared link carries exactly the details left on the card', () => {

@@ -10,6 +10,7 @@
     "build:game": "pnpm --filter @acreos/game build",
     "build:landing": "pnpm --filter @acreos/landing build",
     "preview": "pnpm --parallel --filter \"./apps/*\" preview",
+    "check:live": "node apps/game/scripts/check-live.ts",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"
   },
