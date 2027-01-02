@@ -915,7 +915,7 @@ pnpm build
 pnpm preview
 ```
 
-The [CI workflow](.github/workflows/ci.yml) runs `pnpm typecheck`, `pnpm test` and `pnpm build` on GitHub Actions for every pull request and every push to `main`. Locally, `CHROME=/path/to/chrome node apps/game/scripts/check-ui.mjs` checks every public game and landing page in headless Chrome across desktop, split-pane and mobile widths, including WebGL-off fallback tables and row highlights.
+The [CI workflow](.github/workflows/ci.yml) runs `pnpm typecheck`, `pnpm test` and `pnpm build` on GitHub Actions for every pull request and every push to `main`. Locally, `CHROME=/path/to/chrome node apps/game/scripts/check-ui.mjs` checks the main menu, debug, practice, challenge, demo, model gallery and landing pages in headless Chrome across desktop, split-pane and mobile widths, including WebGL-off fallback tables and row highlights.
 
 Challenges live in `apps/game/src/game/challenges`. `registry.ts` holds the farms, goals and medal limits, and `scoreRun` in `score.ts` scores planned steps without React or a browser. `apps/game/tests/fixtures/challenge-solutions.mjs` keeps a script for every medal in both languages. If a rule or limit changes, `pnpm test` shows whether each medal is still reachable. `daily.ts` builds the daily challenge and its limits from the UTC date. The tests earn every medal in both languages on the first 120 days. Set `DAYS=2000` to check further ahead. Changing a job in `daily.ts` also changes past days.
 
