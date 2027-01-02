@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { MapControls } from 'three/addons/controls/MapControls.js'
+import { gap, length } from './fieldWorld.ts'
 import type { sunriseCamera } from './sunrise'
 
-export type CameraMode = 'free' | 'follow' | 'overview' | 'overhead'
+export type CameraMode = 'free' | 'follow' | 'overview' | 'overhead' | 'rows'
 export type View = CameraMode | 'in' | 'out' | 'reset'
 export type Showcase = {
   // Fit the machine between these shares of the canvas height, clear of any panels.
@@ -45,7 +46,7 @@ export function fieldCamera(
   tractor: T.Object3D,
   overview: boolean,
   onMode: (mode: CameraMode) => void,
-  bounds: () => { west: number; east: number; south: number },
+  bounds: () => { west: number; east: number; south: number; rows: number },
 ) {
   const camera = new T.OrthographicCamera(-12, 12, 10, -10, 0.1, 350)
   const orbit = new MapControls(camera, canvas)
@@ -193,11 +194,26 @@ export function fieldCamera(
   }
 
   function preset() {
-    orthographic = mode === 'overview' || mode === 'overhead'
+    orthographic = mode === 'overview' || mode === 'overhead' || mode === 'rows'
     flight = home = undefined
     raise(0)
     framingAspect = undefined
     resize()
+    if (mode === 'rows') {
+      // Frame the crop itself, leaving space for the mission above and the dock below.
+      const depth = bounds().rows * gap
+      orbit.target.set(length / 2, 0, depth / 2 - gap)
+      camera.position.copy(orbit.target).add(new T.Vector3(-17, 60, 72))
+      camera.zoom = Math.min(
+        (camera.right * 2) / (length + depth * 0.23 + 12),
+        (camera.top * 2 * Math.max(0.47, 1 - 295 / canvas.clientHeight)) /
+          (0.63 * (depth + length * 0.23)),
+      )
+      camera.updateProjectionMatrix()
+      orbit.update()
+      autoFit = true
+      return
+    }
     if (mode === 'overview') {
       const { west, east, south } = bounds()
       orbit.target.set((west + east) / 2, 0, (south - 23) / 2)
@@ -325,7 +341,10 @@ export function fieldCamera(
       aim(locked, progress)
       return progress < 1 || shifted
     },
-    resize,
+    resize() {
+      if (autoFit && mode === 'rows') preset()
+      else resize()
+    },
     update(id: number, heavyTractor: boolean, resized: boolean, machine = tractor) {
       active = machine
       heavy = heavyTractor

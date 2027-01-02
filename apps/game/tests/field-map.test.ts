@@ -87,6 +87,18 @@ test('the field map names the primary tractor and the fallback tracks a separate
   assert.match(table, /<tr class="moving"><th scope="row" aria-label="Row 4">/)
 })
 
+test('the fallback marks highlighted rows and is unchanged without them', () => {
+  const { field, farm } = setup(ripe)
+  const table = (coachRows?: number[]) =>
+    renderToStaticMarkup(createElement(FieldTable, { field, farm, coachRows }))
+  const html = table([2, 4, 99])
+  assert.equal(html.match(/data-highlighted="true"/g)?.length, 2)
+  assert.match(html, /aria-label="Row 2, highlighted">R2/)
+  assert.match(html, /aria-label="Row 4, highlighted">R4/)
+  assert.doesNotMatch(table(), /highlighted/)
+  assert.equal(table([]), table())
+})
+
 test('the row summary shows remaining work and time without walking through a route', () => {
   const summary = (row: Row, change?: Partial<Field>) => {
     const props = setup(row, change)

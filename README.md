@@ -4,7 +4,7 @@ Built for the [Gemini New Year Virtual Hackathon](https://cerebralvalley.ai/e/ge
 
 Write Python or TypeScript to drive tractors and harvesters in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and coordinate a fleet across seven fields on three farms. Supply 19 buyers, from the local bakery to the national retailers with their 320-crate order.
 
-If your tractor skips a row, open the **Gemini** tab to see a local hint and review a suggested fix. Live Gemini assistance is optional and off by default.
+A script can finish without errors and leave half the wheat standing. [Debug the harvest](#debug-the-harvest-with-gemini) to see how a single line changes the field.
 
 [Play AcreOS](https://acreos.hivedale.com/) · [Coding practice](https://acreos.hivedale.com/practice) · [Challenges](https://acreos.hivedale.com/challenges) · [Try the automation demo](https://acreos.hivedale.com/demo) · [Run locally](#run-locally) · [Google sign-in](#google-sign-in-and-cloud-saves) · [First delivery](#first-delivery) · [Events](#farm-events) · [Scripting](#choose-a-language) · [Machine scripts and plans](#program-a-fleet) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
 
@@ -15,6 +15,25 @@ If your tractor skips a row, open the **Gemini** tab to see a local hint and rev
 I built AcreOS from scratch during the hackathon. The build window opened on December 31, 2026 at 17:00 UTC. [GitHub records the repository’s creation](https://api.github.com/repos/mkccl/AcreOS) at 21:55 UTC that day, just under five hours later.
 
 The [first commit](https://github.com/mkccl/AcreOS/commit/2397ee44c32a71b7a9054bd8598c2025b6a49514) set up TanStack Start and shadcn/ui. The home page displayed only “AcreOS”. The first two pull requests added the [start menu and three save slots](https://github.com/mkccl/AcreOS/pull/1) and the [first playable 3D farm controlled with Python](https://github.com/mkccl/AcreOS/pull/2). The [commit history](https://github.com/mkccl/AcreOS/commits/main/) tracks the game’s development from there.
+
+## Debug the harvest with Gemini
+
+Choose **Debug with Gemini** on the main menu or open [the local demo](http://localhost:3100/debug) after [starting the game](#run-locally). No save slot or sign-in is needed.
+
+1. Choose **Run script**. The combine picks up three of the six wheat crates. Watch it return to the garage.
+2. Choose **See Gemini example**. The coach opens in the center of the screen with the line to inspect and a question. Choose an answer for an explanation. **View rows 2, 4, 6** takes you back to the field, and **Resume lesson** reopens the coach with your answer intact.
+3. Edit the loop yourself or choose **Review fix** and **Use this script**. Choose **Run script** again. The combine finishes the three remaining rows on the same field.
+4. Switch to **TypeScript** for a fresh field and a different bug. Switching languages keeps both drafts. Restarting clears them.
+
+![The saved Gemini example connects three unfinished wheat rows to the slice on line 4](apps/landing/public/debug-harvest.webp)
+
+### How the coach works
+
+The demo includes two [saved Gemini Hydrogen responses](apps/game/src/game/coachDemo.ts), one per language. The Python diagnosis used a field image, the script and a structured report. The TypeScript diagnosis used the script and report. Each replay is labelled **Saved Gemini example** and appears only for its matching starter and field result. Replaying a response makes no model call. **Local hint** comes from game rules.
+
+On a [configured installation](#optional-gemini-setup), **Diagnose with Gemini** requests a new diagnosis in the demo or a regular farm. The [server](apps/game/src/server/coach.server.ts) checks sign-in, age confirmation and request limits. The [Gemini API adapter](apps/game/src/game/gemini.server.ts) supplies the selected language’s game API, the script, row states, recent logs and errors, plus a JPEG of the field when WebGL is available. The response identifies affected rows and a source line, asks a two-choice prediction question, explains the answer and proposes an editable script.
+
+AcreOS checks that row and line numbers fit the submitted snapshot. The highlights follow the camera and also appear in the fallback table. Editing the script clears the highlights and prevents applying a stale fix. The game never runs a suggestion automatically.
 
 ## Practice on a fresh field
 
@@ -604,13 +623,13 @@ On a new farm, open **Example scripts** (the folder icon), choose **Debug skippe
 
 In Python, `field.rows[::2]` takes every other row. In TypeScript, `if (row.index % 2 === 1) continue;` skips the same rows because indexes start at zero. Remove the slice or the index check and run the script again. The soil check keeps the tractor on rows 2, 4 and 6.
 
-Open **Gemini** in the console for a local hint after the first run. Review the suggestion, select **Use this script** to load it into the editor, then run it yourself.
+Choose **Gemini coach** above the console. The dialog shows the relevant code and a question. Select **View rows** or press **Escape** to inspect the field and edit your loop. The eye button beside **Gemini coach** hides or restores the outlines. Reopen the coach to review your answer or use **Review fix** → **Use this script**. Run the script again to check your work.
 
 ### Optional Gemini setup
 
-Live assistance is off by default. Local hints work without Google sign-in, age confirmation or an API key. Opening the Gemini tab checks availability and account status without uploading the script or capturing a field image.
+Live assistance is off by default. Local hints work without Google sign-in, age confirmation or an API key. Opening the coach checks availability and account status without uploading the script or capturing a field image.
 
-When enabled, the first visit asks guests to sign in with Google. The current browser farm stays local. Players must then confirm they are at least 18 and select **Enable Gemini**. Cancelling leaves local hints available. AcreOS stores the confirmation timestamp against the verified Google account ID in SQLite, without collecting a birth date. It remembers the choice across sessions and devices. Signing in or confirming alone never requests a diagnosis.
+When enabled, choosing **Diagnose with Gemini** in a farm or in the demo asks guests to sign in with Google inside the coach dialog. The current browser farm stays local. Players must then confirm they are at least 18 and select **Enable Gemini**. Cancelling leaves local hints available. AcreOS stores the confirmation timestamp against the verified Google account ID in SQLite, without collecting a birth date. It remembers the choice across sessions and devices. Signing in or confirming alone never requests a diagnosis.
 
 **Diagnose with Gemini** sends the current script, farm report (including recent log entries and errors) and a field image when WebGL is available to the server for analysis by Google Gemini. Use only scripts and logs you are comfortable sharing. The server defines the question. No suggestion runs automatically.
 
@@ -669,7 +688,7 @@ Challenges live in `apps/game/src/game/challenges`. `registry.ts` holds the farm
 
 Editable scenes for the farm and warehouse previews are in [crop-shop.blend](apps/game/art/crop-shop.blend). The shop loads the rendered WebP files from `apps/game/public/shop`.
 
-Tests compare both runtimes across all examples, exercise mixed-language schedules and play from a new save through both large supply orders. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, seeded farms, farm events, skipped-row recovery and the Gemini adapter with a simulated response.
+Tests compare both runtimes across all examples, exercise mixed-language schedules and play from a new save through both large supply orders. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, seeded farms, farm events, skipped-row recovery and the Gemini adapter with simulated responses. The [harvest demo tests](apps/game/tests/coach-demo.test.mjs) run the saved Gemini fixes and local fixes in both real runtimes and verify the resulting six crates, without a network request.
 
 Each seed's weather, soil, prices and orders are calculated from its text in `apps/game/src/game/seeds.ts` and `apps/game/src/game/seededMarket.ts`. Saves store only the seed, so changing those formulas changes farms in progress. The tests play the first orders on 250 seeds and the full campaign on 20 to check that every sampled farm can be won.
 

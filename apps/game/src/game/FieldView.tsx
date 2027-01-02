@@ -61,6 +61,8 @@ type Props = {
   mission?: ReactNode
   unlock?: ReactNode
   open: (tab: 'fields' | 'contracts' | 'programs') => void
+  /** One-based rows of the current field to point out. */
+  coachRows?: readonly number[]
 }
 
 export function FieldView({
@@ -80,6 +82,7 @@ export function FieldView({
   mission,
   unlock,
   open,
+  coachRows,
 }: Props) {
   const {
     field: tractorField,
@@ -102,7 +105,7 @@ export function FieldView({
       : 'Full view'
   const muted = ready && sound.muted
   const soundLabel = muted ? 'Unmute game' : 'Mute game'
-  const tiles = useTileGrid(sim)
+  const tiles = useTileGrid(sim, coachRows)
   const working =
     (sim.focusedId &&
       activities.find(
@@ -196,6 +199,7 @@ export function FieldView({
         </div>
       )}
       <div className="vignette" />
+      {tiles.highlights}
       {tiles.overlay}
       {status}
       <div className="mission glass">
@@ -252,6 +256,7 @@ export function FieldView({
           field={{ ...field, rows: tractorField.rows, stubble: tractorField.stubble }}
           farm={farm}
           task={task}
+          coachRows={coachRows}
         />
       )}
       <div className="fieldActions">

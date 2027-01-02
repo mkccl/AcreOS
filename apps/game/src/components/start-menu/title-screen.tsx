@@ -261,6 +261,13 @@ function Menu({
               </PixelButton>
               <Link
                 className="menu-choice"
+                to="/debug"
+                onClick={sound.muted ? undefined : playSound}
+              >
+                Debug with Gemini
+              </Link>
+              <Link
+                className="menu-choice"
                 to="/challenges"
                 onClick={sound.muted ? undefined : playSound}
               >
@@ -545,7 +552,7 @@ function Guide() {
           Select <strong>Next day</strong>. Run the harvest script and deliver in <strong>Contracts</strong>.
         </li>
       </ol>
-      <p>Practice and the demo use no save slots.</p>
+      <p>Practice and demos use no save slots.</p>
     </div>
   )
 }

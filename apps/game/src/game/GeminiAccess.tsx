@@ -1,6 +1,6 @@
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google'
 import { useEffect, useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { PixelButton } from '@/components/ui/pixel-button'
 import { accountChannel } from '@/lib/account'
 import { signIn } from '@/lib/farmStore'
 import { coachAccess, confirmCoach, type CoachAccess } from './coach'
@@ -93,9 +93,9 @@ export function GeminiAccess({
             />
             I confirm that I am at least 18 years old.
           </label>
-          <Button className="primary" disabled={!checked || busy} onClick={confirm}>
+          <PixelButton tone="primary" disabled={!checked || busy} onClick={confirm}>
             {busy ? 'Enabling…' : 'Enable Gemini'}
-          </Button>
+          </PixelButton>
         </>
       ) : (
         <div inert={busy}>
@@ -118,7 +118,7 @@ export function GeminiAccess({
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      <button className="link" onClick={onCancel}>
+      <button className="coachLink" onClick={onCancel}>
         Cancel
       </button>
     </div>

@@ -409,7 +409,18 @@ test('a checkpoint survives edits and reloads, rejects stale saves and disappear
 })
 
 const diagnosis = { language: 'python', code: 'tractor.work()', image: '', report: '{}' } as const
-const advice = { note: 'Drive to the field first.', code: 'tractor.drive_to_field()' }
+const advice = {
+  note: 'You are in the garage.',
+  line: 1,
+  rows: [],
+  quiz: {
+    question: 'Where can you start working?',
+    choices: ['The field', 'The garage'],
+    correct: 0,
+    explanation: 'Drive to the field first.',
+  },
+  code: 'tractor.drive_to_field()',
+}
 function coachFixture() {
   let calls = 0
   const send: typeof fetch = async (_, init) => {

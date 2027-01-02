@@ -92,6 +92,7 @@ export function ScriptPane({
   switchLanguage,
   share,
   tokenBudget,
+  coachLine,
   children,
 }: {
   programs?: Program[]
@@ -117,8 +118,9 @@ export function ScriptPane({
     baseUrl?: string
     onStatus?: (text: string, error?: boolean) => void
   }
+  coachLine?: number
   tokenBudget?: { used: number; limit: number }
-  children: ReactNode
+  children?: ReactNode
 }) {
   const file = filename ?? languages[language].file
   const active = programs.find((p) => p.name === filename)
@@ -303,7 +305,7 @@ export function ScriptPane({
                     change(value)
                   }}
                   locked={editorLocked}
-                  line={sim.line}
+                  line={coachLine ?? sim.line}
                 />
               </Suspense>
             </AdvancedWorkspace>
@@ -323,7 +325,7 @@ export function ScriptPane({
                   change(value)
                 }}
                 locked={editorLocked}
-                line={sim.line}
+                line={coachLine ?? sim.line}
                 onReady={onReady}
                 onSearchOpenChange={setSearchOpen}
               />

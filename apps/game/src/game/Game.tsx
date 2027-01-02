@@ -24,7 +24,6 @@ import {
   FolderOpen,
   ArrowRight,
   MapPin,
-  Copy,
   Truck,
   Route,
   Warehouse,
@@ -43,16 +42,15 @@ import { addEvents } from './events'
 import { cashChange, clockTime, money, resetFarm, type Farm, type Program, type Step } from './farm'
 import { depotCapacity, estates, siteIndex } from './logistics'
 import { activeOffer, canDeliver, capacity, deliver, stored, surplusPercent } from './market'
-import { advise, mission, samplesFor, skipsRows } from './scripts'
+import { mission, samplesFor, skipsRows } from './scripts'
 import { languages, type Language } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
 import { demoProgress } from './demo'
 import { ScriptIcon } from './ScriptIcon'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
 import { Workspace } from './Workspace'
-import { coach, coachAccess, CoachError, type CoachAccess } from './coach'
-import { GeminiAccess } from './GeminiAccess'
-import { coachReport } from './coachReport'
+import { CoachPanel, CoachTools, Star } from './CoachPanel'
+import { useCoach } from './useCoach'
 import { GameMenu } from './GameMenu'
 import { GameSettings, type ExitDestination } from './GameSettings'
 import { Shop } from './Shop'
@@ -101,7 +99,6 @@ import { GameSharedScriptDialog, useSharedScriptHash } from './SharedScriptDialo
 import { unlocks, useSimulation, welcome, type RunResult } from './useSimulation'
 
 const titles = {
-  gemini: 'Enable Gemini assistance',
   guide: 'Field guide',
   settings: 'Settings',
   developer: 'Developer tools',
@@ -145,23 +142,6 @@ const management = [
   ...departments,
 ] as const
 
-function Star() {
-  return (
-    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
-      <defs>
-        <linearGradient id="ai" x1="0" x2="1" y1="0" y2="1">
-          <stop stopColor="#52dfec" />
-          <stop offset=".46" stopColor="#82a2ff" />
-          <stop offset="1" stopColor="#e699fc" />
-        </linearGradient>
-      </defs>
-      <path
-        fill="url(#ai)"
-        d="M12 0C13.7 7.7 16 10.1 24 12c-8 1.8-10.4 4.3-12 12C10.3 16.3 8 13.8 0 12 8 10.1 10.3 7.7 12 0Z"
-      />
-    </svg>
-  )
-}
 type GameProps =
   | {
       slot: Slot
@@ -289,19 +269,10 @@ export default function Game(props: GameProps) {
   const [selectedCrop, setSelectedCrop] = useState<Crop>()
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
   const [reference, setReference] = useState(false)
-  const [assistant, setAssistant] = useState(false)
-  const [gate, setGate] = useState<CoachAccess>()
-  const [coachSession, setCoachSession] = useState<string | null>()
-  const [checking, setChecking] = useState(false)
-  const [coachMessage, setCoachMessage] = useState('')
-  const [answer, setAnswer] = useState<{
-    note: string
-    code: string
-    label: string
-    source: string
-  }>()
-  const [thinking, setThinking] = useState(false)
   const [err, setErr] = useState('')
+  const tutor = useCoach(sim, code, language, err, { playerSession: player?.session })
+  const { cancel: cancelCoachRequest } = tutor
+  const resumeLesson = !!tutor.answer && !tutor.stale
   const [finished, setFinished] = useState(false)
   const [missed, setMissed] = useState(false)
   const [pendingAdvance, setPendingAdvance] = useState<number | 'step' | 'all' | 'tomorrow'>(
@@ -313,13 +284,6 @@ export default function Game(props: GameProps) {
   const shared = useSharedScriptHash()
   const logArea = useRef<HTMLDivElement>(null)
   const menuContent = useRef<HTMLElement>(null)
-  const request = useRef(0)
-  useEffect(
-    () => () => {
-      request.current++
-    },
-    [],
-  )
   const objective = mission(farm, fieldId, language)
   const offer = activeOffer(farm)
   const { sound } = sim
@@ -358,7 +322,7 @@ export default function Game(props: GameProps) {
     if (!demo) unlock(collected.current, farmGoals(farm), farm)
   }, [farm])
   // Wait until the player is looking at the field. Anything missed stays marked in the rack.
-  const watching = ready && !panel && !shared.incoming && !tutorial
+  const watching = ready && !panel && !shared.incoming && !tutorial && !tutor.visible
   useEffect(() => {
     if (!watching) setCelebrating(undefined)
     else if (!celebrating && waiting.length) {
@@ -464,7 +428,7 @@ export default function Game(props: GameProps) {
   }, [player, autosave, onExit])
   useEffect(() => {
     if (logArea.current) logArea.current.scrollTop = logArea.current.scrollHeight
-  }, [logs, assistant, finished, backup, openField, wide])
+  }, [logs, finished, backup, openField, wide])
   useEffect(() => {
     if (menu === 'programs' && wasSchedulePreview.current)
       menuContent.current?.querySelector<HTMLElement>('[aria-label="Preview schedule"]')?.focus()
@@ -473,7 +437,6 @@ export default function Game(props: GameProps) {
 
   function show(next: typeof panel, item?: ShopItem) {
     setShopItem(item)
-    if (checking && next !== 'gemini') clearReply()
     if ((menu === 'preview' || sim.preview) && running) sim.stop(true)
     if (next !== 'crops') setSelectedCrop(undefined)
     setPacket(undefined)
@@ -566,18 +529,8 @@ export default function Game(props: GameProps) {
       report((e as Error).message, true)
     }
   }
-  function cancelCoachRequest() {
-    request.current++
-    setChecking(false)
-    setThinking(false)
-  }
-  function clearReply() {
-    cancelCoachRequest()
-    setAnswer(undefined)
-    setCoachMessage('')
-  }
   function invalidateHint() {
-    clearReply()
+    tutor.clear()
     setErr('')
     setMissed(false)
     sim.setLine(0)
@@ -613,7 +566,7 @@ export default function Game(props: GameProps) {
       const source = loadedCode.current
       setEditor((current) => editDraft(current, value, source))
     },
-    [activeFile],
+    [activeFile, cancelCoachRequest],
   )
   function scratchDraft(target: Language) {
     const example =
@@ -642,7 +595,6 @@ export default function Game(props: GameProps) {
     setWide(false)
     setReference(false)
     show(null)
-    setAssistant(false)
     setFinished(false)
   }
 
@@ -677,7 +629,6 @@ export default function Game(props: GameProps) {
     }
     invalidateHint()
     setReference(false)
-    setAssistant(false)
     setPickedId(id)
     setActiveFile(job.name)
   }
@@ -827,7 +778,6 @@ export default function Game(props: GameProps) {
       return
     }
     invalidateHint()
-    setAssistant(false)
     if (!days) setReference(false)
     if (!inspect) setFinished(false)
     setExpandPlayback(false)
@@ -930,73 +880,7 @@ export default function Game(props: GameProps) {
     setWide(false)
     setExpandPlayback(false)
   }
-  useRunKeys(!ready || shopping || !!menu || !!shared.incoming, run, showWorkspace)
-  function localHint() {
-    return { ...advise(farm, code, err, fieldId, language), label: 'Local hint', source: code }
-  }
-
-  // Opening the tab checks access only. Capture and send the field exclusively
-  // on a diagnosis request from a confirmed account.
-  async function openCoach(diagnose: boolean) {
-    if (running) return
-    setAssistant(true)
-    if (checking || thinking) return
-    const local = localHint()
-    if (!answer || diagnose) setAnswer(local)
-    setChecking(true)
-    setCoachMessage('')
-    const id = ++request.current
-    try {
-      const access = await coachAccess(player?.session ?? coachSession ?? undefined)
-      if (request.current !== id) return
-      if (!access) {
-        setCoachSession(null)
-        setAnswer(local)
-        setCoachMessage('Live Gemini assistance is off.')
-        return
-      }
-      if (!access.player || !access.confirmed) {
-        setAnswer(local)
-        setCoachSession(undefined)
-        // Once dismissed, leave local hints accessible until the player requests live help.
-        if (diagnose || !gate) {
-          setGate(access)
-          show('gemini')
-        }
-        return
-      }
-      const session = access.player.session
-      setCoachSession(session)
-      if (!diagnose) return
-      setChecking(false)
-      setThinking(true)
-      setAnswer(undefined)
-      const reply = await coach(session, {
-        language,
-        code,
-        image: sim.capture(),
-        report: coachReport(farm, field, err, logs),
-      })
-      if (request.current === id) setAnswer({ ...reply, label: 'Gemini', source: code })
-    } catch (error) {
-      if (request.current !== id) return
-      setCoachSession(undefined)
-      setAnswer(local)
-      setCoachMessage(
-        error instanceof CoachError
-          ? error.status === 401 && player
-            ? 'Your sign-in changed. Back up unsaved changes, then reload and sign in again.'
-            : error.message
-          : 'Gemini is unavailable.',
-      )
-    } finally {
-      if (request.current === id) {
-        setChecking(false)
-        setThinking(false)
-      }
-    }
-  }
-
+  useRunKeys(!ready || shopping || !!menu || !!shared.incoming || tutor.visible, run, showWorkspace)
   const navigation = objective.action || objective.target !== undefined
   const firstPreview = demo && farm === progress?.farm && code === starter
   const nextLabel = firstPreview
@@ -1031,6 +915,7 @@ export default function Game(props: GameProps) {
       className={cn('app farmHud', wide && 'wide', openField && 'openField', shopping && 'away')}
     >
       <FieldView
+        coachRows={tutor.rows}
         status={
           <header className="farmStatus">
             {demo ? (
@@ -1155,6 +1040,7 @@ export default function Game(props: GameProps) {
       />
       <Workspace>
         <ScriptPane
+          coachLine={tutor.line}
           sim={sim}
           language={language}
           code={code}
@@ -1301,24 +1187,8 @@ export default function Game(props: GameProps) {
         />
         <div className="bottom">
           <nav className="tabs consoleTabs">
-            <button
-              aria-pressed={!assistant}
-              onClick={() => {
-                if (checking) clearReply()
-                setAssistant(false)
-              }}
-            >
-              <Terminal />
-              Console
-            </button>
-            <button
-              aria-pressed={assistant}
-              disabled={running}
-              onClick={() => void openCoach(false)}
-            >
-              <Star />
-              Gemini
-            </button>
+            <span className="consoleLabel"><Terminal /> Console</span>
+            <CoachTools tutor={tutor} disabled={running} onOpen={() => void tutor.open()} />
             {sim.report && !running && (
               <button className="reportLink" onClick={() => show('report')}>
                 Run report
@@ -1327,119 +1197,61 @@ export default function Game(props: GameProps) {
             <div className="spacer" />
             <button
               className="icon"
-              aria-label={assistant ? 'Clear response' : 'Clear console'}
-              title={assistant ? 'Clear response' : 'Clear console'}
+              aria-label="Clear console"
+              title="Clear console"
               onClick={() => {
-                if (assistant) {
-                  clearReply()
-                } else {
-                  sim.setLogs([])
-                  setFinished(false)
-                  setErr('')
-                }
+                sim.setLogs([])
+                setFinished(false)
+                setErr('')
               }}
             >
               <Trash2 />
             </button>
           </nav>
-          {assistant ? (
-            <section className="ai">
-              <div className="reply" aria-live="polite">
-                {thinking ? (
-                  <p>Checking your code and field…</p>
-                ) : answer ? (
-                  <>
-                    <strong>{answer.label}</strong>
-                    {coachMessage && <p>{coachMessage}</p>}
-                    <p>{answer.note}</p>
-                    <pre>{answer.code}</pre>
-                    {answer.source === code ? (
-                      <button
-                        disabled={running}
-                        className="link"
-                        onClick={() => replace(answer.code)}
-                      >
-                        <Copy />
-                        Use this script
-                      </button>
-                    ) : (
-                      <p>
-                        Your script has changed since this hint. Request a new hint to update it.
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <p>Select a hint for your current field and script.</p>
-                )}
+          <div className="logs" ref={logArea} role="log">
+            {logs.map(({ text, tone }, i) => (
+              <div className={tone} key={i}>
+                <ChevronRight size={14} />
+                <span>{text}</span>
               </div>
-              <div className="coachAction">
-                {coachSession !== null && (
-                  <button
-                    className="link"
-                    disabled={thinking || running || checking}
-                    onClick={() => void openCoach(true)}
-                  >
-                    <Star />
-                    {checking ? 'Checking access…' : 'Diagnose with Gemini'}
-                  </button>
-                )}
-                <button
-                  className="link"
-                  disabled={running}
-                  onClick={() => {
-                    clearReply()
-                    setAnswer(localHint())
-                  }}
-                >
-                  Local hint
-                </button>
+            ))}
+            {!running && finished && !missed && (
+              <button className="link" onClick={next}>
+                {navigation || code === objective.code
+                  ? nextLabel
+                  : 'Load next script · ' + objective.title}
+                <ArrowRight />
+              </button>
+            )}
+            {(err || (finished && missed)) && !running && (
+              <button
+                className="link"
+                disabled={!!tutor.phase}
+                aria-haspopup="dialog"
+                onClick={() => void tutor.open(!resumeLesson && tutor.available)}
+              >
+                <Star />
+                {resumeLesson ? 'Resume lesson' : tutor.available ? 'Diagnose with Gemini' : 'Show local hint'}
+              </button>
+            )}
+            {!running && !active && backup !== undefined && backup !== code && (
+              <button
+                className="link"
+                onClick={() => {
+                  openDraft({ ...editor, code: backup, backup: undefined, loadedScript: false })
+                }}
+              >
+                <RotateCcw />
+                Restore previous script
+              </button>
+            )}
+            {!running && !finished && !err && (
+              <div className="prompt">
+                <ChevronRight />
+                <i />
               </div>
-            </section>
-          ) : (
-            <div className="logs" ref={logArea} role="log">
-              {logs.map(({ text, tone }, i) => (
-                <div className={tone} key={i}>
-                  <ChevronRight size={14} />
-                  <span>{text}</span>
-                </div>
-              ))}
-              {!running && finished && !missed && (
-                <button className="link" onClick={next}>
-                  {navigation || code === objective.code
-                    ? nextLabel
-                    : 'Load next script · ' + objective.title}
-                  <ArrowRight />
-                </button>
-              )}
-              {(err || (finished && missed)) && !running && (
-                <button
-                  className="link"
-                  disabled={checking || thinking}
-                  onClick={() => void openCoach(coachSession !== null)}
-                >
-                  <Star />
-                  {coachSession === null ? 'Show local hint' : 'Diagnose with Gemini'}
-                </button>
-              )}
-              {!running && !active && backup !== undefined && backup !== code && (
-                <button
-                  className="link"
-                  onClick={() => {
-                    openDraft({ ...editor, code: backup, backup: undefined, loadedScript: false })
-                  }}
-                >
-                  <RotateCcw />
-                  Restore previous script
-                </button>
-              )}
-              {!running && !finished && !err && (
-                <div className="prompt">
-                  <ChevronRight />
-                  <i />
-                </div>
-              )}
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </Workspace>
       {menu && menu !== 'advance' && (
@@ -1495,18 +1307,6 @@ export default function Game(props: GameProps) {
             >
               {notice.text}
             </div>
-          )}
-          {menu === 'gemini' && gate && (
-            <GeminiAccess
-              initial={gate}
-              localFarm={!demo && !player}
-              onReady={(session) => {
-                setCoachSession(session)
-                setCoachMessage('Gemini is ready. Select Diagnose with Gemini to share this run.')
-                show(null)
-              }}
-              onCancel={() => show(null)}
-            />
           )}
           {menu === 'report' && sim.report && <RunReportPanel report={sim.report} />}
           {menu === 'preview' && (
@@ -2051,6 +1851,7 @@ export default function Game(props: GameProps) {
   return (
     <>
       {game}
+      <CoachPanel tutor={tutor} apply={replace} localFarm={!demo && !player} />
       {menu === 'advance' && (
         <AdvanceDialog
           farm={farm}
@@ -2087,7 +1888,7 @@ export default function Game(props: GameProps) {
           worker={selectedMachine?.id}
           starterLoaded={code === starter && field.rows[0].state === 'soil'}
           failed={!!err}
-          covered={!!panel || reference || !!shared.incoming}
+          covered={!!panel || reference || !!shared.incoming || tutor.visible}
           wide={wide}
           showWorkspace={showWorkspace}
           close={() => {

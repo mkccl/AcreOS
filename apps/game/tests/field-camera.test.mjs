@@ -21,6 +21,7 @@ function setup(overview = false, clientWidth = 960, clientHeight = 800) {
     overview,
     (mode) => modes.push(mode),
     () => ({
+      rows: 6,
       west: -43,
       east: 61,
       south: 56,
@@ -424,4 +425,28 @@ test('the tour stays with a tractor that drives off and skips its flights for re
   tractor.position.x += 12
   controls.update(0, false, false)
   assert.ok(Math.abs(controls.orbit.target.x - start - 12) < 1e-8)
+})
+
+test('coach framing refits the six rows on resize until a player zooms', () => {
+  const { controls, canvas } = setup()
+  controls.view('rows')
+  assert.ok(controls.orthographic)
+  function checkCorners() {
+    controls.camera.updateMatrixWorld()
+    for (const x of [0, 40]) {
+      for (const z of [-3.65, 40.15]) {
+        const point = new Vector3(x, 0, z).project(controls.camera)
+        assert.ok(Math.abs(point.x) < 0.9 && Math.abs(point.y) < 0.85)
+      }
+    }
+  }
+  checkCorners()
+  Object.assign(canvas, { clientWidth: 360, clientHeight: 510 })
+  controls.resize()
+  checkCorners()
+  controls.view('in')
+  const chosen = controls.camera.zoom
+  canvas.clientWidth = 720
+  controls.resize()
+  assert.equal(controls.camera.zoom, chosen)
 })

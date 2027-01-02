@@ -530,7 +530,7 @@ export async function makeWorld(
       pass.row.visible = pass.strips[0].base.visible && frustum.intersectsBox(pass.bounds)
       // Canopy textures carry the crop at map scale.
       for (const strip of pass.strips)
-        strip.plants.visible = strip.canopy.visible && (!!nightSky || camera.zoom > 0.34)
+        strip.plants.visible = strip.canopy.visible && (!!nightSky || camera.zoom > 0.34 || controls.mode === 'rows')
     }
     renderer.render(scene, lens)
   }
@@ -571,6 +571,7 @@ export async function makeWorld(
   showParking()
   function bounds() {
     return {
+      rows: field.rows.length,
       west: ranks ? aisleX - bayOffset - 10 : -43,
       east: hasIndustry(field) ? 84 : 61,
       south: Math.max(

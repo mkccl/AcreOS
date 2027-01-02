@@ -4,6 +4,7 @@ import { currentRow, SECTIONS, type Farm, type Field, type Step } from './farm'
 import { primaryName } from './machines'
 import { cropInfo } from './market'
 import { mapSections, mapSelection, rowLabel, rowReport, rowStatus, tractorPlace } from './fieldReport'
+import { highlightedRows } from './rowHighlights'
 import './field-map.css'
 
 const columns = Array.from({ length: SECTIONS }, (_, i) => i + 1)
@@ -178,7 +179,18 @@ export function FieldMap({
 }
 
 // Without WebGL, show the same tiles as the field map, including gaps in partial passes.
-export function FieldTable({ field, farm, task }: { field: Field; farm: Farm; task?: Step }) {
+export function FieldTable({
+  field,
+  farm,
+  task,
+  coachRows,
+}: {
+  field: Field
+  farm: Farm
+  task?: Step
+  coachRows?: readonly number[]
+}) {
+  const marked = highlightedRows(coachRows, field.rows.length)
   const moving = task?.kind === 'move' && currentRow(task.vehicle?.to ?? task.state.fields[field.id])
   return (
     <div className="rows">
@@ -199,9 +211,17 @@ export function FieldTable({ field, farm, task }: { field: Field; farm: Farm; ta
             const crop = row.crop ?? row.progress?.seed
             const status = rowStatus(field, row, farm)
             const active = task?.worked?.includes(i) || moving === i
+            const highlighted = marked.includes(i + 1)
             return (
-              <tr key={i} className={active ? 'moving' : undefined}>
-                <th scope="row" aria-label={'Row ' + (i + 1)}>
+              <tr
+                key={i}
+                className={active ? 'moving' : undefined}
+                data-highlighted={highlighted || undefined}
+              >
+                <th
+                  scope="row"
+                  aria-label={'Row ' + (i + 1) + (highlighted ? ', highlighted' : '')}
+                >
                   R{i + 1}
                 </th>
                 {mapSections(row, farm.day, field.irrigation).map(({ state, worked }, col) => (

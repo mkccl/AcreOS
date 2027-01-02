@@ -25,6 +25,7 @@ import {
 } from '../src/game/scripts.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
 import { parseFarm } from '../src/lib/saves.ts'
+import { localLesson } from '../src/game/lesson.ts'
 import { getAdvice } from '../src/game/gemini.server.ts'
 
 const runners = {
@@ -845,14 +846,22 @@ test('TypeScript hints and tutor examples stay in the selected language', async 
       .map((s) => s.value),
     ['1', '3', '5'],
   )
-  const input = { code, language: 'typescript', image: '', report: '' }
+  const input = {
+    code,
+    language: 'typescript',
+    image: '',
+    report: JSON.stringify({ rows: farm.fields[0].rows }),
+  }
+  const lesson = localLesson(farm, 0, 'typescript', code, '')
+  assert.deepEqual(lesson.rows, [2, 4, 6])
+  assert.match(code.split('\n')[lesson.line - 1], /continue/)
   await getAdvice(input, 'test', 'example', async (_, options) => {
     const prompt = JSON.parse(options.body).systemInstruction.parts[0].text
     assert.match(prompt, /TypeScript/)
     assert.match(prompt, /tractor\.canWork/)
     assert.ok(prompt.includes(samples.Cultivate))
     return Response.json({
-      candidates: [{ content: { parts: [{ text: JSON.stringify(local) }] } }],
+      candidates: [{ content: { parts: [{ text: JSON.stringify(lesson) }] } }],
     })
   })
 })
