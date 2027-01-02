@@ -202,7 +202,7 @@ test('the coach sees the new commands only when the Farm computer is owned', asy
     const report = coachReport(farm, farm.fields[0], '', [])
     await getAdvice({ code: 'print(1)', report, image: '' }, 'test', 'test', async (_, options) => {
       body = options.body
-      return new Response(null, { status: 429 })
+      return new Response(null, { status: 400 })
     }).catch(() => {})
     assert.match(body, /farm.has_computer/)
     return body

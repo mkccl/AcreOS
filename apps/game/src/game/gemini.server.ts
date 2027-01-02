@@ -3,6 +3,7 @@ import { languages, type Language } from './language.ts'
 import { samplesFor } from './scripts.ts'
 import { yardScript } from './yardScripts.ts'
 import { apiFor, COMPUTER_ONLY } from './api.ts'
+import { generate, thinkingSettings, type GeminiOptions } from './geminiTransport.server.ts'
 
 export type Context = {
   language?: Language
@@ -68,7 +69,13 @@ function readLesson(result: Lesson, data: Context): Lesson {
   }
 }
 
-export async function getAdvice(data: Context, key: string, model: string, send = fetch) {
+export async function getAdvice(
+  data: Context,
+  key: string,
+  model: string,
+  send = fetch,
+  options?: GeminiOptions,
+) {
   const language = data.language ?? 'python'
   const computer = data.report.includes('"computer":true')
   let spots: { cultivator: number; seeder: number; sprayer: number } | undefined
@@ -91,33 +98,18 @@ export async function getAdvice(data: Context, key: string, model: string, send 
     .join('\n')}\nExample:\n${spots ? yardScript(samplesFor(language).Cultivate, language, spots) : samplesFor(language).Cultivate}`
   const parts: object[] = [{ text: JSON.stringify({ script: data.code, game: data.report }) }]
   if (data.image) parts.push({ inlineData: { mimeType: 'image/jpeg', data: data.image } })
-  const res = await send(
-    'https://generativelanguage.googleapis.com/v1beta/models/' +
-      encodeURIComponent(model) +
-      ':generateContent',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      signal: AbortSignal.timeout(25000),
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: prompt }] },
-        contents: [{ role: 'user', parts }],
-        generationConfig: {
-          maxOutputTokens: 4096,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties,
-            required: Object.keys(properties),
-          },
-        },
-      }),
+  const body = {
+    systemInstruction: { parts: [{ text: prompt }] },
+    contents: [{ role: 'user', parts }],
+    generationConfig: {
+      ...thinkingSettings(model, options?.thinking),
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'OBJECT',
+        properties,
+        required: Object.keys(properties),
+      },
     },
-  )
-  if (!res.ok) throw Error('Gemini request unavailable')
-  const json = await res.json()
-  const result = JSON.parse(
-    json.candidates[0].content.parts.filter((p: { thought?: boolean }) => !p.thought).at(-1).text,
-  )
-  return readLesson(result, data)
+  }
+  return generate({ key, model, body, send }, (result) => readLesson(result, data), options)
 }
