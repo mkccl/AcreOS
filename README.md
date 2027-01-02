@@ -53,7 +53,7 @@ If both proposals fail, Gemini gets the reasons and one more try. After that, or
 
 **Progress.** **Progress** shows how many follow-ups you solved without help, along with your history per concept. **Download report** saves an anonymous JSON summary without your code. Progress stays in this browser.
 
-**Two sample learners.** [The comparison](https://play.acreos.hivedale.com/learn?demo=compare) shows two invented learners who finished the same watering exercise. One hard-coded the dry rows and the other needed the solution. Choose **Design both follow-ups** to see what each gets next. Nothing there changes your progress.
+**Two sample learners.** [The comparison](https://play.acreos.hivedale.com/learn?demo=compare) shows two invented learners who finished the same watering exercise. One hard-coded the dry rows and the other needed the solution. Choose whether to use Gemini, then **Design both follow-ups** to see what each gets next. Nothing there changes your progress.
 
 ### Gemini in the course
 

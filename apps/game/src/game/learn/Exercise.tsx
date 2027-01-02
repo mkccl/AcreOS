@@ -90,7 +90,10 @@ export function LearnExercise({
   const demo = number === undefined
   // Saving the result makes the history longer, but this stays the same exercise.
   const [position] = useState(number)
-  const exercise = useMemo(() => buildExercise(initial.assignment.spec), [initial])
+  const exercise = useMemo(
+    () => buildExercise(initial.assignment.spec),
+    [initial.assignment.spec],
+  )
   const [work, setWork] = useState(initial)
   const current = useRef(work)
   const recorded = useRef(false)

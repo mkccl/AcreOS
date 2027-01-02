@@ -53,7 +53,7 @@ You don't need an account. Use a desktop browser with WebGL 2 for the 3D view.
 4. Choose **Practice this on a new field**. Watch Gemini design a follow-up and the simulator test it. The card should read **Designed by Gemini**.
 5. Choose **Start this exercise** and solve it with a condition on `row.needs_water`. The result reads "Solved on your own".
 
-For the quickest look, open https://play.acreos.hivedale.com/learn?demo=compare and choose **Design both follow-ups**.
+For the quickest look, open https://play.acreos.hivedale.com/learn?demo=compare, turn on Gemini the same way and choose **Design both follow-ups**.
 
 Each browser gets 20 Gemini requests a day. A card labelled **Built-in exercise** means the built-in designer was used, and it gives the reason when Gemini was asked.
 
@@ -170,7 +170,7 @@ The automated tests use simulated Gemini responses. Check the course against the
 - [ ] On `/learn` in a private window, follow the judge steps above. Confirm **Designed by Gemini** and **Written by Gemini**.
 - [ ] Run the comparison at `/learn?demo=compare` several times and confirm both cards come from Gemini and differ.
 - [ ] Run the [learner study](learner-study.md) and add its results to the description and the video.
-- [ ] Check the `gemini_call` lines in the server log for failures and slow responses. Confirm that any proxy keeps `/api/coach` open for at least 55 seconds.
+- [ ] Check the `gemini_call` lines in the server log for failures and slow responses. Confirm that any proxy keeps `/api/learn` and `/api/coach` open for at least 55 seconds.
 - [ ] Run `pnpm check:live` after the final deploy.
 
 ### Billing and quota

@@ -133,11 +133,11 @@ export function Compare({ gemini, resetGemini }: { gemini: Gemini; resetGemini: 
             <p>{exercise.goal}</p>
             <FieldStrip exercise={exercise} reveal />
           </div>
-          {gemini.undecided && !busy && !settled && <GeminiConsent gemini={gemini} />}
+          {gemini.undecided && !busy && <GeminiConsent gemini={gemini} />}
           <div className="compareActions">
             <PixelButton
               tone={settled ? undefined : 'primary'}
-              disabled={busy || gemini.access === undefined}
+              disabled={busy || gemini.access === undefined || gemini.undecided}
               onClick={() => void design()}
             >
               {busy
