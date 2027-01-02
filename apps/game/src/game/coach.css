@@ -109,6 +109,9 @@
     scrollbar-width: thin;
     background: #171931;
   }
+  .coachBody {
+    overflow-wrap: break-word;
+  }
   .coachBody:focus {
     outline: none;
   }
@@ -383,7 +386,8 @@
     .pixel-button {
       padding-inline: 11px;
       font-size: 20px;
-      flex: 1;
+      flex: 1 0 auto;
+      white-space: nowrap;
     }
     .coachLink {
       flex: 1 1 auto;

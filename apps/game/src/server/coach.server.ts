@@ -4,6 +4,8 @@ import type { Context } from '../game/gemini.server.ts'
 import { guestBodyLimit } from '../game/guestCoach.ts'
 import { isLanguage } from '../game/language.ts'
 import { validCoachContext } from '../game/coachContext.ts'
+import { validPracticeRequest, wantsPractice } from '../game/practice/coach.ts'
+import { practiceContext } from '../game/practice/coachGuide.ts'
 import { loginChallenge, readSession, reply, type AccountOptions } from './accounts.server.ts'
 import { dispatch, reserve, retry, type UsageOptions } from './geminiUsage.server.ts'
 import { guestCoachRequest, guestsEnabled, wantsGuestAccess } from './guestCoach.server.ts'
@@ -87,8 +89,11 @@ export async function coachRequest(
   if (!confirmed) return reply(null, 403)
   const asker = { db, session: tokenHash }
   if (wantsRetry(body)) return validRetry(body) ? retry(asker, body, key, options) : reply(null, 400)
-  if (!validContext(body)) return reply(null, 400)
+  const diagnosis = wantsPractice(body)
+    ? validPracticeRequest(body) && practiceContext(body)
+    : validContext(body) && body
+  if (!diagnosis) return reply(null, 400)
   const refused = reserve(db, subject, options)
   if (refused) return reply(refused, 429)
-  return dispatch(body, key, options, { asker })
+  return dispatch(diagnosis, key, options, { asker })
 }

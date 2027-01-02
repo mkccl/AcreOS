@@ -3,6 +3,7 @@ import { coachTimeout, failureMessage, timeoutMessage, type CoachFailure } from 
 import { retryHeader, type RetryRequest } from './coachRetry.ts'
 import type { GuestRequest, GuestRetry } from './guestCoach.ts'
 import type { Lesson } from './lesson.ts'
+import type { PracticeRequest } from './practice/coach.ts'
 import type { Context } from './gemini.server.ts'
 
 // Only offered on /debug. `left` counts the guest diagnoses remaining today.
@@ -77,7 +78,7 @@ export const confirmCoach = (session: string, guest = false): Promise<null> =>
 // `offered` receives the token for one second attempt.
 export const coach = (
   session: string,
-  data: Context,
+  data: Context | PracticeRequest,
   offered?: (retry: string) => void,
 ): Promise<Lesson> => coachApi('POST', session, data, false, offered)
 

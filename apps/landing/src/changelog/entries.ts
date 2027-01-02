@@ -35,6 +35,19 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'gemini-coach-in-practice',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'The Gemini coach is now available in coding practice. It tests each suggested fix against the exercise goal and shows your progress before and after.',
+        link: { label: 'Open coding practice', to: '/practice' },
+      },
+      {
+        text: 'Without Gemini, the coach in practice shows the feedback from your last attempt and the hints for that exercise.',
+      },
+    ],
+  },
+  {
     id: 'coach-tests-fixes',
     date: '2027-01-02',
     features: [

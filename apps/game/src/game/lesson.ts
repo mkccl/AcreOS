@@ -25,6 +25,8 @@ export type Lesson = {
   solution?: boolean
   // Advice only. No ready-made script fits this kind of file.
   noFix?: boolean
+  // An exercise's own hints, gentlest first.
+  hints?: string[]
   // The called file that line and code refer to. Absent for the open script.
   file?: string
 }

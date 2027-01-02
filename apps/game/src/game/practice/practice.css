@@ -108,6 +108,54 @@
   .practiceSummary svg {
     color: #ffda84;
   }
+  /* Challenges share these styles and have no coach. */
+  &:not(.challenge) {
+    .consoleTabs button:not(.icon) {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .consoleTabs .icon {
+      flex-shrink: 0;
+    }
+    .consoleTabs .coachTab svg {
+      display: block;
+      width: 15px;
+      height: 15px;
+    }
+    .logs .link {
+      margin-right: 18px;
+    }
+    @container (max-width: 540px) {
+      .consoleTabs {
+        padding-right: 4px;
+      }
+      .consoleTabs button:not(.icon) {
+        padding-inline: 9px;
+        gap: 6px;
+      }
+      .consoleTabs button[aria-pressed] svg {
+        display: none;
+      }
+    }
+    @container (max-width: 440px) {
+      .consoleTabs button:not(.icon) {
+        padding-inline: 8px;
+      }
+      .coachBrand,
+      .solvedWord {
+        display: none;
+      }
+      .coachWord {
+        text-transform: capitalize;
+      }
+    }
+    @container (max-width: 340px) {
+      .consoleTabs button:not(.icon) {
+        padding-inline: 6px;
+        font-size: 12.5px;
+      }
+    }
+  }
   .practiceLink {
     color: var(--leaf);
     justify-content: space-between;
