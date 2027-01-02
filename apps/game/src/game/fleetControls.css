@@ -138,6 +138,9 @@
   .actions {
     flex-wrap: wrap;
   }
+  .exampleChoice small {
+    margin-top: 6px;
+  }
 }
 .app.gameMenu .rotationStart {
   display: flex;

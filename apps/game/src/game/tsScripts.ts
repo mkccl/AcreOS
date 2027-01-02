@@ -1,5 +1,6 @@
 import { tendTypeScript, businessRoutine, cropList, productList } from './routines.ts'
 import { eventRoutine } from './eventRoutine.ts'
+import { computerExample } from './computerExample.ts'
 import { productionScript } from './productionScript.ts'
 import { member } from './pythonValues.ts'
 import { careTools, fertilizerCost, type Care } from './growing.ts'
@@ -219,6 +220,7 @@ if (farm.buyer === null) {
     }
   }
 }`,
+  'Farm computer': computerExample('typescript'),
   'Farm manager': businessRoutine('typescript'),
   'Prepare for events': eventRoutine('typescript'),
   'Plant carrots': tsScriptFor('tilled', 'carrot', false),

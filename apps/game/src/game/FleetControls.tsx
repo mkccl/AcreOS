@@ -1,9 +1,11 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { Code2, FilePlus2, ListTree, MapPin, Tractor, Wheat } from 'lucide-react'
 import { MAX_NAME, MAX_PROGRAMS, type Farm, type Field, type Program } from './farm'
 import { importProgram } from './programFiles'
 import {
   createFleetFile,
+  createFromExample,
+  fleetChoices,
   scriptKind,
   wheatRotation,
   type FleetTarget,
@@ -139,6 +141,8 @@ export function NewFleetScript({
   const [error, setError] = useState('')
   const [schedule, setSchedule] = useState(false)
   const [name, setName] = useState('')
+  const [example, setExample] = useState('')
+  const summaryId = useId()
   const fleet = typeof target === 'object' ? target : undefined
   const unit = fleet?.role === 'machine' ? machineById(farm, fleet.machineId) : undefined
   const field = fleet?.role === 'field' ? farm.fields[fleet.fieldId] : undefined
@@ -153,6 +157,18 @@ export function NewFleetScript({
       return kind === 'any' || kind === unit.kind
     })
   }, [farm, programs, unit, link])
+  const choices = useMemo(
+    () => (fleet && !rotation ? fleetChoices(farm, programs, fleet, lang) : []),
+    [farm, programs, fleet, rotation, lang],
+  )
+  const choice = choices.find((c) => c.id === example)
+  function choose(id: string) {
+    const next = choices.find((c) => c.id === id)
+    // Follow the example's name until the player types their own.
+    if (!name.trim() || name === choice?.name) setName(next?.name ?? '')
+    setExample(id)
+    setError('')
+  }
   const assigned = rotation && field && programs.find((p) => p.fields.includes(field.id))
   return (
     <form
@@ -166,6 +182,9 @@ export function NewFleetScript({
           } else if (saving) {
             const result = importProgram(programs, { code, language }, name)
             create(result.programs, result.program.name)
+          } else if (fleet && choice) {
+            const result = createFromExample(farm, programs, fleet, lang, name, choice.id)
+            create(result.programs, result.name)
           } else {
             const next = createFleetFile(farm, programs, target, lang, name, '', false)
             create(next, next.at(-1)!.name)
@@ -191,6 +210,26 @@ export function NewFleetScript({
       )}
       {unit && link && !programs.some((p) => p.machines?.includes(unit.id)) && (
         <p>No scripts linked to {unit.name} yet.</p>
+      )}
+      {!!choices.length && (
+        <div className="exampleChoice">
+          <label>
+            Start with
+            <select
+              value={example}
+              aria-describedby={choice ? summaryId : undefined}
+              onChange={(event) => choose(event.target.value)}
+            >
+              <option value="">{plan ? 'Blank plan' : 'Blank script'}</option>
+              {choices.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label} example
+                </option>
+              ))}
+            </select>
+          </label>
+          {choice && <small id={summaryId}>{choice.summary}</small>}
+        </div>
       )}
       <div className="fleetFormRow">
         {!rotation && (

@@ -338,7 +338,7 @@ See [Machine scripts and plans](docs/fleet-plans.md) for Python and TypeScript e
 
 ### Work with multiple files
 
-Click a tractor or harvester to see its jobs in the editor. Click it again or choose **Global scripts** to return to your farm scripts. Use the adjacent picker to open a saved script, switch between the Python and TypeScript drafts or choose a different job. Name your script, choose a language and start typing in a blank editor. Creating a script leaves it unscheduled.
+Click a tractor or harvester to see its jobs in the editor. Click it again or choose **Global scripts** to return to your farm scripts. Use the adjacent picker to open a saved script, switch between the Python and TypeScript drafts or choose a different job. Name your script, choose a language and start typing in a blank editor. For a machine script or plan, **Start with** can also fill in an example. Creating a script leaves it unscheduled.
 
 Use `machines.all` to list every owned vehicle, or `machines.tractors` and `machines.harvesters` to filter by type. Each vehicle has a stable ID and a `scripts` list. Choose **Run job** to test a machine script directly. To call a job from a global script, save it and click its short ID above the editor. Choose **Copy run call**, then paste the call where you want the job to run. The ID survives a rename. Calls by name still work.
 
@@ -372,8 +372,9 @@ A new season and a farm reset remove the computer. Reading one of these commands
 if farm.has_computer:
     best = None
     for order in farm.orders:
-        if order.available and (best is None or order.reward > best.reward):
-            best = order
+        if order.available and not order.recurring and farm.ready_for(order.buyer):
+            if best is None or order.reward > best.reward:
+                best = order
     if best:
         farm.accept(best.buyer)
     print("Rain tomorrow:", weather.forecast(1))
@@ -383,12 +384,15 @@ if farm.has_computer:
 if (farm.hasComputer) {
   let best: Order | null = null;
   for (const order of farm.orders) {
-    if (order.available && (!best || order.reward > best.reward)) best = order;
+    if (!order.available || order.recurring || !farm.readyFor(order.buyer)) continue;
+    if (!best || order.reward > best.reward) best = order;
   }
   if (best) farm.accept(best.buyer);
   console.log("Rain tomorrow:", weather.forecast(1));
 }
 ```
+
+These samples take the best-paying one-time order already in storage. Open **Example scripts → Farm computer** for a fuller version. It skips recurring orders and accepts the best-paying order that your storage and the current field can fill in time. It plans up to two harvests of wheat, carrots and corn per order and checks harvesters, seed money, free rows and storage space. Other crops and products must already be stored. The example only chooses the order, so grow and harvest the crops yourself or with another script. The **Ripe fields first** farm plan example uses the computer to rank fields.
 
 The Farm computer replaces the Script workspace. Farms that bought the workspace own the computer, and `Gear.Workspace` still works in older scripts.
 

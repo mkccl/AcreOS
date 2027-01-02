@@ -35,6 +35,20 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'computer-and-fleet-examples',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'The new Farm computer example picks the best-paying order your field can fill and skips recurring orders. Find it under Example scripts.',
+        link: { label: 'Read about the Farm computer', doc: 'README.md#buy-the-farm-computer' },
+      },
+      {
+        text: 'New machine scripts and plans can start from an example. The wheat rotation example adds the jobs it needs, and Ripe fields first uses the Farm computer to decide which field goes first.',
+        link: { label: 'Read about machine scripts and plans', doc: 'docs/fleet-plans.md' },
+      },
+    ],
+  },
+  {
     id: 'coach-knows-script-roles',
     date: '2027-01-02',
     features: [

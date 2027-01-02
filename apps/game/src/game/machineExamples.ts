@@ -173,6 +173,41 @@ for (const plot of queue) {
   if (plot.scheduled) plot.runPlan();
 }`,
         },
+        {
+          name: 'Ripe fields first',
+          code: python
+            ? `# Ripe fields get shared harvesters and storage first.
+if farm.has_computer:
+    for plot in fields.all:
+        if plot.has_ripe():
+            plot.priority = 1
+        elif plot.needs_water:
+            plot.priority = 2
+        else:
+            plot.priority = 3
+else:
+    print("Keeping your priorities. Buy the Farm computer in Shop > Farm to rank fields.")
+
+queue = [plot for plot in fields.all if plot.scheduled]
+if not queue:
+    print("Assign a morning plan to a field in Operations first.")
+for plot in sorted(queue, key=lambda item: item.priority):
+    plot.run_plan()`
+            : `// Ripe fields get shared harvesters and storage first.
+if (farm.hasComputer) {
+  for (const plot of fields.all) {
+    if (plot.hasRipe()) plot.priority = 1;
+    else if (plot.needsWater) plot.priority = 2;
+    else plot.priority = 3;
+  }
+} else {
+  console.log("Keeping your priorities. Buy the Farm computer in Shop > Farm to rank fields.");
+}
+
+const queue = fields.all.filter(plot => plot.scheduled).sort((a, b) => a.priority - b.priority);
+if (!queue.length) console.log("Assign a morning plan to a field in Operations first.");
+for (const plot of queue) plot.runPlan();`,
+        },
       ]
   }
 }

@@ -67,6 +67,9 @@ test('TypeScript checks samples and practice starters in independent tabs', () =
     return ts.getPreEmitDiagnostics(program).map((d) => [d.file?.fileName, d.code])
   }
   assert.deepEqual(check(practice), [])
+  const plans = { 'acre.d.ts': scriptTypes('typescript', 'farm', ['North Field']) }
+  for (const { name, code } of fleetExamples('farm', 'typescript')) plans[name + '.ts'] = code
+  assert.deepEqual(check(plans), [])
   assert.deepEqual(check(files), [
       ['second.ts', 2345],
       ['second.ts', 2339],
