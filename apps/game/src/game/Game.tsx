@@ -252,7 +252,7 @@ export default function Game(props: GameProps) {
   const selectedMachine =
     active?.role === 'machine' ? jobMachine(roster, active, fieldId, pickedId) : undefined
   const machineId = selectedMachine?.id
-  const clockMachine = visibleMachine(roster, sim.focusedId ?? machineId, fieldId)
+  const clockMachine = visibleMachine(roster, sim.focusedId, fieldId)
   const [creating, setCreating] = useState<{ target: FleetTarget; rotation: boolean; back: Menu }>()
   const [previewParent, setPreviewParent] = useState<'programs' | 'operations'>('programs')
   const language = active ? programLanguage(active) : (editor.language ?? 'python')
@@ -1490,7 +1490,10 @@ export default function Game(props: GameProps) {
               assign={(name, id, enabled) => {
                 const next = linkJob(farm, programs, name, id, enabled)
                 savePrograms(next, name + (enabled ? ' linked' : ' unlinked'))
-                if (name === activeFile && id === machineId && !enabled) {
+                if (name === activeFile && enabled && !machineId) {
+                  setPickedId(id)
+                  sim.focusMachine(id)
+                } else if (name === activeFile && id === machineId && !enabled) {
                   setActiveFile(undefined)
                   setPickedId(undefined)
                   sim.focusMachine()
