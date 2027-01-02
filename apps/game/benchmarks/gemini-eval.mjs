@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
-import { coachDemoProgress, harvestGoal, starters } from '../src/game/coachDemo.ts'
+import { coachDemoProgress, debugPresets, harvestGoal } from '../src/game/coachDemo.ts'
 import { diagnosis } from '../src/game/coachRequest.ts'
 import { retryFailureLimit } from '../src/game/coachRetry.ts'
 import { newGame } from '../src/game/farm.ts'
@@ -17,6 +17,7 @@ import { createFleetFile } from '../src/game/fleetPrograms.ts'
 import { getAdvice } from '../src/game/gemini.server.ts'
 import { defaultModel, thinkingLevel } from '../src/game/geminiTransport.server.ts'
 import { sown } from '../src/game/growing.ts'
+import { guestContext, guestRequest } from '../src/game/guestCoach.ts'
 import { harvesterNames } from '../src/game/harvesters.ts'
 import { isLanguage, languages } from '../src/game/language.ts'
 import { harvesterId, tractorId } from '../src/game/machines.ts'
@@ -51,47 +52,99 @@ export const inProcessPlanner = (runners) => async (request) => planNow(runners,
 
 const plannerWorker = 'gemini-eval-planner'
 const timeLimit = 'Time limit reached. Check your loops and daily scripts.'
+const workerExited = 'Worker exited unexpectedly.'
+const spawnPlanner = () => new Worker(new URL(import.meta.url), { workerData: plannerWorker })
 
 // The live run tests unknown code. Like the browser, it stops a script that never ends.
-export function timedPlanner(limit = 5000) {
+// The browser allows 2200 ms per plan. The extra 300 ms cover the worker's messages.
+export function timedPlanner(limit = 2500, { startLimit = 10000, spawn = spawnPlanner } = {}) {
   let worker
   let ready
-  function start() {
-    worker = new Worker(new URL(import.meta.url), { workerData: plannerWorker })
-    const current = worker
-    ready = new Promise((resolve, reject) => {
-      current.once('message', resolve)
-      current.once('error', reject)
-    })
-  }
+  let busy = false
   function dispose() {
-    void worker?.terminate()
+    const current = worker
     worker = undefined
+    ready = undefined
+    busy = false
+    void current?.terminate()
+  }
+  function start() {
+    const current = spawn()
+    worker = current
+    ready = new Promise((resolve, reject) => {
+      const settle = () => {
+        clearTimeout(timer)
+        current.off('message', loaded)
+        current.off('error', fail)
+        current.off('exit', exited)
+      }
+      const loaded = () => {
+        settle()
+        // A worker that dies between plans is replaced on the next one.
+        const lost = () => {
+          if (worker === current && !busy) dispose()
+        }
+        current.on('error', lost)
+        current.on('exit', lost)
+        resolve()
+      }
+      const fail = (error) => {
+        settle()
+        if (worker === current) dispose()
+        reject(error)
+      }
+      const exited = () => fail(Error(workerExited))
+      const timer = setTimeout(
+        () => fail(Error(`Worker did not start within ${startLimit} ms.`)),
+        startLimit,
+      )
+      current.once('message', loaded)
+      current.once('error', fail)
+      current.once('exit', exited)
+    })
   }
   return {
     dispose,
     async plan(request) {
       if (!worker) start()
+      const current = worker
       await ready
+      if (worker !== current) return { steps: [], error: workerExited }
       return new Promise((resolve, reject) => {
-        const done = (reply) => {
+        const settle = (broken) => {
           clearTimeout(timer)
-          worker?.off('message', done)
-          worker?.off('error', fail)
+          current.off('message', done)
+          current.off('error', fail)
+          current.off('exit', exited)
+          if (worker !== current) return
+          if (broken) dispose()
+          else busy = false
+        }
+        const done = (reply) => {
+          settle(false)
           resolve(reply)
         }
         const fail = (error) => {
-          clearTimeout(timer)
-          dispose()
+          settle(true)
           reject(error)
         }
+        const exited = () => {
+          settle(true)
+          resolve({ steps: [], error: workerExited })
+        }
         const timer = setTimeout(() => {
-          dispose()
+          settle(true)
           resolve({ error: timeLimit })
         }, limit)
-        worker.once('message', done)
-        worker.once('error', fail)
-        worker.postMessage(request)
+        busy = true
+        current.once('message', done)
+        current.once('error', fail)
+        current.once('exit', exited)
+        try {
+          current.postMessage(request)
+        } catch (error) {
+          fail(error)
+        }
       })
     },
   }
@@ -164,19 +217,28 @@ function diagnose({ error, logs, lastRun }, code, language, library) {
 
 const goalDecides = () => true
 
-// /debug: the fix continues on the field the broken run left behind.
-function debugScenario(id, language, description, code, fix) {
+// /debug: the request takes the path of a guest's request, and the fix continues
+// on the field the broken run left behind.
+function debugScenario(id, presetId, language, description, solve) {
+  const preset = debugPresets.find((p) => p.id === presetId)
+  if (!preset) throw Error(`Unknown debug preset ${presetId}`)
+  const code = preset.starters[language]
+  const fix = solve(code)
   return {
     id,
     category: 'debug',
     language,
     description,
     build(runners, plan = inProcessPlanner(runners)) {
-      const run = playRun(runners, { farm: coachDemoProgress().farm, code, language })
-      run.error ||= run.lastRun.steps.find((step) => step.error)?.message ?? ''
-      const { lastRun } = run
+      const run = playRun(runners, { farm: coachDemoProgress(presetId).farm, code, language })
+      const { logs, lastRun } = run
+      const error = run.error || (lastRun.steps.find((step) => step.error)?.message ?? '')
+      const context = guestContext(
+        guestRequest(lastRun.after, language, code, error, logs, lastRun),
+      )
+      if (!context) throw Error(`Invalid guest request for ${id}`)
       return {
-        context: diagnose(run, code, language),
+        context,
         check: createFixCheck(
           { farm: lastRun.after, fieldId: 0, code, language, lastRun },
           plan,
@@ -274,7 +336,8 @@ const plants = {
 }
 
 // Farm fixes have no goal in the game, so any script that runs passes createFixCheck.
-// `verify` adds what this scenario needs. `check` also returns the farm after the run.
+// `verify` adds what this scenario needs. Its verdict only scores the fix and never
+// reaches Gemini. `check` also returns the farm after the run.
 function farmScenario(id, language, description, { expectation, met }, setup) {
   return {
     id,
@@ -318,16 +381,6 @@ function farmScenario(id, language, description, { expectation, met }, setup) {
     },
   }
 }
-
-const shortRoute = `# Harvest six rows of wheat. Start each row from the garage.
-for row in field.rows:
-    if row.state == RowState.Ripe:
-        tractor.drive_to_field()
-        tractor.move(row)
-        for step in tractor.route[:4]:
-            tractor.move(step)
-            tractor.work(row)
-        tractor.park()`
 
 const cultivateJob = `# Cultivate every bare row.
 tractor.drive_to_field()
@@ -397,24 +450,24 @@ tractor.park()`
 export const evalScenarios = [
   debugScenario(
     'debug-py-slice',
+    'skipped',
     'python',
     'field.rows[::2] harvests every second row, leaving 3 of 6 crates.',
-    starters.python,
-    edit(starters.python, '[::2]', ''),
+    (code) => edit(code, '[::2]', ''),
   ),
   debugScenario(
     'debug-ts-odd-skip',
+    'skipped',
     'typescript',
     'row.index % 2 === 1 skips every second row, leaving 3 of 6 crates.',
-    starters.typescript,
-    edit(starters.typescript, '  if (row.index % 2 === 1) continue;\n', ''),
+    (code) => edit(code, '  if (row.index % 2 === 1) continue;\n', ''),
   ),
   debugScenario(
     'debug-py-short-route',
+    'sections',
     'python',
-    'tractor.route[:4] stops at 4 of 5 sections on every row, so no crates arrive.',
-    shortRoute,
-    edit(shortRoute, '[:4]', ''),
+    'tractor.route[:4] takes only 4 steps per row, so every row stays partly harvested.',
+    (code) => edit(code, '[:4]', ''),
   ),
   practiceScenario(
     'practice-py-sections',
@@ -656,7 +709,7 @@ function requestFailure(entry, error) {
   return `Request failed: ${entry.reason} (${details.join(', ')})`
 }
 
-// One diagnosis and, when its fix fails, the single retry the game allows.
+// One diagnosis and, when its fix fails createFixCheck, the single retry the game allows.
 export async function evaluateScenario(
   scenario,
   runners,
@@ -711,6 +764,8 @@ export async function evaluateScenario(
     if (verdict.result.progress) attempt.progress = verdict.result.progress
     if (verdict.passed) break
     attempt.failure = verdict.failure
+    // The game accepts any farm fix that runs, so a missed `verify` gets no retry.
+    if (verdict.result.passed) break
     failedFix = {
       code: lesson.code,
       file: lesson.file,

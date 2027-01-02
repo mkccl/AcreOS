@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import {
@@ -15,10 +16,15 @@ import {
   timedPlanner,
 } from '../benchmarks/gemini-eval.mjs'
 import { validCoachContext } from '../src/game/coachContext.ts'
+import { coachDemoProgress, debugPresets } from '../src/game/coachDemo.ts'
 import { coachInput, coachPrompt, fileKey, mainFile } from '../src/game/coachPrompt.ts'
 import { reportLimit } from '../src/game/coachReport.ts'
 import { retryFailureLimit } from '../src/game/coachRetry.ts'
 import { defaultModel } from '../src/game/geminiTransport.server.ts'
+import { guestContext, guestRequest } from '../src/game/guestCoach.ts'
+import { languages } from '../src/game/language.ts'
+import { planRequest } from '../src/game/planRequest.ts'
+import { timeline } from '../src/game/playback.ts'
 import { practiceGuide } from '../src/game/practice/coachGuide.ts'
 import { coachNotes } from '../src/game/practice/coachNotes.ts'
 import { lessons } from '../src/game/practice/lessons.ts'
@@ -110,22 +116,85 @@ for (const { id, category, language } of evalScenarios) {
   })
 }
 
+const debugCases = [
+  { id: 'debug-py-slice', preset: 'skipped', crates: 3, worked: [1, 3, 5] },
+  { id: 'debug-ts-odd-skip', preset: 'skipped', crates: 3, worked: [1, 3, 5] },
+  { id: 'debug-py-short-route', preset: 'sections', crates: 0, worked: [1, 2, 3, 4, 5, 6] },
+]
+const presetCode = (preset, language) =>
+  debugPresets.find((p) => p.id === preset).starters[language]
+
 test('debug scenarios continue from the expected harvest', async () => {
-  for (const [id, crates] of [
-    ['debug-py-slice', 3],
-    ['debug-ts-odd-skip', 3],
-    ['debug-py-short-route', 0],
-  ]) {
+  for (const { id, crates } of debugCases) {
     const { check, referenceFix } = built(id)
-    assert.equal((await check(referenceFix)).progress, `${crates} of 6 crates → 6 of 6`)
+    const fixed = await check(referenceFix)
+    assert.equal(fixed.progress, `${crates} of 6 crates → 6 of 6`)
+    assert.equal(fixed.totals.crates, 6 - crates)
   }
   assert.match(built('debug-py-slice').context.code, /field\.rows\[::2\]/)
   assert.match(built('debug-ts-odd-skip').context.code, /row\.index % 2 === 1/)
-  assert.match(built('debug-py-short-route').context.code, /tractor\.route\[:4\]/)
+  const short = presetCode('sections', 'python')
+  assert.match(short, /tractor\.route\[:4\]/)
+  assert.equal(built('debug-py-short-route').referenceFix.code, short.replace('[:4]', ''))
   const { rows, columns } = reportOf('debug-py-short-route')
-  const done = columns.split(',').indexOf('completedSections')
+  const names = columns.split(',')
   assert.equal(rows.length, 6)
-  for (const row of rows) assert.equal(row[done].length, 4)
+  for (const row of rows) {
+    assert.equal(row[names.indexOf('state')], 'ripe')
+    const done = row[names.indexOf('completedSections')].length
+    assert.ok(done > 0 && done < 5)
+  }
+  assert.equal(rows[0][names.indexOf('completedSections')].length, 4)
+})
+
+test('debug scenarios send the guest request for a real /debug preset', async () => {
+  assert.deepEqual(
+    debugCases.map((c) => c.id),
+    selectScenarios({ filter: 'debug' }).map((s) => s.id),
+  )
+  for (const { id, preset, crates, worked } of debugCases) {
+    const { language } = scenario(id)
+    const { context } = built(id)
+    const code = presetCode(preset, language)
+    const before = coachDemoProgress(preset).farm
+    const planned = await inProcessPlanner(runners)(
+      planRequest({ code, language, farm: structuredClone(before), fieldId: 0, programs: [] }),
+    )
+    const steps = timeline(before, planned.steps).map((clip) => clip.step)
+    const after = steps.at(-1).state
+    const logs = ['Running ' + languages[language].file + '…', ...steps.map((s) => s.message)]
+    const history = {
+      code,
+      fieldId: 0,
+      scheduled: false,
+      outcome: 'finished',
+      before,
+      after,
+      steps,
+    }
+    const request = guestRequest(
+      after,
+      language,
+      code,
+      '',
+      logs.map((text) => ({ text })),
+      history,
+    )
+    assert.equal(request.scenario, 'debug')
+    assert.deepEqual(context, guestContext(JSON.parse(JSON.stringify(request))), id)
+
+    assert.deepEqual(Object.keys(context).sort(), ['code', 'image', 'language', 'report'])
+    const report = reportOf(id)
+    assert.deepEqual(report.run, {
+      outcome: 'finished',
+      field: 'North Field',
+      steps: steps.length,
+      rowsWorked: worked,
+    })
+    assert.equal(report.stock.wheat ?? 0, crates)
+    assert.equal(report.error, '')
+    assert.equal(report.last.length, 8)
+  }
 })
 
 test('multi-file fixes replace the called file', async () => {
@@ -458,17 +527,55 @@ test('a failed fix gets one retry that carries the failure', async () => {
     code: wrong.code,
     failure: result.attempts[0].failure,
   })
+  assert.ok(calls[1].input.failedFix.failure.length <= retryFailureLimit)
   assert.equal(calls[1].input.script, context.code)
 })
 
-test('a fix that fails the post-condition is retried once and then fails', async () => {
+test('a farm fix that runs but misses the post-condition fails without a retry', async () => {
   const id = 'farm-py-harvester-missing-work'
-  const { calls, send } = fakeGemini(built(id).brokenFix)
+  const { brokenFix, referenceFix } = built(id)
+  const verdict = await judge(built(id), brokenFix)
+  assert.equal(verdict.result.passed, true)
+  assert.equal(verdict.passed, false)
+
+  const { calls, send } = fakeGemini(brokenFix, referenceFix)
   const result = await evaluateScenario(scenario(id), runners, { key: 'test', send })
   assert.equal(result.outcome, 'fail')
+  assert.equal(result.passed, false)
+  assert.equal(calls.length, 1)
+  assert.equal(result.attempts.length, 1)
+  assert.equal(result.attempts[0].passed, false)
+  assert.equal(result.attempts[0].totals.crates, 0)
+  assert.match(result.attempts[0].failure, /harvest the ripe wheat/)
+})
+
+test('a farm fix that raises a runtime error gets one retry', async () => {
+  const id = 'farm-py-harvester-missing-work'
+  const { brokenFix, check } = built(id)
+  const crash = { code: 'raise ValueError("The harvester is stuck")' }
+  const checked = await check(crash)
+  assert.equal(checked.passed, false)
+
+  const { calls, send } = fakeGemini(crash, brokenFix)
+  const result = await evaluateScenario(scenario(id), runners, { key: 'test', send })
+  assert.equal(result.outcome, 'fail')
+  assert.equal(result.passed, false)
   assert.equal(calls.length, 2)
-  assert.match(calls[1].input.failedFix.failure, /harvest the ripe wheat/)
-  assert.ok(calls[1].input.failedFix.failure.length <= retryFailureLimit)
+  assert.equal(result.attempts.length, 2)
+  assert.match(calls[1].input.failedFix.failure, /The harvester is stuck/)
+  assert.equal(calls[1].input.failedFix.failure, checked.failure)
+  assert.match(result.attempts[1].failure, /harvest the ripe wheat/)
+})
+
+test('a fix that misses its goal on /debug or in practice gets one retry', async () => {
+  for (const id of ['debug-py-short-route', 'practice-py-sections']) {
+    const { brokenFix, referenceFix, check } = built(id)
+    const { calls, send } = fakeGemini(brokenFix, referenceFix)
+    const result = await evaluateScenario(scenario(id), runners, { key: 'test', send })
+    assert.equal(result.outcome, 'retry', id)
+    assert.equal(result.attempts.length, 2)
+    assert.equal(calls[1].input.failedFix.failure, (await check(brokenFix)).failure)
+  }
 })
 
 test('a failed request ends the scenario without a retry', async () => {
@@ -593,4 +700,78 @@ test('the timed planner returns results and stops endless loops', async () => {
     planner.dispose()
     hasty.dispose()
   }
+})
+
+// Stands in for the planner's worker. Each script decides what one worker does.
+function fakeWorkers(...scripts) {
+  const workers = []
+  const spawn = () => {
+    const {
+      start = (w) => w.emit('message', 'ready'),
+      answer = (w) => w.emit('message', { steps: [] }),
+    } = scripts[workers.length] ?? {}
+    const worker = new EventEmitter()
+    worker.terminated = false
+    worker.crash = (error) => {
+      if (error) worker.emit('error', error)
+      worker.emit('exit', 1)
+    }
+    worker.postMessage = (request) => setImmediate(() => answer(worker, request))
+    worker.terminate = async () => {
+      worker.terminated = true
+      setImmediate(() => worker.emit('exit', 1))
+      return 1
+    }
+    workers.push(worker)
+    setImmediate(() => start(worker))
+    return worker
+  }
+  return { workers, spawn }
+}
+const settleEvents = () => new Promise((resolve) => setImmediate(resolve))
+const exited = { steps: [], error: 'Worker exited unexpectedly.' }
+
+test('the timed planner starts a fresh worker after a failed start', async () => {
+  const { workers, spawn } = fakeWorkers(
+    { start: (w) => w.crash(Error('No runtime')) },
+    { start: (w) => w.crash() },
+    { start: () => {} },
+  )
+  const planner = timedPlanner(2500, { startLimit: 200, spawn })
+  for (const [i, reason] of [/No runtime/, /exited unexpectedly/, /did not start/].entries()) {
+    await assert.rejects(planner.plan({}), reason)
+    assert.equal(workers.length, i + 1)
+    assert.equal(workers[i].terminated, true)
+    assert.deepEqual(workers[i].eventNames(), [])
+  }
+  assert.deepEqual(await planner.plan({}), { steps: [] })
+  assert.deepEqual(await planner.plan({}), { steps: [] })
+  assert.equal(workers.length, 4)
+  assert.equal(workers[3].listenerCount('message'), 0)
+  planner.dispose()
+})
+
+test('the timed planner notices at once when its worker dies', async () => {
+  const { workers, spawn } = fakeWorkers(
+    { answer: (w) => w.crash() },
+    { answer: (w) => w.crash(Error('Out of memory')) },
+  )
+  // A missed exit would wait for this limit.
+  const planner = timedPlanner(60_000, { spawn })
+  assert.deepEqual(await planner.plan({}), exited)
+  assert.equal(workers[0].terminated, true)
+  await assert.rejects(planner.plan({}), /Out of memory/)
+  assert.equal(workers[1].terminated, true)
+
+  assert.deepEqual(await planner.plan({}), { steps: [] })
+  workers[2].crash()
+  assert.deepEqual(await planner.plan({}), { steps: [] })
+  assert.equal(workers.length, 4)
+  // Late exits of replaced workers leave the current one alone.
+  await settleEvents()
+  workers[0].emit('exit', 1)
+  assert.deepEqual(await planner.plan({}), { steps: [] })
+  assert.equal(workers.length, 4)
+  assert.equal(workers[3].terminated, false)
+  planner.dispose()
 })
