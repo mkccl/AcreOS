@@ -76,8 +76,8 @@ export function lessons(
         'Your global script runs the farm. It calls jobs, and each job drives one machine. ' +
         'Pick a tractor or harvester here to open or add its jobs. ' +
         (starterLoaded
-          ? 'Click the underlined ID in the code to open the tractor’s job. Save any edits so the global script uses them.'
-          : 'Save a job after editing so the global script uses the new code.'),
+          ? 'Click the underlined ID in the code to open the tractor’s job. Edits save automatically for the next run.'
+          : 'Edits to a job save automatically, and the global script uses them on its next run.'),
       control: 'scripts',
     },
     {

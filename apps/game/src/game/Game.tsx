@@ -1186,7 +1186,11 @@ export default function Game(props: GameProps) {
         : menu === 'newSeason'
           ? 'contracts'
           : null
-  const fault = err && !running && !setup ? failedFile(err, programs, activeFile) : undefined
+  // The tutorial can show another file while keeping this error.
+  const fault =
+    err && !running && !setup && !beforeJob.current
+      ? failedFile(err, programs, activeFile)
+      : undefined
   const failed = fault && {
     name: fault.name,
     open() {
@@ -1932,8 +1936,8 @@ export default function Game(props: GameProps) {
                   A job drives one machine. Pick a tractor or harvester above the editor to open
                   its jobs. Click the job’s ID at the top of the editor, choose Copy run call and
                   paste it into your global script. Copy script ID copies only the ID, which stays
-                  the same if you rename the job. Save edits to a job so the global script uses
-                  them.
+                  the same if you rename the job. Edits to a job save automatically, and the global
+                  script uses them on its next run.
                 </p>
               </div>
               <div className="entry">
