@@ -14,6 +14,7 @@ import type { Context } from './gemini.server.ts'
 import { careTools, stages, type Care, type Row, type Stage } from './growing.ts'
 import { isLanguage, type Language } from './language.ts'
 import { offers } from './market.ts'
+import type { RunHistory } from './runHistory.ts'
 
 // Guest diagnoses exist only for the /debug scenario. The browser sends a few
 // bounded facts about the run, and the server builds the report from them.
@@ -21,7 +22,7 @@ export const guestScenario = 'debug'
 export const guestDailyLimit = 3
 export const guestCodeLimit = 2000
 // Room for the longest script even when every character is JSON-escaped.
-export const guestBodyLimit = 24_000
+export const guestBodyLimit = 32_000
 
 const rows = 6
 const firstDay = 2
@@ -30,10 +31,19 @@ const maxBalance = 1_000_000
 const maxCrates = 24
 const maxDistance = 1_000_000
 const errorLimit = 300
-const logCount = 3
+const logCount = 8
+const maxSteps = 100_000
+const outcomes = ['finished', 'failed', 'stopped'] as const
 const logLimit = 160
 const cares = Object.keys(careTools) as Care[]
 const buyers = offers.map((offer) => offer.id)
+
+type GuestHistory = {
+  outcome: RunHistory['outcome']
+  edited: boolean
+  steps: number
+  worked: number[]
+}
 
 type GuestRow = {
   state: Stage
@@ -59,6 +69,7 @@ export type GuestRun = {
   distance: number
   last: number | 'entrance'
   rows: GuestRow[]
+  history: GuestHistory | null
   error: string
   logs: string[]
 }
@@ -80,6 +91,7 @@ export function guestRequest(
   code: string,
   error: string,
   logs: { text: string }[],
+  history?: RunHistory,
 ): GuestRequest {
   const field = farm.fields[0]
   const day = clamp(farm.day, firstDay, lastDay)
@@ -113,6 +125,22 @@ export function guestRequest(
         seed: row.progress?.seed ?? null,
         care: row.progress?.care ?? null,
       })),
+      history: history
+        ? {
+            outcome: history.outcome,
+            edited: history.code !== code,
+            steps: Math.min(history.steps.length, maxSteps),
+            worked: [
+              ...new Set(
+                history.steps.flatMap((step) =>
+                  step.kind === 'work' && step.field === 0 ? (step.worked ?? []) : [],
+                ),
+              ),
+            ]
+              .filter((row) => row >= 0 && row < rows)
+              .sort((a, b) => a - b),
+          }
+        : null,
       error: error.slice(0, errorLimit),
       logs: logs.slice(-logCount).map((log) => log.text.slice(0, logLimit)),
     },
@@ -184,6 +212,16 @@ const validRequest = shape<GuestRequest>({
     distance: int(0, maxDistance),
     last: (value) => value === 'entrance' || int(-1, rows - 1)(value),
     rows: list(validRow, rows, rows),
+    history: orNull(
+      shape<GuestHistory>({
+        outcome: oneOf(outcomes),
+        edited: bool,
+        steps: int(0, maxSteps),
+        worked: (value) =>
+          list(int(0, rows - 1), rows)(value) &&
+          new Set(value as number[]).size === (value as number[]).length,
+      }),
+    ),
     error: text(errorLimit),
     logs: list(text(logLimit), logCount),
   }),
@@ -223,5 +261,15 @@ export function guestContext(data: unknown): Context | undefined {
     fields: [field],
   }
   const logs = run.logs.map((text) => ({ text }))
-  return { language, code, image: '', report: coachReport(farm, field, run.error, logs) }
+  const report = JSON.parse(coachReport(farm, field, run.error, logs))
+  const { history } = run
+  if (history)
+    report.run = {
+      outcome: history.outcome,
+      ...(history.edited && { editedSince: true }),
+      field: north.name,
+      steps: history.steps,
+      rowsWorked: history.worked.map((row) => row + 1),
+    }
+  return { language, code, image: '', report: JSON.stringify(report) }
 }

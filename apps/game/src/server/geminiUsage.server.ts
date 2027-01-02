@@ -78,11 +78,17 @@ function guestLimits(options: UsageOptions) {
 }
 
 // Diagnoses this guest may still request today, ignoring the overall site limit.
-export function guestAllowance(db: DatabaseSync, digest: string, options: UsageOptions) {
+export function guestAllowance(
+  db: DatabaseSync,
+  digest: string | undefined,
+  options: UsageOptions,
+) {
   const day = new Date().toISOString().slice(0, 10)
-  const own = db
-    .prepare('SELECT calls FROM gemini_usage WHERE subject = ? AND day = ?')
-    .get(guestPrefix + digest, day)
+  const own = digest
+    ? db
+        .prepare('SELECT calls FROM gemini_usage WHERE subject = ? AND day = ?')
+        .get(guestPrefix + digest, day)
+    : undefined
   const total = db.prepare(`SELECT ${guestCalls} AS calls`).get(day)
   return Math.max(
     0,

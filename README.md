@@ -764,7 +764,7 @@ In the [debug demo](#debug-the-harvest-with-gemini), players can try live Gemini
 
 The server allows 3 guest diagnoses per session and 60 across the site per UTC day, with 20 seconds between requests per session. Guest requests also count toward the site limit above. When the guest allowance runs out, the coach offers Google sign-in. AcreOS stores no IP addresses, so clearing cookies starts a new session within the shared limit of 60.
 
-The [guest handler](apps/game/src/server/guestCoach.server.ts) accepts only the demo scenario. It builds the farm report from the demo's six rows and a few checked values, such as row states, the error and three short log lines. Guests can send scripts up to 2,000 characters and no field image. Guest access is on whenever live assistance is. Set `ACREOS_GEMINI_GUESTS_ENABLED=false` and restart to require sign-in in the demo too.
+The [guest handler](apps/game/src/server/guestCoach.server.ts) accepts only the demo scenario. It builds the farm report from the demo's six rows and a few checked values, such as row states, the rows the last run worked, the error and eight short log lines. Guests can send scripts up to 2,000 characters and no field image. Guest access is on whenever live assistance is. Set `ACREOS_GEMINI_GUESTS_ENABLED=false` and restart to require sign-in in the demo too.
 
 #### Gemini calls and logs
 

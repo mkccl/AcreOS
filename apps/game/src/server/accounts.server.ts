@@ -261,12 +261,14 @@ export async function readSession(request: Request, options: AccountOptions, bod
 
   // Keeps an anonymous session for guest diagnoses. Signing in still rotates it.
   const extend = (seconds: number) => {
-    const expires = Date.now() + seconds * 1000
-    db.prepare('UPDATE sessions SET expires = ? WHERE digest = ? AND subject IS NULL').run(
-      expires,
-      tokenHash,
-    )
-    return { expires, cookie: cookie(sessionCookie ?? '', seconds) }
+    const now = Date.now()
+    const expires = now + seconds * 1000
+    const { changes } = db
+      .prepare(
+        'UPDATE sessions SET expires = ? WHERE digest = ? AND subject IS NULL AND expires > ?',
+      )
+      .run(expires, tokenHash, now)
+    if (changes) return { expires, cookie: cookie(sessionCookie ?? '', seconds) }
   }
 
   return { db, session, tokenHash, body, cookie, extend }

@@ -52,7 +52,7 @@ export function useCoach(
       (access) => {
         if (cancelled) return
         setOffered(!!access)
-        setGuestOffered(!!access && !access.player && !!access.guest)
+        setGuestOffered(!!access && !access.player && (access.guest?.left ?? 0) > 0)
       },
       () => {
         if (!cancelled) setOffered(false)
@@ -85,7 +85,7 @@ export function useCoach(
   }, [])
 
   function close() {
-    if (gate) fallBack()
+    if (gate && demo) setDeclined(true)
     cancel()
     setGate(undefined)
     setVisible(false)
@@ -114,7 +114,7 @@ export function useCoach(
   function fallBack() {
     if (!demo) return
     setDeclined(true)
-    if (answer && answer.source !== code)
+    if (!answer || answer.source !== code)
       display(
         saved ?? coachHint(sim, code, language, error, teach, library),
         saved ? 'Saved Gemini example' : 'Local hint',
@@ -134,7 +134,8 @@ export function useCoach(
     // Edits make the previous lesson stale, but the player may still want to
     // read it. Replace it only on an explicit hint or a successful diagnosis.
     if (!diagnose && answer) return
-    if (!answer) hint(example ?? saved)
+    // /debug holds its example back until a live diagnosis falls through.
+    if (!answer && !(demo && diagnose)) hint(example ?? saved)
     if (!diagnose && checkOnMount) return
     const id = ++request.current
     setPhase('checking')
@@ -160,7 +161,7 @@ export function useCoach(
         setPhase('thinking')
         const lesson = await guestCoach(
           visitor.session,
-          guestRequest(sim.farm, language, code, error, sim.logs),
+          guestRequest(sim.farm, language, code, error, sim.logs, sim.lastRun?.()),
         )
         if (id === request.current) {
           setDeclined(false)
@@ -264,7 +265,10 @@ export function useCoach(
       setSession(token)
       if (asked && asked.code === code && asked.language === language && !sim.running)
         void open(true, saved, token)
-      else setMessage('Gemini is ready. Select Diagnose with Gemini to share this run.')
+      else {
+        fallBack()
+        setMessage('Gemini is ready. Select Diagnose with Gemini to share this run.')
+      }
     },
     cancel,
     stop() {

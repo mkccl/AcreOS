@@ -202,6 +202,7 @@ test('a guest on /debug confirms once and gets a diagnosis without an image', as
 
   // After the allowance the gate offers sign-in.
   db.exec('UPDATE gemini_usage SET calls = 3')
+  assert.equal((await coach(demo).settle()).guestOffered, false)
   tutor.now.clear()
   await tutor.now.open(true, example)
   assert.equal(tutor.now.gate.guest.left, 0)
@@ -233,9 +234,21 @@ test('/debug falls back to the saved example', async () => {
 
   tutor.now.clear()
   assert.equal(tutor.now.declined, false)
-  await tutor.now.open(true, example)
+  const asking = tutor.now.open(true, example)
+  assert.equal(tutor.now.phase, 'checking')
+  assert.equal(tutor.now.answer, undefined)
+  await asking
+  // Nothing of the example shows before the player decides.
+  assert.ok(tutor.now.gate)
+  assert.deepEqual(
+    [tutor.now.answer, tutor.now.rows, tutor.now.line],
+    [undefined, undefined, undefined],
+  )
   tutor.now.close()
   assert.equal(tutor.now.declined, true)
+  assert.equal(tutor.now.answer, undefined)
+  await tutor.now.open(false, example)
+  assert.equal(tutor.now.answer.label, 'Saved Gemini example')
 
   signIn(true)
   reply = () => Response.json({}, { status: 400 })

@@ -98,9 +98,9 @@ export function CoachPanel({ tutor, apply, applyToFile, localFarm = false, child
             <X size={21} />
           </button>
         </header>
-        {answer ? (
+        {answer || (visible && (gate || phase)) ? (
           <LessonPanel
-            key={answer.id}
+            key={answer?.id}
             tutor={tutor}
             apply={apply}
             applyToFile={applyToFile}
@@ -197,7 +197,12 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
         </footer>
       </>
     )
-  if (!answer) return null
+  if (!answer)
+    return (
+      <p className="coachBody" role="status">
+        Checking access…
+      </p>
+    )
   const { lesson, label, target } = answer
   const source = target?.source ?? answer.source
   const { line, rows, quiz } = lesson

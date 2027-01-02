@@ -49,6 +49,7 @@ export async function coachRequest(
   if (options.enabled !== true || !clientId || !key)
     return reply(null, method === 'GET' ? 200 : 503)
   const guests = guestsEnabled(options.guests) && wantsGuestAccess(request)
+  // The game marks only guest diagnoses and access checks this way.
   const limit = guests ? guestBodyLimit : 1_750_000
   const context = await readSession(request, options, method === 'POST' ? limit : 128)
   if (context instanceof Response) return context

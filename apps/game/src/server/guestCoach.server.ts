@@ -29,9 +29,12 @@ export async function guestCoachRequest(
   if ((method !== 'GET' || bound !== null) && (!session || bound !== session.nonce))
     return reply(null, 401)
 
-  const confirmed = !!db
-    .prepare('SELECT 1 FROM gemini_guests WHERE digest = ? AND expires > ?')
-    .get(tokenHash, Date.now())
+  // A stale cookie may still match old rows, but it starts a new session.
+  const confirmed =
+    !!session &&
+    !!db
+      .prepare('SELECT 1 FROM gemini_guests WHERE digest = ? AND expires > ?')
+      .get(tokenHash, Date.now())
 
   if (method === 'GET') {
     const challenge = loginChallenge(db, session, clientId, cookie)
@@ -39,7 +42,7 @@ export async function guestCoachRequest(
     const guest = {
       session: access.google.nonce,
       confirmed,
-      left: guestAllowance(db, tokenHash, options),
+      left: guestAllowance(db, session && tokenHash, options),
     }
     return reply({ ...access, guest }, 200, challenge.headers.get('set-cookie') ?? undefined)
   }
@@ -51,6 +54,7 @@ export async function guestCoachRequest(
     const now = Date.now()
     db.prepare('DELETE FROM gemini_guests WHERE expires <= ?').run(now)
     const renewed = extend(guestSeconds)
+    if (!renewed) return reply(null, 401)
     db.prepare(
       'INSERT OR REPLACE INTO gemini_guests(digest, confirmed_at, expires) VALUES (?, ?, ?)',
     ).run(tokenHash, now, renewed.expires)
