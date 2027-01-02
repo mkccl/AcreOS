@@ -4,7 +4,7 @@ import { PixelButton } from '@/components/ui/pixel-button'
 import { accountChannel } from '@/lib/account'
 import { signIn } from '@/lib/farmStore'
 import { coachAccess, confirmCoach, type CoachAccess } from './coach'
-import { guestCodeLimit } from './guestCoach'
+import { guestCodeLimit, guestPracticeScenario, guestScenario } from './guestCoach'
 
 export function GeminiAccess({
   initial,
@@ -67,7 +67,8 @@ export function GeminiAccess({
     setBusy(true)
     setError('')
     try {
-      await confirmCoach(session, asGuest)
+      const scenario = practice ? guestPracticeScenario : guestScenario
+      await confirmCoach(session, asGuest ? scenario : undefined)
       if (mounted.current) onReady(session)
     } catch {
       setError('Couldn’t save your confirmation. Reopen Gemini and try again.')
@@ -99,7 +100,7 @@ export function GeminiAccess({
         Gemini assistance is for players aged 18 and over. You can always use local hints without
         signing in.
       </p>
-      {asGuest ? (
+      {asGuest && !practice ? (
         <p>
           AcreOS shares your script, farm state and recent log with Google Gemini. If the suggested
           fix fails a test run, AcreOS sends the result back once for a second attempt.
@@ -137,7 +138,7 @@ export function GeminiAccess({
       ) : asGuest ? (
         <>
           <p>
-            No account needed for this demo. You have {guest!.left} guest{' '}
+            No account needed for this {practice ? 'exercise' : 'demo'}. You have {guest!.left} guest{' '}
             {guest!.left === 1 ? 'diagnosis' : 'diagnoses'} left today.
           </p>
           {confirmation}

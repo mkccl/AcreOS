@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { beforeEach, test } from 'node:test'
-import { retryHeader } from '../src/game/coachRetry.ts'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
+import { retryFailureLimit, retryHeader } from '../src/game/coachRetry.ts'
 import { newGame } from '../src/game/farm.ts'
 import { createFixCheck, progressChange } from '../src/game/fixCheck.ts'
 import { getAdvice } from '../src/game/gemini.server.ts'
+import { guestCodeLimit, guestRetry } from '../src/game/guestCoach.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { timeline } from '../src/game/playback.ts'
 import {
@@ -148,6 +152,7 @@ for (const language of languages) {
 
       // Every command the known solution uses is in the guide.
       const guide = prompt.slice(prompt.indexOf('API guide:'))
+      assert.doesNotMatch(guide, /parking yard/i)
       for (const [, name] of solution(lesson, language).matchAll(
         /\b((?:farm|tractor|field|weather|row)\.\w+|Crop\.[A-Z]\w*)/g,
       ))
@@ -362,7 +367,7 @@ function account(confirmed = true) {
 
 const request = () => practiceRequest(exercise('quota'), exercise('quota').starter.python, 'python')
 
-test('practice diagnoses need sign-in and the age confirmation', async () => {
+test('the plain endpoint requires sign-in and age confirmation for practice', async () => {
   assert.equal((await call({}, 'POST', request())).status, 401)
   const who = account(false)
   assert.equal((await call(who, 'POST', request())).status, 403)
@@ -372,18 +377,97 @@ test('practice diagnoses need sign-in and the age confirmation', async () => {
   assert.equal(sent.length, 1)
 })
 
-test('guest access does not cover practice', async () => {
-  const path = '/api/coach?scenario=debug'
-  const response = await call({}, 'GET', undefined, path)
+const practicePath = '/api/coach?scenario=practice'
+const debugPath = '/api/coach?scenario=debug'
+
+test('the guest gate explains what practice shares and offers age confirmation', async (t) => {
+  const vite = await createServer({
+    root: new URL('..', import.meta.url).pathname,
+    configFile: false,
+    logLevel: 'error',
+    appType: 'custom',
+    resolve: { tsconfigPaths: true },
+    server: { middlewareMode: true, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => vite.close())
+  const { GeminiAccess } = await vite.ssrLoadModule('/src/game/GeminiAccess.tsx')
+  const initial = await (await call({}, 'GET', undefined, practicePath)).json()
+  const gate = (tooLong) =>
+    renderToStaticMarkup(createElement(GeminiAccess, { initial, practice: true, tooLong }))
+  const html = gate(false)
+  assert.match(html, /your script, the exercise and the result of your last attempt/)
+  assert.match(html, /including its errors and output/)
+  assert.doesNotMatch(html, /farm state|field image/)
+  assert.match(html, /No account needed for this exercise. You have 6 guest diagnoses/)
+  assert.match(html, /I confirm that I am at least 18 years old/)
+  assert.match(html, /Sign in with Google instead/)
+  assert.match(gate(true), /2,000 characters. Sign in with Google/)
+})
+
+async function guest() {
+  const response = await call({}, 'GET', undefined, debugPath)
   const who = {
     cookie: response.headers.get('set-cookie').split(';')[0],
     session: (await response.json()).guest.session,
   }
-  assert.equal((await call(who, 'PUT', { confirmed: true }, path)).status, 200)
+  assert.equal((await call(who, 'PUT', { confirmed: true }, debugPath)).status, 200)
+  return who
+}
+
+test('guests can only send valid requests for the first three exercises', async () => {
+  const who = await guest()
+  const post = (body) => call(who, 'POST', body, practicePath)
   assert.equal((await call(who, 'POST', request())).status, 401)
-  assert.equal((await call(who, 'POST', request(), path)).status, 400)
+  assert.equal((await call(who, 'POST', request(), debugPath)).status, 400)
   assert.equal((await call(who, 'POST', request(), '/api/coach?scenario=quota')).status, 401)
+  for (const body of [
+    ...lessons.slice(3).map((lesson) => practiceRequest(lesson, lesson.starter.python, 'python')),
+    { ...request(), code: 'x'.repeat(guestCodeLimit + 1) },
+    { ...request(), image: 'aW1hZ2U=' },
+    { ...request(), goal: 'Do nothing' },
+    { ...request(), report: '{}' },
+    { ...request(), attempt: { error: 'oops' } },
+  ])
+    assert.equal((await post(body)).status, 400, body.exercise)
   assert.equal(sent.length, 0)
+
+  options.cooldownSeconds = 0
+  for (const id of ['sections', 'water', 'quota']) {
+    const lesson = exercise(id)
+    const code = lesson.starter.python.padEnd(guestCodeLimit)
+    const body = practiceRequest(lesson, code, 'python', attempt(lesson, 'python'))
+    assert.equal((await post(body)).status, 200)
+    const { input, prompt, parts } = sent.at(-1)
+    assert.equal(input.script, code)
+    assert.equal(input.game, practiceContext(body).report)
+    assert.ok(prompt.includes('Goal: ' + lesson.goal))
+    assert.equal(parts.length, 1)
+  }
+})
+
+test('a guest practice retry is bounded, single-use and tied to the exercise', async () => {
+  const who = await guest()
+  const post = (body) => call(who, 'POST', body, practicePath)
+  const retry = (await post(request())).headers.get(retryHeader)
+  const again = { scenario: 'practice', retry, failure: 'x'.repeat(retryFailureLimit) }
+  for (const body of [
+    { retry, failure: 'missing scenario' },
+    { ...again, scenario: 'debug' },
+    { ...again, retry: 'short' },
+    { ...again, failure: ' ' },
+    { ...again, failure: 1 },
+    { ...again, failure: again.failure + 'x' },
+    { ...again, exercise: 'fleet' },
+  ])
+    assert.equal((await post(body)).status, 400)
+  assert.equal((await call(who, 'POST', guestRetry(retry, '', 0), debugPath)).status, 410)
+  assert.equal((await post(again)).status, 200)
+  assert.equal((await post(again)).status, 410)
+  assert.equal(sent.length, 2)
+  assert.equal(sent[1].input.game, sent[0].input.game)
+  assert.deepEqual(sent[1].input.failedFix, { code: advice.code, failure: again.failure })
+  assert.equal((await (await call(who, 'GET', undefined, debugPath)).json()).guest.left, 5)
 })
 
 test('the server accepts only a known exercise and no supplied goal or report', async () => {

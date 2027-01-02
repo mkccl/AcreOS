@@ -330,6 +330,12 @@
       display: none;
     }
   }
+  /* The download and restore buttons need the room in the script toolbar. */
+  @container editor-pane (width < 515px) {
+    .workspace > .tabs button:not(.icon) :is(svg, .tsIcon) {
+      display: none;
+    }
+  }
   @media (max-width: 420px) {
     .top {
       padding-inline: 10px;

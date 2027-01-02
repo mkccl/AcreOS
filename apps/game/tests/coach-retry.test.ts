@@ -269,6 +269,7 @@ test('a failed diagnosis offers no retry', async () => {
 })
 
 test('guest retries spare the guest’s allowance and count toward shared limits', async () => {
+  options.guestLimit = 3
   const left = async (who: Who) => (await (await call(who, 'GET')).json()).guest.left
   const who = await guest()
   let token = ''
@@ -293,6 +294,6 @@ test('guest retries spare the guest’s allowance and count toward shared limits
   db.prepare('INSERT INTO gemini_usage VALUES (?, ?, 9, 0)').run('someone', today())
   options.siteLimit = 10
   const third = await diagnose(second, visit)
-  assert.equal(await left(second), 2)
+  assert.equal(await left(second), 0)
   assert.equal(await outcome(call(second, 'POST', guestRetry(third, 'boom', 0))), 'site_limit')
 })

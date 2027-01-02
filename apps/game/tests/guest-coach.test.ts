@@ -7,12 +7,16 @@ import { after, beforeEach, test } from 'node:test'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { coachDemoProgress, starters } from '../src/game/coachDemo.ts'
 import { coachReport } from '../src/game/coachReport.ts'
+import { retryHeader } from '../src/game/coachRetry.ts'
 import { initial, type Step } from '../src/game/farm.ts'
 import { picked } from '../src/game/growing.ts'
-import { guestCodeLimit, guestContext, guestRequest } from '../src/game/guestCoach.ts'
+import { guestCodeLimit, guestContext, guestRequest, guestRetry } from '../src/game/guestCoach.ts'
+import { practiceRequest } from '../src/game/practice/coach.ts'
+import { lessons } from '../src/game/practice/lessons.ts'
 import type { RunHistory } from '../src/game/runHistory.ts'
 import { accountRequest, openAccounts } from '../src/server/accounts.server.ts'
 import { coachRequest } from '../src/server/coach.server.ts'
+import { maxPendingRetries } from '../src/server/geminiUsage.server.ts'
 import { guestsEnabled } from '../src/server/guestCoach.server.ts'
 
 const origin = 'https://acreos.example'
@@ -111,6 +115,9 @@ const call = (
   data?: unknown,
   extra?: Record<string, string>,
 ) => coachRequest(request('/api/coach?scenario=debug', method, visitor, data, extra), options)
+const practice = (method: string, visitor?: Partial<Visitor>, data?: unknown) =>
+  coachRequest(request('/api/coach?scenario=practice', method, visitor, data), options)
+const exercise = practiceRequest(lessons[0], lessons[0].starter.python, 'python')
 const plain = (method: string, visitor?: Partial<Visitor>, data?: unknown) =>
   coachRequest(request('/api/coach', method, visitor, data), options)
 const readCookie = (response: Response) => response.headers.get('set-cookie')!.split(';')[0]
@@ -153,7 +160,7 @@ function account(subject: string, confirm = true): Visitor {
 test('guests must confirm their age, and the server checks it on every request', async () => {
   const first = await visit()
   const second = await visit()
-  assert.deepEqual(await access(first), { session: first.session, confirmed: false, left: 3 })
+  assert.deepEqual(await access(first), { session: first.session, confirmed: false, left: 6 })
   assert.equal((await call('POST', first, diagnosis)).status, 403)
   assert.equal((await call('POST', first, { ...diagnosis, confirmed: true })).status, 403)
   for (const value of [false, null, 'true', 1])
@@ -203,18 +210,49 @@ test('guest requests keep the origin, CSRF and session checks', async () => {
   assert.equal(sent.length, 0)
 })
 
-test('guest access is limited to the /debug scenario', async () => {
+test('debug and practice share confirmation, cooldown and six daily diagnoses', async () => {
+  const visitor = await confirmed()
+  const check = async () => (await (await practice('GET', { cookie: visitor.cookie })).json()).guest
+  assert.deepEqual(await check(), { session: visitor.session, confirmed: true, left: 6 })
+  const debug = () => outcome(call('POST', visitor, diagnosis))
+  const intro = () => outcome(practice('POST', visitor, exercise))
+  for (const left of [5, 4, 3, 2, 1, 0]) {
+    skipCooldown()
+    assert.equal(await (left % 2 ? debug() : intro()), 'ok')
+    assert.equal(await (left % 2 ? intro() : debug()), left ? 'cooldown' : 'daily_limit')
+    assert.equal((await check()).left, left)
+    assert.equal((await access(visitor)).left, left)
+  }
+  skipCooldown()
+  assert.equal(await outcome(practice('POST', visitor, exercise)), 'daily_limit')
+  assert.equal(sent.length, 6)
+})
+
+test('confirming in practice also enables debug and shares the guest pool', async () => {
+  const response = await practice('GET')
+  const { guest } = await response.json()
+  const visitor = { cookie: readCookie(response), session: guest.session }
+  assert.equal((await practice('POST', visitor, exercise)).status, 403)
+  assert.equal((await practice('PUT', visitor, { confirmed: true })).status, 200)
+  assert.deepEqual(await access(visitor), { ...guest, confirmed: true })
+  db.prepare('INSERT INTO gemini_usage VALUES (?, ?, 199, 0)').run('guest:others', today())
+  assert.equal(await outcome(practice('POST', visitor, exercise)), 'ok')
+  const second = await confirmed()
+  assert.equal((await access(second)).left, 0)
+  assert.equal(await outcome(call('POST', second, diagnosis)), 'site_limit')
+})
+
+test('guest diagnoses are limited to the requested scenario', async () => {
   const visitor = await confirmed()
   // Farms and other pages use the plain endpoint.
   assert.equal((await (await plain('GET', { cookie: visitor.cookie })).json()).guest, undefined)
   assert.equal((await plain('PUT', visitor, { confirmed: true })).status, 401)
   assert.equal((await plain('POST', visitor, farmDiagnosis)).status, 401)
   assert.equal((await plain('POST', visitor, diagnosis)).status, 401)
-  for (const path of ['/api/coach?scenario=farm', '/api/coach?scenario=practice'])
-    assert.equal(
-      (await coachRequest(request(path, 'POST', visitor, diagnosis), options)).status,
-      401,
-    )
+  const other = request('/api/coach?scenario=farm', 'POST', visitor, diagnosis)
+  assert.equal((await coachRequest(other, options)).status, 401)
+  assert.equal((await practice('POST', visitor, diagnosis)).status, 400)
+  assert.equal((await call('POST', visitor, exercise)).status, 400)
 
   const { run } = diagnosis
   const withRun = (change: object) => ({ ...diagnosis, run: { ...run, ...change } })
@@ -307,13 +345,13 @@ test('a demo that outgrew its scenario still yields a valid guest request', () =
   assert.equal(report.computer, undefined)
 })
 
-test('each guest session gets 3 diagnoses a day with a 20 second cooldown', async () => {
+test('each guest session gets 6 diagnoses a day with an 8 second cooldown', async () => {
   const visitor = await confirmed()
   const results = await Promise.all([1, 2].map(() => outcome(call('POST', visitor, diagnosis))))
   assert.deepEqual(results.sort(), ['cooldown', 'ok'])
   const { retryAfter } = await (await call('POST', visitor, diagnosis)).json()
-  assert.ok(retryAfter > 0 && retryAfter <= 20)
-  for (const left of [1, 0]) {
+  assert.ok(retryAfter > 0 && retryAfter <= 8)
+  for (const left of [4, 3, 2, 1, 0]) {
     skipCooldown()
     assert.equal(await outcome(call('POST', visitor, diagnosis)), 'ok')
     assert.equal((await access(visitor)).left, left)
@@ -322,15 +360,15 @@ test('each guest session gets 3 diagnoses a day with a 20 second cooldown', asyn
   assert.equal(await outcome(call('POST', visitor, diagnosis)), 'daily_limit')
   assert.equal(await outcome(call('POST', await confirmed(), diagnosis)), 'ok')
   db.exec("UPDATE gemini_usage SET day = '2000-01-01'")
-  assert.equal((await access(visitor)).left, 3)
+  assert.equal((await access(visitor)).left, 6)
   assert.equal(await outcome(call('POST', visitor, diagnosis)), 'ok')
-  assert.equal(sent.length, 5)
+  assert.equal(sent.length, 8)
 })
 
-test('guests share 60 diagnoses a day and count toward the site limit', async () => {
+test('guests share 200 diagnoses a day and count toward the site limit', async () => {
   const insert = db.prepare('INSERT INTO gemini_usage VALUES (?, ?, ?, 0)')
-  insert.run('guest:others', today(), 59)
-  insert.run('some-account', today(), 100)
+  insert.run('guest:others', today(), 199)
+  insert.run('some-account', today(), 90)
   const first = await confirmed()
   const second = await confirmed()
   assert.equal((await access(first)).left, 1)
@@ -340,17 +378,123 @@ test('guests share 60 diagnoses a day and count toward the site limit', async ()
 
   // Signed-in players are unaffected by the guest limit but share the site limit.
   const player = account('player')
-  options.siteLimit = 160
+  options.siteLimit = 290
   assert.equal(await outcome(plain('POST', player, farmDiagnosis)), 'site_limit')
-  options.siteLimit = 161
+  options.siteLimit = 291
   assert.equal(await outcome(plain('POST', player, farmDiagnosis)), 'ok')
 
   db.exec("DELETE FROM gemini_usage WHERE subject LIKE 'guest:%'")
-  options.siteLimit = 101
+  options.siteLimit = 91
   assert.equal(await outcome(call('POST', second, diagnosis)), 'site_limit')
   options.accountLimit = 0
   assert.equal((await access(second)).left, 0)
   assert.equal(await outcome(call('POST', second, diagnosis)), 'daily_limit')
+})
+
+test('guest access reflects the remaining site allowance, including signed-in calls', async () => {
+  const visitor = await confirmed()
+  const fresh = async () => (await (await call('GET')).json()).guest.left
+  options.siteLimit = '0'
+  assert.equal(await fresh(), 0)
+  assert.equal((await access(visitor)).left, 0)
+  options.siteLimit = '2'
+  assert.equal(await fresh(), 2)
+  assert.equal(await outcome(plain('POST', account('player'), farmDiagnosis)), 'ok')
+  assert.equal((await access(visitor)).left, 1)
+  assert.equal(await outcome(call('POST', visitor, diagnosis)), 'ok')
+  assert.equal(await fresh(), 0)
+  assert.equal((await access(visitor)).left, 0)
+  assert.equal(await outcome(call('POST', await confirmed(), diagnosis)), 'site_limit')
+  assert.equal(sent.length, 2)
+})
+
+async function offer(player: Visitor) {
+  const response = await plain('POST', player, farmDiagnosis)
+  const retry = response.headers.get(retryHeader)
+  assert.ok(retry)
+  return { retry, failure: 'Fix failed' }
+}
+
+test('pending retries evict the oldest offer and keep a replaced offer as the newest', async () => {
+  options.cooldownSeconds = 0
+  const first = account('first')
+  const second = account('second')
+  await offer(first)
+  const oldest = await offer(second)
+  const third = account('third')
+  const retained = await offer(third)
+  for (let i = 3; i < maxPendingRetries; i++) await offer(account('player-' + i))
+  const replaced = await offer(first)
+  const extra = account('extra')
+  const newest = await offer(extra)
+  assert.equal(await outcome(plain('POST', second, oldest)), 'retry_expired')
+  assert.equal(await outcome(plain('POST', third, retained)), 'ok')
+  assert.equal(await outcome(plain('POST', first, replaced)), 'ok')
+  assert.equal(await outcome(plain('POST', extra, newest)), 'ok')
+})
+
+test('signing out clears only that session’s pending retry', async () => {
+  const first = account('first')
+  const second = account('second')
+  const revoked = await offer(first)
+  const active = await offer(second)
+  const response = await accountRequest(request('/api/account', 'DELETE', first), { clientId, db })
+  assert.equal(response.status, 200)
+  // Restore the same test session so the retry check runs after authentication.
+  assert.equal(await outcome(plain('POST', account('first'), revoked)), 'retry_expired')
+  assert.equal(await outcome(plain('POST', second, active)), 'ok')
+})
+
+test('configured guest limits apply to access, diagnoses and shared retry usage', async () => {
+  options.guestLimit = '2'
+  options.guestSiteLimit = '3'
+  options.cooldownSeconds = '0'
+  const first = await confirmed()
+  const second = await confirmed()
+  assert.equal((await access(first)).left, 2)
+  assert.equal(await outcome(call('POST', first, diagnosis)), 'ok')
+  const reply = await call('POST', first, diagnosis)
+  assert.equal(reply.status, 200)
+  assert.equal((await access(first)).left, 0)
+  assert.equal(await outcome(call('POST', first, diagnosis)), 'daily_limit')
+  assert.equal((await access(second)).left, 1)
+  assert.equal(await outcome(call('POST', second, diagnosis)), 'ok')
+  const retry = guestRetry(reply.headers.get(retryHeader)!, '', 3)
+  assert.equal(await outcome(call('POST', first, retry)), 'site_limit')
+  assert.equal((await access(second)).left, 0)
+  assert.equal(await outcome(call('POST', second, diagnosis)), 'site_limit')
+  assert.equal(sent.length, 3)
+})
+
+test('a configured guest cooldown spans a UTC day change', async (t) => {
+  let now = Date.parse('2027-01-02T23:59:55Z')
+  t.mock.method(Date, 'now', () => now)
+  const visitor = await confirmed()
+  options.cooldownSeconds = 12
+  assert.equal(await outcome(call('POST', visitor, diagnosis)), 'ok')
+  now += 9000
+  assert.deepEqual(await (await call('POST', visitor, diagnosis)).json(), {
+    error: 'cooldown',
+    retryAfter: 3,
+  })
+  now += 3000
+  assert.equal(await outcome(call('POST', visitor, diagnosis)), 'ok')
+})
+
+test('zero guest limits refuse calls and invalid limits use the defaults', async () => {
+  const visitor = await confirmed()
+  options.guestLimit = 0
+  assert.equal((await access(visitor)).left, 0)
+  assert.equal(await outcome(call('POST', visitor, diagnosis)), 'daily_limit')
+  options.guestLimit = '-1'
+  options.guestSiteLimit = '0'
+  assert.equal((await access(visitor)).left, 0)
+  assert.equal(await outcome(call('POST', visitor, diagnosis)), 'site_limit')
+  assert.equal(sent.length, 0)
+  options.guestSiteLimit = '1.5'
+  assert.equal((await access(visitor)).left, 6)
+  db.prepare('INSERT INTO gemini_usage VALUES (?, ?, 199, 0)').run('guest:others', today())
+  assert.equal((await access(visitor)).left, 1)
 })
 
 test('signed-in players keep their account confirmation on /debug', async () => {
@@ -400,7 +544,7 @@ test('a guest confirmation does not carry over to a Google account', async () =>
   // The old cookie starts a new, unconfirmed guest session.
   const { guest } = await (await call('GET', { cookie: visitor.cookie })).json()
   assert.notEqual(guest.session, visitor.session)
-  assert.deepEqual([guest.confirmed, guest.left], [false, 3])
+  assert.deepEqual([guest.confirmed, guest.left], [false, 6])
 })
 
 test('guest access follows live Gemini and can be turned off', async () => {
@@ -412,6 +556,8 @@ test('guest access follows live Gemini and can be turned off', async () => {
   assert.equal((await (await call('GET', { cookie: visitor.cookie })).json()).guest, undefined)
   assert.equal((await call('PUT', visitor, { confirmed: true })).status, 401)
   assert.equal((await call('POST', visitor, diagnosis)).status, 401)
+  assert.equal((await (await practice('GET', { cookie: visitor.cookie })).json()).guest, undefined)
+  assert.equal((await practice('POST', visitor, exercise)).status, 401)
   options.guests = 'true'
   options.enabled = false
   assert.equal(await (await call('GET')).json(), null)
@@ -423,10 +569,14 @@ test('guest access follows live Gemini and can be turned off', async () => {
     GOOGLE_CLIENT_ID: clientId,
     GEMINI_API_KEY: 'test-key',
     ACREOS_ORIGIN: origin,
+    ACREOS_GEMINI_GUEST_DAILY_LIMIT: '4',
+    ACREOS_GEMINI_GUEST_SITE_DAILY_LIMIT: '5',
   })
   const read = async () => (await coachRequest(request('/api/coach?scenario=debug', 'GET'))).json()
   delete process.env.ACREOS_GEMINI_GUESTS_ENABLED
-  assert.ok((await read()).guest)
+  assert.equal((await read()).guest.left, 4)
+  process.env.ACREOS_GEMINI_GUEST_SITE_DAILY_LIMIT = '2'
+  assert.equal((await read()).guest.left, 2)
   process.env.ACREOS_GEMINI_GUESTS_ENABLED = 'false'
   assert.equal((await read()).guest, undefined)
 })

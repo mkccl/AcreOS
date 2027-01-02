@@ -7,7 +7,7 @@ import { after, beforeEach, test } from 'node:test'
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { coachDemoProgress, starters } from '../src/game/coachDemo.ts'
 import { retryHeader } from '../src/game/coachRetry.ts'
-import { guestRequest } from '../src/game/guestCoach.ts'
+import { guestDailyLimit, guestRequest } from '../src/game/guestCoach.ts'
 import { confirmAge, LearnError, learnService, loadAccess } from '../src/game/learn/client.ts'
 import { buildExercise, generateSpecs, introSpec } from '../src/game/learn/templates.ts'
 import {
@@ -294,9 +294,9 @@ test('learn has its own budget (20 guest / 40 account / 200 guests / 3s cooldown
     { enabled: true, clientId, origin, key: 'secret-key', db },
   )
   const debugAccess = await debugGet.json()
-  assert.equal(debugAccess.guest.left, 3)
+  assert.equal(debugAccess.guest.left, guestDailyLimit)
 
-  // Confirming on /learn already confirmed gemini_guests, and /debug still has full 3/day budget.
+  // Confirming on /learn already confirmed gemini_guests, and /debug still has full guestDailyLimit/day budget.
   const debugPayload = guestRequest(coachDemoProgress().farm, 'python', starters.python, '', [])
   const debugPost = await coachRequest(
     makeRequest('/api/coach?scenario=debug', 'POST', guest, debugPayload),

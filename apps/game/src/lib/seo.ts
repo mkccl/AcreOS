@@ -90,7 +90,7 @@ export const publicPageMeta = {
     path: '/debug',
     title: 'Debug the harvest · AcreOS',
     description:
-      'Run a broken harvest script, spot the skipped wheat rows and fix the loop with a guided Gemini example in Python or TypeScript.',
+      'Find and fix silent harvest bugs in Python or TypeScript with live Gemini diagnoses and simulator-tested fixes.',
   },
   demo: {
     path: '/demo',

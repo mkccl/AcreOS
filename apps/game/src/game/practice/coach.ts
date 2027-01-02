@@ -6,6 +6,10 @@ import { runSummary } from '../runHistory.ts'
 import { coachNotes } from './coachNotes.ts'
 import { lessons, type Lesson, type Result } from './lessons.ts'
 
+export const guestPracticeExercises = ['sections', 'water', 'quota'] as const
+export const allowsGuestPractice = (id: string) =>
+  guestPracticeExercises.some((exercise) => exercise === id)
+
 // The latest attempt at an exercise, as the practice screen saw it.
 export type Attempt = { code: string } & (
   | { result: Result; before: Farm; after: Farm; steps: Step[]; error?: undefined }
@@ -198,6 +202,7 @@ export function practiceGoal(exercise: Lesson, language: Language): FixGoal {
 
 // What the coach needs to work on one exercise.
 export type PracticeCoach = {
+  guestAllowed: boolean
   // The exercise's starting field. The visible field never affects a test.
   start: Farm
   goal: FixGoal
@@ -213,6 +218,7 @@ export function practiceCoach(
   attempt?: Attempt,
 ): PracticeCoach {
   return {
+    guestAllowed: allowsGuestPractice(exercise.id),
     start,
     goal: practiceGoal(exercise, language),
     hint: () => practiceHint(exercise, code, language, attempt),

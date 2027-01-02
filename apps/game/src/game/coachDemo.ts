@@ -34,6 +34,83 @@ for (const row of field.rows) {
 
 export const starters = { python, typescript }
 
+const sectionsStarters: Record<Language, string> = {
+  python: `# Harvest six rows of wheat.
+tractor.drive_to_field()
+
+for row in field.rows:
+    if row.state == RowState.Ripe:
+        tractor.move(row)
+        for step in tractor.route[:4]:
+            tractor.move(step)
+            tractor.work(row)`,
+  typescript: `// Harvest six rows of wheat.
+tractor.driveToField();
+
+for (const row of field.rows) {
+  if (row.state !== RowState.Ripe) continue;
+  tractor.move(row);
+  for (const step of tractor.route.slice(0, 4)) {
+    tractor.move(step);
+    tractor.work(row);
+  }
+}`,
+}
+
+const unmovedStarters: Record<Language, string> = {
+  python: `# Harvest six rows of wheat.
+tractor.drive_to_field()
+
+for row in field.rows:
+    if row.state == RowState.Ripe:
+        if tractor.can_work():
+            for step in tractor.route:
+                tractor.move(step)
+                tractor.work()`,
+  typescript: `// Harvest six rows of wheat.
+tractor.driveToField();
+
+for (const row of field.rows) {
+  if (row.state !== RowState.Ripe) continue;
+  if (tractor.canWork()) {
+    for (const step of tractor.route) {
+      tractor.move(step);
+      tractor.work();
+    }
+  }
+}`,
+}
+
+export type DebugPresetId = 'skipped' | 'sections' | 'unmoved'
+
+export type DebugPreset = {
+  id: DebugPresetId
+  label: string
+  summary: string
+  starters: Record<Language, string>
+}
+
+export const debugPresets: DebugPreset[] = [
+  {
+    id: 'skipped',
+    label: 'Skipped rows',
+    summary: 'The loop skips every other row, leaving three rows ripe.',
+    starters,
+  },
+  {
+    id: 'sections',
+    label: 'Short rows',
+    summary: 'Each pass stops after four steps, leaving every row partly harvested.',
+    starters: sectionsStarters,
+  },
+  {
+    id: 'unmoved',
+    label: 'Stuck on row 1',
+    summary: 'The loop forgets to move between rows, so only row 1 gets harvested.',
+    starters: unmovedStarters,
+  },
+]
+
 // Saved responses from Gemini Hydrogen for the two unmodified starters. The
 // Python request also included a frame of the half-harvested field.
 const examples: Record<Language, Lesson> = {
@@ -91,7 +168,8 @@ export const harvestGoal: FixGoal = {
   }),
 }
 
-export function coachDemoProgress(): Progress {
+export function coachDemoProgress(presetId: DebugPresetId = 'skipped'): Progress {
+  const preset = debugPresets.find((item) => item.id === presetId) ?? debugPresets[0]
   const farm = initial()
   const north: Field = {
     ...farm.fields[0],
@@ -127,8 +205,8 @@ export function coachDemoProgress(): Progress {
     speed: 2,
     follow: true,
     language: 'python',
-    code: python,
-    otherDrafts: { typescript: { code: typescript } },
+    code: preset.starters.python,
+    otherDrafts: { typescript: { code: preset.starters.typescript } },
     programs: [],
   }
 }

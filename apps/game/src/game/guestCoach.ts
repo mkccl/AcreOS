@@ -1,6 +1,6 @@
 import { coachDemoProgress } from './coachDemo.ts'
 import { coachReport } from './coachReport.ts'
-import { isRetryToken } from './coachRetry.ts'
+import { isRetryToken, retryFailureLimit, type RetryRequest } from './coachRetry.ts'
 import { crops, emptyStock, type Crop } from './crops.ts'
 import {
   rowNeedsWater,
@@ -17,10 +17,11 @@ import { isLanguage, type Language } from './language.ts'
 import { offers } from './market.ts'
 import type { RunHistory } from './runHistory.ts'
 
-// Guest diagnoses exist only for the /debug scenario. The browser sends a few
-// bounded facts about the run, and the server builds the report from them.
+// Both guest scenarios share one confirmation and daily allowance.
 export const guestScenario = 'debug'
-export const guestDailyLimit = 3
+export const guestPracticeScenario = 'practice'
+export type GuestScenario = typeof guestScenario | typeof guestPracticeScenario
+export const guestDailyLimit = 6
 export const guestCodeLimit = 2000
 // Room for the longest script even when every character is JSON-escaped.
 export const guestBodyLimit = 32_000
@@ -276,6 +277,12 @@ export function guestContext(data: unknown): Context | undefined {
 }
 
 // A guest's report on a fix that failed. The server keeps the fix itself.
+export type GuestPracticeRetry = RetryRequest & { scenario: typeof guestPracticeScenario }
+
+export function guestPracticeRetry(retry: string, failure: string): GuestPracticeRetry {
+  return { scenario: guestPracticeScenario, retry, failure: failure.slice(0, retryFailureLimit) }
+}
+
 export type GuestRetry = {
   scenario: typeof guestScenario
   retry: string

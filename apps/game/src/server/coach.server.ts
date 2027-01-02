@@ -17,6 +17,20 @@ type Options = AccountOptions &
     guests?: boolean | string
   }
 
+function validReport(report: string) {
+  try {
+    const parsed = JSON.parse(report)
+    return (
+      parsed !== null &&
+      typeof parsed === 'object' &&
+      !Array.isArray(parsed) &&
+      (parsed.rows === undefined || Array.isArray(parsed.rows))
+    )
+  } catch {
+    return false
+  }
+}
+
 function validContext(data: unknown): data is Context {
   if (!data || typeof data !== 'object') return false
   const value = data as Partial<Context>
@@ -27,8 +41,11 @@ function validContext(data: unknown): data is Context {
     value.code.length <= 12000 &&
     typeof value.image === 'string' &&
     value.image.length <= 1600000 &&
+    (value.image === '' ||
+      (value.image.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(value.image))) &&
     typeof value.report === 'string' &&
     value.report.length <= reportLimit &&
+    validReport(value.report) &&
     (value.context === undefined || validCoachContext(value.context))
   )
 }
@@ -44,6 +61,9 @@ export async function coachRequest(
     thinking: process.env.GEMINI_THINKING_LEVEL,
     siteLimit: process.env.ACREOS_GEMINI_SITE_DAILY_LIMIT,
     accountLimit: process.env.ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT,
+    guestSiteLimit: process.env.ACREOS_GEMINI_GUEST_SITE_DAILY_LIMIT,
+    guestLimit: process.env.ACREOS_GEMINI_GUEST_DAILY_LIMIT,
+    cooldownSeconds: process.env.ACREOS_GEMINI_COOLDOWN_SECONDS,
     guests: process.env.ACREOS_GEMINI_GUESTS_ENABLED,
   },
 ): Promise<Response> {
@@ -51,14 +71,14 @@ export async function coachRequest(
   const { clientId, key } = options
   if (options.enabled !== true || !clientId || !key)
     return reply(null, method === 'GET' ? 200 : 503)
-  const guests = guestsEnabled(options.guests) && wantsGuestAccess(request)
+  const scenario = guestsEnabled(options.guests) && wantsGuestAccess(request)
   // The game marks only guest diagnoses and access checks this way.
-  const limit = guests ? guestBodyLimit : 1_750_000
+  const limit = scenario ? guestBodyLimit : 1_750_000
   const context = await readSession(request, options, method === 'POST' ? limit : 128)
   if (context instanceof Response) return context
   const { db, session, tokenHash, cookie, body } = context
   if (!session?.subject) {
-    if (guests) return guestCoachRequest(request, context, clientId, key, options)
+    if (scenario) return guestCoachRequest(request, scenario, context, clientId, key, options)
     return method === 'GET' && !headers.has('X-AcreOS-Session')
       ? loginChallenge(db, session, clientId, cookie)
       : reply(null, 401)

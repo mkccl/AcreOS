@@ -16,7 +16,7 @@ const busyMessage = 'Gemini is busy right now. Try again in a minute.'
 const failedMessage = 'Gemini couldn’t diagnose this run. Try again later.'
 
 function cooldownMessage(seconds: unknown) {
-  if (typeof seconds !== 'number' || !Number.isInteger(seconds) || seconds < 1 || seconds > 60)
+  if (typeof seconds !== 'number' || !Number.isInteger(seconds) || seconds < 1 || seconds > 3600)
     return 'Wait a few seconds before asking Gemini again.'
   return `Wait ${seconds} ${seconds === 1 ? 'second' : 'seconds'} before asking Gemini again.`
 }

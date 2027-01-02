@@ -1,5 +1,14 @@
-import { wantsRetry } from '../game/coachRetry.ts'
-import { guestContext, guestFailure, guestScenario } from '../game/guestCoach.ts'
+import { validRetry, wantsRetry } from '../game/coachRetry.ts'
+import {
+  guestCodeLimit,
+  guestContext,
+  guestFailure,
+  guestPracticeScenario,
+  guestScenario,
+  type GuestScenario,
+} from '../game/guestCoach.ts'
+import { allowsGuestPractice, validPracticeRequest } from '../game/practice/coach.ts'
+import { practiceContext } from '../game/practice/coachGuide.ts'
 import { loginChallenge, reply, type readSession } from './accounts.server.ts'
 import {
   dispatch,
@@ -19,13 +28,30 @@ export function guestsEnabled(value: boolean | string | undefined) {
   return ['', 'true', '1', 'on'].includes((value ?? '').trim().toLowerCase())
 }
 
-// Only /debug asks for guest access. Every other request keeps requiring sign-in.
-export const wantsGuestAccess = (request: Request) =>
-  new URL(request.url).searchParams.get('scenario') === guestScenario
+export function wantsGuestAccess(request: Request) {
+  const scenario = new URL(request.url).searchParams.get('scenario')
+  if (scenario === guestScenario || scenario === guestPracticeScenario) return scenario
+}
+
+function guestPracticeContext(body: unknown) {
+  if (
+    validPracticeRequest(body) &&
+    allowsGuestPractice(body.exercise) &&
+    body.code.length <= guestCodeLimit
+  )
+    return practiceContext(body)
+}
+
+function practiceFailure(body: unknown) {
+  if (!body || typeof body !== 'object' || !('scenario' in body)) return
+  const { scenario, ...attempt } = body
+  if (scenario === guestPracticeScenario && validRetry(attempt)) return attempt
+}
 
 // Handles an anonymous session that already passed the origin and CSRF checks.
 export async function guestCoachRequest(
   request: Request,
+  scenario: GuestScenario,
   { db, session, tokenHash, body, cookie, extend }: SessionContext,
   clientId: string,
   key: string,
@@ -70,12 +96,14 @@ export async function guestCoachRequest(
 
   if (method !== 'POST') return reply(null, 405)
   if (!confirmed) return reply(null, 403)
-  const asker = { db, session: tokenHash, guest: true }
+  const practice = scenario === guestPracticeScenario
+  // Keep retry tokens tied to their scenario. Usage always uses the same cookie digest.
+  const asker = { db, session: scenario + ':' + tokenHash, guest: true }
   if (wantsRetry(body)) {
-    const again = guestFailure(body)
+    const again = practice ? practiceFailure(body) : guestFailure(body)
     return again ? retry(asker, again, key, options) : reply(null, 400)
   }
-  const context = guestContext(body)
+  const context = practice ? guestPracticeContext(body) : guestContext(body)
   if (!context) return reply(null, 400)
   const refused = reserveGuest(db, tokenHash, options)
   if (refused) return reply(refused, 429)

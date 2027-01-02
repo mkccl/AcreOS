@@ -32,7 +32,7 @@ The course teaches six concepts in Python or TypeScript: loops, conditions, coun
 
 Two learners who struggle differently on the same exercise get different follow-ups. The comparison page shows this side by side.
 
-The same simulator powers an open campaign with 20 crops, 14 harvesters and 19 buyers, where Gemini debugs the player's own scripts.
+The same simulator powers a three-bug debug demo, 12 coding practice exercises and an open campaign with 20 crops, 14 harvesters and 19 buyers, where Gemini diagnoses the player's own scripts and tests every fix before offering it.
 
 AcreOS was built during the hackathon. The [development history](../README.md#hackathon-development-history) links to the first commit and pull requests.
 
@@ -59,7 +59,8 @@ Each browser gets 20 Gemini requests a day. A card labelled **Built-in exercise*
 
 ### Try the rest
 
-- **Debug demo.** Open https://play.acreos.hivedale.com/debug, choose **Run script** and then **Diagnose with Gemini**. No account is needed.
+- **Debug demo.** Open https://play.acreos.hivedale.com/debug, choose one of the three silent harvest bugs, run the script and choose **Diagnose with Gemini**. Expand **What Gemini inspected** to see the simulation inputs and simulator check. Guests get six diagnoses a day, 8 seconds apart, with no account needed.
+- **Coding practice.** Open https://play.acreos.hivedale.com/practice, choose **Run script** and then **Diagnose with Gemini** in the console. The first three exercises share your guest access from the debug demo, and signing in with Google unlocks the rest.
 - **Automation demo.** Open https://play.acreos.hivedale.com/demo and choose **Preview delivery**, then **Run all**.
 - **Your own farm.** Open https://play.acreos.hivedale.com/ and choose **New Game**.
 
@@ -166,24 +167,25 @@ These steps need the project owner.
 
 The automated tests use simulated Gemini responses. Check the course against the live API before submitting.
 
-- [ ] Run `GEMINI_API_KEY=... node apps/game/benchmarks/learn-bench.mjs --json learn-bench.json` with the production model settings. Fix the causes of frequent fallbacks and add the acceptance rate and median latency to the write-up.
+- [ ] Run `GEMINI_API_KEY=... node apps/game/benchmarks/learn-bench.mjs --json learn-bench.json` and `GEMINI_API_KEY=... node apps/game/benchmarks/gemini-eval.mjs` with the production model settings. Fix the causes of frequent fallbacks and add the acceptance rate and median latency to the write-up.
 - [ ] On `/learn` in a private window, follow the judge steps above. Confirm **Designed by Gemini** and **Written by Gemini**.
 - [ ] Run the comparison at `/learn?demo=compare` several times and confirm both cards come from Gemini and differ.
+- [ ] On `/debug` and `/practice` exercise 1 in a private window, test a guest diagnosis and confirm **Live Gemini** and **What Gemini inspected**.
 - [ ] Run the [learner study](learner-study.md) and add its results to the description and the video.
 - [ ] Check the `gemini_call` lines in the server log for failures and slow responses. Confirm that any proxy keeps `/api/learn` and `/api/coach` open for at least 55 seconds.
-- [ ] Run `pnpm check:live` after the final deploy.
+- [ ] Run `pnpm check:live --require-gemini --landing` after the final deploy.
 
 ### Billing and quota
 
 - [ ] Confirm that billing is active on the Google Cloud project behind the production key. The [Gemini API terms](https://ai.google.dev/gemini-api/terms) require paid services when an app serves users in the European Economic Area, Switzerland or the United Kingdom. On a prepay account, keep a positive balance through judging.
-- [ ] Compare the project's [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) in Google AI Studio with the app's defaults of 300 calls a day for the site and 15 per account. `ACREOS_GEMINI_SITE_DAILY_LIMIT` and `ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT` change them. Course guests share 200 of those 300 calls. Raise `ACREOS_GEMINI_SITE_DAILY_LIMIT` and `ACREOS_LEARN_GUESTS_DAILY_LIMIT` for the judging days.
+- [ ] Compare the project's [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) in Google AI Studio with the app's defaults of 300 calls a day for the site, 15 per account on the coach and 40 on the course. Course guests share 200 calls (20 per guest) and coach guests share 200 calls (6 per guest, 8-second cooldown). Override them in production with `ACREOS_GEMINI_SITE_DAILY_LIMIT`, `ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT`, `ACREOS_LEARN_GUESTS_DAILY_LIMIT`, `ACREOS_LEARN_GUEST_DAILY_LIMIT`, `ACREOS_LEARN_ACCOUNT_DAILY_LIMIT`, `ACREOS_GEMINI_GUEST_SITE_DAILY_LIMIT`, `ACREOS_GEMINI_GUEST_DAILY_LIMIT` and `ACREOS_GEMINI_COOLDOWN_SECONDS`.
 - [ ] Confirm that `ACREOS_GEMINI_GUESTS_ENABLED` is not set to `false` in production. If `GEMINI_MODEL` names another model, update the write-up and the model list.
 - [ ] Sign in with a Google account outside the project to confirm that the OAuth consent screen is open to the public.
 
 ### Disclosures
 
-- [ ] Confirm where the soundtrack of the website trailer, `apps/landing/public/trailer.mp4`, came from and that you may use it. The repository has no record of its origin. Add it to the disclosures if it needs one.
-- [ ] Do the same for the pixel-art dock icons in `apps/game/public/menu/`, such as `shop.png` and `fleet.png`.
+- [ ] Confirm where the 40.0 s stereo AAC soundtrack of `apps/landing/public/trailer.mp4` came from and that you may use it. Container metadata carries no artist or license tag. Add it to the disclosures or replace the audio track with AcreOS's code-synthesized soundtrack before submitting.
+- [ ] Confirm the origin of the eight 8-bit RGBA pixel-art dock icons in `apps/game/public/menu/` (`contracts.png`, `crops.png`, `fleet.png`, `production.png`, `programs.png`, `rack.png`, `shop.png`, `stock.png`), which carry no embedded PNG text metadata.
 - [ ] Add any other Google tools used during development, such as Google AI Studio, and recount the words if you edit the write-up.
 
 ### Video and submission

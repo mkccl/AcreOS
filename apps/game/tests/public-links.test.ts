@@ -81,3 +81,90 @@ test('the live check accepts previews on the game host and rejects others', asyn
   })
   assert.deepEqual(broken, [`README link: ${SITE_ORIGIN}/gone returned 404`])
 })
+
+test('the optional Gemini check requires configured guest access on the game deployment', async () => {
+  const origin = 'https://staging.example'
+  const coachUrl = origin + '/api/coach?scenario=debug'
+  const check = async (response: Response, target = origin) => {
+    const game = deployment(target)
+    let calls = 0
+    const problems = await checkLive({
+      origin: target,
+      markdown: SITE_ORIGIN + '/',
+      requireGemini: true,
+      load: async (url, init) => {
+        if (url !== target + '/api/coach?scenario=debug') return game(url)
+        calls++
+        const headers = new Headers(init?.headers)
+        assert.equal(headers.get('X-AcreOS'), '1')
+        assert.equal(headers.get('Origin'), target)
+        assert.equal(headers.get('Sec-Fetch-Site'), 'same-origin')
+        return response
+      },
+    })
+    assert.equal(calls, 1)
+    return problems
+  }
+
+  const google = { clientId: 'test-client' }
+  const guest = { left: 6 }
+  const secure = '__Host-acreos=test; Secure; HttpOnly; SameSite=Lax; Path=/'
+  const local = 'acreos=test; HttpOnly; SameSite=Lax; Path=/'
+  const json = (body: unknown, cookie = secure) =>
+    Response.json(body, { headers: { 'set-cookie': cookie } })
+  assert.deepEqual(await check(json({ google, guest })), [])
+  assert.deepEqual(await check(json({ google, guest }, local), 'http://localhost:4173'), [])
+  const missingLocal = await check(Response.json({ google, guest }), 'http://localhost:4173')
+  assert.match(missingLocal[0], /Set-Cookie/)
+  for (const [response, reason] of [
+    [Response.json({ google, guest }), /Set-Cookie/],
+    [json({ google, guest }, local), /__Host-acreos/],
+    [json({ google, guest }, secure.replace('; Secure', '')), /Secure/],
+    [json(null), /disabled or unconfigured/],
+    [Response.json(null, { status: 503 }), /returned 503/],
+    [new Response('<html>', { headers: { 'set-cookie': secure } }), /invalid JSON/],
+    [json({ guest }), /google\.clientId/],
+    [json({ google: { clientId: '  ' }, guest }), /google\.clientId/],
+    [json({ google }), /guest\.left/],
+    [json({ google, guest: { left: '6' } }), /guest\.left/],
+    [json({ google, guest: { left: 0 } }), /guest\.left/],
+    [json({ google, guest: { left: -1 } }), /guest\.left/],
+  ] as const) {
+    const problems = await check(response)
+    assert.equal(problems.length, 1)
+    assert.ok(problems[0].includes(coachUrl))
+    assert.match(problems[0], reason)
+  }
+})
+
+test('landing checks require both pages to return 200 on the landing origin', async () => {
+  const landingOrigin = 'https://landing.example'
+  const markdown = SITE_ORIGIN + '/'
+  const game = deployment(SITE_ORIGIN)
+  const pages = [landingOrigin + '/', landingOrigin + '/changelog']
+  const visits: string[] = []
+  const load = async (url: string) => {
+    if (new URL(url).origin !== landingOrigin) return game(url)
+    visits.push(url)
+    return new Response('OK')
+  }
+  assert.deepEqual(await checkLive({ markdown, load }), [])
+  assert.deepEqual(visits, [])
+  assert.deepEqual(await checkLive({ markdown, load, landingOrigin: landingOrigin + '/' }), [])
+  assert.deepEqual(visits, pages)
+
+  const problems = await checkLive({
+    markdown,
+    landingOrigin,
+    load: async (url) => {
+      if (url === pages[0]) return new Response('', { status: 404 })
+      if (url === pages[1])
+        return Object.defineProperty(new Response('OK'), 'url', { value: SITE_ORIGIN + '/' })
+      return game(url)
+    },
+  })
+  assert.deepEqual(problems, [
+    `Landing: ${pages[0]} returned 404`,
+    `Landing: ${pages[1]} redirects to ${SITE_ORIGIN}/`,
+  ])
+})

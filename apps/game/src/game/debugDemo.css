@@ -32,6 +32,34 @@
     display: flex;
     margin-top: 8px;
   }
+  .presetBar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 10px;
+  }
+  .presetPill {
+    font: 600 11px/1.25 var(--mono);
+    padding: 4px 7px;
+    border: 1px solid var(--border);
+    background: var(--screen);
+    color: var(--game-muted);
+    white-space: nowrap;
+  }
+  .presetPill:hover:not(:disabled) {
+    background: var(--raised);
+    border-color: var(--game-line);
+    color: var(--game-light);
+  }
+  .presetPill[aria-pressed='true'] {
+    background: var(--selected);
+    border-color: var(--game-gold);
+    color: var(--game-gold);
+  }
+  .presetPill:focus-visible {
+    outline: 2px solid var(--game-gold);
+    outline-offset: 1px;
+  }
   .logs .link {
     display: flex;
     align-items: center;
@@ -44,9 +72,37 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
+  @media (max-width: 850px), (pointer: coarse) {
+    .presetPill {
+      min-height: 28px;
+    }
+  }
   @container (max-width: 480px) {
     .field .leaveDemo {
       font-size: 17px;
+    }
+    /* One line of bugs leaves more of the field in view. */
+    .field .mission {
+      width: min(100% - 2 * var(--inset) - 44px, 316px);
+    }
+    .field.simple .mission {
+      width: min(100% - 44px, 316px);
+    }
+    /* Room for the whole field name beside the combine. */
+    .machine img {
+      width: 42px;
+    }
+    .attachedTool svg {
+      display: none;
+    }
+    .wheatGoal {
+      padding-inline: 10px;
+    }
+    .presetBar {
+      gap: 4px;
+    }
+    .presetPill {
+      padding-inline: 5px;
     }
   }
 }
