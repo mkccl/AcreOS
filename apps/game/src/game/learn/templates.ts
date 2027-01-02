@@ -200,7 +200,7 @@ export function courseApi(language: Language, crops: readonly CourseCrop[] = cou
   const py = language === 'python'
   return [
     py ? 'MicroPython, no imports.' : 'TypeScript in QuickJS, no imports.',
-    'Single shift. Tractor already at field with correct tool. No purchases, upgrades, selling, waiting, changing tools or driving out. Leave other rows untouched. Hidden fields change layout and length. Use field.rows, never hard-code indexes.',
+    'Single shift. Tractor already at field with correct tool. No purchases, upgrades, selling, advancing the day with farm.sleep, changing tools or driving out. Leave other rows untouched. Hidden fields change layout and length. Use field.rows, never hard-code indexes.',
     'row.index starts at 0. row.state is RowState.Soil, RowState.Tilled, RowState.Growing or RowState.Ripe. row.soil is "loam", "sand" or "clay". row.crates is yield. Compare row.crop with ' +
       crops.map(choice).join(', ') +
       '.',

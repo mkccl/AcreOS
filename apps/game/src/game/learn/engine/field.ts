@@ -153,7 +153,7 @@ export function checker(spec: ExerciseSpec, before: Farm, facts: RowFact[]) {
     const field = farm.fields[0]
     const failure = (progress: string, feedback: string) => ({ done: false, progress, feedback })
     if (farm.day !== before.day || steps.some((s) => s.kind === 'wait'))
-      return failure('Day changed', 'Finish in one shift. Waiting changes the field overnight.')
+      return failure('Day changed', 'Finish in one shift. Advancing the day changes the field.')
     if (
       !field ||
       farm.fields.length !== 1 ||

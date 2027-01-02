@@ -193,7 +193,7 @@ test('checks reject changes to the field, other rows, sales, upgrades, purchases
       checkCopy(result)
       assert.deepEqual(changed, before)
     }
-    const waited = await runOnce(e, e.solution.python + '\nfarm.wait(1)', 'python', plan)
+    const waited = await runOnce(e, e.solution.python + '\nfarm.sleep(1)', 'python', plan)
     assert.equal(waited.passed, false)
   }
 })
