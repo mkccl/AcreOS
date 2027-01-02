@@ -135,6 +135,64 @@
   .cm-editor .executing {
     background: #ffd06420 !important;
   }
+  .cm-editor .cm-tooltip-autocomplete,
+  .cm-editor .cm-completionInfo {
+    background: var(--game-panel);
+    border-color: var(--border);
+    color: var(--game-light);
+  }
+  .cm-editor .cm-tooltip-autocomplete > ul {
+    scrollbar-color: var(--game-line) transparent;
+    > li:hover {
+      background: var(--raised);
+    }
+    > li[aria-selected] {
+      background: #494471;
+      color: var(--game-light);
+    }
+    .cm-completionDetail {
+      color: var(--game-muted);
+    }
+  }
+  .cm-editor .cm-panel.editorSearch {
+    background: var(--game-panel);
+    color: var(--game-light);
+    .editorSearchField,
+    .editorSearchReplaceInput {
+      background: var(--screen);
+    }
+    .editorSearchField:not(:focus-within),
+    .editorSearchReplaceInput:not(:focus) {
+      border-color: var(--border);
+    }
+    .editorSearchInput {
+      color: var(--game-light);
+      &::placeholder {
+        color: var(--game-muted);
+      }
+    }
+    .editorSearchBtn {
+      background: var(--raised);
+      border-color: var(--border);
+      color: var(--game-light);
+    }
+    @media (hover: hover) {
+      .editorSearchBtn:hover:not(:disabled) {
+        background: #494471;
+        border-color: var(--game-line);
+        color: var(--game-light);
+      }
+    }
+    /* Keep the pressed state visible while the pointer is still on the toggle. */
+    .editorSearchBtn.editorSearchToggle[aria-pressed='true'] {
+      background: var(--selected);
+      border-color: #ffd06470;
+      color: var(--game-gold);
+    }
+  }
+  .cm-editor .cm-searchMatch.cm-searchMatch-selected {
+    background-color: #ffd06445;
+  }
   .logs {
     color: #e2def3;
     background: #171931;
