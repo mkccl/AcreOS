@@ -73,7 +73,7 @@ const jobs = {
   },
 } as const
 
-const wait = '# Advance to 06:00 and run the daily scripts\nfarm.wait(1)'
+const wait = '# Advance to 06:00 and run the daily scripts\nfarm.sleep()'
 function prepareTool(tool: Tool) {
   const attachment = 'Attachment.' + member(tool)
   return [
@@ -386,7 +386,7 @@ if surplus > 0:
     'for season in range(3):',
     '    work(Attachment.Cultivator, RowState.Soil)',
     '    work(Attachment.Seeder, RowState.Tilled)',
-    '    farm.wait(1)',
+    '    farm.sleep()',
     '    work(Attachment.Harvester, RowState.Ripe)',
     '    if farm.can_deliver:',
     '        farm.deliver()',
@@ -871,7 +871,7 @@ export function advise(
   // A tractor job can only take over a suggestion that drives the tractor.
   if (
     role === 'tractor' &&
-    (!goal.code.includes('tractor.') || /farm\.(wait|harvest)\(/.test(goal.code))
+    (!goal.code.includes('tractor.') || /farm\.(sleep|wait|harvest)\(/.test(goal.code))
   )
     return {
       ...hint,
@@ -885,8 +885,8 @@ export function advise(
 function tractorAdvice(goal: Mission) {
   if (goal.code.includes('farm.harvest('))
     return 'A tractor cannot harvest. Use a harvester script or a global script.'
-  if (goal.code.includes('farm.wait('))
-    return 'A tractor script cannot advance the day. Choose Next day.'
+  if (goal.code.includes('farm.sleep('))
+    return 'A tractor script cannot advance the day. Run farm.sleep() in a global script or choose Next day.'
   return 'There is no tractor work to suggest right now.'
 }
 

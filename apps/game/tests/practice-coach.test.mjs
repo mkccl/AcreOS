@@ -138,6 +138,7 @@ for (const language of languages) {
       assert.match(api, /tractor\.attach\(Attachment\.Cultivator\)/)
       assert.match(api, /tractor\.harvest\(row\)/)
       assert.doesNotMatch(api, /farm\.harvest|farm\.buy|farm\.sell|farm\.accept/)
+      assert.equal(api.includes('farm.sleep('), needs.includes('wait'))
       assert.equal(api.includes('farm.wait('), needs.includes('wait'))
       assert.equal(api.includes('farm.deliver('), needs.includes('deliver'))
       const limits = practiceGuide(lesson.id, language).limits

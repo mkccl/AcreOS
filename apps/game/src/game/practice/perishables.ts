@@ -113,7 +113,7 @@ export const perishables = {
                     tractor.harvest(row)
 
 harvest_ready()
-farm.wait(1)
+farm.sleep()
 harvest_ready()`,
     typescript: `function harvestReady() {
   for (const row of field.rows) {
@@ -130,17 +130,17 @@ harvest_ready()`,
 }
 
 harvestReady();
-farm.wait(1);
+farm.sleep();
 harvestReady();`,
   },
   hints: {
     python: [
       'Rows with row.pick_by == farm.day spoil tonight if left in the field. Which rows should harvest_ready() visit first?',
-      'Loop over sorted([r for r in field.rows if r.is_ready], key=lambda r: r.pick_by) so expiring lettuce is picked before farm.wait(1).',
+      'Loop over sorted([r for r in field.rows if r.is_ready], key=lambda r: r.pick_by) so expiring lettuce is picked before farm.sleep().',
     ] as [string, string],
     typescript: [
       'Rows with row.pickBy === farm.day spoil tonight if left in the field. Which rows should harvestReady() visit first?',
-      'Loop over field.rows.filter((r) => r.isReady).sort((a, b) => a.pickBy - b.pickBy) so expiring lettuce is picked before farm.wait(1).',
+      'Loop over field.rows.filter((r) => r.isReady).sort((a, b) => a.pickBy - b.pickBy) so expiring lettuce is picked before farm.sleep().',
     ] as [string, string],
   },
   check,

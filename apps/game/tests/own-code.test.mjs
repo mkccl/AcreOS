@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import { guidance } from '../src/game/dayLesson.ts'
-import { initial, newField, newGame, plan, SHIFT_MINUTES, tomorrow } from '../src/game/farm.ts'
+import { initial, newField, newGame, plan, SHIFT_MINUTES } from '../src/game/farm.ts'
 import { careTools, sown } from '../src/game/growing.ts'
 import { localLesson } from '../src/game/lesson.ts'
 import { buyMachine, machines } from '../src/game/machines.ts'
@@ -172,7 +172,7 @@ for (const language of ['python', 'typescript']) {
         if (id !== 'bistro') assert.equal(writesOwnCode(farm), false)
         else if (goal.code === farmSamples(farm, language).Grow) assert.equal(task, undefined)
         else seen.add(task.work)
-        farm = goal.lesson === 'nextDay' ? tomorrow(farm) : end(run(goal.code, farm), farm)
+        farm = end(run(goal.code, farm), farm)
       }
       assert.equal(guidance(farm, 0, language).action, 'deliver')
       assert.equal(taskFor(farm), undefined)

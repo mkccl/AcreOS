@@ -446,11 +446,12 @@ const library = String.raw`
     buyHarvester(crop) { send("buy_harvester", crop) },
     expand() { farm.buy("expand") },
     upgrade() { farm.buy("turbo") },
-    wait(days = 1) {
+    sleep(days = 1) {
       if (!Number.isInteger(days) || days < 1 || days > 30) throw Error("Wait between 1 and 30 days.")
       for (let i = 0; i < days; i++) send("wait", 1)
     }
   }
+  farm.wait = farm.sleep
   function print(...words) { send("print", words.map(String).join(" ")) }
   Object.assign(globalThis, {
     memory, field, fields, tractor, farm, machines, job, machine, harvester, parking,

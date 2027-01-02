@@ -97,7 +97,7 @@ export function lessons(
     },
     {
       title: 'Start the next day',
-      text: 'Crops grow overnight. After planting, press Next day, the sunrise button, to start a fresh shift the next morning. Wheat ripens in one night.',
+      text: 'After planting, run farm.sleep() in your global script. Wheat ripens in one night. You can also press Next day, the sunrise button.',
       control: 'nextDay',
     },
     {

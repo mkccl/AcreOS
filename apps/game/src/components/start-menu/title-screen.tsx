@@ -566,7 +566,8 @@ function Guide() {
           <strong>Load next script</strong> and run it to plant wheat.
         </li>
         <li>
-          Select <strong>Next day</strong>. Run the harvest script and deliver in <strong>Contracts</strong>.
+          Run <code>farm.sleep()</code> or select <strong>Next day</strong>. Then harvest and
+          deliver in <strong>Contracts</strong>.
         </li>
       </ol>
       <p>Practice and demos leave your saved farms unchanged.</p>

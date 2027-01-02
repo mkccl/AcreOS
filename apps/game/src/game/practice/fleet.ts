@@ -133,7 +133,7 @@ export const fleet = {
   goal: 'Coordinate with East Field’s scheduled harvester to deliver the bistro order by day 5.',
   start,
   programs: eastPrograms,
-  note: 'East Field runs a scheduled harvester each morning when you call farm.wait().',
+  note: 'East Field runs a scheduled harvester each morning when you call farm.sleep().',
   starter: {
     python: `# East Field is already growing 6 wheat for the bistro order.
 # Check what still needs to be planted on North Field.
@@ -151,7 +151,7 @@ for crop in crops_to_plant:
         needed -= 1
         row_index += 1
 
-farm.wait(2)
+farm.sleep(2)
 tractor.park()
 tractor.attach(Attachment.Harvester)
 tractor.drive_to_field()
@@ -185,7 +185,7 @@ for (const crop of cropsToPlant) {
   }
 }
 
-farm.wait(2);
+farm.sleep(2);
 tractor.park();
 tractor.attach(Attachment.Harvester);
 tractor.driveToField();

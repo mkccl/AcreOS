@@ -336,8 +336,8 @@ function makeApi(language: Language) {
       'Litres remaining and used per pass. Fields start each day with 60 L. A mid-shift refill adds 12 minutes.',
     ],
     [
-      'farm.wait(1)',
-      'Advance 1–30 days. Each morning resets shifts, updates crops and runs assigned scripts. Daily scripts cannot wait.',
+      'farm.sleep() · farm.sleep(3) · farm.wait()',
+      'Start the next morning or skip 1–30 days. Each morning resets shifts, grows crops and runs assigned scripts. Daily scripts cannot advance time. The older name farm.wait works the same way.',
     ],
     [
       ts ? 'farm.balance · farm.storageLeft' : 'farm.balance · farm.storage_left',
@@ -830,7 +830,7 @@ export function apiFor(language: Language, role?: FleetRole, inPractice = false)
   // The reference and editor draw from the same list. Remove old
   // combined entries before adding their supported members individually.
   for (const [heading, description] of yard) {
-    if (/^(farm\.(wait|harvest)|tractor\.(attach|harvest))\(/.test(heading)) continue
+    if (/^(farm\.(sleep|wait|harvest)|tractor\.(attach|harvest))\(/.test(heading)) continue
     if (role !== 'tractor') {
       if (heading.startsWith('tractor.')) continue
       if (heading.startsWith('row.perennial')) {

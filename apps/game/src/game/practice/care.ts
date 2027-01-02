@@ -59,7 +59,7 @@ function check(farm: Farm) {
     return {
       done: false,
       progress: `Wrong day · stay on day ${START_DAY}`,
-      feedback: 'Finish weeding and fertilizing today without calling farm.wait().',
+      feedback: 'Finish weeding and fertilizing today without advancing the day.',
     }
   }
   if (field.rows.some((row) => row.state !== 'growing' || row.crop !== 'soybean')) {

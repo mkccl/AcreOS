@@ -61,7 +61,7 @@ function check(farm: Farm) {
     return {
       done: false,
       progress: 'Wrong day · stay on day 4',
-      feedback: 'Harvest the 3 highest-yielding rows today without calling farm.wait().',
+      feedback: 'Harvest the 3 highest-yielding rows today without advancing the day.',
     }
   }
 

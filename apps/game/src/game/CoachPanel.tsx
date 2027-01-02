@@ -524,7 +524,7 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
               </button>
             )}
             <PixelButton onClick={tutor.close}>Back to field</PixelButton>
-            {!stale && offered && !lesson.nextDay && !lesson.solution && !lesson.noFix && (
+            {!stale && offered && !lesson.solution && !lesson.noFix && (
               <PixelButton tone="primary" onClick={() => setReview(true)}>
                 Review fix <ArrowRight />
               </PixelButton>

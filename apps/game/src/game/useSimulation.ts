@@ -62,7 +62,7 @@ export function unlocks(before: Farm, after: Farm) {
   for (let count = before.served.length + 1; count <= after.served.length; count++)
     if (milestones[count]) messages.push(milestones[count])
   if (seasonNumber(after) === 1 && after.served.length === 1)
-    messages.push('Your next crop shows how to skip days with farm.wait().')
+    messages.push('Try farm.sleep(2) to grow carrots for two nights in one run.')
   return messages.join(' ')
 }
 

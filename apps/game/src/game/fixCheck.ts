@@ -87,6 +87,7 @@ const commands: Record<string, [kind: Step['kind'], label: string]> = {
   deliver: ['deliver', 'deliveries'],
   deliver_rush: ['rush', 'deliveries'],
   deliverRush: ['rush', 'deliveries'],
+  sleep: ['wait', 'time advances'],
   wait: ['wait', 'time advances'],
 }
 const labels = new Map(Object.values(commands))

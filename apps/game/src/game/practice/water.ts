@@ -79,7 +79,7 @@ for (const row of field.rows) {
       return {
         done: false,
         progress,
-        feedback: 'Night fell. Finish watering without calling farm.wait.',
+        feedback: 'Night fell. Finish watering without advancing the day.',
       }
     if (changed)
       return {

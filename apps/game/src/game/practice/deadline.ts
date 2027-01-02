@@ -81,7 +81,7 @@ def switch_tool(tool):
     tractor.drive_to_field()
 
 work_all(RowState.Tilled, Crop.Carrot)
-farm.wait(2)
+farm.sleep(2)
 switch_tool(Attachment.Harvester)
 work_all(RowState.Ripe)
 
@@ -110,7 +110,7 @@ function switchTool(tool: Attachment) {
 }
 
 workAll(RowState.Tilled, Crop.Carrot);
-farm.wait(2);
+farm.sleep(2);
 switchTool(Attachment.Harvester);
 workAll(RowState.Ripe);
 
@@ -123,11 +123,11 @@ if (farm.canDeliver) {
   hints: {
     python: [
       'After the day 3 harvest you have 8 of 10 carrots, and farm.sow_by(Crop.Carrot) is day 3. You need a second wave today.',
-      'On day 3, switch to Attachment.Cultivator, cultivate at least 2 rows, switch to Attachment.Seeder, plant carrots, call farm.wait(2), harvest and deliver.',
+      'On day 3, switch to Attachment.Cultivator, cultivate at least 2 rows, switch to Attachment.Seeder, plant carrots, call farm.sleep(2), harvest and deliver.',
     ] as [string, string],
     typescript: [
       'After the day 3 harvest you have 8 of 10 carrots, and farm.sowBy(Crop.Carrot) is day 3. You need a second wave today.',
-      'On day 3, switch to Attachment.Cultivator, cultivate at least 2 rows, switch to Attachment.Seeder, plant carrots, call farm.wait(2), harvest and deliver.',
+      'On day 3, switch to Attachment.Cultivator, cultivate at least 2 rows, switch to Attachment.Seeder, plant carrots, call farm.sleep(2), harvest and deliver.',
     ] as [string, string],
   },
   check,

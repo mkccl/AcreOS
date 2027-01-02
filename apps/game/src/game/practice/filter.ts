@@ -59,7 +59,7 @@ function check(farm: Farm) {
     return {
       done: false,
       progress: 'Wrong day · stay on day 1',
-      feedback: 'Finish planting the loam rows on day 1 without calling farm.wait().',
+      feedback: 'Finish planting the loam rows on day 1 without advancing the day.',
     }
   }
   if (!sameWheat(field.rows[WHEAT_ROW], before.fields[0].rows[WHEAT_ROW])) {

@@ -37,7 +37,7 @@ function check(farm: Farm) {
     return {
       done: false,
       progress: 'Wrong day · stay on day 1',
-      feedback: 'Cultivate what fits today and park before 18:00 without calling farm.wait().',
+      feedback: 'Cultivate what fits today and park before 18:00 without advancing the day.',
     }
   }
   if (field.rows.some((row) => row.crop !== null || Boolean(row.progress?.seed))) {

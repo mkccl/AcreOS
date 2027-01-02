@@ -55,7 +55,6 @@ type Props = {
   nextLabel: string
   /** Replaces the next-step button while the farm is idle. */
   objective?: ReactNode
-  highlightAdvance?: boolean
   choose: (id: number) => void
   advance?: () => void
   status?: ReactNode
@@ -79,7 +78,6 @@ export function FieldView({
   next,
   nextLabel,
   objective,
-  highlightAdvance,
   choose,
   advance,
   status,
@@ -257,7 +255,7 @@ export function FieldView({
           objective
         ) : (
           <button className="jobLink" onClick={next}>
-            {packed ? <Check /> : highlightAdvance ? <Sunrise /> : <Sprout />}
+            {packed ? <Check /> : <Sprout />}
             <span>{nextLabel}</span>
             <ArrowRight />
           </button>
@@ -287,7 +285,6 @@ export function FieldView({
             </button>
             <button
               className="glass tomorrow"
-              data-suggested={highlightAdvance || undefined}
               aria-label="Next day"
               title="Next day"
               disabled={!ready || running}

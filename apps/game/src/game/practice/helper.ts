@@ -33,7 +33,7 @@ function check(farm: Farm) {
     return {
       done: false,
       progress: 'Wrong day · stay on day 1',
-      feedback: 'Finish cultivating and planting all 6 rows on day 1 without farm.wait().',
+      feedback: 'Finish cultivating and planting all 6 rows on day 1 without advancing the day.',
     }
   }
 

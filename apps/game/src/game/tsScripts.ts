@@ -13,7 +13,7 @@ export const drillHeading = (stage: Stage, crop: string) =>
     : 'Sow ' + crop + ' in one pass with the Direct drill'
 
 const wait = `// Advance to 06:00 and run the daily scripts
-farm.wait(1);`
+farm.sleep();`
 
 function prepareTool(tool: string) {
   return `if (tractor.tool !== Attachment.${member(tool)}) {
@@ -321,7 +321,7 @@ function work(tool: Attachment, state: string) {
 for (let season = 0; season < 3; season++) {
   work(Attachment.Cultivator, RowState.Soil);
   work(Attachment.Seeder, RowState.Tilled);
-  farm.wait(1);
+  farm.sleep();
   work(Attachment.Harvester, RowState.Ripe);
   if (farm.canDeliver) farm.deliver();
   console.log("Stored", farm.stock(Crop.Wheat));

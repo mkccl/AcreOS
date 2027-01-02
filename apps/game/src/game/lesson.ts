@@ -19,8 +19,6 @@ export type Lesson = {
   line: number
   rows: number[]
   quiz?: Question
-  // The advice is to press Next day, so there is no script to review.
-  nextDay?: boolean
   // The player writes this script, so the finished one is only a fallback.
   solution?: boolean
   // Advice only. No ready-made script fits this kind of file.
@@ -45,15 +43,13 @@ export function localLesson(
   const errorLine = Number(error.match(/^Line (\d+)/)?.[1]) || 0
   const line = errorLine <= code.split('\n').length ? errorLine : 0
   if (role && role !== 'global' && role !== 'tractor') return { ...hint, line }
-  const goal = teach ? guidance(farm, fieldId, language) : undefined
-  if (role === 'tractor' && goal?.lesson && goal.lesson !== 'nextDay') return { ...hint, line }
+  const goal = teach && role !== 'tractor' ? guidance(farm, fieldId, language) : undefined
   if (goal?.lesson)
     return {
       note: (error ? error + ' ' : '') + goal.description,
       code: goal.code,
       line,
       rows: [],
-      nextDay: goal.lesson === 'nextDay',
     }
   if (error || hint.noFix || !hint.rows.length || !skipsRows(code, language)) {
     return { ...hint, line }

@@ -79,7 +79,7 @@
     border-radius: 0;
     padding-bottom: 3px;
   }
-  .field .fieldActions .tomorrow:is([data-suggested], [data-hint]):not(:disabled) {
+  .field .fieldActions .tomorrow[data-hint]:not(:disabled) {
     background: var(--game-gold);
     color: var(--game-ink);
     box-shadow: var(--gold-rim);

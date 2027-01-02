@@ -58,7 +58,7 @@ function check(farm: Farm) {
     return {
       done: false,
       progress: 'Wrong day · stay on day 1',
-      feedback: 'Plant the 3 carrot rows today without calling farm.wait().',
+      feedback: 'Plant the 3 carrot rows today without advancing the day.',
     }
   }
   if (WHEAT_ROWS.some((i) => !sameWheat(field.rows[i], before.fields[0].rows[i]))) {

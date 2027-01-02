@@ -13,7 +13,7 @@ export type CoachNotes = {
   plants?: Crop[]
 }
 
-const today = 'Finish on the starting day. Do not call farm.wait().'
+const today = 'Finish on the starting day. Do not call farm.sleep().'
 const layout = 'Keep the field layout. Do not buy rows or fields.'
 const equipment = 'Keep the starting tractor and equipment. Do not buy upgrades, rows or fields.'
 const delivery = 'The first delivery of the run must be this order, on or before its deadline.'
@@ -95,7 +95,7 @@ export const coachNotes: Record<string, CoachNotes> = {
     concept: 'working two rows in one pass with the wide harvester to fit the shift',
     needs: ['deliver'],
     constraints: [
-      'Deliver the bistro order today. Do not call farm.wait() before delivering.',
+      'Deliver the bistro order today. Do not call farm.sleep() before delivering.',
       delivery,
       'Only three passes fit before the shift ends, and all six rows are needed.',
       'Keep every crate for the order. Do not sell any.',
@@ -107,7 +107,7 @@ export const coachNotes: Record<string, CoachNotes> = {
     constraints: [
       'Harvest all 6 rows by the end of day 7.',
       'No crates may spoil, in the field or in storage.',
-      'Only three passes fit today, so wait one day with farm.wait(1) and harvest the rest.',
+      'Only three passes fit today, so wait one day with farm.sleep() and harvest the rest.',
       equipment,
     ],
   },
