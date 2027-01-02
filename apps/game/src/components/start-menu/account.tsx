@@ -1,5 +1,5 @@
 import { GoogleLogin, GoogleOAuthProvider, googleLogout } from '@react-oauth/google'
-import { ChevronRight, CloudCheck, CloudUpload, LogOut } from 'lucide-react'
+import { ChevronRight, CloudCheck, CloudUpload, LogOut, Monitor } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { PixelButton } from '@/components/ui/pixel-button'
@@ -81,6 +81,22 @@ export function AccountBadge({
   auth: ReturnType<typeof useAccount>
   onOpen: () => void
 }) {
+  const player = auth.store.player
+  if (!player) return <AccountLogin auth={auth} />
+
+  return (
+    <PixelButton className="account-badge account-open" onClick={onOpen}>
+      <CloudCheck aria-hidden="true" />
+      <span>
+        Cloud saves
+        <small>{player.email}</small>
+      </span>
+      <ChevronRight aria-hidden="true" />
+    </PixelButton>
+  )
+}
+
+function AccountLogin({ auth }: { auth: ReturnType<typeof useAccount> }) {
   const { account, failed, refresh, changed, changing, setChanging } = auth
   const [error, setError] = useState('')
   const [ready, setReady] = useState(false)
@@ -96,20 +112,7 @@ export function AccountBadge({
     }
   }
 
-  if (!account || (!account.player && !account.google && !failed)) return null
-
-  if (account.player) {
-    return (
-      <PixelButton className="account-badge account-open" onClick={onOpen}>
-        <CloudCheck aria-hidden="true" />
-        <span>
-          Cloud saves
-          <small>{account.player.email}</small>
-        </span>
-        <ChevronRight aria-hidden="true" />
-      </PixelButton>
-    )
-  }
+  if (!account || account.player || (!account.google && !failed)) return null
 
   return (
     <div className="account-badge account-login">
@@ -145,6 +148,43 @@ export function AccountBadge({
         )
       )}
     </div>
+  )
+}
+
+export function NewGameOptions({
+  auth,
+  canCreate,
+  unavailable,
+  playOffline,
+}: {
+  auth: ReturnType<typeof useAccount>
+  canCreate: boolean
+  unavailable: boolean
+  playOffline: () => void
+}) {
+  return (
+    <>
+      <AccountLogin auth={auth} />
+      <PixelButton
+        className="offline-choice"
+        disabled={!canCreate}
+        aria-labelledby="offline-label"
+        aria-describedby="offline-info"
+        onClick={playOffline}
+      >
+        <Monitor size={22} aria-hidden="true" />
+        <span>
+          <span id="offline-label">Play offline</span>
+          <small id="offline-info">
+            {canCreate
+              ? 'Your farm and scripts are saved only in this browser. Clearing site data deletes them.'
+              : unavailable
+                ? 'No browser slots are available. Check your browser storage settings.'
+                : 'All browser slots are full. Free a slot in Load Game to play offline.'}
+          </small>
+        </span>
+      </PixelButton>
+    </>
   )
 }
 

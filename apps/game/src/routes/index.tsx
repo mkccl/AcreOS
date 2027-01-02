@@ -41,8 +41,12 @@ function Home() {
           setPlaying({ ...next, store: playing.store })
           setSession((n) => n + 1)
         }}
-        onExit={(farm) => {
-          setManage(farm && { slot: playing.slot, session: playing.store.player?.session })
+        onExit={(destination) => {
+          setManage(
+            destination === 'manage'
+              ? { slot: playing.slot, session: playing.store.player?.session }
+              : null,
+          )
           setPlaying(null)
         }}
       />

@@ -1,0 +1,268 @@
+main.app.gameMenu.settingsMenu {
+  .menuBody {
+    width: min(100%, 1000px);
+    align-items: center;
+  }
+  .menuContent > article {
+    padding: 3px 3px 6px;
+    overflow-wrap: anywhere;
+  }
+  .receipt {
+    margin: 0;
+  }
+  .settingsColumns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  .settingsControls,
+  .settingsFarm {
+    padding: clamp(18px, 3.6cqi, 36px);
+  }
+  .settingsControls h2 {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    color: var(--game-gold);
+    margin-bottom: 6px;
+    &::after {
+      content: '';
+      flex: 1;
+      height: 2px;
+      background: var(--border);
+    }
+    &:not(:first-child) {
+      margin-top: 24px;
+    }
+  }
+  .settingsRow,
+  .settingsFact {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 52px;
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .settingsRow {
+    width: 100%;
+    padding: 6px;
+    text-align: left;
+    -webkit-tap-highlight-color: transparent;
+  }
+  article svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+  .settingsRow > svg {
+    color: var(--game-muted);
+  }
+  .settingsRow span,
+  .settingsFact span,
+  .settingsFact code {
+    margin-inline-start: auto;
+    color: var(--game-muted);
+    font-size: 14px;
+    text-align: right;
+  }
+  .settingsSwitch {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font: 600 14px var(--mono);
+  }
+  .settingsSwitch::after {
+    content: '';
+    width: 48px;
+    height: 26px;
+    border: 3px solid var(--game-ink);
+    background: var(--raised);
+    box-shadow:
+      inset 0 0 0 2px var(--game-line),
+      inset 19px 0 var(--game-muted);
+  }
+  [aria-checked='true'] .settingsSwitch {
+    color: var(--game-gold);
+    &::after {
+      background: #815027;
+      box-shadow:
+        inset 0 0 0 2px #de8731,
+        inset -19px 0 var(--game-gold);
+    }
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary {
+    cursor: pointer;
+  }
+  summary svg:last-child {
+    margin-inline-start: auto;
+    width: 16px;
+  }
+  summary span + svg:last-child {
+    margin-inline-start: 0;
+  }
+  details[open] summary svg:last-child {
+    transform: rotate(180deg);
+  }
+  details p,
+  .settingsControls small {
+    margin: 0 6px 12px 38px;
+  }
+  summary:focus-visible {
+    outline: 2px solid var(--game-gold);
+  }
+  .settingsFarm {
+    display: flex;
+    flex-direction: column;
+    background: var(--screen);
+    border-inline-start: 3px solid var(--game-ink);
+  }
+  .settingsIdentity {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 22px;
+    border-bottom: 2px solid var(--border);
+    margin-bottom: 8px;
+    img {
+      flex-shrink: 0;
+    }
+    h2 {
+      margin-bottom: 4px;
+    }
+    span {
+      font: 600 13px var(--mono);
+      color: var(--game-muted);
+    }
+  }
+  .settingsFact {
+    flex-wrap: wrap;
+    gap: 0 6px;
+    font-size: 15px;
+    &:has(code) {
+      margin-inline-end: -10px;
+    }
+    code {
+      color: var(--game-light);
+      user-select: all;
+    }
+    button {
+      min-width: 44px;
+      min-height: 44px;
+      color: var(--game-gold);
+    }
+    small:not(:empty) {
+      width: 100%;
+      text-align: right;
+    }
+  }
+  .settingsTools {
+    margin-top: auto;
+    padding-top: 24px;
+    button:last-of-type,
+    button:last-of-type svg {
+      color: var(--game-danger);
+    }
+  }
+  .settingsExit,
+  .settingsRecovery {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 18px clamp(14px, 3cqi, 30px);
+  }
+  .settingsExit {
+    justify-content: flex-end;
+    background: #191b33;
+    border-top: 3px solid var(--game-ink);
+    [role='status'] {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 180px;
+      &:not(.warning) {
+        color: var(--game-muted);
+      }
+    }
+  }
+  .settingsRecovery {
+    background: var(--screen);
+    color: #ffc48d;
+    [role='alert'] {
+      width: 100%;
+    }
+  }
+  .pixel-button {
+    font: var(--label);
+    min-height: 52px;
+    padding-inline: 16px 18px;
+    &[data-tone] {
+      color: var(--game-ink);
+    }
+  }
+  @media (min-height: 580px) {
+    .menuContent {
+      scroll-padding-bottom: 130px;
+    }
+    .settingsExit {
+      position: sticky;
+      bottom: 0;
+    }
+  }
+  @media (hover: hover) {
+    summary:hover,
+    .settingsRow:hover:enabled,
+    .settingsFact button:hover:enabled {
+      color: var(--game-light);
+      background: var(--raised);
+    }
+  }
+  @container (max-width: 735px) {
+    .settingsColumns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .settingsFarm {
+      border-inline-start: 0;
+      border-top: 3px solid var(--game-ink);
+    }
+    .settingsIdentity {
+      padding-bottom: 12px;
+      img {
+        width: 44px;
+        height: 44px;
+      }
+    }
+    .settingsTools {
+      padding-top: 4px;
+    }
+    .settingsExit {
+      gap: 8px;
+      padding-block: 12px;
+      [role='status'] {
+        flex-basis: 100%;
+      }
+      button {
+        flex: 1;
+        font-size: 20px;
+        padding-inline: 10px;
+      }
+    }
+  }
+  @container (max-width: 430px) {
+    .settingsRow {
+      font-size: 14px;
+      padding-inline: 0;
+      gap: 8px;
+    }
+    .settingsRow span {
+      font-size: 12px;
+    }
+    .settingsExit button svg {
+      display: none;
+    }
+  }
+}

@@ -19,7 +19,7 @@ import type { FarmStore } from '@/lib/farmStore'
 import { readMenuSaves, slotLabel, type SavedFarm, type Slot, type Farm } from '@/lib/saves'
 import { useCopy } from '@/lib/useCopy'
 import { useSoundSettings } from '@/lib/useSoundSettings'
-import { AccountBadge, AccountPanel, useAccount } from './account'
+import { AccountBadge, AccountPanel, NewGameOptions, useAccount } from './account'
 import { FarmDialog, type FarmAction } from './farm-dialog'
 import { downloadBackup, RestoreDialog } from './import-backup'
 import { MenuList } from './menu-list'
@@ -42,25 +42,37 @@ type TitleScreenProps = {
 
 export function TitleScreen(props: TitleScreenProps) {
   const auth = useAccount()
+  // Keep the New Game flow open when signing in replaces the guest menu.
+  const [newGame, setNewGame] = useState(false)
   const key = auth.account ? (auth.store.player?.session ?? 'guest') : 'loading'
-  return <Menu key={key} {...props} auth={auth} />
+  return <Menu key={key} {...props} auth={auth} newGame={newGame} setNewGame={setNewGame} />
 }
 
 function Menu({
   initialSave,
   onPlay,
   auth,
-}: TitleScreenProps & { auth: ReturnType<typeof useAccount> }) {
+  newGame,
+  setNewGame,
+}: TitleScreenProps & {
+  auth: ReturnType<typeof useAccount>
+  newGame: boolean
+  setNewGame: (open: boolean) => void
+}) {
   const { store } = auth
   const menu = useRef<HTMLElement>(null)
   const [writing, setWriting] = useState(false)
   const busy = writing || auth.changing
   const navigate = useNavigate()
-  const [section, setSection] = useState<keyof typeof sections | null>(null)
+  const [page, setPage] = useState<Exclude<keyof typeof sections, 'new'> | null>(null)
+  const [offline, setOffline] = useState(false)
+  const section = newGame && auth.account ? 'new' : page
+  const choosingMode = section === 'new' && !store.player && !offline
   const [saves, setSaves] = useState(() => auth.account && readMenuSaves(store.read))
   const [selected, setSelected] = useState<SavedFarm | null>(() => {
     // Only the first menu after leaving the game should open its details.
-    if (!auth.initial || !initialSave || initialSave.session !== store.player?.session) return null
+    if (newGame || !auth.initial || !initialSave || initialSave.session !== store.player?.session)
+      return null
     const farm = saves?.entries.find(({ slot }) => slot === initialSave.slot)?.farm
     return farm && farm !== 'unavailable' ? { slot: initialSave.slot, farm } : null
   })
@@ -84,9 +96,11 @@ function Menu({
     setNotice(null)
   }
 
-  function openSection(next: keyof typeof sections) {
+  function openSection(next: keyof typeof sections | null) {
     clearMessages()
-    setSection(next)
+    setNewGame(next === 'new')
+    setPage(next === 'new' ? null : next)
+    setOffline(false)
   }
 
   function changeDialog(next: FarmAction | null) {
@@ -97,7 +111,8 @@ function Menu({
   function back() {
     clearMessages()
     if (selected) setSelected(null)
-    else setSection(null)
+    else if (offline) setOffline(false)
+    else openSection(null)
   }
 
   async function save(slot: Slot, previous: Farm | null, next: Farm | null) {
@@ -124,7 +139,7 @@ function Menu({
     } else {
       setSaves(readMenuSaves(store.read))
       setSelected(next && { slot, farm: next })
-      if (!next) setSection(null)
+      if (!next) openSection(null)
     }
   }
 
@@ -195,6 +210,8 @@ function Menu({
   const latestSeason = latest?.farm.progress?.farm ? seasonNumber(latest.farm.progress.farm) : 1
   const canCreate = saves?.entries.some(({ farm }) => farm === null)
   const unavailable = saves?.entries.some(({ farm }) => farm === 'unavailable')
+  const canSignIn = auth.failed || (auth.account && !auth.account.player && !!auth.account.google)
+  const pickingSlot = section === 'load' || (section === 'new' && !choosingMode)
   const home = !section && !selected
   const sharedOpen = shared.incoming !== null && saves !== undefined
 
@@ -233,13 +250,11 @@ function Menu({
               )}
               <PixelButton
                 className="menu-choice"
-                disabled={!canCreate}
+                disabled={!canCreate && !canSignIn}
                 onClick={() => openSection('new')}
               >
                 New Game
-                {saves && !canCreate && !unavailable && (
-                  <small>All slots full</small>
-                )}
+                {saves && !canCreate && !canSignIn && !unavailable && <small>All slots full</small>}
               </PixelButton>
               <PixelButton className="menu-choice" onClick={() => openSection('load')}>
                 Load Game
@@ -299,7 +314,7 @@ function Menu({
           </section>
         ) : (
           <MenuList
-            key={selected ? 'farm' : section}
+            key={selected ? 'farm' : choosingMode ? 'mode' : section}
             className="game-panel menu-panel"
             onBack={back}
             dialogOpen={busy || action !== null || backup !== null || sharedOpen}
@@ -353,7 +368,24 @@ function Menu({
               section && (
                 <>
                   <h1>{sections[section]}</h1>
-                  {(section === 'new' || section === 'load') && saves && (
+                  {choosingMode && (
+                    <NewGameOptions
+                      auth={auth}
+                      canCreate={!!canCreate}
+                      unavailable={!!unavailable}
+                      playOffline={() => setOffline(true)}
+                    />
+                  )}
+                  {pickingSlot && section === 'new' && !canCreate && (
+                    <>
+                      <p>
+                        No {store.player ? 'cloud' : 'browser'} slots are available. Open Load Game
+                        to manage your farms.
+                      </p>
+                      <PixelButton onClick={() => openSection('load')}>Load Game</PixelButton>
+                    </>
+                  )}
+                  {pickingSlot && (section === 'load' || canCreate) && saves && (
                     <SavePicker
                       creating={section === 'new'}
                       cloud={!!store.player}
@@ -405,7 +437,9 @@ function Menu({
                 ? section === 'account'
                   ? 'Back to cloud saves'
                   : 'Back to saves'
-                : 'Back to menu'}
+                : offline
+                  ? 'Back'
+                  : 'Back to menu'}
             </PixelButton>
           </MenuList>
         )}
