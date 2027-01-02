@@ -54,14 +54,14 @@ export async function coachRequest(
   const { clientId, key } = options
   if (options.enabled !== true || !clientId || !key)
     return reply(null, method === 'GET' ? 200 : 503)
-  const guests = guestsEnabled(options.guests) && wantsGuestAccess(request)
+  const scenario = guestsEnabled(options.guests) && wantsGuestAccess(request)
   // The game marks only guest diagnoses and access checks this way.
-  const limit = guests ? guestBodyLimit : 1_750_000
+  const limit = scenario ? guestBodyLimit : 1_750_000
   const context = await readSession(request, options, method === 'POST' ? limit : 128)
   if (context instanceof Response) return context
   const { db, session, tokenHash, cookie, body } = context
   if (!session?.subject) {
-    if (guests) return guestCoachRequest(request, context, clientId, key, options)
+    if (scenario) return guestCoachRequest(request, scenario, context, clientId, key, options)
     return method === 'GET' && !headers.has('X-AcreOS-Session')
       ? loginChallenge(db, session, clientId, cookie)
       : reply(null, 401)

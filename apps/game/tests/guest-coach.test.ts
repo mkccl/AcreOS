@@ -11,6 +11,8 @@ import { retryHeader } from '../src/game/coachRetry.ts'
 import { initial, type Step } from '../src/game/farm.ts'
 import { picked } from '../src/game/growing.ts'
 import { guestCodeLimit, guestContext, guestRequest, guestRetry } from '../src/game/guestCoach.ts'
+import { practiceRequest } from '../src/game/practice/coach.ts'
+import { lessons } from '../src/game/practice/lessons.ts'
 import type { RunHistory } from '../src/game/runHistory.ts'
 import { accountRequest, openAccounts } from '../src/server/accounts.server.ts'
 import { coachRequest } from '../src/server/coach.server.ts'
@@ -112,6 +114,9 @@ const call = (
   data?: unknown,
   extra?: Record<string, string>,
 ) => coachRequest(request('/api/coach?scenario=debug', method, visitor, data, extra), options)
+const practice = (method: string, visitor?: Partial<Visitor>, data?: unknown) =>
+  coachRequest(request('/api/coach?scenario=practice', method, visitor, data), options)
+const exercise = practiceRequest(lessons[0], lessons[0].starter.python, 'python')
 const plain = (method: string, visitor?: Partial<Visitor>, data?: unknown) =>
   coachRequest(request('/api/coach', method, visitor, data), options)
 const readCookie = (response: Response) => response.headers.get('set-cookie')!.split(';')[0]
@@ -204,18 +209,49 @@ test('guest requests keep the origin, CSRF and session checks', async () => {
   assert.equal(sent.length, 0)
 })
 
-test('guest access is limited to the /debug scenario', async () => {
+test('debug and practice share confirmation, cooldown and six daily diagnoses', async () => {
+  const visitor = await confirmed()
+  const check = async () => (await (await practice('GET', { cookie: visitor.cookie })).json()).guest
+  assert.deepEqual(await check(), { session: visitor.session, confirmed: true, left: 6 })
+  const debug = () => outcome(call('POST', visitor, diagnosis))
+  const intro = () => outcome(practice('POST', visitor, exercise))
+  for (const left of [5, 4, 3, 2, 1, 0]) {
+    skipCooldown()
+    assert.equal(await (left % 2 ? debug() : intro()), 'ok')
+    assert.equal(await (left % 2 ? intro() : debug()), left ? 'cooldown' : 'daily_limit')
+    assert.equal((await check()).left, left)
+    assert.equal((await access(visitor)).left, left)
+  }
+  skipCooldown()
+  assert.equal(await outcome(practice('POST', visitor, exercise)), 'daily_limit')
+  assert.equal(sent.length, 6)
+})
+
+test('confirming in practice also enables debug and shares the guest pool', async () => {
+  const response = await practice('GET')
+  const { guest } = await response.json()
+  const visitor = { cookie: readCookie(response), session: guest.session }
+  assert.equal((await practice('POST', visitor, exercise)).status, 403)
+  assert.equal((await practice('PUT', visitor, { confirmed: true })).status, 200)
+  assert.deepEqual(await access(visitor), { ...guest, confirmed: true })
+  db.prepare('INSERT INTO gemini_usage VALUES (?, ?, 199, 0)').run('guest:others', today())
+  assert.equal(await outcome(practice('POST', visitor, exercise)), 'ok')
+  const second = await confirmed()
+  assert.equal((await access(second)).left, 0)
+  assert.equal(await outcome(call('POST', second, diagnosis)), 'site_limit')
+})
+
+test('guest diagnoses are limited to the requested scenario', async () => {
   const visitor = await confirmed()
   // Farms and other pages use the plain endpoint.
   assert.equal((await (await plain('GET', { cookie: visitor.cookie })).json()).guest, undefined)
   assert.equal((await plain('PUT', visitor, { confirmed: true })).status, 401)
   assert.equal((await plain('POST', visitor, farmDiagnosis)).status, 401)
   assert.equal((await plain('POST', visitor, diagnosis)).status, 401)
-  for (const path of ['/api/coach?scenario=farm', '/api/coach?scenario=practice'])
-    assert.equal(
-      (await coachRequest(request(path, 'POST', visitor, diagnosis), options)).status,
-      401,
-    )
+  const other = request('/api/coach?scenario=farm', 'POST', visitor, diagnosis)
+  assert.equal((await coachRequest(other, options)).status, 401)
+  assert.equal((await practice('POST', visitor, diagnosis)).status, 400)
+  assert.equal((await call('POST', visitor, exercise)).status, 400)
 
   const { run } = diagnosis
   const withRun = (change: object) => ({ ...diagnosis, run: { ...run, ...change } })
@@ -465,6 +501,8 @@ test('guest access follows live Gemini and can be turned off', async () => {
   assert.equal((await (await call('GET', { cookie: visitor.cookie })).json()).guest, undefined)
   assert.equal((await call('PUT', visitor, { confirmed: true })).status, 401)
   assert.equal((await call('POST', visitor, diagnosis)).status, 401)
+  assert.equal((await (await practice('GET', { cookie: visitor.cookie })).json()).guest, undefined)
+  assert.equal((await practice('POST', visitor, exercise)).status, 401)
   options.guests = 'true'
   options.enabled = false
   assert.equal(await (await call('GET')).json(), null)

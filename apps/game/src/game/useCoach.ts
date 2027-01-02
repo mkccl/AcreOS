@@ -13,7 +13,14 @@ import { coachHint, diagnosis } from './coachRequest'
 import { retryFailureLimit } from './coachRetry'
 import type { Farm, Program, RunLimits } from './farm'
 import { createFixCheck, type FixCheck, type FixGoal } from './fixCheck'
-import { guestCodeLimit, guestRequest, guestRetry } from './guestCoach'
+import {
+  guestCodeLimit,
+  guestPracticeRetry,
+  guestPracticeScenario,
+  guestRequest,
+  guestRetry,
+  guestScenario,
+} from './guestCoach'
 import type { Language } from './language'
 import type { Lesson } from './lesson'
 import type { FleetRole } from './machineExamples'
@@ -131,13 +138,15 @@ export function useCoach(
   const [visible, setVisible] = useState(false)
   const [gate, setGate] = useState<CoachAccess>()
   const [session, setSession] = useState<string | null>()
-  // Only offer the demo’s live action when the server supports it.
+  const scenario = practice?.guestAllowed ? guestPracticeScenario : demo ? guestScenario : undefined
+  const tooLongForGuest = !!scenario && code.length > guestCodeLimit
+  // Only offer the live action when the server supports it.
   const [offered, setOffered] = useState(!checkOnMount)
   const [guestOffered, setGuestOffered] = useState(false)
   useEffect(() => {
     if (!checkOnMount) return
     let cancelled = false
-    coachAccess(undefined, demo).then(
+    coachAccess(undefined, scenario).then(
       (access) => {
         if (cancelled) return
         setOffered(!!access)
@@ -150,7 +159,7 @@ export function useCoach(
     return () => {
       cancelled = true
     }
-  }, [checkOnMount, demo])
+  }, [checkOnMount, scenario])
   const [phase, setPhase] = useState<'checking' | 'thinking'>()
   const [inspecting, setInspecting] = useState<CoachInspection>()
   const [message, setMessage] = useState('')
@@ -373,6 +382,17 @@ export function useCoach(
     return { body, targets: [] as CalledTarget[], inspected }
   }
 
+  function guestDemoCall() {
+    const body = guestRequest(sim.farm, language, code, error, sim.logs, sim.lastRun?.())
+    const { run } = body
+    const inspected = inspection({
+      rows: run.rows.length,
+      hasImage: false,
+      hasHistory: !!(run.history || run.error),
+    })
+    return { body, inspected }
+  }
+
   // Captures a frame, so call it only for a diagnosis the player asked for.
   function farmCall() {
     const image = sim.capture()
@@ -404,10 +424,10 @@ export function useCoach(
     setMessage('')
     let asGuest = false
     try {
-      // /debug has no cloud farm, so it reads whichever access the browser has now.
+      // Guest scenarios have no cloud farm. Read the browser's current access.
       const access = await coachAccess(
-        playerSession ?? granted ?? (demo ? undefined : (session ?? undefined)),
-        demo,
+        playerSession ?? granted ?? (scenario ? undefined : (session ?? undefined)),
+        scenario,
       )
       if (request.current !== id) return
       if (!access) {
@@ -416,17 +436,11 @@ export function useCoach(
         setMessage('Live Gemini assistance is off.')
         return
       }
-      const visitor = demo && !access.player ? access.guest : undefined
-      if (visitor && visitor.confirmed && visitor.left > 0 && code.length <= guestCodeLimit) {
+      const visitor = scenario && !access.player ? access.guest : undefined
+      if (visitor?.confirmed && visitor.left > 0 && !tooLongForGuest) {
         if (!diagnose) return
         asGuest = true
-        const body = guestRequest(sim.farm, language, code, error, sim.logs, sim.lastRun?.())
-        const { run } = body
-        const inspected = inspection({
-          rows: run.rows.length,
-          hasImage: false,
-          hasHistory: !!(run.history || run.error),
-        })
+        const { body, inspected } = practice ? practiceCall(practice) : guestDemoCall()
         setInspecting(inspected)
         setPhase('thinking')
         let again: string | undefined
@@ -437,10 +451,12 @@ export function useCoach(
           display(lesson, 'Gemini', {
             inspected,
             retry: once
-              ? async ({ error = '', after }) => ({
+              ? async ({ error = '', after, failure }) => ({
                   lesson: await retryGuestCoach(
                     visitor.session,
-                    guestRetry(once, error, after.stock.wheat),
+                    practice
+                      ? guestPracticeRetry(once, failure)
+                      : guestRetry(once, error, after.stock.wheat),
                   ),
                 })
               : undefined,
@@ -493,7 +509,7 @@ export function useCoach(
         e instanceof CoachError &&
         (e.reason === 'daily_limit' || e.reason === 'site_limit')
       ) {
-        const access = await coachAccess(undefined, true).catch(() => null)
+        const access = await coachAccess(undefined, scenario).catch(() => null)
         if (id !== request.current) return
         if (access && !access.player && access.guest?.left === 0) return askForAccess(access)
       }
@@ -502,7 +518,7 @@ export function useCoach(
         e instanceof CoachError
           ? e.status === 401 && playerSession
             ? 'Your sign-in changed. Back up unsaved changes, then reload and sign in again.'
-            : e.status === 401 && demo
+            : e.status === 401 && scenario
               ? 'Your access changed. Select “Diagnose with Gemini” to try again.'
               : e.message
           : 'Gemini is unavailable.',
@@ -540,7 +556,7 @@ export function useCoach(
     declined,
     guestOffered,
     practice: !!practice,
-    tooLongForGuest: demo && code.length > guestCodeLimit,
+    tooLongForGuest,
     rows: hidden ? undefined : active?.rows,
     line: (!answer?.target && active?.line) || undefined,
     toggleRows: () => setHidden(!hidden),

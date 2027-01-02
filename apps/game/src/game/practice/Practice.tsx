@@ -185,8 +185,10 @@ function PracticeField({
   const solved = session.filter((entry) => entry.solved).length
   const nextLabel = passed ? (next === undefined ? 'View results' : 'Next exercise') : 'Show hints'
 
+  const practice = practiceCoach(lesson, setup.farm, code, language, attempt)
   const tutor = useCoach(sim, code, language, error, {
-    practice: practiceCoach(lesson, setup.farm, code, language, attempt),
+    practice,
+    checkOnMount: practice.guestAllowed,
   })
   // The coach's rows belong to the field the script controls.
   const coachRows = field.id === 0 ? tutor.rows : undefined
