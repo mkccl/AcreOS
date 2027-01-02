@@ -360,15 +360,19 @@ function sourceGraph(programs: Program[], source: BundleSource) {
     helper: file.helper,
     file,
   })
-  const library = programs.filter((p) => p.code.trim()).map(entry)
   const root: Source = {
     name: source.file?.name ?? source.name ?? DEFAULT_NAME,
     language: source.language,
     code: normalize(source.code),
     role: source.file?.role,
     id: source.file?.scriptId,
+    helper: source.file?.helper,
     file: source.file,
   }
+  // The shared draft stands in for its saved version, so a cycle back to it is caught.
+  const library = programs.flatMap((p) =>
+    p.name === source.file?.name ? [root] : p.code.trim() ? [entry(p)] : [],
+  )
   return { root, graph: walk(root, library) }
 }
 
@@ -401,7 +405,12 @@ export function collectBundle(
   const ids = new Map<Source, string>()
   const issued = [...programs]
   for (const e of graph.order) {
-    const name = validName(e.name) ? e.name : freeName(taken, cleanName(e.name))
+    // An unnamed draft gives way to a dependency that already has its default name.
+    const clash = e === root && graph.order.some((d) => d !== root && d.name === e.name)
+    const name =
+      validName(e.name) && !clash
+        ? e.name
+        : freeName(taken, validName(e.name) ? e.name : cleanName(e.name))
     taken.add(name)
     names.set(e, name)
     if (e.role === 'machine') {
@@ -725,17 +734,25 @@ export function planBundle(
   const chosen = new Map<string, Machine | undefined>()
   const moves = new Map<string, string>()
   const used = new Set<string>()
-  function choose(kind: Kind, ref: string) {
-    if (!nameKey(ref)) return kind === 'tractor' ? primary : undefined
+  function choose(kind: Kind, ref: string, hints: string[] = []) {
+    if (!nameKey(ref)) {
+      if (kind !== 'tractor' || !primary) return
+      used.add(primary.id)
+      return primary
+    }
     const key = selectorKey(kind, ref)
     if (chosen.has(key)) return chosen.get(key)
     const options = candidates(kind)
     const exact = resolveMachine(roster, kind, ref)
     let machine = exact && options.includes(exact) ? exact : undefined
     if (!machine) {
-      const model = kind === 'harvester' ? refModel(ref) : undefined
-      const alike = options.filter((m) => m.model === model)
-      const pool = alike.length ? alike : options
+      // A custom name says nothing here, so fall back on where the job was linked.
+      const custom = !kindOfId(nameKey(ref)) && !refModel(ref)
+      const known = custom ? hints : [ref]
+      const same = options.filter((m) => custom && hints.includes(m.id))
+      const models = kind === 'harvester' ? known.map(refModel) : []
+      const alike = options.filter((m) => m.kind === 'harvester' && models.includes(m.model))
+      const pool = same.length ? same : alike.length ? alike : options
       machine = pool.find((m) => !used.has(m.id)) ?? pool[0]
       if (machine) moves.set(key, machine.id)
     }
@@ -760,7 +777,7 @@ export function planBundle(
     const kind = kinds.get(s)
     if (!kind) continue
     for (const ref of refs) {
-      const exact = nameKey(ref) ? resolveMachine(roster, kind, ref) : undefined
+      const exact = nameKey(ref) ? resolveMachine(roster, kind, ref) : primary
       if (exact && candidates(kind).includes(exact)) choose(kind, ref)
     }
   }
@@ -773,7 +790,7 @@ export function planBundle(
     if (!kind) return plan
     const refs = refsOf.get(source)!
     const linked = refs.length
-      ? refs.map((ref) => choose(kind, ref))
+      ? refs.map((ref) => choose(kind, ref, source.machines))
       : [kind === 'tractor' ? primary : candidates(kind)[0]]
     plan.machines = [...new Set(linked.filter((m): m is Machine => !!m))]
     return plan

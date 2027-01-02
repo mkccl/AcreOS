@@ -677,7 +677,8 @@ export function ChallengeListSharedScriptDialog({
 
   const shared = incoming.ok ? incoming.script : null
   const bundle = shared?.bundle
-  const [index, setIndex] = useState(0)
+  const [picked, setPicked] = useState({ bundle, index: 0 })
+  const index = picked.bundle === bundle ? picked.index : 0
   const script: SharedScript | null = bundle ? bundle.scripts[index] : shared
   const lines = script ? countLines(script.code) : 0
   const syntaxWarning = script && !bundle ? checkSharedScriptSyntax(script) : null
@@ -739,7 +740,11 @@ export function ChallengeListSharedScriptDialog({
               </p>
 
               {bundle ? (
-                <BundlePicker bundle={bundle} index={index} onChange={setIndex} />
+                <BundlePicker
+                  bundle={bundle}
+                  index={index}
+                  onChange={(next) => setPicked({ bundle, index: next })}
+                />
               ) : (
                 <pre
                   className="shared-script-code"

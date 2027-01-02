@@ -293,6 +293,13 @@ test('machine references move to a compatible machine on the receiving field', a
   assert.match(kept.program.code, /"tractor-2"/)
   assert.match(kept.program.code, /"carrot"/)
   run(big, kept.program, kept.programs, { fieldId: 1 })
+
+  // A custom machine name falls back on the machine the job was linked to.
+  const custom = file('Custom', 'machines.harvester("Red").run("#CCCCCC")')
+  const named = share(big, [custom, ...programs], custom).bundle
+  const moved = importBundle([], named, 'Custom', { farm: big })
+  assert.deepEqual(moved.added[1].machines, ['harvester-carrot'])
+  assert.match(moved.program.code, /"harvester-carrot"/)
 })
 
 test('plain scripts and old links keep the v1 format', async () => {
@@ -443,6 +450,22 @@ test('sharing refuses broken drafts and oversized bundles, and cleans odd saved 
     bundle.scripts.map((s) => s.name),
     ['Shared script', 'Odd', 'J'],
   )
+})
+
+test('an unnamed draft yields its default name and helper cycles are reported', () => {
+  const farm = initial()
+  const programs = [job('Shared script', '#BBBBBB'), helper('A', 'x = 1'), helper('B', 'use("A")')]
+  const code = 'machines.tractor().run("#BBBBBB")'
+  const bundle = collectBundle(farm, programs, { code, language: 'python' })
+  assert.deepEqual(
+    bundle.scripts.map((s) => s.name),
+    ['Shared script copy', 'Shared script'],
+  )
+  for (const draft of ['use("A")', 'use("B")'])
+    assert.throws(
+      () => collectBundle(farm, programs, { code: draft, language: 'python', file: programs[1] }),
+      /Circular helper reference/,
+    )
 })
 
 test('every review screen lists the included files', async () => {
