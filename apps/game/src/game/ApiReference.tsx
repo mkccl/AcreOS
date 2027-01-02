@@ -22,6 +22,7 @@ import './apiReference.css'
 const topics: Record<ApiTopic | 'all', string> = {
   all: 'All topics',
   tractor: 'Tractor',
+  harvester: 'Harvester',
   fleet: 'Machines & plans',
   field: 'Fields & rows',
   crop: 'Crops & products',
@@ -51,7 +52,7 @@ const instructions: Record<FleetRole, string> = {
   tractor:
     'Drive this tractor one section at a time. Pick up and leave tools in the parking yard. Use a field plan to send a harvester or another tractor.',
   harvester:
-    'Choose ripe rows for this machine. A single list lets it collect several rows in one trip, leaving the tractor free.',
+    'Drive this harvester one section at a time, like a tractor. You can also choose ripe rows and pass them in a single list to collect them in one trip.',
   field:
     'Check the rows and weather here. Choose a machine and call a saved job by ID or name. Type .run(" to see its linked scripts.',
   farm: 'Choose which fields get shared machinery first. At dawn the farm runs any remaining scheduled fields in priority order.',

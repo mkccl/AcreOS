@@ -1,4 +1,5 @@
 import {
+  bayTravel,
   harvesterCrops,
   harvesterFor,
   harvesterIds,
@@ -44,6 +45,13 @@ import {
   harvesterQuote,
   clockTime,
   dispatchHarvester,
+  checkHarvester,
+  driveHarvester,
+  harvesterMinutes,
+  harvesterPose,
+  moveHarvester,
+  returnHarvester,
+  workHarvester,
   forecast,
   currentRow,
   tractorPosition,
@@ -143,7 +151,6 @@ const tractorOnly = new Set([
   'tractor_row',
   'route',
   'route_minutes',
-  'work_minutes',
   'in_garage',
   'change_minutes',
   'tool',
@@ -171,7 +178,15 @@ const tractorActions = new Set<Command>(['move', 'drive', 'park', 'attach', 'det
 // A plan or machine script passes these requests to the planner. They produce
 // ordinary steps, each with the name of its script and machine.
 type Request =
-  'park_harvester' | 'dispatch' | 'run_machine' | 'run_field' | 'priority' | 'harvest_rows'
+  | 'park_harvester'
+  | 'drive_harvester'
+  | 'move_harvester'
+  | 'work_harvester'
+  | 'dispatch'
+  | 'run_machine'
+  | 'run_field'
+  | 'priority'
+  | 'harvest_rows'
 type Command = Step['kind'] | Request
 export type Bridge = {
   trace?: (line: number, fn: string, values: string) => boolean
@@ -191,7 +206,8 @@ export type Runners = Partial<Record<Language, Runner>>
 
 // One visit by one machine. Commands see the farm through that machine's own
 // tank, tool and shift, while `farm` keeps the true state for every step.
-type Job = { id: number; machine: Machine; crop: Crop; farm: Farm }
+// A harvester's place in the field lasts for one job. `pose` is unset while parked.
+type Job = { id: number; machine: Machine; crop: Crop; farm: Farm; pose?: Field }
 type Scope = {
   // Credited on each step. A free script leaves its steps unnamed.
   name?: string
@@ -307,25 +323,10 @@ export function compilePlan(
       spend(step.machineId ?? '', step.kind === 'work' || isSectionMove(step) ? 1 : SECTIONS)
     if (!exceeded) push(step)
   }
-  // A parked harvester has no place in the field, so read its pose from its log.
-  function pose(farm: Farm, { machine }: Job): Field {
-    const field = farm.fields[fieldId]
-    if (machine.kind === 'tractor') return field
-    const { fuel, minutes, metres } = machineLog(farm.fleet, machine.model)
-    return {
-      ...field,
-      tool: 'harvester',
-      activeHarvester: machine.model,
-      last: -1,
-      lastPair: false,
-      facesRight: false,
-      position: 0,
-      pendingSection: undefined,
-      lastDirection: undefined,
-      fuel,
-      minutes,
-      distance: metres,
-    }
+  // A harvester has no saved place in the field, so read its pose from its job and log.
+  function pose(farm: Farm, { machine, pose }: Job): Field {
+    if (machine.kind === 'tractor') return farm.fields[fieldId]
+    return harvesterPose(farm, fieldId, machine.model, pose)
   }
   function notice(text: string, error = false) {
     add({ ...plan(state, 'notice', text, 0, fieldId), error })
@@ -385,6 +386,11 @@ export function compilePlan(
     state = machineView(job.farm, job.machine.id, fieldId)
     try {
       run()
+      // Harvesters serve every field, so none stays behind when its job ends.
+      if (job.pose) {
+        push(stamp(returnHarvester(state, pose(state, job), 0)))
+        job.pose = undefined
+      }
     } finally {
       state = job.farm
     }
@@ -629,30 +635,71 @@ export function compilePlan(
       state: { ...state, fields: state.fields.map((f) => (f.id === id ? { ...f, priority } : f)) },
     })
   }
-  function harvestRows(value: string, line: number) {
+  function harvesterJob() {
     const { job } = scope
     if (job?.machine.kind !== 'harvester')
       throw Error('Use harvester commands in a harvester script.')
+    return { job, kind: job.machine.model, here: pose(state, job) }
+  }
+  function harvestRows(value: string, line: number) {
+    const { job, kind, here } = harvesterJob()
     didWork = false
     const rows = JSON.parse(value) as number[]
     // A filter that matches nothing is an ordinary quiet day.
     if (!rows.length) return
-    const route = dispatchHarvester(state, fieldId, job.machine.model, line, undefined, rows)
-    for (const step of route) add(step)
+    const from = job.pose && here
+    const route = dispatchHarvester(state, fieldId, kind, line, undefined, rows, from)
+    for (const step of route) {
+      add(step)
+      if (from && step.vehicle) job.pose = step.vehicle.to
+    }
     didWork = worked(route)
+  }
+  function steerHarvester(kind: Request, value: string, line: number) {
+    const { job, here } = harvesterJob()
+    if (kind === 'drive_harvester' && job.pose) return
+    const step =
+      kind === 'drive_harvester'
+        ? driveHarvester(state, here, line)
+        : kind === 'move_harvester'
+          ? moveHarvester(state, here, value, line)
+          : workHarvester(
+              state,
+              here,
+              value === 'current' ? currentRow(here) : Number(value),
+              line,
+            )
+    add(step)
+    job.pose = step.vehicle!.to
   }
 
   function parkHarvester(value: string, line: number) {
-    const { job } = scope
-    if (job?.machine.kind !== 'harvester')
-      throw Error('Use harvester commands in a harvester script.')
+    const { job, kind, here } = harvesterJob()
+    if (job.pose) {
+      const home = returnHarvester(state, here, line)
+      if (value !== '') {
+        requireParking()
+        if (Number(value) !== spotNumber(job.machine.id)) {
+          const moved = moveMachine(state, fieldId, job.machine.id, value)
+          home.state = moved.farm
+          home.yard = moved.change
+          home.value = value
+          home.message = harvesterNames[kind] + ' · ' + moved.message
+        }
+      }
+      add(home)
+      job.pose = undefined
+      return
+    }
+    if (value === '') return
     requireParking()
+    if (Number(value) === spotNumber(job.machine.id)) return
     const moved = moveMachine(state, fieldId, job.machine.id, value)
     add({
       ...plan(
         moved.farm,
         'notice',
-        harvesterNames[job.machine.model] + ' · ' + moved.message,
+        harvesterNames[kind] + ' · ' + moved.message,
         line,
         fieldId,
       ),
@@ -695,7 +742,7 @@ export function compilePlan(
     }
   }
   const harvesterOnly = (machine: Machine) =>
-    machine.name + ' is a harvester. Use harvester.harvest(row) in its script.'
+    machine.name + ' is a harvester. Use harvester commands, such as harvester.harvest(row).'
   // Explain why this script cannot drive a tractor. Free scripts always can.
   function driverBlock(kind?: Command, value?: string) {
     const { role, job } = scope
@@ -724,10 +771,23 @@ export function compilePlan(
       return false
     if (rowYield(row, field) > room(state, fieldId))
       scope.refusal ||= 'Not enough storage on ' + field.name + '. Sell or haul crates.'
-    else if (!canDispatch(state, row))
+    else if (!canDispatch(state, row, !job.pose))
       scope.refusal ||= name + ' is out of shift time. Try again tomorrow.'
     else return true
     return false
+  }
+  // The same test as harvester.work, for the whole route ahead.
+  function canWorkHarvester(index: number) {
+    const { here } = harvesterJob()
+    if (!here.rows[index]) throw Error('Choose a row in field.rows.')
+    if (here.last === -1) return false
+    try {
+      checkHarvester(state, { ...here, pendingSection: undefined }, index)
+      return true
+    } catch (e) {
+      if (!(e instanceof IneligibleRow)) scope.refusal ||= (e as Error).message
+      return false
+    }
   }
   const bridge: Bridge = {
     read(what, key, daysAhead = 0) {
@@ -847,11 +907,38 @@ export function compilePlan(
           case 'tractor_spot':
             requireParking()
             return field.last === -1 ? spotNumber(tractorId(field)) : 0
-          case 'harvester_spot':
+          case 'harvester_spot': {
+            const { job } = harvesterJob()
             requireParking()
-            return spotNumber(job!.machine.id)
+            return job.pose ? 0 : spotNumber(job.machine.id)
+          }
           case 'can_harvest':
             return canHarvest(Number(key))
+          case 'harvester_can_work':
+            return canWorkHarvester(Number(key))
+          case 'harvester_in_garage':
+            return !harvesterJob().job.pose
+          case 'harvester_position':
+            return JSON.stringify(tractorPosition(harvesterJob().here))
+          case 'harvester_row':
+            return currentRow(harvesterJob().here)
+          case 'harvester_route':
+            return rowRoute(harvesterJob().here).join(',')
+          case 'harvester_route_minutes': {
+            const { kind, here } = harvesterJob()
+            return harvesterMinutes(state, kind, field.rows[currentRow(here)])
+          }
+          case 'harvester_model':
+            return harvesterJob().kind
+          case 'harvester_travel_minutes':
+            harvesterJob()
+            return bayTravel
+          case 'harvester_fuel_per_pass':
+            return machineSpecs[harvesterJob().kind].fuel
+          case 'harvester_pass_minutes': {
+            const fresh = { ...field.rows[0], progress: undefined }
+            return harvesterMinutes(state, harvesterJob().kind, fresh)
+          }
           case 'field_count':
             return state.fields.length
           case 'field_name':
@@ -878,8 +965,11 @@ export function compilePlan(
             })
           case 'sections':
             return SECTIONS
-          case 'work_minutes':
-            return workMinutes(field, Number(key))
+          case 'work_minutes': {
+            if (!log) return workMinutes(field, Number(key))
+            const { kind, here } = harvesterJob()
+            return harvesterMinutes(state, kind, row) + (here.last === -1 ? bayTravel : 0)
+          }
           case 'route_minutes':
             return routeMinutes(field)
           case 'route':
@@ -1139,6 +1229,11 @@ export function compilePlan(
             break
           case 'harvest_rows':
             harvestRows(value, editorLine)
+            break
+          case 'drive_harvester':
+          case 'move_harvester':
+          case 'work_harvester':
+            steerHarvester(kind, value, editorLine)
             break
           case 'dispatch': {
             if (state.tractorHarvest && !state.parking)

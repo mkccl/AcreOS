@@ -48,7 +48,11 @@ function constantsFor(role?: FleetRole) {
   const groups = Object.keys(pythonValues)
   return drives(role)
     ? groups
-    : groups.filter((g) => !['Attachment', 'Direction', 'TractorModel'].includes(g))
+    : groups.filter(
+        (g) =>
+          (role === 'harvester' && g === 'Direction') ||
+          !['Attachment', 'Direction', 'TractorModel'].includes(g),
+      )
 }
 
 function rulesFor(role: FleetRole | undefined, language: Language, { spots }: Facts) {
@@ -64,7 +68,7 @@ function rulesFor(role: FleetRole | undefined, language: Language, { spots }: Fa
     case 'tractor':
       return `${job} ${driving} ${spots ? `A tractor job starts where the tractor stopped and must park it again. ${yard}` : 'A tractor job starts where the tractor stopped and must park it again.'} A tractor cannot harvest.`
     case 'harvester':
-      return `${job} It has no tractor commands. Check rows with harvester.${pick('can_harvest', 'canHarvest')}(row) and pass the chosen rows to harvester.harvest(rows) in one call, so the machine makes a single trip. harvester.crops lists the crops it can collect.`
+      return `${job} It has no tractor commands. Check rows with harvester.${pick('can_harvest', 'canHarvest')}(row) and pass the chosen rows to harvester.harvest(rows) in one call, so the machine makes a single trip. harvester.crops lists the crops it can collect. It can also drive like a tractor: harvester.${pick('drive_to_field', 'driveToField')}(), harvester.move(row), then pair each horizontal move over harvester.route with harvester.work(), and finish with harvester.park(). harvester.harvest(row) always collects the whole row.`
     case 'field':
       return `${plan} It reads the current field and calls saved jobs with machines.tractor().run(script, crop) or machines.harvester(id).run(script). Only call scripts linked to that machine in the roster. Check the field again after each job.`
     case 'farm':

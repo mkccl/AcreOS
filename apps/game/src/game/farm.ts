@@ -314,14 +314,15 @@ export const isSectionMove = (step: Step) =>
   step.kind === 'move' && (step.value === 'left' || step.value === 'right')
 
 // Both planning and playback treat work on the section just crossed as part
-// of the move. Never join actions from separate tractors or routines.
+// of the move. Never join actions from separate machines or routines.
+// Automatic harvester trips name the model in `value`, so they stay apart.
 export function worksDuringMove(move?: Step, work?: Step) {
   return (
     !!move &&
     isSectionMove(move) &&
     work?.kind === 'work' &&
-    (!work.vehicle || (!!work.machineId && !work.vehicle.to.activeHarvester)) &&
-    (!move.vehicle || (!!move.machineId && !move.vehicle.to.activeHarvester)) &&
+    (!work.vehicle || !!work.machineId) &&
+    (!move.vehicle || !!move.machineId) &&
     work.machineId === move.machineId &&
     work.jobId === move.jobId &&
     work.field === move.field &&
@@ -822,9 +823,10 @@ function checkTime(field: Field, minutes: number) {
 }
 
 function requireField(field: Field) {
+  const driver = field.activeHarvester ? 'harvester' : 'tractor'
   if (field.last === -1)
     throw Error(
-      'Drive to the field first with tractor.drive_to_field() in Python or tractor.driveToField() in TypeScript.',
+      `Drive to the field first with ${driver}.drive_to_field() in Python or ${driver}.driveToField() in TypeScript.`,
     )
 }
 
@@ -1232,6 +1234,196 @@ export function canDispatch(farm: Farm, row: Row, travelling = true) {
   return machineLog(next.fleet, kind).minutes + travel <= SHIFT_MINUTES
 }
 
+const homeMessage = (farm: Farm) =>
+  farm.parking ? 'Returned to its parking spot' : 'Returned to bay'
+const meterNote = (before: MachineLog, after: MachineLog) =>
+  (after.fuel > before.fuel ? ' · Refueled' : '') +
+  (after.cost - before.cost >= serviceCost ? ' · Serviced' : '')
+
+// Where a harvester stands, with the field's current rows. Parked by default.
+export function harvesterPose(farm: Farm, id: number, kind: Harvester, at?: Field): Field {
+  const { metres, fuel, minutes } = machineLog(farm.fleet, kind)
+  return {
+    ...farm.fields[id],
+    tool: 'harvester',
+    activeHarvester: kind,
+    last: at?.last ?? -1,
+    lastPair: false,
+    facesRight: at?.facesRight ?? false,
+    position: at?.position ?? 0,
+    pendingSection: at?.pendingSection,
+    lastDirection: at?.lastDirection,
+    distance: at?.distance ?? metres,
+    fuel,
+    minutes: at?.minutes ?? minutes,
+  }
+}
+
+function harvesterStep(
+  state: Farm,
+  from: Field,
+  to: Field,
+  action: Pick<Step, 'kind' | 'message' | 'line'> & Partial<Step>,
+): Step {
+  const kind = from.activeHarvester!
+  return {
+    value: kind,
+    ...action,
+    field: from.id,
+    state,
+    message: harvesterNames[kind] + ' · ' + action.message,
+    vehicle: { from, to },
+  }
+}
+
+// Minutes this machine needs to harvest what is left of a row.
+export function harvesterMinutes(farm: Farm, kind: Harvester, row: Row) {
+  const left = SECTIONS - (row.progress?.sections.length ?? 0)
+  const next = meter(farm, kind, left, true)
+  return machineLog(next.fleet, kind).minutes - machineLog(farm.fleet, kind).minutes
+}
+
+// Like an automatic trip, a scripted one reserves its way home when leaving.
+export function driveHarvester(farm: Farm, pose: Field, line: number): Step {
+  const kind = pose.activeHarvester!
+  const log = machineLog(farm.fleet, kind)
+  const travel = farm.runLimits?.shift ? 0 : bayTravel * 2
+  if (log.minutes + travel > SHIFT_MINUTES)
+    throw Error(harvesterNames[kind] + ' is out of shift time. Try again tomorrow.')
+  const state = {
+    ...farm,
+    fleet: { ...farm.fleet, [kind]: { ...log, minutes: log.minutes + travel } },
+  }
+  return harvesterStep(
+    state,
+    pose,
+    { ...pose, last: 'entrance', facesRight: true, minutes: pose.minutes + travel / 2 },
+    { kind: 'drive', message: 'Departed for ' + pose.name, line },
+  )
+}
+
+export function returnHarvester(farm: Farm, pose: Field, line: number): Step {
+  const { minutes } = machineLog(farm.fleet, pose.activeHarvester!)
+  return harvesterStep(
+    farm,
+    pose,
+    {
+      ...pose,
+      last: -1,
+      position: 0,
+      pendingSection: undefined,
+      lastDirection: undefined,
+      minutes,
+    },
+    { kind: 'park', message: homeMessage(farm), line },
+  )
+}
+
+// Harvesters spend fuel and time on the sections they cut, so crossing is free.
+export function moveHarvester(farm: Farm, pose: Field, value: string, line: number): Step {
+  requireField(pose)
+  const row = currentRow(pose)
+  const from = position(pose)
+  if (value === 'right' || value === 'left') {
+    const to = from + (value === 'right' ? 1 : -1)
+    if (to < 0 || to > SECTIONS) throw Error('Already at the ' + value + ' end of the row.')
+    return harvesterStep(
+      farm,
+      pose,
+      {
+        ...pose,
+        last: row,
+        position: to,
+        lastDirection: value === 'right' ? 1 : -1,
+        pendingSection: Math.min(from, to),
+        // The header is in front, so the machine turns at either end of a row.
+        facesRight: from === 0 || (from !== SECTIONS && facesRight(pose)),
+        distance: pose.distance + STEP_LENGTH,
+      },
+      { kind: 'move', value, message: 'Moved ' + value + ' · ' + to * STEP_LENGTH + ' m', line },
+    )
+  }
+  const target = value === 'up' ? row - 1 : value === 'down' ? row + 1 : Number(value)
+  if (!Number.isInteger(target) || !value.trim())
+    throw Error('Choose Direction.Right, Direction.Left, Direction.Up, Direction.Down or a row.')
+  if (!pose.rows[target]) throw Error('Cannot move outside the field.')
+  return harvesterStep(
+    farm,
+    pose,
+    {
+      ...pose,
+      last: target,
+      position: from,
+      lastDirection: undefined,
+      pendingSection: undefined,
+      facesRight: from === 0 || (!atRight(pose) && facesRight(pose)),
+    },
+    { kind: 'move', message: 'Moved to row ' + (target + 1), line },
+  )
+}
+
+// The harvester's counterpart of workRows, with the same checks in the same order.
+export function checkHarvester(farm: Farm, pose: Field, index: number) {
+  const kind = pose.activeHarvester!
+  const row = pose.rows[index]
+  if (!Number.isInteger(index) || !row) throw Error('Choose a row in field.rows.')
+  requireField(pose)
+  if (row.progress?.care)
+    throw new IneligibleRow(
+      'Finish the current task on row ' + (index + 1) + ' before starting another.',
+    )
+  if (row.state !== 'ripe' || !row.crop)
+    throw new IneligibleRow('Row ' + (index + 1) + ' is ' + rowHint(pose, row))
+  if (harvesterFor[row.crop] !== kind)
+    throw new IneligibleRow(
+      'Row ' + (index + 1) + ' needs the ' + harvesterNames[harvesterFor[row.crop]] + '.',
+    )
+  const done = row.progress?.sections ?? []
+  const section = pose.pendingSection
+  meter(farm, kind, section === undefined ? SECTIONS - done.length : done.includes(section) ? 0 : 1)
+  if (index !== currentRow(pose))
+    throw new IneligibleRow(
+      'Harvester is on row ' +
+        (currentRow(pose) + 1) +
+        '. Call harvester.move(row) before working another row.',
+    )
+  if (rowYield(row, pose) > room(farm, pose.id))
+    throw Error('Not enough storage on ' + pose.name + '. Sell or haul crates.')
+  return row.crop
+}
+
+export function workHarvester(farm: Farm, pose: Field, index: number, line: number): Step {
+  const kind = pose.activeHarvester!
+  const crop = checkHarvester(farm, pose, index)
+  const section = pose.pendingSection
+  if (section === undefined) throw Error('Move left or right before calling harvester.work().')
+  const done = work(farm, { ...pose, pendingSection: section }, [index], crop)
+  const { rows, stubble } = done.state.fields[pose.id]
+  const state = updateField(done.state, { ...farm.fields[pose.id], rows, stubble })
+  const before = machineLog(farm.fleet, kind)
+  const after = machineLog(state.fleet, kind)
+  return harvesterStep(
+    state,
+    pose,
+    {
+      ...pose,
+      rows,
+      stubble,
+      pendingSection: undefined,
+      minutes: pose.minutes + after.minutes - before.minutes,
+      fuel: after.fuel,
+    },
+    {
+      kind: 'work',
+      message: done.message + meterNote(before, after),
+      line,
+      worked: [index],
+      section,
+      crop,
+    },
+  )
+}
+
 // Only the renderer sees the vehicle pose. The tractor keeps its actual
 // tool, shift, tank and location even if playback stops mid-row.
 export function dispatchHarvester(
@@ -1241,6 +1433,8 @@ export function dispatchHarvester(
   line = 0,
   crop?: Crop,
   rows?: number[],
+  // A harvester its script drove out collects from here and stays in the field.
+  from?: Field,
 ) {
   if (!start.fields[id]) throw Error('Choose an owned field.')
   if (!start.ownedHarvesters.includes(kind))
@@ -1266,20 +1460,7 @@ export function dispatchHarvester(
         throw Error('Row ' + (index + 1) + ' is not ' + cropInfo[crop].name.toLowerCase() + '.')
     }
   }
-  let pose: Field = {
-    ...field,
-    tool: 'harvester',
-    activeHarvester: kind,
-    last: -1,
-    lastPair: false,
-    facesRight: false,
-    position: 0,
-    pendingSection: undefined,
-    lastDirection: undefined,
-    distance: log().metres,
-    fuel: log().fuel,
-    minutes: log().minutes,
-  }
+  let pose: Field = harvesterPose(start, id, kind, from)
   function push(
     action: Pick<Step, 'kind' | 'message' | 'section' | 'worked' | 'crop'>,
     next: Field,
@@ -1312,12 +1493,13 @@ export function dispatchHarvester(
     }
     // Reserve the entire return trip up front. Stop never leaves a vehicle
     // stranded or refunds minutes for sections already committed.
-    const travel = steps.length || start.runLimits?.shift ? 0 : bayTravel * 2
-    if (!canDispatch(state, row, !steps.length)) {
+    const leaving = !from && !steps.length
+    const travel = leaving && !start.runLimits?.shift ? bayTravel * 2 : 0
+    if (!canDispatch(state, row, leaving)) {
       blocked = 'Shift full. Try again tomorrow.'
       continue
     }
-    if (!steps.length) {
+    if (leaving) {
       state = {
         ...state,
         fleet: { ...state.fleet, [kind]: { ...log(), minutes: log().minutes + travel } },
@@ -1327,10 +1509,18 @@ export function dispatchHarvester(
         { ...pose, last: 'entrance', facesRight: true, minutes: pose.minutes + travel / 2 },
       )
     }
-    const right = position(pose) === 0
+    const right = position(pose) <= SECTIONS / 2
     push(
       { kind: 'move', message: 'Row ' + (index + 1) },
-      { ...pose, last: index, facesRight: right },
+      {
+        ...pose,
+        last: index,
+        facesRight: right,
+        // Only a scripted drive can leave the machine mid-row.
+        position: right ? 0 : SECTIONS,
+        pendingSection: undefined,
+        lastDirection: undefined,
+      },
     )
     for (let n = 0; n < SECTIONS; n++) {
       const section = right ? n : SECTIONS - 1 - n
@@ -1345,8 +1535,7 @@ export function dispatchHarvester(
         message = done.message
       }
       const after = log()
-      if (after.fuel > before.fuel) message += ' · Refueled'
-      if (after.cost - before.cost >= serviceCost) message += ' · Serviced'
+      message += meterNote(before, after)
       push(
         skip
           ? { kind: 'move', message }
@@ -1363,9 +1552,9 @@ export function dispatchHarvester(
       )
     }
   }
-  if (steps.length)
+  if (steps.length && !from)
     push(
-      { kind: 'park', message: start.parking ? 'Returned to its parking spot' : 'Returned to bay' },
+      { kind: 'park', message: homeMessage(start) },
       { ...pose, last: -1, position: 0, minutes: log().minutes },
     )
   if (blocked || (!steps.length && !crop))

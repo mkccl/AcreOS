@@ -123,7 +123,7 @@ const expected = {
       /tractor\.route/,
       /farm\.wait\(/,
       /farm\.harvest\(/,
-      /Direction,/,
+      /Attachment,|TractorModel/,
     ],
   },
   field: {

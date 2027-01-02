@@ -1,6 +1,6 @@
 import { MAX_PROGRAMS, type Farm, type Program } from './farm.ts'
 import type { Language } from './language.ts'
-import { fleetExamples } from './machineExamples.ts'
+import { fleetExamples, harvesterStarter } from './machineExamples.ts'
 import { forFarm } from './yardScripts.ts'
 import { harvesterId, machineById, machineView, tractorId, type Machine } from './machines.ts'
 import { newScriptId } from './scriptReferences.ts'
@@ -115,6 +115,15 @@ export function createFleetFile(
   return assignProgram(next, target.fieldId, name)
 }
 
+// What a new file holds when the player picks no example.
+export function startingCode(farm: Farm, target: FleetTarget | 'global', language: Language) {
+  return target !== 'global' &&
+    target.role === 'machine' &&
+    machineById(farm, target.machineId).kind === 'harvester'
+    ? harvesterStarter(language)
+    : ''
+}
+
 // Add a linked example without taking over an existing schedule or calling
 // unrelated player code that happens to have the same name as a starter.
 export function wheatRotation(
@@ -138,7 +147,9 @@ function rotationJobs(farm: Farm, programs: Program[], fieldId: number, language
   const field = farm.fields[fieldId]
   return (['tractor', 'harvester'] as const).flatMap((role) => {
     const machineId = role === 'tractor' ? tractorId(field) : harvesterId('grain')
-    return fleetExamples(role, language).map((example, i) => {
+    // The rotation calls only the first harvester example.
+    const examples = fleetExamples(role, language).slice(0, role === 'harvester' ? 1 : undefined)
+    return examples.map((example, i) => {
       const code = forFarm(farm, example.code, language, fieldId)
       const saved = programs.find((p) => {
         if (p.role !== 'machine' || !p.scriptId || !p.machines?.includes(machineId)) return false
@@ -197,6 +208,7 @@ const summaries: Record<string, string> = {
   Plant: 'Plants prepared rows with the crop a plan asks for, or wheat.',
   Water: 'Waters dry crops and protects them from frost.',
   Harvest: 'Collects the ripe rows this machine can harvest in one trip.',
+  'Drive and harvest': 'Drives to each ripe row and harvests it one section at a time.',
   'North rotation': 'Harvests, delivers, waters and replants wheat on this field.',
   'Farm priorities': 'Lets North Field go first, then runs every scheduled field plan.',
   'Ripe fields first':

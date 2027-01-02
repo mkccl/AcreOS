@@ -245,11 +245,42 @@ const library = String.raw`
       return spot(number)
     },
   }
+  function position(what) {
+    const data = JSON.parse(get(what))
+    return Object.freeze(Object.assign(new Position(data.column ?? 0), data))
+  }
   const harvester = {
-    get spot() { return spot(harvesterValue("harvester_spot")) },
+    get spot() { const number = harvesterValue("harvester_spot"); return number ? spot(number) : null },
+    get position() { return position("harvester_position") },
+    get row() { return row(get("harvester_row")) },
+    get route() { return get("harvester_route").split(",") },
+    get routeMinutes() { return get("harvester_route_minutes") },
+    get model() { return get("harvester_model") },
+    get fuelPerPass() { return get("harvester_fuel_per_pass") },
+    get passMinutes() { return get("harvester_pass_minutes") },
+    get travelMinutes() { return get("harvester_travel_minutes") },
+    get isParked() { return get("harvester_in_garage") },
+    get inGarage() { return get("harvester_in_garage") },
+    get inField() { return !get("harvester_in_garage") },
+    driveToField() { if (get("harvester_in_garage")) send("drive_harvester") },
     park(target) {
-      const number = spotNumber(target)
-      if (harvesterValue("harvester_spot") !== number) send("park_harvester", number)
+      if (target != null) send("park_harvester", spotNumber(target))
+      else if (!get("harvester_in_garage")) send("park_harvester")
+    },
+    move(target) {
+      if (isSpot(target)) send("park_harvester", target.number)
+      else if (typeof target === "object" && target !== null) {
+        const index = indexOf(target)
+        if (get("harvester_in_garage") || index !== get("harvester_row")) send("move_harvester", index)
+      } else if (Object.values(Direction).includes(target)) {
+        send("move_harvester", target)
+      } else {
+        throw Error("Choose Direction.Right, Direction.Left, Direction.Up, Direction.Down or a row.")
+      }
+    },
+    work(target) { send("work_harvester", target === undefined ? "current" : indexOf(target)) },
+    canWork(target) {
+      return get("harvester_can_work", target === undefined ? get("harvester_row") : indexOf(target))
     },
     get crops() { return JSON.parse(harvesterValue("machine_crops")) },
     get fuel() { return harvesterValue("machine_fuel") },
@@ -274,10 +305,7 @@ const library = String.raw`
     send("work", indexOf(row), crop, false, care)
   }
   const tractor = {
-    get position() {
-      const data = JSON.parse(get("position"))
-      return Object.freeze(Object.assign(new Position(data.column ?? 0), data))
-    },
+    get position() { return position("position") },
     get routeMinutes() { return get("route_minutes") },
     get route() { return get("route").split(",") },
     get row() { return row(get("tractor_row")) },

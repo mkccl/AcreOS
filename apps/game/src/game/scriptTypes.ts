@@ -228,8 +228,23 @@ const objects = {
     metres: number`,
   Job: 'crop: Crop',
   Harvester: `
-    spot: Spot
-    park(spot: Spot | number): void
+    spot: Spot | null
+    isParked: boolean
+    position: Position
+    row: Row
+    route: Direction[]
+    routeMinutes: number
+    model: string
+    fuelPerPass: number
+    passMinutes: number
+    inGarage: boolean
+    inField: boolean
+    travelMinutes: number
+    move(target: MoveDirection | Row | Spot): void
+    driveToField(): void
+    park(spot?: Spot | number): void
+    work(row?: Row): void
+    canWork(row?: Row): boolean
     crops: Crop[]
     fuel: number
     minutesLeft: number

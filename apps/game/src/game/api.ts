@@ -666,30 +666,120 @@ function fleetApi(language: Language, role: FleetRole) {
       waterEntry,
       ...common,
     ]
+  const none = ts ? 'null' : 'None'
   return [
     [
-      ts ? 'harvester.canHarvest(row)' : 'harvester.can_harvest(row)',
-      'Check whether this machine can collect a ripe row with the remaining space and shift time. A check does not reserve either resource.',
-    ],
-    [
-      'harvester.harvest(row) · harvester.harvest(rows)',
-      'Collect one row or an ordered list in a single round trip. The machine reserves return travel when leaving. The call returns true if it harvested any sections.',
-    ],
-    [
-      'harvester.spot · harvester.park(spot)',
-      'The parking spot this harvester returns to after each trip. Park in another free spot to move it there.',
-    ],
-    [
-      'harvester.crops',
-      'Crops this machine can collect. Only choose ripe rows with compatible crops.',
+      'harvester',
+      'The harvester this script controls. Drive it with the same commands as a tractor, or hand it whole rows to collect by itself.',
     ],
     [
       ts
-        ? 'harvester.fuel · harvester.minutesLeft · harvester.metres'
-        : 'harvester.fuel · harvester.minutes_left · harvester.metres',
-      'Read remaining fuel, shift minutes left and distance worked across all fields.',
+        ? 'harvester.driveToField() · harvester.park()'
+        : 'harvester.drive_to_field() · harvester.park()',
+      'Drive to the field entrance and stay there for the rest of this job. Park to return. Leaving reserves the time for both trips. Repeating a trip at its destination is free. A harvester left in the field returns when its job ends.',
+    ],
+    [
+      ts ? 'harvester.inGarage · harvester.inField' : 'harvester.in_garage · harvester.in_field',
+      'Check this harvester’s location. Every harvester job starts in the parking yard.',
+    ],
+    [
+      'harvester.move(Direction.Right)',
+      'Move 8 m with Direction.Right or Direction.Left. Use Direction.Down or Direction.Up to change rows at the same position. Lowercase strings also work. Moves cost nothing until you work a section.',
+    ],
+    [
+      'harvester.move(row)',
+      'Change to a specific row at the same position. Changing rows costs no extra fuel or shift time.',
+    ],
+    [
+      'harvester.work() · harvester.work(row)',
+      'Call after each left or right move to harvest the section you crossed. The row must be the current one. The final section adds the crates. Skip the call to leave the section untouched.',
+    ],
+    [
+      ts ? 'harvester.canWork(row)' : 'harvester.can_work(row)',
+      'Returns false in the parking yard. Checks the row, its crop, shift and storage before a pass. Move to the row first.',
+    ],
+    [
+      ts ? 'harvester.canHarvest(row)' : 'harvester.can_harvest(row)',
+      'Check whether this machine can collect a ripe row with the remaining space and shift time, even from the parking yard. A check does not reserve either resource.',
+    ],
+    [
+      'harvester.harvest(row) · harvester.harvest(rows)',
+      'Collect one whole row or an ordered list in a single trip. From the parking yard the machine drives out and back. In the field it continues from where it stands and stays there. The call returns true if it harvested any sections.',
+    ],
+    [
+      'harvester.row · harvester.position',
+      'Read harvester.row for crop and progress. In the console, harvester.position shows the current row and grid line (R1 C0 at the entrance, Garage when parked). Read it again after moving.',
+    ],
+    [
+      'harvester.position.row · harvester.position.column',
+      `Row index starting at 0 and the grid line along that row, from 0 on the left to field.size.columns on the right. Both are ${none} in the parking yard.`,
+    ],
+    [
+      'harvester.position.isRowStart · harvester.position.isRowEnd',
+      'Check the left edge (start) and right edge (end) of the row. These stay fixed when driving left. Both are false in the parking yard.',
+    ],
+    [
+      'harvester.position.isFirstRow · harvester.position.isLastRow',
+      'Check the first and last rows before moving up or down. The field entrance counts as the first row. Both are false in the parking yard.',
+    ],
+    [
+      'harvester.position.tile',
+      `Grid label of the last tile crossed on this row, such as "R2 C5". It stays available after work and reads ${none} before the first crossing, after changing rows or in the parking yard.`,
+    ],
+    [
+      'harvester.route',
+      'Directions to cover the unfinished sections of this row, possibly crossing harvested ground. Read it again after moving down. From the right edge of a fresh row, the route goes left.',
+    ],
+    [
+      ts ? 'harvester.routeMinutes' : 'harvester.route_minutes',
+      'Minutes to harvest the unfinished sections of this row, including fuel and service stops. Check after moving to the row.',
+    ],
+    [
+      'harvester.move(spot) · harvester.park(spot)',
+      'Drive to a parking spot from the field or from another spot. The trip home was reserved when leaving. Moves inside the yard are free. harvester.park also accepts a spot number.',
+    ],
+    [
+      ts ? 'harvester.spot · harvester.isParked' : 'harvester.spot · harvester.is_parked',
+      `The parking spot this harvester stands in, or ${none} in the field, and whether it is parked. A harvester keeps its spot while it is away.`,
+    ],
+    [
+      'harvester.model · harvester.crops',
+      'The type of this machine, such as "grain", and the crops it can collect. Only choose ripe rows with compatible crops.',
+    ],
+    [
+      ts
+        ? 'harvester.travelMinutes · harvester.passMinutes'
+        : 'harvester.travel_minutes · harvester.pass_minutes',
+      'Time for one trip, and time to harvest a full row including any refill or service.',
+    ],
+    [
+      ts ? 'harvester.fuel · harvester.fuelPerPass' : 'harvester.fuel · harvester.fuel_per_pass',
+      'Litres remaining and used per full row. Tanks refill at dawn. A mid-shift refill adds 12 minutes.',
+    ],
+    [
+      ts ? 'harvester.minutesLeft · harvester.metres' : 'harvester.minutes_left · harvester.metres',
+      'Read shift minutes left and distance worked across all fields.',
     ],
     ...common,
+  ]
+}
+
+// Other scripts cannot drive a harvester, but their readers should know it exists.
+export function harvesterPointer(language: Language, role?: FleetRole) {
+  if (!role || role === 'harvester') return []
+  const ts = language === 'typescript'
+  const next =
+    role === 'global'
+      ? ' Here, call its saved job with machines.harvester or send one directly with farm.harvest.'
+      : role === 'field'
+        ? ' Here, call its saved job with machines.harvester.'
+        : ''
+  return [
+    [
+      'harvester',
+      `The object that controls a harvester inside a harvester script, with commands such as harvester.${ts ? 'driveToField' : 'drive_to_field'}, harvester.move and harvester.harvest. Select a harvester and open one of its scripts to use it and see its full API.` +
+        next,
+    ],
   ]
 }
 
@@ -745,6 +835,20 @@ export function apiFor(language: Language, role?: FleetRole, inPractice = false)
       if (heading.startsWith('tractor.')) continue
       if (heading.startsWith('row.perennial')) {
         entries.push(['row.perennial', 'True for fruit that grows back after harvesting.'])
+        continue
+      }
+      if (role === 'harvester' && heading.startsWith('farm.day ')) {
+        entries.push([
+          heading,
+          'Day number and minutes left on this harvester’s 06:00–18:00 shift. Editing and playback speed never cost time.',
+        ])
+        continue
+      }
+      if (role === 'harvester' && heading.startsWith('row.work')) {
+        entries.push([
+          heading,
+          'Minutes this harvester needs to finish the row, including fuel and service stops and the trip out when parked. Leaving also reserves the trip home.',
+        ])
         continue
       }
       if (heading.startsWith('farm.day ')) {

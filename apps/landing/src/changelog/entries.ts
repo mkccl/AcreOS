@@ -35,6 +35,19 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'harvester-driving-commands',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'Harvester scripts can now drive like tractor scripts. Use `harvester.drive_to_field()` (`harvester.driveToField()` in TypeScript), `harvester.move`, `harvester.work()` and `harvester.park()` to harvest one section at a time.',
+        link: { label: 'Drive a harvester', doc: 'docs/fleet-plans.md#drive-a-harvester' },
+      },
+      {
+        text: 'The API reference on your farm now always mentions the `harvester` object, and new harvester scripts start with a few of its commands.',
+      },
+    ],
+  },
+  {
     id: 'gemini-coach-in-practice',
     date: '2027-01-02',
     features: [
