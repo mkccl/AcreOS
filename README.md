@@ -380,7 +380,7 @@ See [Machine scripts and plans](docs/fleet-plans.md) for Python and TypeScript e
 
 ### Work with multiple files
 
-Click a tractor or harvester to see its jobs in the editor. Click it again or choose **Global scripts** to return to your farm scripts. Use the adjacent picker to open a saved script, switch between the Python and TypeScript drafts or choose a different job. Name your script, choose a language and start typing in a blank editor. For a machine script or plan, **Start with** can also fill in an example. Creating a script leaves it unscheduled.
+Click a tractor or harvester to see its jobs in the editor. Click it again or choose **Global scripts** to return to your farm scripts. Use the adjacent picker to open a saved script, switch between the Python and TypeScript drafts or choose a different job. Name your script, choose a language and start typing in a blank editor. A new harvester script opens with a few comments about the `harvester` object. For a machine script or plan, **Start with** can also fill in an example. Creating a script leaves it unscheduled.
 
 Use `machines.all` to list every owned vehicle, or `machines.tractors` and `machines.harvesters` to filter by type. Each vehicle has a stable ID and a `scripts` list. Choose **Run job** to test a machine script directly. To call a job from a global script, save it and click its short ID above the editor. Choose **Copy run call**, then paste the call where you want the job to run. The ID survives a rename. Calls by name still work.
 
@@ -509,7 +509,8 @@ tractor.park(6)
 | `tractor.attach()` | `tractor.attach()` | Pick up whatever tool is in this spot. Fails if there is none or the tractor already has one. |
 | `tractor.detach()`, `tractor.detach(tool)` | `tractor.detach()`, `tractor.detach(tool)` | Leave the tool in this spot. |
 | `tractor.spot`, `tractor.is_parked`, `tractor.tool` | `tractor.spot`, `tractor.isParked`, `tractor.tool` | Where the tractor is and what it tows. Empty values are `None` or `null`. |
-| `harvester.spot`, `harvester.park(spot)` | `harvester.spot`, `harvester.park(spot)` | Read or change the spot a harvester returns to. |
+| `harvester.spot`, `harvester.is_parked` | `harvester.spot`, `harvester.isParked` | Where the harvester is. `spot` is empty in the field. |
+| `harvester.move(spot)`, `harvester.park()`, `harvester.park(spot)` | `harvester.move(spot)`, `harvester.park()`, `harvester.park(spot)` | Return to the harvester’s spot or choose another. |
 
 Only a tractor without a tool can enter a spot that holds one. A tractor in the field frees its spot. Harvesters keep theirs during a trip. Attaching costs the usual hitch time. Detaching and moving between spots are free.
 
@@ -593,6 +594,7 @@ Both languages expose `field.drill`. Load the **Direct drill** example for a sin
 - The grain combine comes with the farm. Buy the other 13 machines once per farm under **Shop → Harvesters** before planting their crops. The shop keeps enough cash for wheat seed on every row. **Crops → View harvester** opens the matching listing.
 - Scripts can buy these machines too. `farm.buy_harvester(Crop.Carrot)` buys the machine that harvests that crop, at the shop’s price and with the same seed reserve. Check `farm.has_harvester(crop)` and `farm.can_buy_harvester(crop)` first. TypeScript uses `buyHarvester`, `hasHarvester` and `canBuyHarvester`. The machine is ready in the same run. As in the shop, you can buy a machine before its crop unlocks, so check `farm.unlocked(crop)` as well. The **API** tab lists each crop’s machine and its price.
 - Open **Fleet** to dispatch a [harvesting machine](docs/harvesters.md) now or set a 06:00 route. A scheduled field plan takes over that field’s harvesting. In a free Python or TypeScript script, `farm.harvest(Crop.Wheat)` collects the current field’s ripe wheat with the grain combine. The tractor keeps its position, tool, shift and fuel.
+- In a harvester script, `harvester` takes the same driving commands as `tractor`, such as `harvester.drive_to_field()`, `harvester.move(row)`, `harvester.work()` and `harvester.park()`. See [Drive a harvester](docs/fleet-plans.md#drive-a-harvester).
 - Pick lettuce and strawberries within two days of ripening, tomatoes within three, onions within six. Stored crates last the same number of days from harvest. A lot expiring on day 8 must leave by the end of day 7. Sales and deliveries take the oldest first. Planting perishables or perennial fruit keeps $25 for wheat in case a crop spoils or you clear it.
 - Strawberries, grapes and apples regrow in two, three and four nights respectively. Clearing those rows removes the plants and any remaining fruit.
 

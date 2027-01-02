@@ -172,7 +172,7 @@ for (const language of Object.keys(runners)) {
       const harvester = { role: 'machine', machineId: 'harvester-grain' }
       const labels = (target) => fleetChoices(farm, [], target, language).map((c) => c.label)
       assert.deepEqual(labels(tractor), ['Cultivate', 'Plant', 'Water'])
-      assert.deepEqual(labels(harvester), ['Harvest'])
+      assert.deepEqual(labels(harvester), ['Harvest', 'Drive and harvest'])
       const spots = toolSpots(farm, 0)
       const cases = [
         ['Cultivate', spots.cultivator, (f) => f.fields[0].rows[0].state === 'tilled'],
@@ -189,8 +189,11 @@ for (const language of Object.keys(runners)) {
         assert.ok(worked(after), id)
         assert.equal(after.fields[0].tool, 'none')
       }
-      const harvest = start(farm, [], harvester, 'Harvest')
-      assert.equal(end(play(farm, harvest), farm).stock.wheat, 1)
+      for (const id of labels(harvester)) {
+        const harvest = start(farm, [], harvester, id)
+        assert.ok(harvest.choice.summary)
+        assert.equal(end(play(farm, harvest), farm).stock.wheat, 1)
+      }
       assert.throws(() => createFromExample(farm, [], harvester, language, 'X', 'Plant'))
     })
 

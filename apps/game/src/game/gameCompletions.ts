@@ -7,7 +7,7 @@ const contexts = [
   ['Buyer', /\.buyer\s*[!=]==?\s*\w*$/],
   ['RowState', /\.state\s*[!=]==?\s*\w*$/],
   ['FarmEvent', /(?:\.kind\s*[!=]==?|\bfarm\.(?:event_tonight|eventTonight)\()\s*\w*$/],
-  ['Direction', /\btractor\.move\(\s*\w*$/],
+  ['Direction', /\b(?:tractor|harvester)\.move\(\s*\w*$/],
   [
     'Attachment',
     /(?:\btractor\.(?:attach|detach)\(\s*|\btractor\.tool\s*[!=]==?\s*)\w*$/,
@@ -49,6 +49,7 @@ export function gameCompletionsFor(role?: FleetRole) {
     !role ||
     role === 'global' ||
     role === 'tractor' ||
+    (role === 'harvester' && name === 'Direction') ||
     !['Attachment', 'Direction', 'TractorModel'].includes(name)
   const choices = (group: keyof typeof pythonValues) => {
     const values = pythonValues[group]

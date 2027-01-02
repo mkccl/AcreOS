@@ -237,11 +237,40 @@ class _Parking:
             raise ValueError("Choose a parking spot from 1 to " + str(count) + ".")
         return _Spot(number)
 class _Harvester:
-    spot = property(lambda self: _Spot(_harvester_value("harvester_spot")))
-    def park(self, spot):
-        number = _spot_number(spot)
-        if _harvester_value("harvester_spot") != number:
-            _send("park_harvester", number)
+    spot = property(lambda self: _spot(_harvester_value("harvester_spot")))
+    position = property(lambda self: _position("harvester_position"))
+    row = property(lambda self: _Row(_get("harvester_row")))
+    route = property(lambda self: _get("harvester_route").split(","))
+    route_minutes = property(lambda self: _get("harvester_route_minutes"))
+    model = property(lambda self: _get("harvester_model"))
+    fuel_per_pass = property(lambda self: _get("harvester_fuel_per_pass"))
+    pass_minutes = property(lambda self: _get("harvester_pass_minutes"))
+    travel_minutes = property(lambda self: _get("harvester_travel_minutes"))
+    is_parked = property(lambda self: _get("harvester_in_garage"))
+    in_garage = property(lambda self: _get("harvester_in_garage"))
+    in_field = property(lambda self: not _get("harvester_in_garage"))
+    def drive_to_field(self):
+        if _get("harvester_in_garage"):
+            _send("drive_harvester")
+    def park(self, spot=None):
+        if spot is not None:
+            _send("park_harvester", _spot_number(spot))
+        elif not _get("harvester_in_garage"):
+            _send("park_harvester")
+    def move(self, target):
+        if isinstance(target, _Spot):
+            _send("park_harvester", target.number)
+        elif isinstance(target, _Row):
+            if _get("harvester_in_garage") or target.index != self.row.index:
+                _send("move_harvester", target.index)
+        elif target in (Direction.Right, Direction.Left, Direction.Up, Direction.Down):
+            _send("move_harvester", target)
+        else:
+            raise ValueError("Choose Direction.Right, Direction.Left, Direction.Up, Direction.Down or a row.")
+    def work(self, row=None):
+        _send("work_harvester", "current" if row is None else _row_index(row))
+    def can_work(self, row=None):
+        return _get("harvester_can_work", _get("harvester_row") if row is None else _row_index(row))
     crops = property(lambda self: _json.loads(_harvester_value("machine_crops")))
     fuel = property(lambda self: _harvester_value("machine_fuel"))
     minutes_left = property(lambda self: _harvester_value("machine_minutes_left"))
@@ -271,14 +300,14 @@ class _Position(int):
     def __le__(self, other): return int(self) <= _column(other)
     def __gt__(self, other): return int(self) > _column(other)
     def __ge__(self, other): return int(self) >= _column(other)
+def _position(what):
+    data = _json.loads(_get(what))
+    result = _Position(data["column"] or 0)
+    for key in data:
+        setattr(result, key, data[key])
+    return result
 class _Tractor:
-    @property
-    def position(self):
-        data = _json.loads(_get("position"))
-        result = _Position(data["column"] or 0)
-        for key in data:
-            setattr(result, key, data[key])
-        return result
+    position = property(lambda self: _position("position"))
     route_minutes = property(lambda self: _get("route_minutes"))
     route = property(lambda self: _get("route").split(","))
     row = property(lambda self: _Row(_get("tractor_row")))

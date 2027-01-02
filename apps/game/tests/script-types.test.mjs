@@ -70,6 +70,9 @@ test('TypeScript checks samples and practice starters in independent tabs', () =
   const plans = { 'acre.d.ts': scriptTypes('typescript', 'farm', ['North Field']) }
   for (const { name, code } of fleetExamples('farm', 'typescript')) plans[name + '.ts'] = code
   assert.deepEqual(check(plans), [])
+  const cuts = { 'acre.d.ts': scriptTypes('typescript', 'harvester') }
+  for (const { name, code } of fleetExamples('harvester', 'typescript')) cuts[name + '.ts'] = code
+  assert.deepEqual(check(cuts), [])
   assert.deepEqual(check(files), [
       ['second.ts', 2345],
       ['second.ts', 2339],

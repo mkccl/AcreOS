@@ -1,4 +1,4 @@
-import { apiFor } from './api.ts'
+import { apiFor, harvesterPointer } from './api.ts'
 import type { Language } from './language.ts'
 import type { FleetRole } from './machineExamples.ts'
 
@@ -95,7 +95,11 @@ export function apiReferenceFor(
   const key = language + (role ?? (practice ? 'practice' : ''))
   let parsed = cache.get(key)
   if (!parsed) {
-    parsed = parseApiEntries(apiFor(language, role, practice))
+    // The pointer stays out of apiFor, so completions and the coach skip it.
+    const entries = [...apiFor(language, role, practice)]
+    const at = entries.findIndex(([heading]) => heading.startsWith('farm.harvest('))
+    entries.splice(at < 0 ? entries.length : at + 1, 0, ...harvesterPointer(language, role))
+    parsed = parseApiEntries(entries)
     cache.set(key, parsed)
   }
   return parsed
@@ -295,7 +299,8 @@ export async function copySnippet(text: string, env?: ClipboardEnv): Promise<Cop
 // A combined entry can belong to more than one topic (e.g. row.perennial and tractor.clear).
 export const apiTopics = {
   tractor: ['tractor', 'parking', 'spot'],
-  fleet: ['machine', 'job', 'machines', 'harvester', 'fields'],
+  harvester: ['harvester'],
+  fleet: ['machine', 'job', 'machines', 'fields'],
   field: ['field', 'row', 'RowState'],
   crop: ['Crop', 'Product'],
   farm: ['farm', 'order'],

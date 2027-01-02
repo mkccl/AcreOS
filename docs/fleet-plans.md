@@ -17,7 +17,7 @@ The editor runs your draft. Global scripts and plans call the last **saved** ver
 
 Click a machine on the map or choose it above the editor. The file picker shows only jobs linked to that unit. Each vehicle reopens its last selected script, even after you reload the farm. Click the machine again, click empty ground, or pan to return to **Global scripts**. During a run, camera movement leaves the running file open.
 
-To add a job, use the new script button beside the picker. If the machine has no jobs, the form opens automatically. Enter a name and choose a language to open a blank script. To begin with working code, pick an example under **Start with**. The list matches what you are creating: **Cultivate**, **Plant** or **Water** for a tractor, **Harvest** for a harvester, a wheat rotation for a field plan, and **Farm priorities** or **Ripe fields first** for a farm plan. Tractor examples use the parking spots where that field keeps its tools. You can also choose **Link existing script** when a compatible job is available. Linking shares one copy. Saving a change updates every machine using that file. Unlinking keeps the code.
+To add a job, use the new script button beside the picker. If the machine has no jobs, the form opens automatically. Enter a name and choose a language to open a blank script. A new harvester script starts with a few comments that show the `harvester` commands. To begin with working code, pick an example under **Start with**. The list matches what you are creating: **Cultivate**, **Plant** or **Water** for a tractor, **Harvest** or **Drive and harvest** for a harvester, a wheat rotation for a field plan, and **Farm priorities** or **Ripe fields first** for a farm plan. Tractor examples use the parking spots where that field keeps its tools. You can also choose **Link existing script** when a compatible job is available. Linking shares one copy. Saving a change updates every machine using that file. Unlinking keeps the code.
 
 ## See which vehicles you own
 
@@ -76,7 +76,53 @@ if (rows.length) harvester.harvest(rows);
 
 A check tests one row against current space and shift time. The machine checks again as it works and leaves blocked rows standing. The bundled **Harvest** example also tracks remaining space as it builds the list and can handle any compatible crop. Check `harvester.crops` for the machine’s crop list. See the [harvester guide](harvesters.md) for fuel, service and travel rules.
 
-Open **API** with a job selected to see its commands. Both kinds of machine expose `machine.id`, `machine.name`, `machine.kind`, `machine.fuel`, `machine.tank`, `machine.metres` and `machine.minutes_left` (`machine.minutesLeft` in TypeScript). You can write top-level commands or define `def run(crop):` or `function run(crop) { ... }` to receive the requested crop automatically.
+### Drive a harvester
+
+A harvester takes the same driving commands as a tractor. The **Drive and harvest** example uses them to collect each row one section at a time.
+
+```python
+for row in field.rows:
+    if harvester.can_harvest(row):
+        harvester.drive_to_field()
+        harvester.move(row)
+        for direction in harvester.route:
+            harvester.move(direction)
+            harvester.work()
+harvester.park()
+```
+
+```typescript
+for (const row of field.rows) {
+  if (!harvester.canHarvest(row)) continue;
+  harvester.driveToField();
+  harvester.move(row);
+  for (const direction of harvester.route) {
+    harvester.move(direction);
+    harvester.work();
+  }
+}
+harvester.park();
+```
+
+| Python | TypeScript | What it does |
+| --- | --- | --- |
+| `drive_to_field()`, `park()`, `park(spot)` | `driveToField()`, `park()`, `park(spot)` | Drive to the field entrance and back. |
+| `move(Direction.Right)`, `move(row)`, `move(spot)` | `move(Direction.Right)`, `move(row)`, `move(spot)` | Cross one section, change rows or go to a parking spot. |
+| `work()`, `work(row)` | `work()`, `work(row)` | Harvest the section just crossed. |
+| `can_work(row)` | `canWork(row)` | Check the current row before a pass. False while parked. |
+| `row`, `position`, `route`, `route_minutes` | `row`, `position`, `route`, `routeMinutes` | Where the machine is and how to cover the row. |
+| `in_field`, `in_garage`, `is_parked`, `spot` | `inField`, `inGarage`, `isParked`, `spot` | Whether the machine is out. `spot` is empty in the field. |
+| `model`, `travel_minutes`, `pass_minutes`, `fuel_per_pass` | `model`, `travelMinutes`, `passMinutes`, `fuelPerPass` | The machine type and its costs. |
+
+`row.work_minutes` and `farm.minutes_left` (`workMinutes` and `minutesLeft` in TypeScript) use the harvester’s own shift in its scripts. Commands for tools, such as `attach` and `plant`, stay with the tractor.
+
+A few rules differ from the tractor:
+
+- Driving out reserves the time for both trips. `harvester.work()` charges fuel and time for each section it cuts, and crossing ground without cutting is free.
+- `harvester.harvest(row)` still collects the whole row. From the field it starts where the machine stands and leaves it there. `harvester.can_harvest(row)` also works while parked.
+- Every job starts in the parking yard. A harvester left in the field returns when its job ends, because harvesters serve every field.
+
+Open **API** with a job selected to see its commands. Other scripts on your farm list the `harvester` object there too and point you to a harvester script. Both kinds of machine expose `machine.id`, `machine.name`, `machine.kind`, `machine.fuel`, `machine.tank`, `machine.metres` and `machine.minutes_left` (`machine.minutesLeft` in TypeScript). You can write top-level commands or define `def run(crop):` or `function run(crop) { ... }` to receive the requested crop automatically.
 
 ## Write a field plan
 

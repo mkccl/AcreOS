@@ -117,7 +117,7 @@ export function lessonsFor(language: Language, farm = false): Lesson[] {
     harvest: {
       image: { src: '/farm/harvesters/grain.webp', cutout: true },
       description:
-        'Wheat usually ripens overnight. Your grain combine leaves the parking yard, cuts the ripe wheat and sends each finished row to storage. Tractors on your farm cannot harvest.',
+        'Wheat usually ripens overnight. Your grain combine leaves the parking yard, cuts the ripe wheat and sends each finished row to storage. Tractors on your farm cannot harvest. In a script of its own, you control the combine with the `harvester` object.',
       concept:
         'A condition is a yes-or-no check. `' +
         hasRipe +

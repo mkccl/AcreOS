@@ -6,6 +6,7 @@ import { canDeliver, capacity, stored } from './market.ts'
 import { animationOrder, scheduleMachines } from './fleetPlayback.ts'
 import {
   currentRow,
+  isSectionMove,
   plan,
   replayWork,
   tractors,
@@ -41,7 +42,7 @@ function duration(step: Step, before: Farm) {
   const after = step.vehicle?.to ?? step.state.fields[step.field]
   switch (step.kind) {
     case 'move': {
-      if (field.activeHarvester) return 1000
+      if (field.activeHarvester) return isSectionMove(step) ? 300 : 1000
       if (after.distance === field.distance)
         return 1100 + Math.abs(currentRow(after) - currentRow(field)) * 550
       return before.runLimits?.shift ? 500 : (after.minutes - field.minutes) * 100

@@ -39,6 +39,23 @@ ${select}
 if (tractor.inField && machine.minutesLeft >= tractor.travelMinutes) tractor.park();`
 }
 
+// A new harvester script names its object, so nobody reaches for tractor commands.
+export function harvesterStarter(language: Language) {
+  return language === 'python'
+    ? `# Control this machine with harvester. Open API for every command.
+# harvester.drive_to_field()
+# harvester.move(field.rows[0])
+# harvester.harvest(field.rows[0])
+# harvester.park()
+`
+    : `// Control this machine with harvester. Open API for every command.
+// harvester.driveToField();
+// harvester.move(field.rows[0]);
+// harvester.harvest(field.rows[0]);
+// harvester.park();
+`
+}
+
 export function fleetExamples(role: Exclude<FleetRole, 'global'>, language: Language) {
   const python = language === 'python'
   switch (role) {
@@ -126,6 +143,31 @@ for (const row of field.rows) {
   }
 }
 if (rows.length) harvester.harvest(rows);`,
+        },
+        {
+          name: 'Drive and harvest',
+          code: python
+            ? `# Drive the harvester one section at a time, like a tractor.
+for row in field.rows:
+    if not harvester.can_harvest(row):
+        continue
+    harvester.drive_to_field()
+    harvester.move(row)
+    for direction in harvester.route:
+        harvester.move(direction)
+        harvester.work()
+harvester.park()`
+            : `// Drive the harvester one section at a time, like a tractor.
+for (const row of field.rows) {
+  if (!harvester.canHarvest(row)) continue;
+  harvester.driveToField();
+  harvester.move(row);
+  for (const direction of harvester.route) {
+    harvester.move(direction);
+    harvester.work();
+  }
+}
+harvester.park();`,
         },
       ]
     case 'field':

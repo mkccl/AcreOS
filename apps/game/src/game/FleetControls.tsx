@@ -7,6 +7,7 @@ import {
   createFromExample,
   fleetChoices,
   scriptKind,
+  startingCode,
   wheatRotation,
   type FleetTarget,
   type ScriptSetup,
@@ -186,7 +187,15 @@ export function NewFleetScript({
             const result = createFromExample(farm, programs, fleet, lang, name, choice.id)
             create(result.programs, result.name)
           } else {
-            const next = createFleetFile(farm, programs, target, lang, name, '', false)
+            const next = createFleetFile(
+              farm,
+              programs,
+              target,
+              lang,
+              name,
+              startingCode(farm, target, lang),
+              false,
+            )
             create(next, next.at(-1)!.name)
           }
         } catch (e) {

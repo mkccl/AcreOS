@@ -2033,6 +2033,11 @@ export default function Game(props: GameProps) {
                   8 minutes each way, 4 to hitch and 36 per pass. Each tractor starts at 06:00 with
                   60 L. Refills take 12 minutes. Shifts end at 18:00.
                 </p>
+                <p>
+                  Harvesters have their own scripts. There you drive with{' '}
+                  {driveCommand.replace('tractor', 'harvester')}, harvester.move, harvester.work()
+                  and harvester.park(), or hand over whole rows with harvester.harvest(rows).
+                </p>
               </div>
               <div className="entry">
                 <b>4. Grow different crops</b>

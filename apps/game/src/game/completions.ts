@@ -200,6 +200,7 @@ export function farmCompletions(
         if (
           !options &&
           ((name === 'tractor.row' && members.has('tractor')) ||
+            (name === 'harvester.row' && members.has('harvester')) ||
             name.startsWith('field.rows[') ||
             name === loopItem(context))
         )

@@ -10,11 +10,13 @@ To buy from a script, call `farm.buy_harvester(Crop.Carrot)` in Python or `farm.
 
 Choose **Machines**, select a harvester and choose **New script**. Under **Start with**, pick **Harvest example** and choose **Create script**. You can also link an existing harvester job. The example collects every ripe row the machine can harvest that fits in storage. Use **Run job** to test it on the current field. The script chooses the order of rows with `harvester.harvest(rows)`. Each list costs one round trip. Check compatibility and resources with `harvester.can_harvest(row)` in Python or `harvester.canHarvest(row)` in TypeScript.
 
+You can also drive the machine yourself, as you would a tractor. Call `harvester.drive_to_field()` (`harvester.driveToField()` in TypeScript), then `harvester.move(row)` and `harvester.work()` on each section. See [Drive a harvester](fleet-plans.md#drive-a-harvester).
+
 In a field plan, `machines.harvester("grain").run("Harvest")` calls the saved job named Harvest on your original grain combine. The wheat rotation example creates that job and calls it by its ID. **Buy extra unit** adds another machine with its own shift and service history. Reference it by name or stable ID. A single script can be linked to both units. See [Machine scripts and plans](fleet-plans.md) for examples in both languages.
 
 ## Use the Fleet screen
 
-Open **Fleet** and select a harvester. Choose a field and **Harvest** to collect its ripe rows, or **Load script** to put the commands in your editor. The field overview shows the parking yard west of the farm. Choose another free spot under **Parking yard**, or call `harvester.park(spot)` in a harvester script.
+Open **Fleet** and select a harvester. Choose a field and **Harvest** to collect its ripe rows, or **Load script** to put the commands in your editor. The field overview shows the parking yard west of the farm. Choose another free spot under **Parking yard**, or call `harvester.park(spot)` in a harvester script. `harvester.park()` returns to the current one.
 
 In a free Python or TypeScript script, `farm.harvest(Crop.Wheat)` sends the grain combine to harvest only wheat on the current field. The machine leaves its parking spot, works in 8 m sections and returns. Each trip reserves eight minutes each way. Stopping keeps completed work and the time reserved for both journeys. Run again to finish any gaps. The tractor keeps its attachment, position, fuel and shift.
 
