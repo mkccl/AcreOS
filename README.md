@@ -2,11 +2,13 @@
 
 Built for the [Gemini New Year Virtual Hackathon](https://cerebralvalley.ai/e/gemini-new-year-hackathon), hosted by [Google DeepMind](https://deepmind.google/) and [Cerebral Valley](https://cerebralvalley.ai/). [See the development history](#hackathon-development-history).
 
-AcreOS is a programmable farm simulation in which you write Python or TypeScript to drive tractors and harvesters in 3D. It is for adults learning programming and automation, including developers, career changers and hobbyists.
+AcreOS is a 3D farm simulation that you run with Python or TypeScript. You write the code that drives tractors and harvesters, and Gemini helps you debug it. AcreOS is built for developers, career changers and hobbyists who want to practice programming and automation.
 
-People learning to code get stuck when a program runs without errors and still does the wrong thing. There is no error message to follow. In AcreOS that mistake is visible in the field. A loop that skips every other row finishes cleanly and leaves half the wheat standing.
+It's easy to get stuck on a bug that raises no error. The program finishes, does the wrong thing and leaves you no message to look up. In AcreOS you can see that kind of mistake in the field. A loop that skips every other row runs cleanly and leaves half the wheat standing.
 
-Gemini debugs your code against the live world model of the simulation. When you ask for a diagnosis on your farm, in coding practice or in the debug demo, Gemini reads your script together with a report on the simulation, including the state of each row, the tractor, the weather and your stock. It points out the affected rows and the line responsible, asks you to predict what the code does and explains the answer. It also proposes a small fix for you to review. AcreOS tests that fix on a copy of your farm and never runs it on your real farm. [Debug the harvest](#debug-the-harvest-with-gemini) to see how a single line changes the field.
+Ask the Gemini coach for a diagnosis on your farm, in coding practice or in the debug demo. Gemini reads your script alongside a report from the simulation, with the state of each row, the tractor, the weather and your stock. It marks the affected rows and the line responsible, then asks you to predict what the code does before it explains.
+
+Gemini also suggests a small fix. AcreOS runs that fix on a copy of your field first and shows you the result. If the fix fails that test, Gemini gets one more try. You decide whether to use it, and it only runs on your farm when you start it yourself. [Debug the harvest](#debug-the-harvest-with-gemini) to see how one line changes the field.
 
 In the campaign you start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and coordinate a fleet across seven fields on three farms. Supply 19 buyers, up to the national retailers with their 320-crate order.
 
@@ -33,21 +35,39 @@ Choose **Debug with Gemini** on the main menu or open [the debug demo](https://p
 
 ### How the coach works
 
-The demo includes two [saved Gemini Hydrogen responses](apps/game/src/game/coachDemo.ts), one per language. The Python diagnosis used a field image, the script and a structured report. The TypeScript diagnosis used the script and report. Each replay is labelled **Saved Gemini example** and appears only for its matching starter and field result. Replaying a response makes no model call. **Local hint** comes from game rules.
+The coach works in the [debug demo](#debug-the-harvest-with-gemini), on your own farms, in the [automation demo](#try-the-automation-demo) and in [coding practice](#get-help-from-the-coach-in-practice). Challenges have no coach. On a farm, the tutorial introduces it. Open **Gemini coach** above the console, or choose **Diagnose with Gemini** in the console after a failed run.
 
-On a [configured installation](#optional-gemini-setup), **Diagnose with Gemini** requests a new diagnosis in the demo, a regular farm or [coding practice](#get-help-from-the-coach-in-practice). In the demo it is the main button after a run. If you cancel, reach a limit or get no answer, the coach shows the saved example or a local hint. The [server](apps/game/src/server/coach.server.ts) checks sign-in or [guest access](#guest-diagnoses-in-the-demo), age confirmation and request limits. The [Gemini API adapter](apps/game/src/game/gemini.server.ts) supplies the selected language’s game API, the script, row states, a summary of the last run, recent logs and errors, plus a JPEG of the field when WebGL is available. The response identifies affected rows and a source line, asks a two-choice prediction question, explains the answer and proposes an editable script.
+Opening the coach sends nothing to Gemini. The first time, you see a **Local hint** based on the game rules, or in practice the exercise's own feedback and hints. In the debug demo it opens the saved example when one fits. Local hints work without an account or an API key. Only **Diagnose with Gemini** starts a live diagnosis.
 
-On a farm, the [coach context](apps/game/src/game/coachFiles.ts) adds the script’s role, so a tractor job, harvester job, field plan or farm plan gets the commands and an example for that role. It also includes the machine roster and the saved source of up to eight jobs, plans and helpers the script calls. When the fault is in one of those files, the coach names it and **Use this script** opens that file with the fix as an unsaved draft. Local hints for harvester jobs and plans explain the problem without offering a replacement script.
+On a [configured installation](#optional-gemini-setup), the [server](apps/game/src/server/coach.server.ts) checks your Google sign-in or [guest access](#guest-diagnoses-in-the-demo), your age confirmation and the request limits. If you ask for a diagnosis before signing in or confirming, it starts as soon as you finish. The server then calls the Gemini API, by default `gemini-4-hydrogen`. The API key stays on the server.
 
-AcreOS checks that row and line numbers fit the submitted snapshot. The highlights follow the camera and also appear in the fallback table. Editing the script clears the highlights and prevents applying a stale fix. The game never runs a suggestion on your farm automatically.
+What Gemini receives depends on where you ask:
+
+| Where | What Gemini reads |
+| --- | --- |
+| Debug demo | Your script and a report on the six rows and the last run. For guests, the server builds that report itself. Signed-in players also send a JPEG of the field when WebGL is available. |
+| Farm and automation demo | Your script, its role, the saved scripts it calls, your machines, a farm report with the last run, recent logs and errors, and a JPEG of the field when WebGL is available. |
+| Coding practice | Your script and the result of your last attempt. The server adds the exercise's goal, constraints, hints and starting field. Practice sends no image. |
+
+The [instructions](apps/game/src/game/coachPrompt.ts) list the game commands for your language and tell Gemini to treat the report as ground truth. On a farm, the [coach context](apps/game/src/game/coachFiles.ts) adds the script's role, so a global script, tractor job, harvester job, field plan or farm plan gets the commands, rules and an example for that role. Commands that need the Farm computer appear only when you own one. The context also holds the machine roster and the saved source of up to eight jobs, plans and helpers the script calls.
+
+The [Gemini API adapter](apps/game/src/game/gemini.server.ts) asks for structured JSON. The answer has a short observation, the affected rows, a source line, a prediction question with two choices, an explanation and a replacement script. Gemini is asked to change as little as possible. The server rejects an answer whose row or line numbers fall outside what was submitted.
+
+The coach labels the answer **Live Gemini**. **View rows** closes the dialog so you can inspect the affected rows. Their outlines follow the camera and also appear in the fallback table. Editing the script clears the highlights and prevents applying a stale fix.
+
+**Review fix** shows the suggested change, and **Use this script** puts it in the editor. In a saved file it arrives as an unsaved draft. When the fault is in a called script, the coach names that file and opens it with the fix. Save the file before you run the caller again. The game never runs a suggestion on your farm automatically.
+
+The debug demo includes two [saved Gemini Hydrogen responses](apps/game/src/game/coachDemo.ts), one per language. The Python diagnosis used a field image, the script and a structured report. The TypeScript diagnosis used the script and report. Each replay is labelled **Saved Gemini example** and appears only for its matching starter and field result. Replaying a response makes no model call. If you cancel a live diagnosis there, reach a limit or get no answer, the coach shows the saved example or a local hint.
+
+Local hints for harvester jobs and plans explain the problem without offering a replacement script.
 
 #### Tested fixes
 
-Before the coach offers a fix from Gemini, live or saved, the [fix check](apps/game/src/game/fixCheck.ts) runs it in a background worker on a copy of your farm. The test uses the same language, field, role, machine, saved scripts and garage rules as your next run. A fix for a called script is tested by running the caller with that script replaced. Nothing from the test reaches your farm. Local hints are not tested.
+Before the coach offers a fix from Gemini, live or saved, the [fix check](apps/game/src/game/fixCheck.ts) runs it in a background worker on a copy of your farm. The test uses the same language, field, role, machine, saved scripts and rules for tools and harvesting as your next run. A fix for a called script is tested by running the caller with that script replaced. Nothing from the test reaches your farm. Local hints are not tested.
 
-In the demo, a fix has to finish the harvest, and the coach shows the crates before and after. On a farm, the coach shows whether the fix runs and reports rows worked, crates harvested, cash and errors. It puts your own script beside the fix when both can start from the same farm. If your script already ran and changed the farm, the coach shows only the fix. It also warns when a fix adds purchases, sales, contract changes, deliveries or time advances that your script did not contain.
+In the debug demo, a fix has to finish the harvest, and the coach shows the crates before and after. In practice, the exercise's own check decides. On a farm, a fix only has to run. The coach then reports rows worked, crates harvested, cash and errors. It puts your own script beside the fix when both can start from the same farm. If your script already ran and changed the farm, the coach shows only the fix. It also warns when a fix adds purchases, sales, contract changes, deliveries or time advances that your script did not contain.
 
-When a live fix fails to run or misses the goal of the demo or a practice exercise, the coach sends the failure to Gemini once and tests the second attempt. If that fails too, the coach says so and does not offer the fix. You can stop a test at any time. Editing the script or changing the farm discards the result.
+When a live fix fails to run or misses the goal of the debug demo or a practice exercise, the coach sends the failure to Gemini once and tests the second attempt. If that fails too, the coach says so and does not offer the fix. You can stop a test at any time, and an untested fix stays hidden. Editing the script or changing the farm discards the result. After a change to the farm, **Test again** checks the fix once more.
 
 A mode with a goal passes a `FixGoal` to the check. Coding practice sets `start`, so every test begins on the exercise's original field under practice rules, and `check` is the exercise's own check. `needs` lists the commands an exercise requires, which raise no warning when a fix adds them.
 
@@ -864,6 +884,16 @@ Each seed's weather, soil, prices and orders are calculated from its text in `ap
 Achievements and their goals live in `apps/game/src/game/achievements.ts`. `packetArt.ts` draws every packet and share card on a canvas, so the copied image is the one on screen. The public page is `apps/game/src/routes/achievements.$id.tsx`. Its preview pictures in `apps/game/public/achievements` are rendered ahead of time. After changing a packet, its title or its text, run `CHROME=/path/to/chrome node art/achievement-cards.mjs` in `apps/game` to render them again.
 
 New Season rules live in `apps/game/src/game/seasons.ts`. `apps/game/tests/seasons.test.mjs` verifies each rule, both language APIs, legacy saves, backups and the full five-rule playthrough. Run `node apps/game/benchmarks/seasons.mjs` to check every single rule and the five-rule combination in both Python and TypeScript.
+
+## Disclosures
+
+- **Starter template.** The project began from the blank TanStack Start template, with shadcn/ui components. It uses no Google AI Studio starter template.
+- **Open-source libraries.** TanStack Start, React, Vite, Tailwind CSS, shadcn/ui and Base UI for the app. Three.js for 3D. Monaco, CodeMirror, Lezer and Pyright for the editor. MicroPython, Sucrase and quickjs-emscripten for running scripts. jose, cookie-es and `@react-oauth/google` for sign-in. Lucide and pixelarticons for icons. The full lists are in the [game](apps/game/package.json) and [landing](apps/landing/package.json) manifests.
+- **Third-party APIs.** The Gemini API through its REST `generateContent` endpoint, and Sign in with Google through Google Identity Services. Sharing an achievement on X or Facebook opens an ordinary share link.
+- **Assets.** The Geist, JetBrains Mono and Jersey 10 fonts come from Fontsource. Field recordings come from BigSoundBank and Freesound under CC0, listed in the [audio credits](apps/game/public/audio/CREDITS.md). The in-game music is synthesized in code. The tractor, implement and farmyard models and the soil textures were made in Blender. The sunset illustration behind the main menu, [`sunset.png`](apps/game/public/menu/sunset.png), was generated with OpenAI's image tool. The game reuses it in other menus and on achievement cards.
+- **Development tools.** AI coding tools helped write and review the code, including Gemini 4 Neon and Google Antigravity alongside Codex, Claude Code and Grok Build. Most pull requests name the tools used.
+
+The [hackathon submission notes](docs/submission.md) describe the Gemini integration and include the demo video script.
 
 ## License
 
