@@ -219,10 +219,6 @@ export function createFixCheck(setup: FixSetup, plan: Planner, goal?: FixGoal) {
     let mine: Run | undefined
     if (goal) {
       const verdict = goal.check(after, steps)
-      mine = await own()
-      const earlier =
-        mine.error === undefined ? goal.check(mine.after, mine.steps) : goal.check(farm)
-      progress = progressChange(earlier.progress, verdict.progress)
       if (!verdict.done)
         return {
           passed: false,
@@ -231,6 +227,11 @@ export function createFixCheck(setup: FixSetup, plan: Planner, goal?: FixGoal) {
           detail: `Result: ${verdict.progress}. ${verdict.feedback}`.trim(),
           after,
         }
+      // An exercise compares with the player's attempt. Elsewhere the fix continues from here.
+      if (practice) mine = await own()
+      const earlier =
+        mine && mine.error === undefined ? goal.check(mine.after, mine.steps) : goal.check(farm)
+      progress = progressChange(earlier.progress, verdict.progress)
     }
     if (practice) return { passed: true, progress, totals, added: [] }
 

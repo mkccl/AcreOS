@@ -56,6 +56,17 @@ for (const language of ['python', 'typescript']) {
   })
 }
 
+test('/debug compares with the crates already in storage', async () => {
+  const fix = starters.python.replace('[::2]', '')
+  const code = fix + '\n        break'
+  const farm = after(coachDemoProgress().farm, code)
+  assert.equal(farm.stock.wheat, 1)
+  const check = checker({ farm, code }, harvestGoal)
+  assert.equal((await check({ code })).passed, false)
+  assert.equal((await check({ code: fix })).progress, '1 of 6 crates → 6 of 6')
+  assert.equal(jobs.length, 2)
+})
+
 test('a farm fix reports its effect beside the player’s script', async () => {
   const { farm } = coachDemoProgress()
   const check = checker({ farm, code: starters.python })
