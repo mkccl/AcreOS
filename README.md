@@ -826,3 +826,11 @@ Each seed's weather, soil, prices and orders are calculated from its text in `ap
 Achievements and their goals live in `apps/game/src/game/achievements.ts`. `packetArt.ts` draws every packet and share card on a canvas, so the copied image is the one on screen. The public page is `apps/game/src/routes/achievements.$id.tsx`. Its preview pictures in `apps/game/public/achievements` are rendered ahead of time. After changing a packet, its title or its text, run `CHROME=/path/to/chrome node art/achievement-cards.mjs` in `apps/game` to render them again.
 
 New Season rules live in `apps/game/src/game/seasons.ts`. `apps/game/tests/seasons.test.mjs` verifies each rule, both language APIs, legacy saves, backups and the full five-rule playthrough. Run `node apps/game/benchmarks/seasons.mjs` to check every single rule and the five-rule combination in both Python and TypeScript.
+
+## License
+
+AcreOS is available under the [MIT license](LICENSE), except for the following third-party material:
+
+- Third-party names, logos and trademarks, such as those of Google, Gemini and Python, belong to their owners. The MIT license grants no rights to them.
+- The Geist, JetBrains Mono and Jersey 10 fonts keep the SIL Open Font License 1.1. The other packages installed with `pnpm install` keep their own licenses.
+- The field recordings keep their CC0 1.0 dedication. See the [audio credits](apps/game/public/audio/CREDITS.md).
