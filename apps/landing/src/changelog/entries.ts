@@ -35,6 +35,16 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'coach-fix-open-file',
+    date: '2027-01-02',
+    fixes: [
+      {
+        text: 'Choosing Use this script in the Gemini coach now puts the fix into the machine script, plan or saved script you have open. It stays an unsaved draft until you save or discard it.',
+        link: { label: 'Read about script files', doc: 'README.md#work-with-multiple-files' },
+      },
+    ],
+  },
+  {
     id: 'script-harvesters-and-cancel',
     date: '2027-01-02',
     features: [

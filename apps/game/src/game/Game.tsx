@@ -64,6 +64,7 @@ import { RunBar, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
 import { Workspace } from './Workspace'
 import { CoachPanel, CoachTools, Star } from './CoachPanel'
 import { useCoach } from './useCoach'
+import { fixFile, forgetEdits, replacedEdits, type ReplacedEdits } from './coachFix'
 import { GameMenu } from './GameMenu'
 import { GameSettings, type ExitDestination } from './GameSettings'
 import { Shop } from './Shop'
@@ -267,6 +268,8 @@ export default function Game(props: GameProps) {
   const language = active ? programLanguage(active) : (editor.language ?? 'python')
   const code = active ? (active.draft ?? active.code) : editor.code
   const { backup, loadedScript } = editor
+  const [replaced, setReplaced] = useState<ReplacedEdits[]>([])
+  const beforeFix = replacedEdits(replaced, active)?.before
   const loadedCode = useRef(loadedScript ? editor.code : undefined)
   const file = active?.name ?? languages[language].file
   const driveCommand =
@@ -482,7 +485,7 @@ export default function Game(props: GameProps) {
   }, [player, autosave, onExit])
   useEffect(() => {
     if (logArea.current) logArea.current.scrollTop = logArea.current.scrollHeight
-  }, [logs, finished, backup, openField, wide])
+  }, [logs, finished, backup, beforeFix, openField, wide])
   useEffect(() => {
     if (menu === 'programs' && wasSchedulePreview.current)
       menuContent.current?.querySelector<HTMLElement>('[aria-label="Preview schedule"]')?.focus()
@@ -766,6 +769,18 @@ export default function Game(props: GameProps) {
 
   function replace(value: string, target = language) {
     openDraft(loadDraft(selectDraft(editor, target, value), value))
+  }
+
+  function applyFix(value: string) {
+    const fixed = fixFile(programs, active?.name, value, replaced)
+    if (!fixed) return replace(value)
+    invalidateHint()
+    setPrograms(fixed.programs)
+    setReplaced(fixed.replaced)
+    setSetup(undefined)
+    setWide(false)
+    setReference(false)
+    setFinished(false)
   }
 
   function loadStarter() {
@@ -1231,6 +1246,7 @@ export default function Game(props: GameProps) {
                     newFile={!active?.role ? () => setSetup('global') : undefined}
                     update={(file) => {
                       setPrograms(programs.map((p) => (p.name === file.name ? file : p)))
+                      setReplaced(forgetEdits(replaced, file.name))
                       invalidateHint()
                       append(
                         file.name + (file.code === active?.code ? ' reverted' : ' saved'),
@@ -1426,6 +1442,21 @@ export default function Game(props: GameProps) {
                 className="link"
                 onClick={() => {
                   openDraft({ ...editor, code: backup, backup: undefined, loadedScript: false })
+                }}
+              >
+                <RotateCcw />
+                Restore previous script
+              </button>
+            )}
+            {!running && !setup && active && beforeFix !== undefined && beforeFix !== code && (
+              <button
+                className="link"
+                onClick={() => {
+                  invalidateHint()
+                  setPrograms(editFile(programs, active.name, beforeFix))
+                  setReplaced(forgetEdits(replaced, active.name))
+                  setReference(false)
+                  setFinished(false)
                 }}
               >
                 <RotateCcw />
@@ -2063,6 +2094,7 @@ export default function Game(props: GameProps) {
                   setTabs(visitScript([], 0))
                   machineFiles.current = {}
                   setPrograms(result.programs)
+                  setReplaced([])
                   openDraft(result.editor)
                   sim.clearReport()
                   sim.setLogs(
@@ -2108,7 +2140,7 @@ export default function Game(props: GameProps) {
   return (
     <>
       {game}
-      <CoachPanel tutor={tutor} apply={replace} localFarm={!demo && !player} />
+      <CoachPanel tutor={tutor} apply={applyFix} localFarm={!demo && !player} />
       {menu === 'advance' && (
         <AdvanceDialog
           farm={farm}
