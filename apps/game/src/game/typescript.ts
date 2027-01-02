@@ -247,7 +247,7 @@ const library = String.raw`
     driveToField() { if (tractor.inGarage) send("drive") },
     park() { if (tractor.inField) send("park") },
     attach(tool) { send("attach", tool) },
-    work(row = tractor.row, crop) { send("work", indexOf(row), crop) },
+    work(row, crop) { send("work", row === undefined ? "current" : indexOf(row), crop) },
     workPair(row = tractor.row, crop) { send("work", indexOf(row), crop, true) },
     canWork(row = tractor.row, crop = "wheat", pair = false) {
       return canWork(indexOf(row), String(crop), Number(!!pair))

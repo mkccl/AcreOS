@@ -791,6 +791,9 @@ function requireField(field: Field) {
 // A row can be ineligible during a normal scan. A direct pass still raises the full hint.
 export class IneligibleRow extends Error {}
 
+// A seed conflict can prevent widening, but a scan should still report it to the player.
+class SeedConflict extends Error {}
+
 // Each successful section consumes machine time exactly once. Old scripts
 // can still accompany a harvester with a tractor. Both paths use this meter.
 function meter(farm: Farm, kind: Harvester, sections: number, preview = false) {
@@ -895,10 +898,11 @@ export function workRows(
     if (starting && reason) throw Error(reason)
     for (const i of worked) {
       const seed = field.rows[i].progress?.seed
-      if (seed && seed !== crop) throw Error('Finish this row with ' + cropInfo[seed].name + '.')
+      if (seed && seed !== crop)
+        throw new SeedConflict('Finish this row with ' + cropInfo[seed].name + '.')
     }
     if (starting > affordableRows(farm, crop))
-      throw Error('Not enough cash for seed. Deliver an order or sell stored crops.')
+      throw new SeedConflict('Not enough cash for seed. Deliver an order or sell stored crops.')
   }
   if (care === 'fertilize' && farm.balance < fertilizerCost + cropInfo.wheat.seed)
     throw Error('Keep enough for wheat seed after fertilizer.')
@@ -1376,8 +1380,25 @@ export function plan(
     }
     case 'work': {
       const seed = asCrop(crop)
-      const worked = workRows(farm, field, Number(value), seed, pair, care)
-      return { ...step, worked, care, ...work(farm, field, worked, seed, care) }
+      const index = value === 'current' ? currentRow(field) : Number(value)
+      // Only folding implements widen automatically. A paired harvest would
+      // dispatch a second machine, and care actions always target one row.
+      const auto =
+        value === 'current' && !pair && !care && field.tool !== 'harvester' && hasWide(field)
+      let worked: number[]
+      try {
+        worked = workRows(farm, field, index, seed, pair || auto, care)
+      } catch (error) {
+        if (!auto || !(error instanceof IneligibleRow || error instanceof SeedConflict)) throw error
+        worked = workRows(farm, field, index, seed, false)
+      }
+      return {
+        ...step,
+        value: String(index),
+        worked,
+        care,
+        ...work(farm, field, worked, seed, care),
+      }
     }
     case 'wait': {
       const days = Number(value)

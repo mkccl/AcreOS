@@ -194,7 +194,9 @@ tractor.move(Direction.Right)
 tractor.work()
 ```
 
-This covers 16 m. A 40 m row has five sections. The stage changes when you finish all five. Read `tractor.position.column` for the grid line from 0 to 5, and `tractor.row.completed` for the number of sections worked in the current stage. The seeder charges once when planting begins. Growth and harvest rewards start only when the row is complete.
+With **Wide implements** equipped on a compatible tractor, `tractor.work()` automatically unfolds the cultivator, seeder (including the direct drill) or sprayer to cover the current row and the row below. It stays narrow on the last row or when the rows can’t be worked together. The seeder charges for each new row and stays narrow if you can only afford one. Use `tractor.work(tractor.row)` to work just the current row. A two-row harvest uses a second machine and still requires `tractor.work_pair()` in Python or `tractor.workPair()` in TypeScript.
+
+The two moves cover 16 m. A 40 m row has five sections. The stage changes when you finish all five. Read `tractor.position.column` for the grid line from 0 to 5, and `tractor.row.completed` for the number of sections worked in the current stage. The seeder charges once when planting begins. Growth and harvest rewards start only when the row is complete.
 
 Select **Grid** below the camera controls to see each 8 m section as a tile. Rows start at **R1** on the garage side. Columns start at **C1** by the entrance. For example, **R2 C3** is the 16–24 m section of `field.rows[1]`. The tractor stops on the lines between tiles.
 

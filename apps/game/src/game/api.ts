@@ -149,7 +149,7 @@ function makeApi(language: Language) {
     ],
     [
       'tractor.work()',
-      'Apply the attached tool while crossing the last section. Pair each left or right move with one work call. Omit work to drive over a section untouched.',
+      'Call after each left or right move to work the section you crossed. Wide cultivators, seeders, direct drills and sprayers unfold automatically when both rows can be worked together. Planting costs seed for each new row. Pass tractor.row to work just one row. Skip the call to leave the section untouched.',
     ],
     [
       'tractor.row · tractor.position',
@@ -233,7 +233,7 @@ function makeApi(language: Language) {
     ],
     [
       ts ? 'tractor.workPair(row, Crop.Wheat)' : 'tractor.work_pair(row, Crop.Wheat)',
-      'With wide implements, work the same section of the current row and the row below. Both rows must have matching progress.',
+      'With wide implements, work the same section of the current row and the row below. Both rows must have matching progress. A paired harvest uses a second machine.',
     ],
     [
       'tractor.cultivate(row)',

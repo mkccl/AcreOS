@@ -98,6 +98,100 @@ for (const language of ['python', 'typescript']) {
     assert.equal(run(code, stopped).at(-1).state.fields[0].last, -1)
   })
 
+  for (const [tool, stage, drill] of [
+    ['cultivator', 'soil', false],
+    ['seeder', 'tilled', false],
+    ['seeder', 'soil', true],
+    ['sprayer', 'growing', false],
+  ]) {
+    test(
+      language + ' work() covers two rows with the wide ' + (drill ? 'direct drill' : tool),
+      () => {
+        const farm = initial()
+        const field = farm.fields[0]
+        Object.assign(field, { wide: true, tool, drill })
+        for (const row of field.rows) {
+          row.state = stage
+          if (stage === 'growing') Object.assign(row, { crop: 'wheat', moisture: 10 })
+        }
+        const code = py
+          ? 'for d in tractor.route:\n    tractor.move(d)\n    tractor.work()'
+          : 'for (const d of tractor.route) { tractor.move(d); tractor.work() }'
+        const steps = run([drive, 'tractor.move(field.rows[1])', code].join('\n'), farm)
+        const passes = timeline(farm, steps).filter(({ step }) => step.kind === 'work')
+        assert.equal(passes.length, 5)
+        for (const { step } of passes) assert.deepEqual(step.worked, [1, 2])
+        const end = passes.at(-1).step.state
+        assert.equal(end.fields[0].distance, 40)
+        assert.equal(farm.balance - end.balance, tool === 'seeder' ? 50 : 0)
+        end.fields[0].rows.forEach((row, i) => {
+          if (i !== 1 && i !== 2) assert.deepEqual(row, field.rows[i])
+          else if (tool === 'sprayer') assert.equal(row.moisture, 100)
+          else assert.equal(row.state, tool === 'seeder' ? 'growing' : 'tilled')
+        })
+      },
+    )
+  }
+
+  test(language + ' automatic cultivation respects single rows and incompatible neighbours', () => {
+    const farm = initial()
+    const field = farm.fields[0]
+    field.wide = true
+    const cross = (row = 0, arg = '') => {
+      const code = [
+        drive,
+        `tractor.move(field.rows[${row}])`,
+        'tractor.move("right")',
+        `tractor.work(${arg})`,
+      ]
+      return run(code.join('\n'), farm).find((s) => s.kind === 'work')
+    }
+    assert.deepEqual(cross(0, 'tractor.row').worked, [0])
+    assert.deepEqual(cross(5).worked, [5])
+    field.wide = false
+    assert.deepEqual(cross().worked, [0])
+    field.wide = true
+    field.tractor = 'compact'
+    assert.deepEqual(cross().worked, [0])
+    field.tractor = 'a84'
+    field.rows[1].progress = { sections: [2] }
+    assert.deepEqual(cross().worked, [0])
+    field.rows[1].progress = { sections: [2], seed: 'wheat' }
+    field.rows[0].progress = { sections: [2] }
+    assert.deepEqual(cross().worked, [0])
+    assert.throws(() => cross(1), /partly sown/)
+  })
+
+  test(language + ' automatic seeding respects seed costs and unfinished crops', () => {
+    const farm = initial()
+    const field = farm.fields[0]
+    field.wide = true
+    field.tool = 'seeder'
+    field.rows[0].state = field.rows[1].state = 'tilled'
+    const cross = (action = 'tractor.work()') =>
+      run([drive, 'tractor.move("right")', action].join('\n'), farm).find((s) => s.kind === 'work')
+    assert.deepEqual(cross('tractor.work(tractor.row)').worked, [0])
+    farm.balance = 25
+    assert.deepEqual(cross().worked, [0])
+    assert.throws(() => cross(py ? 'tractor.work_pair()' : 'tractor.workPair()'), /Not enough cash/)
+    farm.balance = 0
+    assert.throws(() => cross(), /Not enough cash/)
+    field.rows[0].progress = { sections: [1], seed: 'wheat' }
+    field.rows[1].progress = { sections: [1], seed: 'carrot' }
+    assert.deepEqual(cross().worked, [0])
+    field.rows[1].progress.seed = 'wheat'
+    assert.deepEqual(cross().worked, [0, 1])
+  })
+
+  test(language + ' work() does not dispatch a second harvester', () => {
+    const farm = initial()
+    const field = farm.fields[0]
+    Object.assign(field, { wide: true, tool: 'harvester' })
+    for (const row of field.rows) Object.assign(row, { state: 'ripe', crop: 'wheat' })
+    const steps = run([drive, 'tractor.move("right")', 'tractor.work()'].join('\n'), farm)
+    assert.deepEqual(steps.find((s) => s.kind === 'work').worked, [0])
+  })
+
   test(language + ' a wide pass can cover a cultivated row beside a bare one', () => {
     const farm = run(samplesFor(language)['First row'], initial()).at(-1).state
     farm.fields[0].wide = true
