@@ -100,7 +100,7 @@ Choose **Gemini coach** above the console, or **Diagnose with Gemini** in the co
 
 Without Gemini, the coach shows the feedback from your last attempt and the exercise's two hints. It offers no replacement script.
 
-For a live diagnosis, the browser sends your script, the exercise ID and the result of your last attempt, including its feedback, errors, printed output and the rows it left. The [server](apps/game/src/game/practice/coachGuide.ts) adds the goal, the [constraints and concept](apps/game/src/game/practice/coachNotes.ts) of the exercise, its hints, the starting field and any partner script. Practice sends no field image. Gemini is asked for the smallest change that solves the whole exercise from the original field and keeps the concept it teaches. It follows the practice rules for tractor harvesting and may add `farm.wait()` or `farm.deliver()` when the exercise needs them.
+For a live diagnosis, the browser sends your script, the exercise ID and the result of your last attempt, including its feedback, errors, printed output and the rows it left. The [server](apps/game/src/game/practice/coachGuide.ts) adds the goal, the [constraints and concept](apps/game/src/game/practice/coachNotes.ts) of the exercise, its hints, the starting field and any partner script. Practice sends no field image. Gemini is asked for the smallest change that solves the whole exercise from the original field and keeps the concept it teaches. It follows the practice rules for tractor harvesting and may add `farm.sleep()` or `farm.deliver()` when the exercise needs them.
 
 The coach [tests the fix](#tested-fixes) against the exercise's goal and shows your progress before and after, such as 1/5 sections cultivated → 5/5. A fix that misses the goal goes back to Gemini once. **Use this script** replaces only the draft for this exercise and language. Choose **Restore previous script** in the console to get your draft back before you solve the exercise.
 
@@ -203,11 +203,11 @@ The local bakery has already ordered six crates of wheat for $800, due by the en
 
 1. Select **Run script** in the editor or **Run · Cultivate the field** under the order. Your only tractor, the A84, picks up the cultivator in the [parking yard](#parking-yard-and-tools), cultivates all six rows on North Field and puts the cultivator back.
 2. Select **Load next script** in the console, then run it. The tractor fetches the seeder from its parking spot and drives back out. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
-3. Choose **Next day** above the field. The button lights up when it’s time, and the wheat ripens on day 2.
+3. Load and run the next script, `farm.sleep()`. Your wheat ripens overnight and the script resumes on day 2. You can also choose **Next day** above the field.
 4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
 5. Buy the **Carrot top-lifter** for $600 in **Shop → Harvesters**. Then choose the village grocer in **Contracts**. The grocer wants ten carrots in five days. With six rows, you’ll need two harvests. Plant the first batch today.
 
-After your first delivery, the suggested scripts teach `farm.wait()`. It does the same job as **Next day**, and the script keeps running afterward. For carrots, **Wait and harvest** calls `farm.wait(2)` and then harvests in the same run. **Guide → Skip days from code** explains the command and loads **Automate three seasons**, which repeats a full cycle. `farm.wait()` works from day one if you already know it.
+After your first delivery, try passing a number of days. For carrots, **Sleep and harvest** calls `farm.sleep(2)` and then harvests in the same run. You can skip 1 to 30 days at a time. **Guide → Skip days from code** explains the command and loads **Automate three seasons**, which repeats a full cycle. Existing scripts using `farm.wait()` or `farm.wait(n)` work unchanged.
 
 The folder button opens example scripts. Search the **API** tab by name or description, filter by function, property or enum, and copy a command without replacing your draft. The **Guide** explains the farm controls. Ctrl or ⌘ + Enter runs or pauses a script.
 
@@ -468,13 +468,13 @@ Choose **Run script**. A red dot pauses playback **before** the statement. Read 
 
 Select a frame in **Call stack** to see its recorded variables. Expand a row to inspect its state and crop. Add an expression such as `row.index + 1` or `count > 0` under **Watch**. Watches follow the selected frame across pauses in this workspace. They support recorded names, row details, simple array indexes, arithmetic and comparisons. Calls and assignments are disabled. An unavailable value may be out of scope or missing from the replay.
 
-Planning still happens first. On a runtime error, the debugger tries to show the variables at the failing statement, even without dots. Failed plans spend nothing. Syntax errors and timeouts have no snapshot. Scheduled mornings run as usual, so you can step over `farm.wait()` but cannot pause inside an assigned routine.
+Planning still happens first. On a runtime error, the debugger tries to show the variables at the failing statement, even without dots. Failed plans spend nothing. Syntax errors and timeouts have no snapshot. Scheduled mornings run as usual, so you can step over `farm.sleep()` but cannot pause inside an assigned routine.
 
 The optional replay has its own 2.2-second limit and records up to 2,000 statements or about a million characters. It shows up to 20 bindings and abbreviates large or nested values. Game constants are strings, so matching strings also display as constants. If the trace runs out or replay differs, playback uses the original plan.
 
 ## Preview a script
 
-Choose **Preview** beside **Run script**. The game checks the draft against your current farm, including any morning routines triggered by `farm.wait()`. You can see the planned actions, shift time, fuel, balance, storage and missed orders before spending anything.
+Choose **Preview** beside **Run script**. The game checks the draft against your current farm, including any morning routines triggered by `farm.sleep()`. You can see the planned actions, shift time, fuel, balance, storage and missed orders before spending anything.
 
 Select any action to inspect the farm at that moment. For example, follow sunflowers from a depot to home storage, then check when the oil press receives the shipment and when the oil becomes available to sell. The details show changes for all tractors finishing together. Selecting an action does not move the starting point for playback.
 
@@ -522,7 +522,7 @@ There is no command that finds or fetches a tool for you. Your script names the 
 
 The clock shows the selected tractor’s shift, from 06:00 to 18:00. An A84 takes 36 minutes per 40 m pass. Each tractor has its own shift. All fields share the day, money and active order. Each farm stores its harvest locally. Editing and changing playback speed cost no game time.
 
-Manual runs bring each tractor they use back to the parking yard at the start and end. When a script that used the tractor finishes, it drives home for the usual travel time (8 minutes for an A84), or whatever is left of the shift. If you stopped the last run or a scheduled script left it in the field, it drives home at the start instead. Crops, cash, the clock, fuel and the attached tool stay as they are. A trip at the start waits until the script first uses the tractor or checks its position or remaining time, so a script that only sells or calls `farm.wait()` leaves it where it is. Scheduled scripts continue from where the tractor stopped, and it keeps its position overnight.
+Manual runs bring each tractor they use back to the parking yard at the start and end. When a script that used the tractor finishes, it drives home for the usual travel time (8 minutes for an A84), or whatever is left of the shift. If you stopped the last run or a scheduled script left it in the field, it drives home at the start instead. Crops, cash, the clock, fuel and the attached tool stay as they are. A trip at the start waits until the script first uses the tractor or checks its position or remaining time, so a script that only sells or calls `farm.sleep()` leaves it where it is. Scheduled scripts continue from where the tractor stopped, and it keeps its position overnight.
 
 Call `tractor.drive_to_field()` to reach the field entrance. Use explicit moves to change rows. Group rows by tool to save trips. To plant after cultivating, use the following sequence.
 
@@ -746,7 +746,7 @@ To bring one routine to another farm, expand its **Code** and choose **Download*
 
 To share a script as a URL, use the link button in the editor toolbar (in a farm, the demo, or Coding practice) or **Copy link** inside an expanded saved script. The script and its language are stored in the `#` fragment so they are never sent to the server, supporting scripts up to the 12,000-character limit. Opening a script link always shows the code for review first—nothing runs automatically, and no draft or saved farm is overwritten unless you choose to add it to Saved scripts, load it into the editor, or open it in the demo editor.
 
-The schedule runs when you advance game time. Closing the tab pauses the farm. Each morning resets shifts and grows crops before running assigned scripts. Runs of up to seven mornings animate passes and stop for deliveries, deadlines, full home storage or script errors. Fast runs of 14 or 28 mornings save one complete morning at a time and continue through deliveries and due dates. They stop after a missed order or script error. Use `farm.wait(n)` in a manual free script to advance the specified number of days, including any scheduled work. Machine scripts, plans and daily routines cannot advance the day.
+The schedule runs when you advance game time. Closing the tab pauses the farm. Each morning resets shifts and grows crops before running assigned scripts. Runs of up to seven mornings animate passes and stop for deliveries, deadlines, full home storage or script errors. Fast runs of 14 or 28 mornings save one complete morning at a time and continue through deliveries and due dates. They stop after a missed order or script error. Use `farm.sleep(n)` in a manual free script to advance the specified number of days, including any scheduled work. Machine scripts, plans and daily routines cannot advance the day.
 
 Choose **Schedules → Load Farm manager**, save it and assign it to your home field. This Python or TypeScript starter grows wheat for the bakery and stand. Buy the carrot top-lifter for the grocer and the corn combine to add corn to the rotation. Then it compares `farm.margin` to rotate corn, carrots and wheat, and sells surplus immediately. Crops needed for an active order come first. Try adding soybeans or peas to restore fertility, waiting for price recovery or adding a production line. You’ll need your own strategy for later orders and remote farms.
 

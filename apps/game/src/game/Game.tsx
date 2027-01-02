@@ -324,7 +324,7 @@ export default function Game(props: GameProps) {
   const [reference, setReference] = useState(false)
   const [err, setErr] = useState('')
   const lesson = demo ? undefined : dayLesson(farm)
-  // Scheduled work can change the field overnight, so only teach farm.wait() on a manual farm.
+  // Scheduled work can change the field overnight, so only combine sleep and harvest on a manual farm.
   const teach =
     lesson === 'nextDay' ||
     (lesson === 'wait' &&
@@ -353,7 +353,6 @@ export default function Game(props: GameProps) {
     () => guidance(farm, fieldId, language, teach),
     [farm, fieldId, language, teach],
   )
-  const suggestNextDay = objective.lesson === 'nextDay'
   const [readyMade, setReadyMade] = useState(readReadyMade)
   const ownCode = !demo && !readyMade && writesOwnCode(farm)
   const role = active?.role
@@ -980,8 +979,10 @@ export default function Game(props: GameProps) {
       !active?.role &&
       !inspect &&
       !days &&
-      (code === samples.Grow || (objective.lesson === 'wait' && code === objective.code)) &&
-      farm.contract?.due === farm.day
+      farm.contract?.due === farm.day &&
+      (code === samples.Grow ||
+        // Saved copies of the previous Grow example still get the deadline warning.
+        code === samples.Grow.replace('farm.sleep()', 'farm.wait(1)'))
     ) {
       advance(1)
       return
@@ -1127,8 +1128,6 @@ export default function Game(props: GameProps) {
     if (running) return
     if (objective.target !== undefined) {
       choose(objective.target)
-    } else if (suggestNextDay) {
-      nextDay()
     } else if (objective.action === 'deliver') {
       if (!offer) return
       show('contracts')
@@ -1158,16 +1157,14 @@ export default function Game(props: GameProps) {
     run,
     setup && !wide && !running ? cancelSetup : showWorkspace,
   )
-  const navigation = objective.action || objective.target !== undefined || suggestNextDay
+  const navigation = objective.action || objective.target !== undefined
   const lessonShown = !!objective.lesson && !running && !err && !missed
   const firstPreview = demo && farm === progress?.farm && code === demoStarter
   const nextLabel = firstPreview
     ? 'Preview delivery'
-    : suggestNextDay
-      ? 'Next day · ' + objective.title
-      : navigation
-        ? objective.title
-        : (objectiveLoaded ? 'Run · ' : 'Load · ') + objective.title
+    : navigation
+      ? objective.title
+      : (objectiveLoaded ? 'Run · ' : 'Load · ') + objective.title
   const weather = calendar(farm.day, farm.seed)
   const compactMax = codeLimit(farm, language)
   const tokenBudget =
@@ -1321,7 +1318,6 @@ export default function Game(props: GameProps) {
         next={firstPreview ? () => run(0, true) : next}
         nextLabel={nextLabel}
         objective={own && <TaskCard {...own} />}
-        highlightAdvance={suggestNextDay && farm.contract?.due !== farm.day}
         choose={choose}
         advance={nextDay}
         open={show}
@@ -1871,7 +1867,6 @@ export default function Game(props: GameProps) {
               choose={choose}
               load={replace}
               teach={teach}
-              advance={nextDay}
               own={own}
             />
           )}
@@ -1967,8 +1962,8 @@ export default function Game(props: GameProps) {
                   field job, which picks up the cultivator in the
                   parking yard, cultivates every row and puts the cultivator back. Click the tractor to see how it moves and
                   works one 8 m section at a time. Save your edits so the global script can use
-                  them. Choose “Load next script” to plant. Choose Next day above the field to let
-                  the wheat ripen overnight, then harvest.
+                  them. Choose “Load next script” to plant, then load and run <code>farm.sleep()</code> to
+                  ripen the wheat overnight. Load the harvest script in the morning.
                 </p>
               </div>
               <div className="entry">
@@ -1984,19 +1979,17 @@ export default function Game(props: GameProps) {
               </div>
               <div className="entry">
                 <b>Skip days from code</b>
-                {lesson === 'nextDay' ? (
-                  <p>
-                    For now, choose Next day above the field whenever crops need time or your shift
-                    runs out. After your first delivery, you’ll learn to do the same from a script.
-                  </p>
-                ) : (
+                <p>
+                  Run <code>farm.sleep()</code> in {languages[language].file} or another global script
+                  to start the next morning. Crops grow, shifts reset and scheduled work runs before
+                  the next line. You can also press Next day above the field.
+                </p>
+                {lesson !== 'nextDay' && (
                   <>
                     <p>
-                      <code>farm.wait(1)</code> does the same job as Next day. Pass 1 to 30 days,
-                      such as <code>farm.wait(2)</code> for carrots. The script continues the next
-                      morning, so one run can plant, wait, harvest and repeat. Scheduled work runs
-                      each morning you skip. Use it in {languages[language].file} or another global
-                      script. Daily routines, machine scripts and plans can’t call it.
+                      Pass a number from 1 to 30. For example, <code>farm.sleep(3)</code> skips
+                      three nights. Daily routines, machine scripts and plans can’t advance time.
+                      Existing scripts can still use <code>farm.wait()</code>.
                     </p>
                     <button
                       className="link"

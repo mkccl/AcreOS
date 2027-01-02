@@ -184,6 +184,7 @@ const objects = {
     buyHarvester(crop: Crop): void
     expand(): void
     upgrade(): void
+    sleep(days?: number): void
     wait(days?: number): void`,
   Memory: `
     get(key: string, fallback?: any): any
@@ -342,7 +343,7 @@ export function scriptTypes(
         role &&
         role !== 'global' &&
         (name === 'Farm' || name === 'Tractor') &&
-        /^(wait|harvest)\(/.test(line)
+        /^(sleep|wait|harvest)\(/.test(line)
       )
         continue
       const readonly = !line.includes('(') && !line.startsWith('priority:')

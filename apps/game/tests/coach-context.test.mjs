@@ -373,13 +373,15 @@ test('a helper takes its caller’s role and nested errors reach the innermost f
   assert.match(prompt, /harvester\.harvest\(rows\)/)
 })
 
-test('a failed morning routine is included after farm.wait()', () => {
+test('a failed morning routine is included after farm.sleep() or farm.wait()', () => {
   const farm = newGame()
   const routine = { name: 'Daily', code: 'print(1 / 0)', fields: [0] }
   const quiet = attempt(farm, 'print(1)', 'python', { programs: [routine] })
   assert.deepEqual(names(farm, 'print(1)', { programs: [routine] }, '', quiet.run), [])
-  const { run } = attempt(farm, 'farm.wait(1)', 'python', { programs: [routine] })
-  assert.deepEqual(names(farm, 'farm.wait(1)', { programs: [routine] }, '', run), ['Daily'])
+  for (const code of ['farm.sleep()', 'farm.wait(1)']) {
+    const { run } = attempt(farm, code, 'python', { programs: [routine] })
+    assert.deepEqual(names(farm, code, { programs: [routine] }, '', run), ['Daily'])
+  }
 })
 
 test('called files and the roster stay within their limits, keeping the failing file', () => {
@@ -653,8 +655,9 @@ for (const language of languages) {
         true,
         library,
       )
-      assert.ok(later.noFix || later.nextDay)
-      if (!later.nextDay) assert.doesNotMatch(later.code, /farm\.wait/)
+      assert.ok(later.noFix)
+      assert.match(later.note, /farm\.sleep\(\) in a global script or choose Next day/)
+      assert.doesNotMatch(later.code, /farm\.(sleep|wait)/)
     }
     const global = coachHint(snap(ripe), '', language, '', false, { programs })
     assert.match(global.code, /farm\.harvest/)

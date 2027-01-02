@@ -505,11 +505,12 @@ class _Farm:
         self.buy(Gear.Expand)
     def upgrade(self):
         self.buy(Gear.Turbo)
-    def wait(self, days=1):
+    def sleep(self, days=1):
         if type(days) != int or not 1 <= days <= 30:
             raise ValueError("Wait between 1 and 30 days.")
         for day in range(days):
             _send("wait", 1)
+    wait = sleep
 def _print(*words, sep=" "):
     _send("print", sep.join(str(x) for x in words))
 def _plain(value, depth=1):

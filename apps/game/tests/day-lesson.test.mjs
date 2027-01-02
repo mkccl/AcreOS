@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 
 import { dayLesson, guidance } from '../src/game/dayLesson.ts'
-import { buyHarvester, initial, SHIFT_MINUTES, tomorrow } from '../src/game/farm.ts'
+import { buyHarvester, initial, SHIFT_MINUTES } from '../src/game/farm.ts'
 import { sown } from '../src/game/growing.ts'
 import { accept, canDeliver, deliver } from '../src/game/market.ts'
 import { compilePlan } from '../src/game/planner.ts'
@@ -50,28 +50,51 @@ for (const language of ['python', 'typescript']) {
       id,
     )
 
-  test(`${language} first delivery points to Next day and never suggests farm.wait`, () => {
+  test(`${language} teaches one night after planting and leaves harvest for the next run`, () => {
     let farm = initial()
     let nights = 0
     for (let i = 0; i < 10 && !canDeliver(farm); i++) {
       const goal = guidance(farm, 0, language)
       const hint = localLesson(farm, 0, language, '', '', true)
-      assert.doesNotMatch(goal.code + goal.description + hint.note, /farm\.wait/)
+      const after = play(farm, goal.code)
       if (goal.lesson === 'nextDay') {
-        assert.match(goal.description, /Next day/)
-        assert.ok(hint.nextDay)
+        assert.match(goal.description, /farm\.sleep\(\).*Next day/)
+        assert.match(goal.code, /farm\.sleep\(\)/)
+        assert.equal(hint.code, goal.code)
+        assert.equal(farm.fields[0].rows[0].state, 'growing')
+        assert.equal(after.fields[0].rows[0].state, 'ripe')
+        assert.equal(after.day, farm.day + 1)
         nights++
-        farm = tomorrow(farm)
-      } else farm = play(farm, goal.code)
+      }
+      farm = after
     }
     assert.equal(nights, 1)
+    assert.ok(canDeliver(farm))
     assert.equal(dayLesson(deliver(farm)), 'wait')
 
     const tired = initial()
     tired.fields[0].minutes = SHIFT_MINUTES
     const goal = guidance(tired, 0, language)
     assert.equal(goal.lesson, 'nextDay')
-    assert.equal(goal.code, samplesFor(language).Cultivate)
+    assert.equal(goal.code, samplesFor(language).Grow)
+  })
+
+  test(`${language} sleep and wait run the same mornings and resume on the same day`, () => {
+    const farm = plantedFarm()
+    const programs = [{ name: 'Dawn', fields: [0], code: 'print(farm.day)' }]
+    const run = (name) =>
+      compilePlan(runners, `farm.${name}()\nfarm.${name}(3)\nprint(farm.day)`, farm, {
+        language,
+        programs,
+      })
+    const steps = run('sleep')
+    assert.deepEqual(steps, run('wait'))
+    assert.deepEqual(
+      steps.filter((s) => s.kind === 'print').map((s) => s.message),
+      ['2', '3', '4', '5', '5'],
+    )
+    for (const days of [0, 1.5, 31])
+      assert.throws(() => play(farm, `farm.sleep(${days})`), /1 and 30/)
   })
 
   for (const [id, nights] of [
@@ -79,13 +102,13 @@ for (const language of ['python', 'typescript']) {
     ['grocer', 2],
     ['bistro', 1],
   ]) {
-    test(`${language} teaches farm.wait on the ${id} order`, () => {
+    test(`${language} teaches farm.sleep on the ${id} order`, () => {
       let farm = secondOrder(id)
       const lessons = []
       for (let i = 0; i < 12 && !canDeliver(farm); i++) {
         const goal = guidance(farm, 0, language)
         if (goal.lesson === 'wait') {
-          assert.match(goal.description, /farm\.wait/)
+          assert.match(goal.description, /farm\.sleep/)
           assert.equal(localLesson(farm, 0, language, '', '', true).code, goal.code)
           lessons.push(goal)
           const after = play(farm, goal.code)
@@ -95,7 +118,7 @@ for (const language of ['python', 'typescript']) {
       }
       assert.ok(canDeliver(farm))
       assert.equal(farm.missed, 0)
-      assert.ok(lessons[0].code.includes(`farm.wait(${nights})`))
+      assert.ok(lessons[0].code.includes(`farm.sleep(${nights === 1 ? '' : nights})`))
     })
   }
 
@@ -106,7 +129,7 @@ for (const language of ['python', 'typescript']) {
     for (const due of [farm.day, farm.day + 1]) {
       const goal = guidance({ ...farm, contract: { ...farm.contract, due } }, 0, language)
       assert.equal(goal.lesson, 'wait')
-      assert.match(goal.code, /farm\.wait\(1\)/)
+      assert.match(goal.code, /farm\.sleep\(\)/)
       assert.doesNotMatch(goal.code, /harvest/)
     }
     const tired = secondOrder('grocer')

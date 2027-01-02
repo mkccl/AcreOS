@@ -560,7 +560,6 @@ type FleetProps = BusinessProps & {
   choose: (id: number) => void
   load: (script: string) => void
   teach?: boolean
-  advance?: () => void
   own?: TaskActions
 }
 export function Fields({
@@ -575,7 +574,6 @@ export function Fields({
   trip,
   load,
   teach,
-  advance,
   own,
 }: FleetProps) {
   const goal = guidance(farm, field.id, language, teach)
@@ -664,10 +662,6 @@ export function Fields({
           ) : goal.target !== undefined ? (
             <button className="smallButton" onClick={() => choose(goal.target!)}>
               {goal.title}
-            </button>
-          ) : goal.lesson === 'nextDay' ? (
-            <button className="smallButton" disabled={busy} onClick={advance}>
-              Next day
             </button>
           ) : goal.action ? (
             <button

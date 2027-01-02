@@ -11,7 +11,7 @@ Choose **Preview → Run all** to plant today. Tomorrow's work is in **Operation
 | A tractor or harvester | **Run job** | Test one job on one machine. Pick a linked file above the code. |
 | A field plan | **Run field** | Read the current field, then call jobs on its tractors and shared harvesters. |
 | A farm plan | **Run farm** | Change priorities or call assigned field plans across the farm. |
-| Global scripts | **Run script** | Call saved jobs by ID or name and use `farm.wait()` and `farm.harvest(Crop.Wheat)`. |
+| Global scripts | **Run script** | Call saved jobs by ID or name and use `farm.sleep()` and `farm.harvest(Crop.Wheat)`. |
 
 The editor runs your draft. Global scripts and plans call the last **saved** version of each job. Scheduled mornings use saved code throughout. **Preview** shows the result without committing changes. To debug inside a job, save it and set a breakpoint. Run the job or its calling plan manually. The debugger shows the file, line and variables, even when the caller uses a different language. Scheduled mornings skip breakpoints.
 
@@ -210,7 +210,7 @@ if (fields.east.scheduled) fields.east.runPlan();
 
 The **Farm priorities** example does the same for North Field and then runs every scheduled field plan. Use `fields.all` to loop over owned fields or `fields.get(0)` to select the first. **Run farm** executes only the plans you explicitly call. At 06:00, after overnight growth and any eligible automatic harvester routes, the enabled farm plan runs. Each remaining assignment then runs once in priority order. A scheduled field plan pauses separate automatic harvester routes on its field so it controls the order of work.
 
-**Run morning** advances the day. Jobs and plans cannot call `farm.wait()`. A failed morning routine leaves its own planned work uncommitted. Other fields can still run. During playback, **Stop** keeps completed steps. Preview the field plan again to finish the remaining sections.
+**Run morning** advances the day. Jobs and plans cannot call `farm.sleep()`. A failed morning routine leaves its own planned work uncommitted. Other fields can still run. During playback, **Stop** keeps completed steps. Preview the field plan again to finish the remaining sections.
 
 A new season keeps your files, clears the links to the old fleet and turns off schedules. Link the jobs to your new machines and reassign plans in **Operations**.
 

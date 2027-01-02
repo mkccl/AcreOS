@@ -23,7 +23,7 @@ test('a new farm meets its tractor and combine, learns about scripts, then finds
   assert.match(coach.text, /Gemini coach/)
   assert.equal(nextDay.control, 'nextDay')
   assert.match(nextDay.text, /Next day/)
-  assert.doesNotMatch(nextDay.text, /farm\.wait/)
+  assert.match(nextDay.text, /After planting.*farm\.sleep\(\)/)
   assert.equal(shop.control, 'shop')
   const offer = activeOffer(farm)
   assert.ok(shop.text.startsWith(`Fill the ${offer.name} order to earn ${money(offer.reward)}.`))

@@ -5,7 +5,8 @@ import { MAX_CODE, type Program } from './farm.ts'
 import type { Language } from './language.ts'
 
 const typescript = javascript.configure({ dialect: 'ts' })
-export const waitError = 'Daily scripts cannot call farm.wait(). Each runs once per morning.'
+export const waitError =
+  'Daily scripts cannot call farm.wait() or farm.sleep(). Each runs once per morning.'
 export function prepare(source: string, scheduled = false, language: Language = 'python') {
   return parse(source, scheduled, language)(0)
 }
@@ -38,7 +39,7 @@ function parse(
             line +
             (ts ? ' · Check TypeScript syntax.' : ' · Check Python syntax and indentation.'),
         )
-      if (scheduled && name === 'MemberExpression' && /^farm\s*\.\s*wait$/.test(word))
+      if (scheduled && name === 'MemberExpression' && /^farm\s*\.\s*(sleep|wait)$/.test(word))
         throw Error('Line ' + line + ' · ' + waitError)
       if (
         name === 'ExpressionStatement' &&

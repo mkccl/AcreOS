@@ -393,7 +393,7 @@ export function Programs({
       {farmPlan && <p>Farm plan · {farmPlan.name} · before field routines</p>}
       <p>
         Assign a tractor routine here or a field plan in Operations. Each field runs one saved
-        program at 06:00. Leave farm.wait() out of daily scripts.
+        program at 06:00. Daily scripts can’t advance the day.
       </p>
       {farm.fields.map((f) => {
         const current = assigned(f.id)

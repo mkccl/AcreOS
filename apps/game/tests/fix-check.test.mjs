@@ -182,6 +182,8 @@ test('added purchases, sales, contract changes and time advances are flagged', a
     'time advances',
     'contract changes',
   ])
+  assert.deepEqual(await added('farm.wait()', 'farm.sleep()'), [])
+  assert.deepEqual(await added('print(1)', 'if farm.day > 99:\n    farm.sleep()'), ['time advances'])
   // Commands in a branch this run skipped count too.
   assert.deepEqual(
     await added('print(1)', 'if farm.day > 99:\n    farm.sell(Crop.Wheat, 1)\n    farm.deliver()'),

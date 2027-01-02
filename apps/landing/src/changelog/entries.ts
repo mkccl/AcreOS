@@ -35,6 +35,16 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'sleep-after-planting',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'The tutorial now shows how to start the next morning with `farm.sleep()` after planting your first wheat. Use `farm.sleep(3)` to skip three nights, or keep using `farm.wait()` in existing scripts.',
+        link: { label: 'First delivery', doc: 'README.md#first-delivery' },
+      },
+    ],
+  },
+  {
     id: 'harvester-driving-commands',
     date: '2027-01-02',
     features: [

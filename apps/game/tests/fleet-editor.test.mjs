@@ -45,6 +45,7 @@ for (const language of ['python', 'typescript']) {
       assert.deepEqual(new Set(byTopic), new Set(entries))
       assert.ok(entriesForTopic(entries, 'fleet').length > 0)
       const farmMembers = await labels(role, 'farm.')
+      assert.ok(!farmMembers.includes('sleep'))
       assert.ok(!farmMembers.includes('wait') && !farmMembers.includes('harvest'))
       assert.equal((await labels(role, 'tractor.')).includes('plant'), role === 'tractor')
       assert.equal((await labels(role, 'harvester.')).includes('harvest'), role === 'harvester')
@@ -57,10 +58,12 @@ for (const language of ['python', 'typescript']) {
     assert.deepEqual(await labels('harvester', 'job.'), ['crop'])
     const loop = py ? 'for strip in field.rows:\n    ' : 'for (const strip of field.rows) {\n  '
     assert.deepEqual(await labels('harvester', loop + 'harvester.harvest('), ['strip'])
+    assert.throws(() => bundle('farm . sleep()', true, language, []), /sleep/)
     assert.throws(() => bundle('farm.wait(1)', true, language, []), /wait/)
   })
 
   test(language + ' global scripts can drive directly and call linked jobs', async () => {
+    assert.ok((await labels('global', 'farm.')).includes('sleep'))
     assert.ok((await labels('global', 'farm.')).includes('wait'))
     assert.ok((await labels('global', 'farm.')).includes('harvest'))
     assert.deepEqual(await labels('global', 'Attachment.'), ['Cultivator', 'Seeder', 'Sprayer'])

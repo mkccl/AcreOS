@@ -80,7 +80,7 @@ function scan(code: string, language: Language) {
       const called = code.slice(method.from, method.to)
       const receiver = code.slice(target.from, target.to).replace(/\s+/g, '')
       if (called === 'run_plan' || called === 'runPlan') plans.push(receiver)
-      else if (called === 'wait' && receiver === 'farm') waits = true
+      else if ((called === 'sleep' || called === 'wait') && receiver === 'farm') waits = true
       else if (called === 'run') {
         let argument = node.getChild('ArgList')?.getChild('(')?.nextSibling
         while (argument?.name.endsWith('Comment')) argument = argument.nextSibling

@@ -34,7 +34,7 @@ export const sameDay = (farm: Farm, result: Result): Result =>
     : {
         done: false,
         progress: 'Night fell',
-        feedback: 'This job has to be finished on day 1. Remove farm.wait from your script.',
+        feedback: 'This job has to be finished on day 1. Remove the command that advances the day.',
       }
 
 // Counting stored crates keeps each crop's target visible in the feedback.
@@ -195,7 +195,7 @@ for row in field.rows:
     for direction in tractor.route:
         tractor.move(direction)
         tractor.work(row, Crop.Corn)
-farm.wait(3)
+farm.sleep(3)
 print(field.rows[0].state)`,
       typescript: `tractor.driveToField();
 for (const row of field.rows) {
@@ -205,7 +205,7 @@ for (const row of field.rows) {
     tractor.work(row, Crop.Corn);
   }
 }
-farm.wait(3);
+farm.sleep(3);
 console.log(field.rows[0].state);`,
     },
     time: { metric: 'days', limits: { gold: 4, silver: 4, bronze: 7 } },

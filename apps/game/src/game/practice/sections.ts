@@ -79,7 +79,7 @@ function check(farm: Farm) {
     return {
       done: false,
       progress: 'Wrong day · stay on day 1',
-      feedback: 'Complete row 1 in a single run on day 1 without calling farm.wait().',
+      feedback: 'Complete row 1 in a single run on day 1 without advancing the day.',
     }
   }
   const row1 = field.rows[0]

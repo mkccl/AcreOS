@@ -34,7 +34,7 @@ print("Missing soybeans", farm.need(soy))
 print("Missing sunflowers", farm.need(sun))
 
 # At 06:00 the farm plan runs each field.
-farm.wait(1)
+farm.sleep()
 oil = farm.processing(Product.Oil)
 print("Oil pressing", oil)
 print("Balance", farm.balance)`
@@ -45,7 +45,7 @@ console.log("Missing soybeans", farm.need(soy));
 console.log("Missing sunflowers", farm.need(sun));
 
 // At 06:00 the farm plan runs each field.
-farm.wait(1);
+farm.sleep();
 const oil = farm.processing(Product.Oil);
 console.log("Oil pressing", oil);
 console.log("Balance", farm.balance);`

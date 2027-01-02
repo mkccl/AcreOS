@@ -179,7 +179,7 @@ function practiceApi(language: Language, lesson: Lesson, farm: Farm) {
     }
     const wanted =
       commands.has(key) ||
-      (key === 'farm.wait' && needs.includes('wait')) ||
+      (key === 'farm.sleep' && needs.includes('wait')) ||
       (orderCommands.has(key) && needs.includes('deliver'))
     if (!wanted) return []
     if (key === 'tractor.in_garage')
@@ -220,12 +220,12 @@ export function practiceGuide(id: string, language: Language): CoachGuide {
           .map((f) => farm.fields[f].name)
           .join(
             ' and ',
-          )} whenever the player's script calls farm.wait(). It is fixed and cannot be changed or called directly:\n${p.code}`,
+          )} whenever the player's script calls farm.sleep(). It is fixed and cannot be changed or called directly:\n${p.code}`,
     ),
   ].join('\n')
 
   const allowed = [
-    needs.includes('wait') && 'farm.wait(days) to advance time',
+    needs.includes('wait') && 'farm.sleep(days) to advance time',
     needs.includes('deliver') && 'farm.deliver() to deliver the order',
   ].filter(Boolean)
   const forbidden = [
@@ -252,7 +252,7 @@ export function practiceGuide(id: string, language: Language): CoachGuide {
       `To change tools, call tractor.park(), tractor.attach(tool) with an Attachment constant, then tractor.${pick('drive_to_field', 'driveToField')}(). ` +
       `farm.harvest() is disabled and raises an error. Harvest with the tractor: attach Attachment.Harvester and work each ripe row. ` +
       (needs.includes('wait')
-        ? 'After farm.wait() the tractor stays where it was and its shift resets. '
+        ? 'After farm.sleep() the tractor stays where it was and its shift resets. '
         : '') +
       `Use tractor.move(row) to change rows. Pair each horizontal move with tractor.work() to work exactly one section. Use a loop over tractor.route for a whole row. ` +
       `Soil types have no constants, so compare row.soil with a quoted string such as "loam".`,
