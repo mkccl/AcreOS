@@ -136,7 +136,7 @@ export function restoreBackup(slot: Slot, backup: Farm, keepSchedules: boolean) 
   } catch (e) {
     throw new Error(
       (e as Error).message === 'Save changed'
-        ? 'Another tab just used that slot. Nothing was overwritten. Choose an empty slot.'
+        ? 'Another tab just used that slot. Nothing was overwritten. Try again.'
         : 'Couldn’t save this farm. Check that browser storage is available and has space, then try again.',
     )
   }

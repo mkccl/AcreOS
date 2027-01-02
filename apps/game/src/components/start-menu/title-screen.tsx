@@ -15,7 +15,7 @@ import {
 import { linkedScript, readJobHash } from '@/game/scriptReferences'
 import { replaceBrowserHash, stageReviewedDemoScript } from '@/game/scriptShare'
 import { TitleSharedScriptDialog, useSharedScriptHash } from '@/game/SharedScriptDialog'
-import { backupFilename, createBackup, prepareRestore, restoreBackup } from '@/lib/backups'
+import { backupFilename, createBackup, prepareRestore } from '@/lib/backups'
 import type { FarmStore } from '@/lib/farmStore'
 import { readMenuSaves, slotLabel, type SavedFarm, type Slot, type Farm } from '@/lib/saves'
 import { changelogUrl, useUnreadChangelog } from '@/lib/useChangelog'
@@ -23,7 +23,7 @@ import { useCopy } from '@/lib/useCopy'
 import { useSoundSettings } from '@/lib/useSoundSettings'
 import { AccountBadge, AccountPanel, NewGameOptions, useAccount } from './account'
 import { FarmDialog, type FarmAction } from './farm-dialog'
-import { downloadBackup, RestoreDialog } from './import-backup'
+import { downloadBackup, RestoreDialog, storageError } from './import-backup'
 import { MenuList } from './menu-list'
 import { SavePicker } from './save-picker'
 import { Settings } from './settings'
@@ -70,7 +70,7 @@ function Menu({
   const [offline, setOffline] = useState(false)
   const section = newGame && auth.account ? 'new' : page
   const choosingMode = section === 'new' && !store.player && !offline
-  const [saves, setSaves] = useState(() => auth.account && readMenuSaves(store.read))
+  const [saves, setSaves] = useState(() => auth.account && readMenuSaves(store))
   const [selected, setSelected] = useState<SavedFarm | null>(() => {
     // Only the first menu after leaving the game should open its details.
     if (newGame || !auth.initial || !initialSave || initialSave.session !== store.player?.session)
@@ -78,7 +78,7 @@ function Menu({
     const farm = saves?.entries.find(({ slot }) => slot === initialSave.slot)?.farm
     return farm && farm !== 'unavailable' ? { slot: initialSave.slot, farm } : null
   })
-  const [action, setAction] = useState<FarmAction | null>(null)
+  const [action, setAction] = useState<Exclude<FarmAction, { kind: 'create' }> | null>(null)
   const [backup, setBackup] = useState<Farm | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -89,7 +89,7 @@ function Menu({
 
   useEffect(() => {
     if (!auth.account || store.player) return
-    const refresh = () => setSaves(readMenuSaves(store.read))
+    const refresh = () => setSaves(readMenuSaves(store))
     window.addEventListener('storage', refresh)
     return () => window.removeEventListener('storage', refresh)
   }, [store, auth.account])
@@ -129,7 +129,7 @@ function Menu({
     setOffline(false)
   }
 
-  function changeDialog(next: FarmAction | null) {
+  function changeDialog(next: typeof action) {
     clearMessages()
     setAction(next)
   }
@@ -141,16 +141,20 @@ function Menu({
     else openSection(null)
   }
 
-  async function save(slot: Slot, previous: Farm | null, next: Farm | null) {
+  async function save(target: Slot | null, previous: Farm | null, next: Farm | null) {
     if (busy) return
     setWriting(true)
+    let slot = target
     try {
-      await store.write(slot, previous, next)
+      if (slot !== null) await store.write(slot, previous, next)
+      else if (next) slot = await store.create(next)
     } catch (e) {
       setError(
         store.player
           ? (e as Error).message
-          : 'Couldn’t update this save. Check browser storage and reload to try again.',
+          : target === null
+            ? storageError
+            : 'Couldn’t update this save. Check browser storage and reload to try again.',
       )
       return
     } finally {
@@ -160,10 +164,11 @@ function Menu({
     // never reopen the previous player's farm.
     if (!menu.current) return
     changeDialog(null)
+    if (slot === null) return
     if (next && action?.kind !== 'rename') {
-      onPlay({ slot, farm: next, store }, action?.kind === 'create')
+      onPlay({ slot, farm: next, store }, target === null)
     } else {
-      setSaves(readMenuSaves(store.read))
+      setSaves(readMenuSaves(store))
       setSelected(next && { slot, farm: next })
       if (!next) openSection(null)
     }
@@ -184,15 +189,13 @@ function Menu({
     }
   }
 
-  async function restore(slot: Slot, keepSchedules: boolean) {
+  async function restore(keepSchedules: boolean) {
     if (!backup || busy) return
     setWriting(true)
     clearMessages()
     try {
-      const farm = store.player
-        ? prepareRestore(backup, keepSchedules)
-        : restoreBackup(slot, backup, keepSchedules)
-      if (store.player) await store.write(slot, null, farm)
+      const farm = prepareRestore(backup, keepSchedules)
+      const slot = await store.create(farm)
       const scheduled =
         farm.progress?.programs?.some((p) => p.fields.length || p.enabled) ||
         Object.values(farm.progress?.farm.fleet ?? {}).some((log) => log.morning !== undefined)
@@ -206,20 +209,20 @@ function Menu({
           : destination + ' No scripts are scheduled.',
       )
     } catch (e) {
-      setError((e as Error).message)
+      setError(store.player ? (e as Error).message : storageError)
     }
     setWriting(false)
-    setSaves(readMenuSaves(store.read))
+    setSaves(readMenuSaves(store))
   }
 
   function confirm(name: string, seed: string, events?: number) {
-    if (!action) return
-    const { slot, farm, kind } = action
-    const now = Date.now()
-    if (kind === 'create') {
-      const farm = { name, createdAt: now, lastPlayedAt: now, seed, events }
-      save(slot, null, farm)
-    } else save(slot, farm, kind === 'delete' ? null : { ...farm, name })
+    if (creating) {
+      const now = Date.now()
+      save(null, null, { name, createdAt: now, lastPlayedAt: now, seed, events })
+    } else if (action) {
+      const { slot, farm, kind } = action
+      save(slot, farm, kind === 'delete' ? null : { ...farm, name })
+    }
   }
 
   const latest = saves?.latest
@@ -234,10 +237,8 @@ function Menu({
   const selectedHistory = selectedGame ? recordedSeasons(selectedGame, offers.length) : []
   const selectedMastery = seasonMastery(selectedHistory)
   const latestSeason = latest?.farm.progress?.farm ? seasonNumber(latest.farm.progress.farm) : 1
-  const canCreate = saves?.entries.some(({ farm }) => farm === null)
-  const unavailable = saves?.entries.some(({ farm }) => farm === 'unavailable')
-  const canSignIn = auth.failed || (auth.account && !auth.account.player && !!auth.account.google)
-  const pickingSlot = section === 'load' || (section === 'new' && !choosingMode)
+  const unavailable = saves?.blocked || saves?.entries.some(({ farm }) => farm === 'unavailable')
+  const creating = section === 'new' && !choosingMode
   const home = !section && !selected
   const sharedOpen = shared.incoming !== null && saves !== undefined
 
@@ -274,13 +275,8 @@ function Menu({
                   </small>
                 </PixelButton>
               )}
-              <PixelButton
-                className="menu-choice"
-                disabled={!canCreate && !canSignIn}
-                onClick={() => openSection('new')}
-              >
+              <PixelButton className="menu-choice" onClick={() => openSection('new')}>
                 New Game
-                {saves && !canCreate && !canSignIn && !unavailable && <small>All slots full</small>}
               </PixelButton>
               <PixelButton className="menu-choice" onClick={() => openSection('load')}>
                 Load Game
@@ -362,7 +358,7 @@ function Menu({
             key={selected ? 'farm' : choosingMode ? 'mode' : section}
             className="game-panel menu-panel"
             onBack={back}
-            dialogOpen={busy || action !== null || backup !== null || sharedOpen}
+            dialogOpen={busy || creating || action !== null || backup !== null || sharedOpen}
           >
             {selected ? (
               <>
@@ -416,29 +412,18 @@ function Menu({
                   {choosingMode && (
                     <NewGameOptions
                       auth={auth}
-                      canCreate={!!canCreate}
-                      unavailable={!!unavailable}
+                      canCreate={!saves?.blocked}
                       playOffline={() => setOffline(true)}
                     />
                   )}
-                  {pickingSlot && section === 'new' && !canCreate && (
-                    <>
-                      <p>
-                        No {store.player ? 'cloud' : 'browser'} slots are available. Open Load Game
-                        to manage your farms.
-                      </p>
-                      <PixelButton onClick={() => openSection('load')}>Load Game</PixelButton>
-                    </>
-                  )}
-                  {pickingSlot && (section === 'load' || canCreate) && saves && (
+                  {section === 'load' && saves && (
                     <SavePicker
-                      creating={section === 'new'}
                       cloud={!!store.player}
                       entries={saves.entries}
+                      blocked={saves.blocked}
                       onSelect={(slot, farm) => {
                         clearMessages()
-                        if (farm) setSelected({ slot, farm })
-                        else changeDialog({ kind: 'create', slot, farm })
+                        setSelected({ slot, farm })
                       }}
                       onImport={(farm) => {
                         clearMessages()
@@ -447,12 +432,7 @@ function Menu({
                     />
                   )}
                   {section === 'account' && store.player && (
-                    <AccountPanel
-                      player={store.player}
-                      full={!canCreate}
-                      onCopy={setBackup}
-                      auth={auth}
-                    />
+                    <AccountPanel player={store.player} onCopy={setBackup} auth={auth} />
                   )}
                   {section === 'settings' && <Settings sound={sound} />}
                   {section === 'guide' && (
@@ -504,11 +484,11 @@ function Menu({
           )}
         </div>
 
-        {action && (
+        {(creating || action) && (
           <FarmDialog
-            action={action}
+            action={action ?? { kind: 'create', cloud: !!store.player, farm: null }}
             busy={busy}
-            onCancel={() => changeDialog(null)}
+            onCancel={creating ? back : () => changeDialog(null)}
             onConfirm={confirm}
             error={error}
           />
@@ -518,7 +498,6 @@ function Menu({
             backup={backup}
             busy={busy}
             copyTo={section === 'account' ? store.player?.email : undefined}
-            entries={saves.entries}
             onCancel={() => {
               clearMessages()
               setBackup(null)
@@ -533,7 +512,7 @@ function Menu({
             saves={validSaves}
             store={store}
             onSaved={(updated) => {
-              const latestSaves = readMenuSaves(store.read)
+              const latestSaves = readMenuSaves(store)
               setSaves(latestSaves)
               if (updated) {
                 setSelected((current) => (current?.slot === updated.slot ? updated : current))
@@ -590,7 +569,7 @@ function Guide() {
           Select <strong>Next day</strong>. Run the harvest script and deliver in <strong>Contracts</strong>.
         </li>
       </ol>
-      <p>Practice and demos use no save slots.</p>
+      <p>Practice and demos leave your saved farms unchanged.</p>
     </div>
   )
 }

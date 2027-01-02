@@ -12,7 +12,9 @@ import {
   readBackup,
   restoreBackup,
 } from '../src/lib/backups.ts'
-import { readFarm, readMenuSaves, slots, writeFarm, type Farm } from '../src/lib/saves.ts'
+import { readFarm, readMenuSaves, writeFarm, type Farm } from '../src/lib/saves.ts'
+
+const slots = ['sprout', 'carrot', 'wheat']
 
 const storage = new Map<string, string>()
 const [first, second] = slots
@@ -52,6 +54,10 @@ beforeEach(() => {
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
+      get length() {
+        return storage.size
+      },
+      key: (index: number) => [...storage.keys()][index] ?? null,
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => {
         if (full) throw new DOMException('Full', 'QuotaExceededError')

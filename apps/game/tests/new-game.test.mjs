@@ -41,8 +41,8 @@ test('offline play remains available when Google is disabled or sign-in fails', 
   assert.doesNotMatch(failed, /disabled/)
 })
 
-test('full browser slots disable only offline creation', () => {
+test('blocked browser storage disables only offline creation', () => {
   const html = options({ canCreate: false })
   assert.match(html, /Sign in to save across devices/)
-  assert.match(html, /<button[^>]*disabled[^>]*>.*Play offline.*browser slots are full/)
+  assert.match(html, /<button[^>]*disabled[^>]*>.*Play offline.*Browser storage is unavailable/)
 })

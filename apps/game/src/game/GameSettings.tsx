@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { PixelButton } from '@/components/ui/pixel-button'
 import type { SaveStatus } from '@/lib/farmStore'
-import type { Slot } from '@/lib/saves'
+import { slotArt, type Slot } from '@/lib/saves'
 import { useCopy } from '@/lib/useCopy'
 import { DEFAULT_EVENTS, EVENT_BUYERS } from './events'
 import { activeRules, formatRuleList, seasonNumber } from './seasons'
@@ -177,7 +177,7 @@ export function GameSettings({
 
         <section className="settingsFarm">
           <div className="settingsIdentity">
-            <img src={`/menu/${slot ?? 'wheat'}.svg`} alt="" width="56" height="56" />
+            <img src={slotArt(slot ?? 'wheat')} alt="" width="56" height="56" />
             <div>
               <h2>{name}</h2>
               <span>

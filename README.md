@@ -83,7 +83,7 @@ Open [Clover Steps on day 39](https://acreos.hivedale.com/demo) or choose **How 
 
 Choose **Preview delivery**, review the plan and select **Run all**. Switch fields to follow the tractors, then open **Run report** to see how the Python and TypeScript routines worked together. The supermarket pays $2,500. After $416 in overnight upkeep and $780 for seed, you have $27,677. This completes the demo with seven buyers supplied. Twelve more buyers remain in the full campaign. **Settings → Restart demo** puts you back on day 39.
 
-The demo runs in memory, even with all three slots occupied. You can edit and test its scripts without changing any saved farm. Reloading or leaving resets the demo.
+The demo runs in memory. You can edit and test its scripts without changing any saved farm. Reloading or leaving resets the demo.
 
 ## Run locally
 
@@ -110,7 +110,7 @@ AcreOS works without Google credentials. To enable **Sign in with Google** on th
 3. For a hosted build, set `GOOGLE_CLIENT_ID`, `ACREOS_ORIGIN` (for example `https://acreos.hivedale.com`) and `ACREOS_DB_PATH` in the server process. Use a private writable directory outside the web root on a persistent volume. The default database is `~/.local/share/acreos/farms.sqlite`. AcreOS creates the tables on first use. All requests must reach the same database. Separate ephemeral instances will lose or split sessions and saves.
 4. Sign in, create a farm and choose **Settings → Manage save & exit**. In a separate browser sign in with the same account and check **Continue**. Sign out from **Cloud saves** to return to the original browser slots.
 
-The server [verifies Google ID tokens](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) and keys farms by the verified Google subject and slot. The database holds each farm, including its scripts and drafts. Sessions last 30 days and use an HTTP-only cookie. AcreOS stores the verified email for account display and optional developer access during the session and discards the Google credential after verification. Sign-out revokes the current session and keeps the farms.
+The server [verifies Google ID tokens](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) and keys farms by the verified Google subject and slot. It refuses writes that would take one account past 20 MB. The database holds each farm, including its scripts and drafts. Sessions last 30 days and use an HTTP-only cookie. AcreOS stores the verified email for account display and optional developer access during the session and discards the Google credential after verification. Sign-out revokes the current session and keeps the farms.
 
 ### Developer tools
 
@@ -141,7 +141,7 @@ Install once from the workspace root with `pnpm install --frozen-lockfile`. Use 
 
 ## First delivery
 
-Choose **New Game**. If you’re signed out, sign in with Google for cloud saves when available or choose **Play offline** to save in this browser. Pick an empty slot, name your farm and select **Start Game**. You can keep the suggested [farm seed](#farm-seeds).
+Choose **New Game**. If you’re signed out, sign in with Google for cloud saves when available or choose **Play offline** to save in this browser. Name your farm and select **Start Game**. You can keep the suggested [farm seed](#farm-seeds).
 
 You start on your farm with a five-step tutorial. The camera visits your tractor and your harvester, then the cards point out where to find their scripts, the **Next day** button and the shop. Everything on the farm works as usual in the meantime. Running the first script counts as its step.
 
@@ -518,7 +518,7 @@ Once all 19 buyers have been supplied on a farm (including existing completed sa
 
 Your saved scripts, editor drafts and season history carry over. Schedules are off, and you can link machine scripts to your new fleet. Cash ($1,250), day 1, North Field (six rows), equipment, plants, storage, farm memory and buyers reset so every new season is a fresh campaign from scratch.
 
-Saving a new season to an empty slot keeps your finished farm untouched. Replacing the current slot asks for explicit confirmation and offers a one-click backup download first. Completed seasons, cleared rules, star ratings (one star per active rule) and the five-star **Master Season** badge for clearing all five rules together are recorded in **Contracts**, the main menu save cards and farm backups.
+Saving a new season in a new save keeps your finished farm untouched. Replacing the current slot asks for explicit confirmation and offers a one-click backup download first. Completed seasons, cleared rules, star ratings (one star per active rule) and the five-star **Master Season** badge for clearing all five rules together are recorded in **Contracts**, the main menu save cards and farm backups.
 
 Scripts can inspect active season rules in both languages:
 
@@ -628,7 +628,7 @@ if surplus > 0:
     farm.sell(Crop.Wheat, surplus)
 ```
 
-**Stop** keeps completed sections and skips the rest of the run. To finish an interrupted morning, load a state-aware saved routine and run it manually. Each of the three slots keeps its own farm, draft, program library, assignments, field selection, speed and camera preference. Existing single-field saves retain their crops, upgrades, finances and editor contents.
+**Stop** keeps completed sections and skips the rest of the run. To finish an interrupted morning, load a state-aware saved routine and run it manually. Each save keeps its own farm, draft, program library, assignments, field selection, speed and camera preference. Existing single-field saves retain their crops, upgrades, finances and editor contents.
 
 Open **Settings** with the gear at the right end of the bottom bar. Choose **Quit to main menu** to save and return to the title screen. During a run, **Stop run & quit to main menu** saves completed sections and skips the rest. Choose **Manage save & exit** to open the farm’s save details, where you can rename or delete it.
 
@@ -662,13 +662,13 @@ The server allows 10 requests per Google account and 150 across the site per UTC
 | --- | --- |
 | ![AcreOS main menu with Continue selected for the Clover Creek save](docs/screenshots/main-menu.webp) | ![Model gallery showing the A84, C65 and H180 tractors alongside their implements](docs/screenshots/model-gallery.webp) |
 
-**Continue** returns to the farm you last played. **Load Game** opens the save picker to resume, rename, back up or delete a farm. **New Game** uses an empty slot and never overwrites an existing farm.
+**Continue** returns to the farm you last played. **Load Game** lists your farms, most recently played first, to resume, rename, back up or delete one. **New Game** always creates a separate save and never overwrites an existing farm. There is no limit on the number of farms. Browser saves share the storage your browser gives the site, usually about 5 MB.
 
-With **Sign in with Google**, you get three separate cloud slots. Use the same Google account on another device to continue. To bring an existing guest farm along, select **Cloud saves → Copy** on the main menu, review the scripts and choose an empty cloud slot. The browser copy stays separate. **Cloud saves → Sign out** returns you to browser saves. Sound settings, practice progress and challenge records stay on the device.
+With **Sign in with Google**, you get separate cloud saves with 20 MB in total per account. Each farm can be up to 5 MB. When the 20 MB is used up, delete a farm or shorten scripts to make room. Use the same Google account on another device to continue. To bring an existing guest farm along, select **Cloud saves → Copy** on the main menu, review the scripts and choose **Copy farm**. The browser copy stays separate. **Cloud saves → Sign out** returns you to browser saves. Sound settings, practice progress and challenge records stay on the device.
 
-To move a farm using a file, open **Load Game**, select the farm and choose **Download backup**. On the other browser choose **Load Game → Import backup**. Review the progress and scripts, choose an empty slot and select **Restore farm**. The JSON file can be up to 5 MB. Restoring keeps the scripts in your library and clears their assignments by default. Keep schedules on only for scripts you trust. Nothing runs during import.
+To move a farm using a file, open **Load Game**, select the farm and choose **Download backup**. On the other browser choose **Load Game → Import backup**. Review the progress and scripts and select **Restore farm** to add it as a new farm. The JSON file can be up to 5 MB. Restoring keeps the scripts in your library and clears their assignments by default. Keep schedules on only for scripts you trust. Nothing runs during import.
 
-Before switching devices, choose **Settings → Quit to main menu** and wait for the menu to appear. If a save fails, keep the tab open and choose **Settings → Download recovery copy** to keep your farm, assignments and drafts. Retry after reconnecting. If the slot changed elsewhere or your sign-in expired, download the recovery copy before reloading. You can import the file into an empty slot without overwriting newer progress.
+Before switching devices, choose **Settings → Quit to main menu** and wait for the menu to appear. If a save fails, keep the tab open and choose **Settings → Download recovery copy** to keep your farm, assignments and drafts. Retry after reconnecting. If the slot changed elsewhere or your sign-in expired, download the recovery copy before reloading. You can import the file as a new farm without overwriting newer progress.
 
 Use the arrow keys and Enter to choose an option, or click or tap it. Escape goes back. **Settings** controls sound, in-game music and fullscreen on supported browsers.
 

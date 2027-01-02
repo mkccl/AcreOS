@@ -393,8 +393,9 @@ function validProgress(data: Progress) {
 }
 
 export const MAX_FARM_NAME = 24
-export const slots = ['sprout', 'carrot', 'wheat'] as const
-export type Slot = (typeof slots)[number]
+// The first three slots keep their original IDs, so older saves and links still open.
+const legacySlots = ['sprout', 'carrot', 'wheat']
+export type Slot = string
 
 export type Farm = {
   name: string
@@ -407,12 +408,44 @@ export type Farm = {
   progress?: Progress
 }
 
-export function slotLabel(slot: Slot) {
-  return `Slot 0${slots.indexOf(slot) + 1}`
+function slotNumber(slot: unknown) {
+  if (typeof slot !== 'string') return 0
+  const legacy = legacySlots.indexOf(slot)
+  if (legacy >= 0) return legacy + 1
+  const match = /^slot-([1-9]\d{0,8})$/.exec(slot)
+  const number = match ? Number(match[1]) : 0
+  return number > legacySlots.length ? number : 0
 }
 
+export function isSlot(slot: unknown): slot is Slot {
+  return slotNumber(slot) > 0
+}
+
+export function slotId(number: number): Slot {
+  return legacySlots[number - 1] ?? `slot-${number}`
+}
+
+/** The slot after the highest one in use, so new farms never take a place between older ones. */
+export function nextSlot(taken: Iterable<Slot>): Slot {
+  let highest = 0
+  for (const slot of taken) highest = Math.max(highest, slotNumber(slot))
+  return slotId(highest + 1)
+}
+
+export function slotLabel(slot: Slot) {
+  return `Slot ${String(slotNumber(slot)).padStart(2, '0')}`
+}
+
+const slotIcons = [...legacySlots, 'corn', 'tomato', 'sunflower', 'strawberry', 'lettuce', 'grape']
+
+export function slotArt(slot: Slot) {
+  return `/menu/${slotIcons[(Math.max(1, slotNumber(slot)) - 1) % slotIcons.length]}.svg`
+}
+
+const keyPrefix = 'acreos:save:v1:'
+
 function key(slot: Slot) {
-  return `acreos:save:v1:${slot}`
+  return keyPrefix + slot
 }
 
 function isTimestamp(value: unknown) {
@@ -599,19 +632,46 @@ export function createNewSeasonSave(
 }
 
 export type SavedFarm = { slot: Slot; farm: Farm }
+type MenuEntry = { slot: Slot; farm: Farm | 'unavailable' }
 
-export function readMenuSaves(read = readFarm) {
-  let latest: SavedFarm | undefined
-  const entries = slots.map((slot) => {
+export type SaveSource = { slots: () => Slot[]; read: (slot: Slot) => Farm | null }
+
+function browserSlots() {
+  const found: Slot[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const name = localStorage.key(i)
+    if (!name?.startsWith(keyPrefix)) continue
+    const slot = name.slice(keyPrefix.length)
+    if (isSlot(slot)) found.push(slot)
+  }
+  return found
+}
+
+export const browserSaves: SaveSource = { slots: browserSlots, read: readFarm }
+
+const lastPlayed = ({ farm }: MenuEntry) => (farm === 'unavailable' ? -Infinity : farm.lastPlayedAt)
+
+/** Every saved farm, most recently played first. `blocked` means storage can't be listed. */
+export function readMenuSaves({ slots, read }: SaveSource = browserSaves) {
+  let taken: Slot[] = []
+  let blocked = false
+  try {
+    taken = slots()
+  } catch {
+    blocked = true
+  }
+  const entries: MenuEntry[] = []
+  for (const slot of taken.sort((a, b) => slotNumber(a) - slotNumber(b))) {
     try {
       const farm = read(slot)
-      if (farm && (!latest || farm.lastPlayedAt > latest.farm.lastPlayedAt)) {
-        latest = { slot, farm }
-      }
-      return { slot, farm }
+      if (farm) entries.push({ slot, farm })
     } catch {
-      return { slot, farm: 'unavailable' as const }
+      entries.push({ slot, farm: 'unavailable' })
     }
-  })
-  return { entries, latest }
+  }
+  entries.sort((a, b) => lastPlayed(b) - lastPlayed(a) || 0)
+  const [first] = entries
+  const latest: SavedFarm | undefined =
+    first && first.farm !== 'unavailable' ? { slot: first.slot, farm: first.farm } : undefined
+  return { entries, latest, blocked }
 }

@@ -8,8 +8,10 @@ import { coachRequest } from '../src/server/coach.server.ts'
 import { accountRequest, openAccounts } from '../src/server/accounts.server.ts'
 import { initial, TANK_LITRES } from '../src/game/farm.ts'
 import { todayNet } from '../src/game/cashFlow.ts'
-import { developerFunds, guest, maxSaveBytes } from '../src/lib/account.ts'
-import { slots } from '../src/lib/saves.ts'
+import { developerFunds, guest, maxCloudBytes, maxSaveBytes } from '../src/lib/account.ts'
+import { slotId } from '../src/lib/saves.ts'
+
+const slots = ['sprout', 'carrot', 'wheat']
 
 const origin = 'https://acreos.example'
 const clientId = 'test-client.apps.googleusercontent.com'
@@ -593,4 +595,39 @@ test('opening Gemini and confirming send no game data, even when a session alrea
   assert.equal(calls(), 1)
   await assert.rejects(coach(after.player.session, diagnosis), /limit reached/)
   assert.equal(calls(), 1)
+})
+
+test('an account keeps any number of farms within its total storage budget', async () => {
+  const player = await login()
+  const create = (n: number, save: unknown = farm) =>
+    player.write({ slot: slotId(n), farm: save, revision: null })
+  for (let n = 1; n <= 10; n++) assert.equal((await create(n)).status, 200)
+  assert.equal((await player.get()).saves.length, 10)
+
+  const sized = (chars: number) => ({
+    ...farm,
+    progress: { ...farm.progress, code: 'x'.repeat(chars) },
+  })
+  const large = sized(4.5 * 1024 * 1024)
+  for (let n = 11; n <= 14; n++) assert.equal((await create(n, large)).status, 200)
+  assert.equal((await create(15, large)).status, 413)
+  assert.equal((await create(14, large)).status, 409)
+
+  const { revision } = await (await create(15)).json()
+  const update = (save: unknown, rev = revision) =>
+    player.write({ slot: slotId(15), farm: save, revision: rev })
+  assert.equal((await update(large)).status, 413)
+  assert.equal((await update(large, 'stale')).status, 409)
+  const same = await update({ ...farm, lastPlayedAt: 26 })
+  assert.equal(same.status, 200)
+
+  const other = await login({ sub: 'player-2' })
+  assert.equal((await other.write({ slot, farm: large, revision: null })).status, 200)
+
+  const stored = (await player.get()).saves
+  const used = stored.reduce((sum: number, s: { data: string }) => sum + s.data.length, 0)
+  assert.ok(used <= maxCloudBytes)
+  const freed = stored.find((s: { slot: string }) => s.slot === slotId(11))
+  await player.write({ slot: freed.slot, farm: null, revision: freed.revision })
+  assert.equal((await update(large, (await same.json()).revision)).status, 200)
 })

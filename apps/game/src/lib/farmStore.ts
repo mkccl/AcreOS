@@ -8,7 +8,9 @@ import {
   type Player,
 } from './account.ts'
 import {
+  browserSaves,
   isCurrent,
+  nextSlot,
   parseFarm,
   readFarm,
   writeFarm,
@@ -16,6 +18,8 @@ import {
   type Progress,
   type Slot,
 } from './saves.ts'
+
+class SaveConflict extends Error {}
 
 async function accountApi(method: string, session?: string, data?: unknown) {
   const body = JSON.stringify(data)
@@ -34,7 +38,7 @@ async function accountApi(method: string, session?: string, data?: unknown) {
     signal: AbortSignal.timeout(15_000),
   }).catch(() => null)
   if (response?.status === 409) {
-    throw Error('This slot changed on another tab or device. Reload to see the latest save.')
+    throw new SaveConflict('This slot changed on another tab or device. Reload to see the latest save.')
   }
   if (response?.status === 401) {
     if (method === 'DELETE') return
@@ -42,6 +46,10 @@ async function accountApi(method: string, session?: string, data?: unknown) {
   }
   if (response?.status === 403 && method === 'PATCH')
     throw Error('Developer access is unavailable. Reload to check your account.')
+  if (response?.status === 413)
+    throw Error(
+      'Your 20 MB of cloud storage is full. Shorten scripts or delete another cloud farm in Load Game.',
+    )
   if (response?.status === 400) throw Error('AcreOS couldn’t validate this save.')
   if (!response?.ok)
     throw Error('Couldn’t reach your account. Check your connection and try again.')
@@ -69,6 +77,14 @@ export class FarmStore {
     if (state.player) for (const save of state.saves) this.saves.set(save.slot, save)
   }
 
+  slots = () => (this.player ? [...this.saves.keys()] : browserSaves.slots())
+
+  cloudBytes() {
+    let total = 0
+    for (const { data } of this.saves.values()) total += new Blob([data]).size
+    return total
+  }
+
   read = (slot: Slot) => {
     if (!this.player) return readFarm(slot)
     const save = this.saves.get(slot)
@@ -94,6 +110,22 @@ export class FarmStore {
       checkpointDay: action === 'checkpoint' ? updated.progress.farm.day : current.checkpointDay,
     })
     return updated
+  }
+
+  /** Saves a farm in a new slot and returns that slot. */
+  async create(farm: Farm): Promise<Slot> {
+    let slot = nextSlot(this.slots())
+    try {
+      await this.write(slot, null, farm)
+    } catch (e) {
+      if (!(e instanceof SaveConflict) || !this.player) throw e
+      // Another device took this slot since the menu loaded.
+      const account = await loadAccount()
+      if (!account.player || account.player.session !== this.player.session) throw e
+      slot = nextSlot([...this.slots(), ...account.saves.map((save) => save.slot)])
+      await this.write(slot, null, farm)
+    }
+    return slot
   }
 
   write(slot: Slot, previous: Farm | null, farm: Farm | null): void | Promise<void> {

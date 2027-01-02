@@ -14,7 +14,9 @@ import {
   saveSolved,
 } from '../src/game/practice/progress.ts'
 import { parseProgramFile, programFilename } from '../src/game/programFiles.ts'
-import { parseFarm, slots } from '../src/lib/saves.ts'
+import { parseFarm } from '../src/lib/saves.ts'
+
+const slots = ['sprout', 'carrot', 'wheat']
 
 test('switching practice drafts cannot change the starter, another exercise or a new session', () => {
   const first = newSession()

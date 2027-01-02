@@ -9,7 +9,7 @@ import { MAX_FARM_NAME, slotLabel, type Farm, type Slot } from '@/lib/saves'
 import './farm-dialog.css'
 
 export type FarmAction =
-  | { kind: 'create'; slot: Slot; farm: null }
+  | { kind: 'create'; cloud: boolean; farm: null }
   | { kind: 'rename' | 'delete'; slot: Slot; farm: Farm }
 
 type DialogProps = {
@@ -45,7 +45,13 @@ export function FarmDialog({ action, busy, onCancel, onConfirm, error }: DialogP
           if (ready) onConfirm(name.trim(), seed, events ? DEFAULT_EVENTS : undefined)
         }}
       >
-        <span className="pixel-label">{slotLabel(action.slot)}</span>
+        <span className="pixel-label">
+          {action.kind === 'create'
+            ? action.cloud
+              ? 'Cloud save'
+              : 'Browser save'
+            : slotLabel(action.slot)}
+        </span>
         <h2 id="save-title">
           {deleting ? 'Delete save?' : creating ? 'New Game' : 'Rename farm'}
         </h2>

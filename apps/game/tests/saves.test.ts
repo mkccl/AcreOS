@@ -17,7 +17,18 @@ import {
 } from '../src/game/farm.ts'
 import { offers, sell, storeCrop } from '../src/game/market.ts'
 import { haul, setRoute } from '../src/game/logistics.ts'
-import { readFarm, readMenuSaves, slots, writeFarm } from '../src/lib/saves.ts'
+import {
+  isSlot,
+  nextSlot,
+  readFarm,
+  readMenuSaves,
+  slotArt,
+  slotId,
+  slotLabel,
+  writeFarm,
+} from '../src/lib/saves.ts'
+
+const slots = ['sprout', 'carrot', 'wheat']
 
 const storage = new Map<string, string>()
 const farm = { name: 'Hawthorn', createdAt: 100, lastPlayedAt: 100 }
@@ -38,6 +49,10 @@ beforeEach(() => {
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
+      get length() {
+        return storage.size
+      },
+      key: (index: number) => [...storage.keys()][index] ?? null,
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => storage.set(key, value),
       removeItem: (key: string) => storage.delete(key),
@@ -52,6 +67,33 @@ test('renaming and deleting a farm leave other slots intact', () => {
   assert.deepEqual(readFarm(first), farm)
   writeFarm(first, farm, null)
   assert.deepEqual(slots.map(readFarm), [null, ...farms.slice(1)])
+})
+
+test('players can keep any number of farms, listed most recent first', () => {
+  storage.set('acreos:other', '1')
+  storage.set('acreos:save:v1:unknown', '{}')
+  const created: string[] = []
+  for (let i = 1; i <= 25; i++) {
+    const slot = nextSlot(created)
+    assert.equal(slot, slotId(i))
+    assert.ok(isSlot(slot))
+    writeFarm(slot, null, { ...farm, lastPlayedAt: i })
+    created.push(slot)
+  }
+  assert.deepEqual(created.slice(0, 4), ['sprout', 'carrot', 'wheat', 'slot-4'])
+  const { entries, latest, blocked } = readMenuSaves()
+  assert.equal(blocked, false)
+  assert.deepEqual(
+    entries.map((e) => e.slot),
+    created.slice().reverse(),
+  )
+  assert.equal(latest?.slot, 'slot-25')
+  assert.equal(nextSlot(['slot-12']), 'slot-13')
+  assert.equal(slotLabel('sprout'), 'Slot 01')
+  assert.equal(slotLabel('slot-12'), 'Slot 12')
+  assert.equal(slotArt('wheat'), '/menu/wheat.svg')
+  for (const bad of ['', 'other', 'slot-3', 'slot-04', 'slot-4x', 'slot-1234567890', 4, null])
+    assert.equal(isSlot(bad), false)
 })
 
 test('stale tabs cannot create over or delete a changed save', () => {
@@ -389,7 +431,7 @@ test('Continue picks the last farm played and skips unavailable or deleted saves
   const { entries, latest } = readMenuSaves()
   assert.deepEqual(
     entries.map(({ farm }) => farm),
-    [farm, null, 'unavailable'],
+    [farm, 'unavailable'],
   )
   assert.deepEqual(latest, { slot: first, farm })
 })
