@@ -9,6 +9,7 @@ import './farm-hud.css'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import {
   ArrowLeft,
+  Award,
   BookOpen,
   ChevronDown,
   ChevronRight,
@@ -39,7 +40,7 @@ import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { addEvents } from './events'
-import { cashChange, clockTime, money, resetFarm, type Program } from './farm'
+import { cashChange, clockTime, money, resetFarm, type Farm, type Program, type Step } from './farm'
 import { depotCapacity, estates, siteIndex } from './logistics'
 import { activeOffer, canDeliver, capacity, deliver, stored, surplusPercent } from './market'
 import { advise, mission, samplesFor, skipsRows } from './scripts'
@@ -78,6 +79,23 @@ import { FieldView } from './FieldView'
 import { bundledCodeSize } from './prepare'
 import { activeRules, codeLimit, formatRuleList, seasonNumber } from './seasons'
 import { RunReportPanel } from './RunReportPanel'
+import {
+  award,
+  farmGoals,
+  findAchievement,
+  isRare,
+  observe,
+  resetAchievements,
+  restoreAchievements,
+  seeAchievement,
+  startRun,
+  titleOf,
+  unseenCount,
+  type AchievementId,
+  type Achievements,
+} from './achievements'
+import { AchievementUnlock } from './AchievementUnlock'
+import { SeedRack } from './SeedRack'
 import { RunPreview } from './RunPreview'
 import { GameSharedScriptDialog, useSharedScriptHash } from './SharedScriptDialog'
 import { unlocks, useSimulation, welcome, type RunResult } from './useSimulation'
@@ -106,6 +124,7 @@ const titles = {
   report: 'Run report',
   preview: 'Script preview',
   newSeason: 'Start a new season',
+  rack: 'Seed rack',
 }
 type Menu = keyof typeof titles | 'tutorial' | null
 const departments = [
@@ -116,6 +135,7 @@ const departments = [
   ['production', Factory, 'Production'],
   ['shop', Store, 'Shop'],
   ['programs', CalendarClock, 'Schedules'],
+  ['rack', Award, 'Seed rack'],
 ] as const
 const management = [
   ['fields', MapPin, 'Fields'],
@@ -161,6 +181,8 @@ type GameProps =
 export default function Game(props: GameProps) {
   const { slot, save, onExit } = props
   const demo = slot === null
+  // Demo farms are never saved, so they have nothing to collect.
+  const offered = ([key]: readonly [string, ...unknown[]]) => !demo || key !== 'rack'
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
   const [committing, setCommitting] = useState(false)
   const [autosave] = useState(() =>
@@ -304,6 +326,53 @@ export default function Game(props: GameProps) {
   const { sound } = sim
   const saveTimer = useRef<number | undefined>(undefined)
 
+  const [achievements, setAchievements] = useState<Achievements>(() =>
+    demo ? { earned: [] } : restoreAchievements(progress?.achievements, farm),
+  )
+  const collected = useRef(achievements)
+  const [waiting, setWaiting] = useState<AchievementId[]>([])
+  const [celebrating, setCelebrating] = useState<AchievementId[]>()
+  const [packet, setPacket] = useState<AchievementId>()
+  const rackButton = useRef<HTMLButtonElement>(null)
+  function collect(next: Achievements) {
+    collected.current = next
+    setAchievements(next)
+  }
+  function unlock(next: Achievements, ids: AchievementId[], at: Farm) {
+    const { state, fresh } = award(next, ids, at)
+    if (state !== collected.current) collect(state)
+    if (!fresh.length) return
+    setWaiting((current) => [...current, ...fresh])
+    for (const id of fresh)
+      append('Achievement unlocked · ' + titleOf(findAchievement(id)!), 'success')
+  }
+  function witness(details: Parameters<typeof startRun>[0]) {
+    if (demo) return
+    const run = startRun(details)
+    return (before: Farm, step: Step) => {
+      const { state, ids } = observe(collected.current, before, step.state, step, run)
+      unlock(state, ids, step.state)
+    }
+  }
+  useEffect(() => {
+    if (!demo) unlock(collected.current, farmGoals(farm), farm)
+  }, [farm])
+  // Wait until the player is looking at the field. Anything missed stays marked in the rack.
+  const watching = ready && !panel && !shared.incoming
+  useEffect(() => {
+    if (!watching) setCelebrating(undefined)
+    else if (!celebrating && waiting.length) {
+      const rare = waiting.find((id) => isRare(findAchievement(id)!))
+      const next = rare ? [rare] : waiting.slice(0, 3)
+      setCelebrating(next)
+      setWaiting(waiting.filter((id) => !next.includes(id)))
+    }
+  }, [watching, celebrating, waiting])
+  function openPacket(id?: AchievementId) {
+    setPacket(id)
+    if (id) collect(seeAchievement(collected.current, id))
+  }
+
   function persist() {
     window.clearTimeout(saveTimer.current)
     return autosave?.flush()
@@ -322,10 +391,12 @@ export default function Game(props: GameProps) {
       speed,
       follow: closeUp,
       developerLimits,
+      ...(!demo && { achievements }),
     }
     // Keep completed passes and management actions durable. Coalesce editor keystrokes only.
     if (
       last?.farm === farm &&
+      last.achievements === achievements &&
       last.fieldId === fieldId &&
       last.activeFile === activeFile &&
       last.machineId === machineId &&
@@ -353,6 +424,7 @@ export default function Game(props: GameProps) {
     speed,
     closeUp,
     developerLimits,
+    achievements,
   ])
   useEffect(() => {
     if (!autosave) return
@@ -404,6 +476,7 @@ export default function Game(props: GameProps) {
     if (checking && next !== 'gemini') clearReply()
     if ((menu === 'preview' || sim.preview) && running) sim.stop(true)
     if (next !== 'crops') setSelectedCrop(undefined)
+    setPacket(undefined)
     setNotice(undefined)
     setPanel(next)
   }
@@ -514,6 +587,10 @@ export default function Game(props: GameProps) {
     try {
       const next = change(farm)
       sim.commit(next)
+      if (!demo) {
+        const { state, ids } = observe(collected.current, farm, next)
+        unlock(state, ids, next)
+      }
       const location = machineId && machines(next).find((m) => m.id === machineId)?.fieldId
       if (typeof location === 'number' && location !== fieldId) sim.choose(location)
       if (next.served.length > farm.served.length) sound.play('achievement')
@@ -770,6 +847,7 @@ export default function Game(props: GameProps) {
       activeFile,
       developerLimits,
       machineId,
+      witness({ source: code, language, filename: activeFile, programs }),
     )
   }
   function dispatch(source: string) {
@@ -779,7 +857,19 @@ export default function Game(props: GameProps) {
     show(null)
     setExpandPlayback(false)
     setDispatching(true)
-    sim.run(source, language, [], 0, complete, setErr, false, 'Harvester dispatch', developerLimits)
+    sim.run(
+      source,
+      language,
+      [],
+      0,
+      complete,
+      setErr,
+      false,
+      'Harvester dispatch',
+      developerLimits,
+      undefined,
+      witness({ language, programs: [] }),
+    )
   }
   function playPreview(single: boolean) {
     if (!sim.preview?.length) return
@@ -923,6 +1013,7 @@ export default function Game(props: GameProps) {
   const activeSeason = seasonNumber(farm)
   const seasonRules = activeRules(farm)
   const business = { farm, field, busy: running, trade, open: show }
+  const unseen = unseenCount(achievements) - (celebrating?.length ?? 0)
   const managementPage = management.some(([key]) => key === menu)
   const parentMenu = schedulePreview
     ? previewParent
@@ -992,13 +1083,19 @@ export default function Game(props: GameProps) {
         }
         navigation={
           <nav className="farmNav" aria-label="Farm management">
-            {departments.map(([key, , text]) => (
+            {departments.filter(offered).map(([key, , text]) => (
               <button
                 key={key}
-                ref={key === 'shop' ? shopTrigger : undefined}
+                ref={key === 'shop' ? shopTrigger : key === 'rack' ? rackButton : undefined}
                 onClick={() => show(key)}
                 aria-label={text}
-                aria-description={key === 'stock' ? `${stored(farm)} stored` : undefined}
+                aria-description={
+                  key === 'stock'
+                    ? `${stored(farm)} stored`
+                    : key === 'rack' && unseen
+                      ? `${unseen} new`
+                      : undefined
+                }
               >
                 <img src={`/menu/${key}.png`} alt="" />
                 <span className="farmNavLabel">
@@ -1013,6 +1110,7 @@ export default function Game(props: GameProps) {
                       farm.ownedHarvesters.some(
                         (k) => farm.fleet?.[k]?.morning !== undefined,
                       )))) && <i />}
+                {key === 'rack' && unseen > 0 && <b className="rackCount">{unseen}</b>}
               </button>
             ))}
             <button className="farmSettings" aria-label="Settings" onClick={() => show('settings')}>
@@ -1040,6 +1138,20 @@ export default function Game(props: GameProps) {
           show('advance')
         }}
         open={show}
+        unlock={
+          celebrating && (
+            <AchievementUnlock
+              key={celebrating.join()}
+              ids={celebrating}
+              rack={rackButton}
+              done={() => setCelebrating(undefined)}
+              open={(id) => {
+                show('rack')
+                openPacket(id)
+              }}
+            />
+          )
+        }
       />
       <Workspace>
         <ScriptPane
@@ -1364,7 +1476,7 @@ export default function Game(props: GameProps) {
           navigation={
             managementPage && (
               <nav className="menuNav" aria-label="Farm management" inert={committing}>
-                {management.map(([key, Icon, text]) => (
+                {management.filter(offered).map(([key, Icon, text]) => (
                   <button
                     key={key}
                     aria-current={key === menu ? 'page' : undefined}
@@ -1432,6 +1544,7 @@ export default function Game(props: GameProps) {
                 machineId,
                 speed,
                 follow: closeUp,
+                achievements,
               }}
               busy={running}
               onCancel={() => show('contracts')}
@@ -1547,6 +1660,16 @@ export default function Game(props: GameProps) {
             />
           )}
           {menu === 'stock' && <Storage {...business} />}
+          {menu === 'rack' && (
+            <SeedRack
+              state={achievements}
+              farm={farm}
+              farmName={save.name}
+              programs={programs}
+              selected={packet}
+              select={openPacket}
+            />
+          )}
           {menu === 'fields' && (
             <Fields
               {...business}
@@ -1866,14 +1989,16 @@ export default function Game(props: GameProps) {
                 {demo
                   ? 'Return to day 39 with the original scripts? This clears your demo changes.'
                   : activeSeason > 1
-                    ? `Start Season ${activeSeason} again with six rows, $1,250 and the bakery order? This clears your progress, purchases, saved scripts and schedules in this slot, while keeping Season ${activeSeason} rules and past season records.`
-                    : 'Start again with six rows, $1,250 and the bakery order? This clears your progress, purchases, saved scripts and schedules in this slot.'}
+                    ? `Start Season ${activeSeason} again with six rows, $1,250 and the bakery order? This clears your progress, purchases, saved scripts and schedules in this slot, while keeping Season ${activeSeason} rules, past season records and seed packets from earlier seasons.`
+                    : 'Start again with six rows, $1,250 and the bakery order? This clears your progress, purchases, seed packets, saved scripts and schedules in this slot.'}
               </p>
               <Button
                 className="primary"
                 onClick={() => {
                   if (props.slot === null) return props.onRestartDemo()
                   setDeveloperLimits(undefined)
+                  setWaiting([])
+                  collect(resetAchievements(collected.current, farm))
                   sim.commit(resetFarm(farm))
                   sim.choose(0)
                   setPrograms([])
