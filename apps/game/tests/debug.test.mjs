@@ -157,3 +157,43 @@ test('only breakpoints in reachable helpers trigger replay', () => {
     assert.equal(debug, expected)
   }
 })
+
+for (const language of Object.keys(runners)) {
+  test(language + ' · recursive frames retain their own values and unwind', () => {
+    const source =
+      language === 'python'
+        ? 'def count(n):\n if n:\n  count(n-1)\n print(n)\ncount(2)'
+        : 'function count(n){\n if(n)\n  count(n-1);\n print(n);\n}\ncount(2)'
+    const trace = { frames: [] }
+    compilePlan(runners, source, initial(), { language }, trace)
+    const stops = trace.frames.filter((f) => f.line === 4)
+    assert.deepEqual(
+      stops.map((f) => f.callers.length),
+      [3, 2, 1],
+    )
+    assert.deepEqual(
+      stops[0].callers.map((f) => Object.fromEntries(f.variables).n),
+      ['1', '2', undefined],
+    )
+  })
+  test(
+    language + ' · row watches read the paused frame and respect the sensor upgrade',
+    async () => {
+      const { watchValue } = await import('../src/game/watch.ts')
+      const py = language === 'python'
+      const source = py
+        ? 'for row in field.rows:\n print(row.index)'
+        : 'for (const row of field.rows) {\n print(row.index); }'
+      const trace = { frames: [] }
+      compilePlan(runners, source, initial(), { language }, trace)
+      const frames = trace.frames.filter((f) => f.line === 2)
+      const watch = (expr) => watchValue(expr, frames[1], language)
+      assert.equal(watch('row.index + 2 * 4'), '9')
+      assert.equal(watch('row.state == RowState.Soil'), py ? 'True' : 'true')
+      assert.equal(watch('row.moisture'), 'Unavailable')
+      assert.equal(watch('farm.wait(1)'), 'Unavailable')
+      assert.equal(watch('row.index = 4'), 'Unavailable')
+      assert.equal(watch('unknown + 1'), 'Unavailable')
+    },
+  )
+}

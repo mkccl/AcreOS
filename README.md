@@ -196,11 +196,17 @@ Events come from the farm seed, so reloading, previewing or skipping days never 
 
 ## Choose a language
 
-Use the language selector above the editor to switch between **Python** (farm.py) and **TypeScript** (farm.ts). Each farm keeps a separate draft and previous script for each language. Switching opens the other draft, starting with the current task on first use. Existing saves open in Python. Examples, completions, the API tab and hints follow the selection.
+Use the file picker or the language selector to switch between **Python** (farm.py) and **TypeScript** (farm.ts). Each farm keeps a separate draft and previous script for each language. Switching opens the other draft, starting with the current task on first use. Existing saves open in Python. Examples, completions, the API tab and hints follow the selection.
 
 When the farm and editor sit side by side, drag the divider left for more coding space or right for a wider farm. You can also focus the divider with Tab and use the left and right arrow keys. Your browser remembers the width across farms, practice and challenges. Double-click the divider or press Enter while it has focus to restore the default.
 
 Click an underlined script ID to open that job in a tab. Select the caller’s tab to return to the same place in your code. The current global draft stays on the left. Switch between Python and TypeScript drafts in the file picker.
+
+Monaco opens by default on desktop. Narrow screens (850 px and below) and devices with a coarse primary pointer start in CodeMirror. Use the workspace button to switch editors with the same draft. Resizing keeps your current editor open.
+
+In Monaco, press **F1** for commands, **F12** for a definition, **Shift + F12** for references and **F2** to rename a local symbol. Hover for documentation and types, or type an opening parenthesis for parameter hints. **Editor settings** in the toolbar saves font size, wrapping, minimap, sticky scroll, parameter hints and game shortcuts in this browser.
+
+Pyright and the TypeScript language service check the active script locally with typed farm APIs. These checks complement the game’s parser and are advisory. A script can still fail at runtime, for example when a field lacks the required equipment. Saved helpers contribute bindings to their callers. Edit a helper in its own tab and update callers separately when renaming a shared function.
 
 To edit a long routine, use the magnifying glass or press Ctrl or ⌘ + F inside the editor. Enter and Shift + Enter move between matches. Replace one or all matches, then press Escape to return to the code. Ctrl or ⌘ + Z undoes the replacement. During manual playback you can still search the locked draft.
 
@@ -357,6 +363,8 @@ Put each `use` on its own line with the exact double-quoted name. Update callers
 In the farm, practice or a challenge, click the dot beside a statement or press **F9** on that line. Use the same control to remove the breakpoint. Dots follow edits and last for the current session. To break inside a saved helper, open its saved code in the editor, set a dot, then reopen the caller.
 
 Choose **Run script**. A red dot pauses playback **before** the statement. Read the highlighted line, function and variables alongside the farm. **Line** advances one statement, even a calculation. **Continue** runs to the next breakpoint, including the next visit inside a loop. **Stop** keeps completed actions. By contrast, **Step** from an ordinary pause advances one farm action. When debugging you can stop between a move and its matching work call.
+
+Select a frame in **Call stack** to see its recorded variables. Expand a row to inspect its state and crop. Add an expression such as `row.index + 1` or `count > 0` under **Watch**. Watches follow the selected frame across pauses in this workspace. They support recorded names, row details, simple array indexes, arithmetic and comparisons. Calls and assignments are disabled. An unavailable value may be out of scope or missing from the replay.
 
 Planning still happens first. On a runtime error, the debugger tries to show the variables at the failing statement, even without dots. Failed plans spend nothing. Syntax errors and timeouts have no snapshot. Scheduled mornings run as usual, so you can step over `farm.wait()` but cannot pause inside an assigned routine.
 
@@ -681,7 +689,7 @@ Software rendering starts with fewer plants, lower resolution and contact shadow
 
 TanStack Start, React, TypeScript, Tailwind and shadcn/ui provide the game screen. Three.js renders the tractors, farmyard, implements and crops. Grains and corn leave stubble until the next cultivation. Scripts see harvested rows as soil. Settings controls game sound and optional music.
 
-CodeMirror handles both Python and TypeScript. A reusable worker loads the runtimes needed by the draft and assigned routines. MicroPython runs Python. Sucrase strips TypeScript annotations and QuickJS runs the resulting JavaScript in WebAssembly. Both runtimes read and update the same private simulation snapshot through a shared planner. Each scheduled routine and machine call gets a fresh scope. A failed daily field plan rolls back its own work and leaves other fields available. The planner reserves shared resources in priority order unless the farm plan calls fields explicitly. Playback coordinates machines, rows, entrances and transactions before saving completed steps.
+The desktop workspace loads Monaco, with a separate worker for each language service. CodeMirror provides the mobile and fallback editor. Both editors share the game’s context-aware completion rules. A reusable worker loads the runtimes needed by the draft and assigned routines. MicroPython runs Python. Sucrase strips TypeScript annotations and QuickJS runs the resulting JavaScript in WebAssembly. Both runtimes read and update the same private simulation snapshot through a shared planner. Each scheduled routine and machine call gets a fresh scope. A failed daily field plan rolls back its own work and leaves other fields available. The planner reserves shared resources in priority order unless the farm plan calls fields explicitly. Playback coordinates machines, rows, entrances and transactions before saving completed steps.
 
 The editor accepts up to 12,000 characters per runnable script. The planner limits each machine to 300 commands per field in a run and allows 2.2 seconds overall, including any morning routines triggered by that run. Each horizontal move counts as one fifth of a command, including an immediately following work call. Standalone work calls also cost one fifth. Hitting a limit cancels the plan before playback. The multi-morning control plans one day at a time. Imports and system operations are restricted. Only run code you trust.
 

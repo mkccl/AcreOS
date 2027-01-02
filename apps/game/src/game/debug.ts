@@ -3,13 +3,18 @@ import { parser as javascript } from '@lezer/javascript'
 import type { Language } from './language.ts'
 import { member, pythonValues } from './pythonValues.ts'
 
-export type Snapshot = {
+export type DebugFrame = {
+  language?: Language
   script?: string
   // A farm plan may pause in an assigned script on another field.
   fieldId?: number
   line: number
   fn: string
   variables: [string, string][]
+  members?: Record<string, string>
+}
+export type Snapshot = DebugFrame & {
+  callers?: DebugFrame[]
   actions: number
 }
 export type Trace = {
@@ -26,11 +31,7 @@ export const constantNames = Object.fromEntries(
 // Only the second, disposable interpreter sees these probes. Resolve names in
 // the guest's lexical scope, including function parameters (MicroPython's
 // locals() returns globals). A missing or uninitialized binding is skipped.
-export function instrument(
-  source: string,
-  language: Language,
-  include: (line: number) => boolean = () => true,
-) {
+export function instrument(source: string, language: Language) {
   const ts = language === 'typescript'
   const tree = (ts ? javascript.configure({ dialect: 'ts' }) : python).parse(source)
   const scopes = [{ fn: '', names: new Set<string>() }]
@@ -68,7 +69,7 @@ export function instrument(
           name !== 'EmptyStatement' &&
           parent !== 'ForSpec'
         : (name.endsWith('Statement') || name === 'StatementGroup') && parent !== 'StatementGroup'
-      if ((statement || arrowBody || name === 'elif') && include(line)) {
+      if (statement || arrowBody || name === 'elif') {
         const names = [...new Set(scopes.flatMap((s) => [...s.names]).reverse())].slice(0, 20)
         const values = names.map((n) => JSON.stringify(n) + ':' + (ts ? '()=>' : 'lambda: ') + n)
         const probe =
@@ -122,6 +123,12 @@ export function instrument(
           if (expr && !indent.trim())
             edits.push({ at: expr.from, text: '(' + probe + ' or (' }, { at: expr.to, text: '))' })
         } else edits.push({ at: from, text: probe + '; ' })
+      }
+      if (name === 'FunctionDefinition') {
+        // MicroPython has no _getframe. Count actual calls, including recursion,
+        // in the disposable replay only. Probe numbers stay source-relative.
+        const indent = source.slice(source.lastIndexOf('\n', from - 1) + 1, from)
+        edits.push({ at: from, text: '@_frame\n' + indent })
       }
       if (scope(name)) {
         const id =

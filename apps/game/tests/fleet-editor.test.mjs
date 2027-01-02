@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { apiReferenceFor, apiTopics, entriesForTopic } from '../src/game/apiSearch.ts'
 import { initial, newField } from '../src/game/farm.ts'
 import { machines, renameMachine } from '../src/game/machines.ts'
-import { suggestions } from './editor-language.ts'
+import { suggestions } from '../src/game/workspaceLanguage.ts'
 import { bundle } from '../src/game/prepare.ts'
 
 const farm = initial()

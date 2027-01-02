@@ -367,7 +367,7 @@ const inspector = `
 ((snapshot) => {
   delete globalThis._snapshot
   const labels = new Map(Object.entries(${JSON.stringify(constantNames)}))
-  const describe = Object.getOwnPropertyDescriptor, stringify = JSON.stringify
+  const describe = Object.getOwnPropertyDescriptor, stringify = JSON.stringify, Stack = Error
   function show(x, depth=0) {
     if(typeof x==="string") return labels.get(x) || stringify(x.slice(0,80))+(x.length>80?"…":"")
     if(typeof x==="bigint") return "<bigint>"
@@ -392,7 +392,8 @@ const inspector = `
     for(const key of Object.keys(reads)){
       try {pairs.push([key,show(reads[key]())])} catch {}
     }
-    recording=snapshot(line,fn,stringify(pairs))
+    const depth = Math.max(0, (new Stack().stack.match(/farm\\.ts:\\d+/g) || []).length - 1)
+    recording=snapshot(line,fn,stringify([depth,pairs]))
   }})
 })(_snapshot)
 `

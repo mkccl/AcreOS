@@ -205,6 +205,8 @@ function Harvest({ restart }: { restart: () => void }) {
         />
         <Workspace>
           <ScriptPane
+            run={() => run()}
+            preview={() => run(true)}
             sim={sim}
             code={code}
             language={language}

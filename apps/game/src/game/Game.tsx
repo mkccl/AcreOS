@@ -1180,6 +1180,9 @@ export default function Game(props: GameProps) {
       />
       <Workspace>
         <ScriptPane
+          choose={choose}
+          run={() => run()}
+          preview={() => run(0,true)}
           coachLine={tutor.line}
           sim={sim}
           language={language}
@@ -1846,6 +1849,15 @@ export default function Game(props: GameProps) {
                 <p>
                   Click an underlined ID to open a job in a tab. Select the previous tab to return
                   to the caller. Closing a tab keeps your draft. An orange dot marks unsaved edits.
+                </p>
+              </div>
+              <div className="entry">
+                <b>Desktop editor</b>
+                <p>
+                  Monaco opens by default on desktop. Press F1 for commands, F12 to jump to a
+                  definition, Shift + F12 for references or F2 to rename a symbol. Open Editor
+                  settings in the toolbar to customize the display and shortcuts. Use the
+                  workspace button to switch between Monaco and the standard editor.
                 </p>
               </div>
               <div className="entry">

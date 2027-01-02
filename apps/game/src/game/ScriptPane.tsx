@@ -3,6 +3,7 @@ import {
   Suspense,
   useCallback,
   useMemo,
+  useLayoutEffect,
   useState,
   useEffect,
   useRef,
@@ -10,6 +11,9 @@ import {
 } from 'react'
 import {
   Check,
+  Command,
+  PanelsTopLeft,
+  Settings2,
   ChevronDown,
   ChevronsRight,
   Code2,
@@ -33,12 +37,25 @@ import { ManualCopyUrlDialog } from './SharedScriptDialog'
 import type { useSimulation } from './useSimulation'
 import { ScriptIcon } from './ScriptIcon'
 import './scriptTabs.css'
+import './advancedWorkspace.css'
+import { Debugger } from './Debugger'
 import { jobLinks } from './scriptCalls'
 import { machines } from './machines'
 import type { FleetContext } from './fleetCompletions'
 import type { Program } from './farm'
 
 const emptyPrograms: Program[] = []
+function EditorFallback({ fallback }: { fallback: () => void }) {
+  useEffect(fallback, [fallback])
+  return <p role="status">Opening the standard editor…</p>
+}
+const MonacoEditor = lazy(async () => {
+  try {
+    return await import('./MonacoEditor')
+  } catch {
+    return { default: EditorFallback }
+  }
+})
 const Editor = lazy(() => import('./Editor'))
 type Simulation = ReturnType<typeof useSimulation>
 
@@ -49,8 +66,11 @@ export function useRunKeys(blocked: boolean, run: () => void, leaveFullView: () 
     function key(event: KeyboardEvent) {
       if (event.defaultPrevented || controls.current.blocked) return
       if (document.querySelector('.gamePage')) return
+      if (event.target instanceof Element && event.target.closest('.debugPanel, .editorOptions'))
+        return
       if (event.key === 'Escape') controls.current.leaveFullView()
       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+        if (event.target instanceof Element && event.target.closest('.monacoHost')) return
         event.preventDefault()
         if (!event.repeat) controls.current.run()
       }
@@ -72,6 +92,9 @@ export function ScriptPane({
   helpers,
   openFile,
   save,
+  run,
+  preview,
+  choose,
   sim,
   language,
   code,
@@ -96,6 +119,9 @@ export function ScriptPane({
   helpers?: string[]
   openFile?: (name?: string, machineId?: string) => void
   save?: () => void
+  run: () => void
+  preview: () => void
+  choose?: (id: number) => void
   sim: Simulation
   language: Language
   code: string
@@ -129,6 +155,14 @@ export function ScriptPane({
       programs,
     }
   }
+  const [watches, setWatches] = useState<string[]>([])
+  // Choose once so rotating or resizing keeps the current editor and undo history.
+  const [monaco, setMonaco] = useState<boolean>()
+  useLayoutEffect(
+    () => setMonaco(window.innerWidth > 850 && !window.matchMedia('(pointer: coarse)').matches),
+    [],
+  )
+  const fallback = useCallback(() => setMonaco(false), [])
   const debug = sim.snapshot
   useEffect(() => {
     if (debug) setReference(false)
@@ -173,143 +207,181 @@ export function ScriptPane({
     }
   }
 
-  if (setup)
-    return (
-      <>
+  const editorProps = {
+    save,
+    links,
+    openFile,
+    fleet,
+    filename,
+    helpers,
+    ref: editorRef,
+    language,
+    code,
+    breakpoints: sim.breakpoints,
+    change: (value: string) => {
+      sim.setLine(0)
+      change(value)
+    },
+    locked: editorLocked,
+    line: coachLine ?? sim.line,
+    onReady,
+    debug,
+  }
+  return (
+    <>
+      {setup ? (
         <nav className="tabs setupTabs">
           <strong>{setupTitle}</strong>
           <button onClick={cancelSetup} disabled={sim.running}>
             Cancel
           </button>
         </nav>
-        <div className="editArea">
-          <div className="editorShell">
-            {fileBar}
-            {setup}
-          </div>
-        </div>
-      </>
-    )
-  return (
-    <>
-      <nav className="tabs">
-        <button aria-pressed={!reference} onClick={() => setReference(false)}>
-          <ScriptIcon language={language} />
-          {hasFilePicker ? languages[language].name : file}
-        </button>
-        <button aria-expanded={reference} onClick={() => setReference(true)}>
-          <Code2 />
-          API
-        </button>
-        {!hasFilePicker && (
-          <select
-            className="language"
-            aria-label="Script language"
-            title="Switch language · each draft is kept separately"
-            value={language}
+      ) : (
+        <nav className="tabs">
+          <button aria-pressed={!reference} onClick={() => setReference(false)}>
+            <ScriptIcon language={language} />
+            {hasFilePicker ? languages[language].name : file}
+          </button>
+          <button aria-expanded={reference} onClick={() => setReference(true)}>
+            <Code2 />
+            API
+          </button>
+          {!hasFilePicker && (
+            <select
+              className="language"
+              aria-label="Script language"
+              title="Switch language · each draft is kept separately"
+              value={language}
+              disabled={editorLocked}
+              onChange={(event) => {
+                const next = event.target.value
+                if (isLanguage(next)) switchLanguage(next)
+              }}
+            >
+              {Object.entries(languages).map(([id, option]) => (
+                <option key={id} value={id}>
+                  {option.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="spacer" />
+          {monaco && (
+            <>
+              <button
+                className="icon"
+                title="Command palette (F1)"
+                aria-label="Commands"
+                onClick={() => editorRef.current?.commands?.()}
+              >
+                <Command />
+              </button>
+              <button
+                className="icon"
+                title="Editor settings"
+                aria-label="Editor settings"
+                onClick={() => editorRef.current?.settings?.()}
+              >
+                <Settings2 />
+              </button>
+            </>
+          )}
+          <button
+            className="icon"
+            title={monaco ? 'Switch to CodeMirror' : 'Switch to Monaco'}
+            aria-label={monaco ? 'Standard editor' : 'Advanced workspace'}
             disabled={editorLocked}
-            onChange={(event) => {
-              const next = event.target.value
-              if (isLanguage(next)) switchLanguage(next)
+            onClick={() => {
+              setSearchOpen(false)
+              setReference(false)
+              setMonaco(!monaco)
             }}
           >
-            {Object.entries(languages).map(([id, option]) => (
-              <option key={id} value={id}>
-                {option.name}
-              </option>
-            ))}
-          </select>
-        )}
-        <div className="spacer" />
-        {tokenBudget && (
-          <span
-            className="tokenBudget"
-            data-over={tokenBudget.used > tokenBudget.limit}
-            title="Compact code rule · tokens including helpers (comments and spacing are free)"
-          >
-            {tokenBudget.used}/{tokenBudget.limit}
-          </span>
-        )}
-        <button
-          title="Find and replace (Ctrl/⌘F)"
-          aria-label={editorLocked ? 'Find in script' : 'Find and replace'}
-          aria-pressed={searchOpen}
-          disabled={!sim.ready}
-          className="icon"
-          onClick={() => editorRef.current?.toggleSearch()}
-        >
-          <Search />
-        </button>
-        {share && (
-          <button
-            type="button"
-            className="icon"
-            title={copiedLink ? 'Script link copied' : 'Copy shareable script link'}
-            aria-label={copiedLink ? 'Script link copied' : 'Copy shareable script link'}
-            disabled={!sim.ready || !code.trim()}
-            onClick={() => void copyShareLink()}
-          >
-            {copiedLink ? <Check /> : <Link2 />}
+            <PanelsTopLeft />
           </button>
-        )}
-        {children}
-      </nav>
+          {tokenBudget && (
+            <span
+              className="tokenBudget"
+              data-over={tokenBudget.used > tokenBudget.limit}
+              title="Compact code rule · tokens including helpers (comments and spacing are free)"
+            >
+              {tokenBudget.used}/{tokenBudget.limit}
+            </span>
+          )}
+          <button
+            title="Find and replace (Ctrl/⌘F)"
+            aria-label={editorLocked ? 'Find in script' : 'Find and replace'}
+            aria-pressed={monaco ? undefined : searchOpen}
+            disabled={!sim.ready}
+            className="icon"
+            onClick={() => editorRef.current?.toggleSearch()}
+          >
+            <Search />
+          </button>
+          {share && (
+            <button
+              type="button"
+              className="icon"
+              title={copiedLink ? 'Script link copied' : 'Copy shareable script link'}
+              aria-label={copiedLink ? 'Script link copied' : 'Copy shareable script link'}
+              disabled={!sim.ready || !code.trim()}
+              onClick={() => void copyShareLink()}
+            >
+              {copiedLink ? <Check /> : <Link2 />}
+            </button>
+          )}
+          {children}
+        </nav>
+      )}
       <ManualCopyUrlDialog url={manualUrl} onClose={() => setManualUrl(null)} />
       <div className="editArea">
         <div className="editorShell">
           {fileBar}
-          <Suspense fallback={null}>
-            <Editor
-              key={viewKey}
-              viewKey={viewKey}
-              views={openTabs ? views : undefined}
-              save={save}
-              links={links}
-              openFile={openFile}
-              fleet={fleet}
-              filename={filename}
-              helpers={helpers}
-              ref={editorRef}
-              language={language}
-              code={code}
-              breakpoints={sim.breakpoints}
-              change={(value) => {
-                sim.setLine(0)
-                change(value)
-              }}
-              locked={editorLocked}
-              line={coachLine ?? sim.line}
-              onReady={onReady}
-              onSearchOpenChange={setSearchOpen}
-            />
-          </Suspense>
-          {debug && (
-            <section className="debugPanel" aria-label="Debugger" tabIndex={0}>
-              <header aria-live="polite">
-                <strong>
-                  {sim.running ? 'Paused' : 'Error'} · {debug.script ?? file} · Line {debug.line}
-                </strong>
-                <span>{debug.fn ? debug.fn + '()' : 'Top level'}</span>
-                {!sim.running && (
-                  <button aria-label="Dismiss debugger" onClick={() => sim.setLine(0)}>
-                    ×
-                  </button>
+          {setup}
+          <div className="scriptSurface" hidden={!!setup}>
+            {monaco !== undefined && (
+              <Suspense fallback={<p role="status">Loading editor…</p>}>
+                {monaco ? (
+                  <MonacoEditor
+                    fallback={fallback}
+                    tab={language + viewKey}
+                    openTabs={(openTabs ?? []).flatMap((t) =>
+                      ['python', 'typescript'].map((l) => l + tabKey(t.name, t.machineId)),
+                    )}
+                    programs={programs}
+                    fields={choose ? sim.farm.fields : undefined}
+                    choose={choose}
+                    run={() => {
+                      if (sim.ready) run()
+                    }}
+                    preview={() => {
+                      if (sim.ready && !sim.running) preview()
+                    }}
+                    showApi={() => setReference(true)}
+                    {...editorProps}
+                  />
+                ) : (
+                  <Editor
+                    key={viewKey}
+                    viewKey={viewKey}
+                    views={openTabs ? views : undefined}
+                    onSearchOpenChange={setSearchOpen}
+                    {...editorProps}
+                  />
                 )}
-              </header>
-              {debug.script && <pre className="executing">{debug.text}</pre>}
-              {debug.variables.length ? (
-                <dl>
-                  {debug.variables.map(([key, value]) => (
-                    <div key={key}>
-                      <dt>{key}</dt>
-                      <dd>{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : (
-                <small>No variables yet</small>
-              )}
-            </section>
+              </Suspense>
+            )}
+          </div>
+          {!setup && debug && (
+            <Debugger
+              debug={debug}
+              file={file}
+              language={language}
+              running={sim.running}
+              close={() => sim.setLine(0)}
+              watches={watches}
+              setWatches={setWatches}
+            />
           )}
         </div>
       </div>
