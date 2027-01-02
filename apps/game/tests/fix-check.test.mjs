@@ -141,13 +141,14 @@ test('fixes for called jobs, helpers and morning routines run through the caller
   const farm = newGame()
   const { editor, programs } = freshScripts(farm, 'python')
   const [job] = programs
-  const library = [{ ...job, code: 'missing()', draft: 'unsaved' }]
+  const library = [{ ...job, code: 'missing()', draft: 'missing(' }]
   const check = checker({ farm, code: editor.code, programs: library })
   const result = await check({ code: job.code, file: job.name })
   assert.equal(result.passed, true, result.failure)
   assert.ok(result.totals.rows > 0)
   assert.equal(jobs[0].code, editor.code)
   assert.equal(library[0].code, 'missing()')
+  assert.equal(library[0].draft, 'missing(')
 
   const helper = { name: 'Help', code: 'def go():\n    missing()', helper: true, fields: [] }
   const helped = await checker({ farm, code: 'use("Help")\ngo()', programs: [helper] })({

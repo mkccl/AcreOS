@@ -106,6 +106,7 @@ export function ScriptPane({
   share,
   tokenBudget,
   coachLine,
+  failed,
   children,
 }: {
   programs?: Program[]
@@ -136,6 +137,7 @@ export function ScriptPane({
     onStatus?: (text: string, error?: boolean) => void
   }
   coachLine?: number
+  failed?: { name: string; open: () => void }
   tokenBudget?: { used: number; limit: number }
   children?: ReactNode
 }) {
@@ -396,6 +398,7 @@ export function ScriptPane({
               close={() => sim.setLine(0)}
               watches={watches}
               setWatches={setWatches}
+              failed={failed}
             />
           )}
         </div>

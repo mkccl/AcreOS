@@ -252,7 +252,8 @@ export type Program = {
   role?: 'machine' | 'field' | 'farm'
   machines?: string[]
   enabled?: boolean
-  // Only the last explicitly saved code runs as a helper or morning routine.
+  // Unfinished edits that cannot be stored as code, such as a syntax error or an
+  // empty file. `code` keeps the last valid version. Runs use these edits.
   draft?: string
   helper?: boolean
   language?: Language

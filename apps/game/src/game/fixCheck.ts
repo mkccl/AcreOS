@@ -3,7 +3,7 @@ import { parser as python } from '@lezer/python'
 import { faultChain } from './coachFiles.ts'
 import type { Farm, Program, RunLimits, Step } from './farm.ts'
 import type { Language } from './language.ts'
-import { planRequest, type PlanRequest } from './planRequest.ts'
+import { planRequest, withEdits, type PlanRequest } from './planRequest.ts'
 import { timeline, type Planned } from './playback.ts'
 import { helperSources } from './prepare.ts'
 import { newReport, recordCommit, reportTotals } from './runReport.ts'
@@ -161,7 +161,7 @@ export function createFixCheck(setup: FixSetup, plan: Planner, goal?: FixGoal) {
   const { code, language, file, machineId, limits, lastRun } = setup
   const practice = !!goal?.start
   const farm = goal?.start?.() ?? setup.farm
-  const programs = goal?.programs ?? setup.programs ?? []
+  const programs = (goal?.programs ?? setup.programs ?? []).map(withEdits)
   const root = programs.find((p) => p.name === file)
 
   async function run(source: string, library: Program[]): Promise<Run> {

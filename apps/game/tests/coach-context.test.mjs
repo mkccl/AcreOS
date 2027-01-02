@@ -13,6 +13,7 @@ import { sown } from '../src/game/growing.ts'
 import { buyMachine, machines } from '../src/game/machines.ts'
 import { ownCodeLesson, ownCodeTask } from '../src/game/ownCode.ts'
 import { compilePlan } from '../src/game/planner.ts'
+import { runnable } from '../src/game/planRequest.ts'
 import { pythonRunner } from '../src/game/python.ts'
 import { advise, mission } from '../src/game/scripts.ts'
 import { runSummary } from '../src/game/runHistory.ts'
@@ -70,7 +71,7 @@ function attempt(farm, code, language, { programs, file, machineId }) {
     const steps = compilePlan(runners, code, farm, {
       language,
       fieldId: 0,
-      programs,
+      programs: runnable(programs),
       program,
       machineId,
       fromGarage: !program?.role,
@@ -192,7 +193,7 @@ for (const language of languages) {
     const { editor, programs } = freshScripts(farm, language)
     const broken =
       '\n'.repeat(20) + (language === 'python' ? 'tractor.attach()' : 'tractor.attach();')
-    const job = { ...programs[0], code: broken, draft: 'unsaved' }
+    const job = { ...programs[0], code: 'replaced', draft: broken }
     const other = { name: 'Private', code: 'print("secret")', fields: [] }
     const library = { programs: [job, other] }
     const { error, run } = attempt(farm, editor.code, language, library)
@@ -207,7 +208,7 @@ for (const language of languages) {
     )
     assert.ok(validCoachContext(request.context))
     assert.ok(!JSON.stringify(request).includes('secret'))
-    assert.ok(!JSON.stringify(request).includes('unsaved'))
+    assert.ok(!JSON.stringify(request).includes('replaced'))
     assert.deepEqual(targets, [
       { name: 'Whole field', source: broken, machineId: 'tractor-1', fieldId: 0 },
     ])
@@ -576,16 +577,10 @@ test('worked rows stay with their own machine and day', () => {
 test('a fix for a called file goes stale when that file changes', () => {
   const target = { name: 'Job', source: 'a', fieldId: 0 }
   const file = { name: 'Job', code: 'a', fields: [] }
-  assert.deepEqual(targetState(target, [file], 'b'), { stale: false, unsaved: false })
-  assert.deepEqual(targetState(target, [{ ...file, code: 'c' }], 'b'), {
-    stale: true,
-    unsaved: false,
-  })
-  assert.deepEqual(targetState(target, [], 'b'), { stale: true, unsaved: false })
-  assert.deepEqual(targetState(target, [{ ...file, draft: 'mine' }], 'b'), {
-    stale: false,
-    unsaved: true,
-  })
+  assert.deepEqual(targetState(target, [file]), { stale: false })
+  assert.deepEqual(targetState(target, [{ ...file, code: 'c' }]), { stale: true })
+  assert.deepEqual(targetState(target, []), { stale: true })
+  assert.deepEqual(targetState(target, [{ ...file, draft: 'mine(' }]), { stale: true })
 })
 
 for (const language of languages) {

@@ -7,6 +7,14 @@ import type { Language } from './language.ts'
 const typescript = javascript.configure({ dialect: 'ts' })
 export const waitError =
   'Daily scripts cannot call farm.wait() or farm.sleep(). Each runs once per morning.'
+export const emptyScript = 'This script is empty.'
+export const emptyHelper = 'This helper is empty.'
+export const fixCalled = 'Open that script and fix it.'
+
+// Whether an error says that another file is empty or unfinished.
+export const unfinishedFile = (error: string) =>
+  [emptyScript, emptyHelper, fixCalled].some((text) => error.includes(text))
+
 export function prepare(source: string, scheduled = false, language: Language = 'python') {
   return parse(source, scheduled, language)(0)
 }
@@ -140,7 +148,15 @@ export function bundle(
     try {
       render = parse(text, scheduled, language, (title, line) => dependencies.push({ title, line }))
     } catch (e) {
-      throw Error((name ? name + ' · ' : '') + (e as Error).message)
+      const message = (e as Error).message
+      if (!name) throw Error(message)
+      throw Error(
+        name +
+          ' · ' +
+          (text.trim()
+            ? message + ' ' + fixCalled
+            : emptyHelper + ' Open it and add some code, or remove its use() line.'),
+      )
     }
     for (const { title, line } of dependencies) {
       const prefix = (name ? name + ' · ' : '') + 'Line ' + line + ' · '

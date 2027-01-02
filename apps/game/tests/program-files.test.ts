@@ -551,7 +551,12 @@ test('Schedules opens files in place and protects drafts from other files', asyn
   )
   assert.match(picker, /aria-label="Open script file"[^>]*disabled=""/)
   assert.match(picker, /selected="">● North · Python · North Field/)
-  assert.match(picker, /aria-label="Discard file edits"/)
+  assert.match(picker, /aria-label="Empty\./)
+  const status = (draft?: string) =>
+    renderToStaticMarkup(createElement(ScriptFiles, { ...props, active: { ...active, draft } }))
+  assert.match(status(), /aria-label="Saved\. Edits save automatically/)
+  assert.match(status('print('), /aria-label="Needs a fix\. Line 1 · Check Python syntax/)
+  assert.doesNotMatch(status('print('), /<button/)
 })
 
 test('day-one script library keeps machine routines and plans out of tractor assignments', () => {
@@ -617,7 +622,7 @@ test('tabs keep the global caller visible and distinguish the same job on two tr
           machines: ['tractor-1', 'tractor-2'],
           fields: [],
           code: 'print(1)',
-          draft: 'print(2)',
+          draft: 'print(',
         },
         { name: 'Not open', role: 'field', fields: [0], code: 'print(1)' },
       ],
@@ -630,7 +635,7 @@ test('tabs keep the global caller visible and distinguish the same job on two tr
   assert.match(html, /aria-selected="true"[^>]+aria-label="Sow · East unit"/)
   assert.match(html, /aria-selected="false"[^>]+aria-label="Sow · North unit"/)
   assert.match(html, /Close Sow · East unit/)
-  assert.match(html, /Unsaved edits/)
+  assert.match(html, /Needs a fix/)
   assert.doesNotMatch(html, /Not open|Close farm.py/)
 })
 
@@ -675,7 +680,7 @@ test('renaming, unlinking and deleting files keep only valid tab targets', () =>
 test('the editor lists global drafts or only the jobs of the targeted machine', async () => {
   const { ScriptFiles } = await vite.ssrLoadModule('/src/game/ScriptFiles.tsx')
   const farm = initial()
-  const sow = { name: 'Sow', role: 'machine', machines: ['tractor-1'], fields: [] }
+  const sow = { name: 'Sow', role: 'machine', machines: ['tractor-1'], fields: [], code: '' }
   const programs = [
     sow,
     { ...sow, name: 'Shared', machines: ['tractor-1', 'tractor-2'] },

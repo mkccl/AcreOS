@@ -257,12 +257,8 @@ export function Programs({
         </h3>
         <p>
           {action === 'Update'
-            ? program.role
-              ? 'Publish this draft? The next run uses your saved changes.'
-              : `Replace this saved ${languages[programLanguage(program)].name} script with ${file}? Assigned tractors will use the new code tomorrow.`
-            : program.draft !== undefined
-              ? 'Remove this saved script, its draft and its assignments.'
-              : 'Remove this saved script and its assignments.'}
+            ? `Replace this saved ${languages[programLanguage(program)].name} script with ${file}? Assigned tractors will use the new code tomorrow.`
+            : 'Remove this saved script and its assignments.'}
         </p>
         <div className="actions">
           <button
@@ -666,7 +662,7 @@ export function Programs({
                     <small>
                       {languages[lang].name} · {assignments} · {lines}{' '}
                       {lines === 1 ? 'line' : 'lines'}
-                      {p.draft !== undefined && ' · Draft edits'}
+                      {p.draft !== undefined && ' · Needs a fix'}
                       {limit !== null && tokens !== null && (
                         <span className={tokens > limit ? 'warning' : undefined}>
                           {' · '}
@@ -720,7 +716,7 @@ export function Programs({
                     )}
                     {isExpanded ? 'Hide code' : 'Code'}
                   </button>
-                  {((!active?.role && !p.role) || active === p) && (
+                  {!active?.role && !p.role && active !== p && (
                     <button
                       type="button"
                       className="quiet"
@@ -731,7 +727,7 @@ export function Programs({
                       }
                       title={
                         p.draft !== undefined && p.name !== activeFile
-                          ? 'Open this file to save or discard its draft first.'
+                          ? 'Open this file and fix it first.'
                           : undefined
                       }
                       aria-label={'Update ' + p.name}
@@ -742,7 +738,7 @@ export function Programs({
                         setError('')
                       }}
                     >
-                      {p.role ? 'Publish' : 'Update'}
+                      Update
                     </button>
                   )}
                   <button
@@ -840,7 +836,7 @@ export function Programs({
                       {isRenaming &&
                         p.role === 'machine' &&
                         ' Update plans that call this script by name first.'}
-                      {isDuplicating && p.draft !== undefined && ' Only saved code is copied.'}
+                      {isDuplicating && p.draft !== undefined && ' Copies the last version without errors.'}
                     </small>
                     {edit.error && (
                       <p id={errId} className="warning" role="alert">

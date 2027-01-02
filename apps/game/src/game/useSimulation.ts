@@ -21,7 +21,7 @@ import { harvesterNames } from './harvesters'
 import { machineView, machines, visibleMachine } from './machines'
 import { buyer, offers } from './market'
 import { activeRules, formatRuleList, seasonNumber } from './seasons'
-import { planRequest } from './planRequest'
+import { planRequest, runnable } from './planRequest'
 import { createPlayer, scheduleStop, type Activity, type Clip } from './playback'
 import { newReport, recordCommit, type Report } from './runReport'
 import type { RunHistory } from './runHistory'
@@ -135,7 +135,7 @@ export function useSimulation(
   })
   const [line, highlight] = useState(0)
   const [breakpoints] = useState(() => new Map<string, number[]>())
-  const [snapshot, setSnapshot] = useState<Snapshot & { text?: string }>()
+  const [snapshot, setSnapshot] = useState<Snapshot & { text?: string; error?: string }>()
   function setLine(n: number) {
     highlight(n)
     setSnapshot(undefined)
@@ -433,16 +433,16 @@ export function useSimulation(
     }
     const debugging = !days && (rootLines?.length || fileLines.size)
     const script = (s: Snapshot) =>
-      s.script ? programs.find((p) => p.name === s.script)?.code : source
-    function inspectLine(s: Snapshot) {
+      s.script ? runnable(programs).find((p) => p.name === s.script)?.code : source
+    function inspectLine(s: Snapshot, error?: string) {
       highlight(s.script ? 0 : s.line)
-      setSnapshot({ ...s, text: script(s)?.split('\n')[s.line - 1] })
+      setSnapshot({ ...s, text: script(s)?.split('\n')[s.line - 1], error })
     }
     function fail(message: string, snapshot?: Snapshot) {
       endAttempt('failed')
       stop(true)
       if (!days) setLine(Number(message.match(/^Line (\d+)/)?.[1]) || 0)
-      if (snapshot) inspectLine(snapshot)
+      if (snapshot) inspectLine(snapshot, message)
       append(message, 'error')
       onFailure(message)
     }

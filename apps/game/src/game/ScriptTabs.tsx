@@ -75,7 +75,7 @@ export function ScriptTabs({
               tabIndex={tab === active || (!active && !index) ? 0 : -1}
               disabled={locked}
               aria-label={title}
-              title={title + (dirty ? ' · Unsaved edits' : '')}
+              title={title + (dirty ? ' · Needs a fix' : '')}
               onClick={() => select(tab)}
               onKeyDown={(event) => {
                 if (event.key === 'Delete' && tab.name) return close(tab)
@@ -106,7 +106,7 @@ export function ScriptTabs({
                 {label}
                 {shared ? ' · ' + machine.name : ''}
               </span>
-              {dirty && <i aria-label="Unsaved edits" />}
+              {dirty && <i aria-label="Needs a fix" />}
             </button>
             {tab.name && (
               <button
@@ -114,7 +114,7 @@ export function ScriptTabs({
                 className="closeScript"
                 disabled={locked}
                 aria-label={'Close ' + title}
-                title="Close tab and keep draft"
+                title="Close tab"
                 onClick={() => close(tab)}
               >
                 <X size={14} />

@@ -626,7 +626,7 @@ function fleetApi(language: Language, role: FleetRole) {
       ],
       [
         'machines.tractor().scripts · machines.harvester("grain").scripts',
-        'List the script names linked to this vehicle. Call run with one of these names to run the saved version.',
+        'List the script names linked to this vehicle. Call run with one of these names to run that script.',
       ],
       [
         ts ? 'machines.tractor().scriptIds' : 'machines.tractor().script_ids',

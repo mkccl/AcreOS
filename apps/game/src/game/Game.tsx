@@ -78,7 +78,7 @@ import { demoProgress } from './demo'
 import { ScriptIcon } from './ScriptIcon'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
 import { Workspace } from './Workspace'
-import type { CalledTarget } from './coachFiles'
+import { failedFile, type CalledTarget } from './coachFiles'
 import { CoachPanel, CoachTools, Star } from './CoachPanel'
 import { useCoach } from './useCoach'
 import { fixFile, forgetEdits, replacedEdits, type ReplacedEdits } from './coachFix'
@@ -88,7 +88,8 @@ import { Shop } from './Shop'
 import { Tutorial } from './tutorial/Tutorial'
 import { tutorialJob } from './tutorial/lessons'
 import { Contracts, Fields, Storage, type Trade } from './Business'
-import { editFile, programLanguage } from './programLibrary'
+import { editFile, programLanguage, saveDrafts } from './programLibrary'
+import { jobLinks } from './scriptCalls'
 import { ScriptReference } from './ScriptReference'
 import { linkedScript, readJobHash } from './scriptReferences'
 import { replaceBrowserHash } from './scriptShare'
@@ -259,8 +260,7 @@ export default function Game(props: GameProps) {
 
   const [startingScripts] = useState(() => initialScripts(farm, progress))
   const [editor, setEditor] = useState<EditorDrafts>(startingScripts.editor)
-  const [programs, setPrograms] = useState<Program[]>(startingScripts.programs)
-  const saveFileButton = useRef<HTMLButtonElement>(null)
+  const [programs, setPrograms] = useState<Program[]>(() => saveDrafts(startingScripts.programs))
   const [activeFile, setActiveFile] = useState(startingScripts.activeFile ?? progress?.activeFile)
   const active = programs.find((p) => p.name === activeFile)
   const roster = useMemo(() => machines(farm), [farm])
@@ -447,6 +447,7 @@ export default function Game(props: GameProps) {
       developerLimits,
       ...(!demo && { achievements }),
     }
+    const before = last?.programs?.find((p) => p.name === activeFile)
     // Keep completed passes and management actions durable. Coalesce editor keystrokes only.
     if (
       last?.farm === farm &&
@@ -456,8 +457,7 @@ export default function Game(props: GameProps) {
       last.machineId === machineId &&
       last.language === editor.language &&
       (active
-        ? active.draft !== undefined &&
-          last.programs?.find((p) => p.name === activeFile)?.draft !== active.draft
+        ? !!before && (before.draft ?? before.code) !== code
         : !loadedScript && last.programs === programs) &&
       last.backup === backup &&
       last.speed === speed &&
@@ -1145,7 +1145,8 @@ export default function Game(props: GameProps) {
   }
   function saveEditor() {
     if (running) return
-    if (active) saveFileButton.current?.click()
+    // Open files save as the player types.
+    if (active) void persist()
     else setSetup('save')
   }
   function showWorkspace() {
@@ -1185,6 +1186,16 @@ export default function Game(props: GameProps) {
         : menu === 'newSeason'
           ? 'contracts'
           : null
+  const fault = err && !running && !setup ? failedFile(err, programs, activeFile) : undefined
+  const failed = fault && {
+    name: fault.name,
+    open() {
+      const id = jobLinks(code, language, programs).find((link) => link.name === fault.name)
+        ?.machineId
+      openFile(fault.name, id)
+      if (fault.line) sim.setLine(fault.line)
+    },
+  }
   const taskInConsole = !!own && !running && !missed && (finished || (taskPinned && !err))
   const answer = tutor.answer
   const coach =
@@ -1342,6 +1353,7 @@ export default function Game(props: GameProps) {
           run={() => run()}
           preview={() => run(0,true)}
           coachLine={tutor.line}
+          failed={failed || undefined}
           sim={sim}
           language={language}
           code={code}
@@ -1368,7 +1380,6 @@ export default function Game(props: GameProps) {
               >
                 {!setup && (
                   <ScriptFiles
-                    saveRef={saveFileButton}
                     farm={farm}
                     programs={programs}
                     machineId={machineId}
@@ -1380,15 +1391,6 @@ export default function Game(props: GameProps) {
                       scratch ? openDraft(scratchDraft(scratch)) : openFile(name)
                     }
                     newFile={!active?.role ? () => setSetup('global') : undefined}
-                    update={(file) => {
-                      setPrograms(programs.map((p) => (p.name === file.name ? file : p)))
-                      setReplaced(forgetEdits(replaced, file.name))
-                      invalidateHint()
-                      append(
-                        file.name + (file.code === active?.code ? ' reverted' : ' saved'),
-                        'success',
-                      )
-                    }}
                   />
                 )}
               </FleetControls>
@@ -1574,6 +1576,12 @@ export default function Game(props: GameProps) {
                 {navigation || objectiveLoaded || code === objective.code
                   ? nextLabel
                   : 'Load next script · ' + objective.title}
+                <ArrowRight />
+              </button>
+            )}
+            {failed && (
+              <button className="link" onClick={failed.open}>
+                Open {failed.name}
                 <ArrowRight />
               </button>
             )}
@@ -1961,8 +1969,8 @@ export default function Game(props: GameProps) {
                   Run {languages[language].file} to list your vehicles and call the tractor’s Whole
                   field job, which picks up the cultivator in the
                   parking yard, cultivates every row and puts the cultivator back. Click the tractor to see how it moves and
-                  works one 8 m section at a time. Save your edits so the global script can use
-                  them. Choose “Load next script” to plant, then load and run <code>farm.sleep()</code> to
+                  works one 8 m section at a time. Your edits save automatically, and the global
+                  script uses them on its next run. Choose “Load next script” to plant, then load and run <code>farm.sleep()</code> to
                   ripen the wheat overnight. Load the harvest script in the morning.
                 </p>
               </div>
@@ -2069,7 +2077,7 @@ export default function Game(props: GameProps) {
                   morning assignment to harvest, deliver and replant tomorrow.
                 </p>
                 <p>
-                  Choose a vehicle and save a job, or start one from an example under Start with.
+                  Choose a vehicle and create a job, or start one from an example under Start with.
                   Click its short ID above the editor, choose Copy
                   run call and paste it into Global scripts. Click the underlined ID in the code to
                   open the job. Use Operations to schedule plans and set field priorities.
@@ -2082,7 +2090,8 @@ export default function Game(props: GameProps) {
                 <b>Switch between scripts</b>
                 <p>
                   Click an underlined ID to open a job in a tab. Select the previous tab to return
-                  to the caller. Closing a tab keeps your draft. An orange dot marks unsaved edits.
+                  to the caller. Closing a tab keeps your edits. An orange dot marks a script that
+                  needs a fix before it can run.
                 </p>
               </div>
               <div className="entry">
@@ -2098,8 +2107,7 @@ export default function Game(props: GameProps) {
                 <b>Work with multiple files</b>
                 <p>
                   Under Global scripts, choose New or open a saved script in the file picker. Each
-                  file keeps its own draft when you switch tabs or reload. Save updates the code
-                  used by schedules and other files. To share code, enable Helper in Schedules and
+                  file saves as you type, and schedules and other files use your latest edits. To share code, enable Helper in Schedules and
                   type <code>use(</code> in another file of the same language.
                 </p>
               </div>

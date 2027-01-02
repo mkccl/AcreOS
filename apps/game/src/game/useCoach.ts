@@ -432,7 +432,7 @@ export function useCoach(
   }
 
   const called =
-    answer?.target && targetState(answer.target, library?.programs ?? [], answer.lesson.code)
+    answer?.target && targetState(answer.target, library?.programs ?? [])
   const stale = answer && (answer.source !== code || !!called?.stale)
   const outdated = !!answer?.test && (sim.running || !sameBasis(answer.test.basis, basis))
   useEffect(() => {
@@ -461,7 +461,6 @@ export function useCoach(
     tooLongForGuest: demo && code.length > guestCodeLimit,
     rows: hidden ? undefined : active?.rows,
     line: (!answer?.target && active?.line) || undefined,
-    unsaved: !!called?.unsaved,
     toggleRows: () => setHidden(!hidden),
     viewRows() {
       setHidden(false)

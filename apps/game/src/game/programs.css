@@ -325,10 +325,17 @@
   width: 15px;
   height: 15px;
 }
-.app .fileError {
+.app .fileStatus {
   flex: none;
-  padding: 6px 12px;
-  color: #ffb799;
-  background: #352423;
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding-inline: 5px;
+  white-space: nowrap;
+  cursor: default;
+  &[data-problem],
+  &[data-problem] svg {
+    color: #ff998b;
+  }
 }

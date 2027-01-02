@@ -292,7 +292,7 @@ test('new blank files round-trip before typing and cannot be scheduled until sav
   assert.deepEqual(parseFarm(JSON.stringify(save)).progress, progress)
   assert.equal(programs[1].code, '')
   assert.deepEqual(programs[1].machines, ['tractor-1'])
-  assert.throws(() => assignProgram(programs, 0, 'Manager'), /Write a script/)
+  assert.throws(() => assignProgram(programs, 0, 'Manager'), /“Manager” is empty/)
   assert.throws(
     () => createFleetFile(farm, programs, 'global', 'python', 'Drive', '', false),
     /taken/,
