@@ -18,7 +18,7 @@ Some of the most frustrating bugs raise no error. The program runs to the end, d
 
 ### Who it helps
 
-AcreOS is for developers, career changers and hobbyists who want to practice programming and automation. Someone switching into software can start with loops and conditions. An experienced developer can coordinate a fleet of machines that share fuel, working hours, storage and money. The game runs in the browser and is free to play.
+AcreOS is for developers, career changers and hobbyists who want to practice programming and automation. Someone switching into software can start with loops and conditions. An experienced developer can coordinate a fleet in which each machine has its own fuel and working hours while all of them draw on the same storage and budget. The game runs in the browser and is free to play.
 
 ### How it works
 
@@ -48,7 +48,7 @@ AcreOS was built during the hackathon. The [development history](../README.md#ha
 
 You don't need an account. Use a desktop browser with WebGL 2 for the 3D view.
 
-1. Open https://play.acreos.hivedale.com/debug. From the main menu, choose **Debug with Gemini**.
+1. Open https://play.acreos.hivedale.com/debug, or choose **Debug with Gemini** on the game's main menu.
 2. Choose **Run script**. The combine harvests three of the six rows, and the goal card reads 3/6 crates.
 3. Choose **Diagnose with Gemini** on the goal card or in the console.
 4. Tick **I confirm that I am at least 18 years old.** and choose **Diagnose with Gemini** in the dialog. The diagnosis starts right away.
@@ -79,6 +79,7 @@ The response holds affected rows, a source line, a prediction question, an expla
 Live requests require an 18+ confirmation and have daily limits. Guests get three diagnoses a day in the debug demo. Elsewhere, players sign in with Google.
 
 Disclosures: The project started from the blank TanStack Start template with shadcn/ui. Main libraries are React, Vite, Tailwind CSS, Base UI, Three.js, Monaco, CodeMirror, Pyright, MicroPython, Sucrase, quickjs-emscripten and jose. Third-party APIs are the Gemini API and Sign in with Google. Assets include Fontsource fonts, Lucide and pixelarticons icons, CC0 recordings from BigSoundBank and Freesound, and a menu background generated with OpenAI's image tool. AI coding tools, including Gemini 4 Neon and Google Antigravity, helped build the project.
+
 ---
 
 The [README](../README.md#how-the-coach-works) explains the coach in more detail and has a fuller list of [disclosures](../README.md#disclosures). The integration lives in [`gemini.server.ts`](../apps/game/src/game/gemini.server.ts), [`geminiTransport.server.ts`](../apps/game/src/game/geminiTransport.server.ts), [`coachPrompt.ts`](../apps/game/src/game/coachPrompt.ts) and [`fixCheck.ts`](../apps/game/src/game/fixCheck.ts).
