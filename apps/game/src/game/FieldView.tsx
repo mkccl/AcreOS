@@ -35,7 +35,7 @@ import {
   REFILL_MINUTES,
 } from './farm'
 import { machineSpecs, harvesterNames } from './harvesters'
-import { machineView, machines, primaryName } from './machines'
+import { machineView, machines, primaryName, visibleMachine } from './machines'
 import { harvestMachine } from './fieldWorld'
 import { siteName } from './logistics'
 import { FieldTable } from './FieldMap'
@@ -108,11 +108,7 @@ export function FieldView({
       )) ||
     activities.find((a) => a.step.field === tractorField.id)
   const focus = working ? working.step.machineId : sim.focusedId
-  const unit = focus
-    ? machines(farm).find(
-        (m) => m.id === focus && (m.kind === 'harvester' || m.fieldId === tractorField.id),
-      )
-    : undefined
+  const unit = focus ? visibleMachine(machines(farm), focus, tractorField.id) : undefined
   const field =
     working?.step.vehicle?.from ??
     (unit?.kind === 'tractor'

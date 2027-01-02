@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer, type ViteDevServer } from 'vite'
 import { fileURLToPath } from 'node:url'
 import {
+  dispatchHarvester,
   initial,
   plan,
   returnHome,
@@ -75,6 +76,16 @@ before(async () => {
   FieldTable = views.FieldTable
 })
 after(() => server?.close())
+
+test('the field map names the primary tractor and the fallback tracks a separate harvester', () => {
+  const { field, farm } = setup(ripe, { last: 1 }, 3)
+  farm.machineNames = { 'tractor-1': 'Sprout' }
+  const task = dispatchHarvester(farm, field.id, 'carrot').find((s) => s.kind === 'move')
+  const map = renderToStaticMarkup(createElement(FieldMap, { farm, field, busy: false }))
+  const table = renderToStaticMarkup(createElement(FieldTable, { field, farm, task }))
+  assert.match(map, /Sprout · /)
+  assert.match(table, /<tr class="moving"><th scope="row" aria-label="Row 4">/)
+})
 
 test('the row summary shows remaining work and time without walking through a route', () => {
   const summary = (row: Row, change?: Partial<Field>) => {

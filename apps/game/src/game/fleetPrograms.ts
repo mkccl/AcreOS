@@ -1,7 +1,7 @@
 import { MAX_PROGRAMS, type Farm, type Program } from './farm.ts'
 import type { Language } from './language.ts'
 import { fleetExamples } from './machineExamples.ts'
-import { harvesterId, machineById, tractorId } from './machines.ts'
+import { harvesterId, machineById, tractorId, type Machine } from './machines.ts'
 import { prepare } from './prepare.ts'
 import {
   assignProgram,
@@ -12,6 +12,13 @@ import {
 
 export type FleetTarget =
   { role: 'machine'; machineId: string } | { role: 'field' | 'farm'; fieldId: number }
+
+export function jobMachine(roster: Machine[], job: Program, fieldId: number, picked?: string) {
+  const linked = roster.filter((m) => job.machines?.includes(m.id))
+  return (
+    linked.find((m) => m.id === picked) ?? linked.find((m) => m.fieldId === fieldId) ?? linked[0]
+  )
+}
 
 export function linkJob(farm: Farm, programs: Program[], name: string, id: string, link: boolean) {
   const target = machineById(farm, id)

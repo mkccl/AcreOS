@@ -142,6 +142,18 @@ test('a farm plan reports legacy field calls only after their work completes', (
     code: 'tractor.drive_to_field()\ntractor.move(Direction.Right)\ntractor.work(tractor.row)',
   }
   const steps = compilePlan(runners, program.code, farm, { program, programs: [legacy] })
+  const trace = { frames: [] }
+  compilePlan(runners, program.code, farm, { program, programs: [legacy] }, trace)
+  // Both calls must pause on the work line after moving on their own field.
+  assert.deepEqual(
+    trace.frames
+      .filter((f) => f.script === legacy.name && f.line === 3)
+      .map((f) => [f.fieldId, f.actions]),
+    [
+      [1, 2],
+      [0, 5],
+    ],
+  )
   for (const debug of [false, true]) {
     const clips = timeline(farm, steps, debug)
     assert.equal(clips.at(-1).step.message, 'Both done')

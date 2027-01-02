@@ -76,8 +76,8 @@ import { HarvesterGarage } from './HarvesterGarage'
 import { MachineManager } from './MachineManager'
 import { Operations } from './Operations'
 import { FleetControls, NewFleetScript } from './FleetControls'
-import { linkJob, type FleetTarget } from './fleetPrograms'
-import { machines } from './machines'
+import { jobMachine, linkJob, type FleetTarget } from './fleetPrograms'
+import { machines, visibleMachine } from './machines'
 import { CropBook } from './CropBook'
 import { NewSeasonDialog } from './NewSeasonDialog'
 import { DeveloperTools } from './DeveloperTools'
@@ -250,14 +250,9 @@ export default function Game(props: GameProps) {
   const roster = useMemo(() => machines(farm), [farm])
   const [pickedId, setPickedId] = useState(progress?.machineId)
   const selectedMachine =
-    active?.role === 'machine'
-      ? (roster.find((m) => m.id === pickedId && active.machines?.includes(m.id)) ??
-        roster.find(
-          (m) =>
-            active.machines?.includes(m.id) && (m.kind === 'harvester' || m.fieldId === fieldId),
-        ))
-      : undefined
+    active?.role === 'machine' ? jobMachine(roster, active, fieldId, pickedId) : undefined
   const machineId = selectedMachine?.id
+  const clockMachine = visibleMachine(roster, sim.focusedId ?? machineId, fieldId)
   const [creating, setCreating] = useState<{ target: FleetTarget; rotation: boolean; back: Menu }>()
   const [previewParent, setPreviewParent] = useState<'programs' | 'operations'>('programs')
   const language = active ? programLanguage(active) : (editor.language ?? 'python')
@@ -579,11 +574,7 @@ export default function Game(props: GameProps) {
     if (file?.role === 'field' && file.fields.length && !file.fields.includes(at))
       at = file.fields[0]
     if (file?.role === 'machine') {
-      const linked = roster.filter((m) => file.machines?.includes(m.id))
-      const unit =
-        linked.find((m) => m.id === (unitId ?? pickedId)) ??
-        linked.find((m) => m.fieldId === at) ??
-        linked[0]
+      const unit = jobMachine(roster, file, at, unitId ?? pickedId)
       setPickedId(unit?.id)
       sim.choose(unit?.fieldId ?? at)
       sim.focusMachine(unit?.id)
@@ -1006,7 +997,7 @@ export default function Game(props: GameProps) {
               >
                 {weather.rain ? <CloudRain size={18} /> : <Sun className="yellow" size={18} />}
                 <span>Day {farm.day}</span>
-                <time ref={sim.clock}>{clockTime(selectedMachine?.minutes ?? field.minutes)}</time>
+                <time ref={sim.clock}>{clockTime(clockMachine?.minutes ?? field.minutes)}</time>
               </button>
               <button className="stat cash" title="Equipment shop" onClick={() => show('shop')}>
                 <Coins className="yellow" size={17} />
@@ -1082,7 +1073,7 @@ export default function Game(props: GameProps) {
           filename={activeFile}
           machineId={machineId}
           programs={programs}
-          openFile={farm.workspace || active?.role ? openFile : undefined}
+          openFile={farm.workspace || programs.some((p) => p.role) ? openFile : undefined}
           choose={choose}
           run={() => run()}
           preview={() => run(0, true)}

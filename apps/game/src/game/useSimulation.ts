@@ -17,7 +17,7 @@ import {
 } from './farm'
 import { eventTonight } from './events'
 import { harvesterNames } from './harvesters'
-import { machineView, machines } from './machines'
+import { machineView, machines, visibleMachine } from './machines'
 import { buyer, offers } from './market'
 import { activeRules, formatRuleList, seasonNumber } from './seasons'
 import { createPlayer, scheduleStop, type Activity, type Clip } from './playback'
@@ -218,7 +218,9 @@ export function useSimulation(
 
   function updateClock() {
     const action = operation(frame.current, selected.current)
-    const unit = focused.current && visibleFleet()?.machines.find((m) => m.id === focused.current)
+    const unit =
+      focused.current &&
+      visibleMachine(visibleFleet()?.machines ?? [], focused.current, selected.current)
     const minutes =
       !action && unit
         ? unit.minutes
@@ -465,12 +467,14 @@ export function useSimulation(
               return
             setActivities(actions)
             const first = operation(actions, target) ?? actions[0]
-            if (!days)
-              setLine(
-                first?.step.program && first.step.program !== program?.name
-                  ? (first.step.planLine ?? 0)
-                  : (first?.line ?? 0),
-              )
+            if (!days) {
+              const step = first?.step
+              // A nested job points to its immediate caller. That caller may
+              // itself be a field plan invoked by a farm plan or farm.wait().
+              if (!step?.program || step.program === program?.name) setLine(first?.line ?? 0)
+              else if (program && step.planName === program.name) setLine(step.planLine ?? 0)
+              else setLine(0)
+            }
           },
           commit(step) {
             const prior = current.current

@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { assignHarvester, initial, purchase, type Program } from '../src/game/farm.ts'
-import { buyMachine, machines, renameMachine, transferTractor } from '../src/game/machines.ts'
+import {
+  buyMachine,
+  machines,
+  renameMachine,
+  transferTractor,
+  visibleMachine,
+} from '../src/game/machines.ts'
+import { jobMachine, linkJob } from '../src/game/fleetPrograms.ts'
 import { offers } from '../src/game/market.ts'
 import {
   assignProgram,
@@ -58,6 +65,29 @@ function sample() {
   }
   return { name: 'Barley', createdAt: 1, lastPlayedAt: 1, progress }
 }
+
+test('a job linked on another field can run there without changing the local shift clock', () => {
+  const { farm } = sample().progress
+  const roster = machines(farm)
+  // The primary tractors switched garages. The first tractor now works on East.
+  const idle: Program = {
+    name: 'Ready',
+    code: 'print(machine.id)',
+    role: 'machine',
+    fields: [],
+    machines: [],
+  }
+  const [linked] = linkJob(farm, [idle], idle.name, 'tractor-1', true)
+  const target = jobMachine(roster, linked, 0)
+  assert.equal(target?.fieldId, 1)
+  assert.equal(visibleMachine(roster, target?.id, 0), undefined)
+  assert.equal(visibleMachine(roster, target?.id, 1), target)
+  const [shared] = linkJob(farm, [linked], linked.name, 'tractor-2', true)
+  assert.equal(jobMachine(roster, shared, 0)?.id, 'tractor-2')
+  assert.equal(jobMachine(roster, shared, 0, 'tractor-1'), target)
+  assert.ok(visibleMachine(roster, 'harvester-grain', 0))
+  assert.ok(visibleMachine(roster, 'harvester-grain', 1))
+})
 
 test('backups keep the selected physical tractor and its draft before the workspace upgrade', () => {
   const original = sample()

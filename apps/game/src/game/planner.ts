@@ -367,10 +367,10 @@ export function compilePlan(
       state = job.farm
     }
   }
-  // Scheduled actions may play out of order. Only explicit calls in a manual
-  // plan and its machine scripts have single-step playback boundaries.
+  // Debug playback keeps every explicit manual call in script order,
+  // including an existing tractor routine called by a farm plan.
   function inspectable() {
-    return !scope.morning && (scope === root || !!scope.role)
+    return !scope.morning
   }
   function execute(script: ReturnType<typeof bundle>, language: Language = 'python') {
     const run = runners[language]

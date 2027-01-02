@@ -55,6 +55,11 @@ export const harvesterId = (kind: Harvester) => 'harvester-' + kind
 export const primaryName = (farm: Farm, field: Field) =>
   farm.machineNames?.[tractorId(field)] ?? tractorName(field)
 
+// Harvesters can work anywhere, while a tractor has one assigned field.
+export function visibleMachine(roster: Machine[], id: string | undefined, fieldId: number) {
+  return roster.find((m) => m.id === id && (m.kind === 'harvester' || m.fieldId === fieldId))
+}
+
 // IDs are independent of labels and tractor model upgrades. Additional units
 // are append-only and use numbers outside the range reserved for new fields.
 function roster(farm: Farm) {
