@@ -60,6 +60,7 @@ function Harvest({ restart }: { restart: () => void }) {
   const done = count >= 6 && !running
   const attempted = farm !== start.farm || !!error || lastRun !== undefined
   const needsHelp = attempted && !done && !running
+  const edited = applied || tutor.stale || (lastRun !== undefined && lastRun !== code)
   const example =
     needsHelp && !error && lastRun === code ? harvestExample(farm, language, code) : undefined
 
@@ -68,7 +69,7 @@ function Harvest({ restart }: { restart: () => void }) {
   }, [sim.sceneReady, mounted])
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
-  }, [sim.logs, running, applied, tutor.answer])
+  }, [sim.logs, running, edited, tutor.answer])
 
   function close() {
     if (panel === 'preview' && sim.running) sim.stop(true)
@@ -136,7 +137,7 @@ function Harvest({ restart }: { restart: () => void }) {
     () => run(),
     () => setWide(false),
   )
-  const inspect = needsHelp && !tutor.stale && !applied && lastRun === code
+  const inspect = needsHelp && !edited && lastRun !== undefined
   const helpLabel =
     tutor.answer && !tutor.stale
       ? 'Resume lesson'
@@ -246,7 +247,7 @@ function Harvest({ restart }: { restart: () => void }) {
                         Try coding practice <ArrowRight />
                       </Link>
                     </>
-                  ) : applied || tutor.stale ? (
+                  ) : edited ? (
                     <div className="success">Run your edit on the same field to test it.</div>
                   ) : needsHelp ? (
                     <>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { createElement } from 'react'
+import { createElement, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { initial, SECTIONS } from '../src/game/farm.ts'
@@ -88,25 +88,33 @@ test('the coach presents the question before the solution and hides stale positi
       explanation: 'Remove the slice.',
     },
   }
-  function panel(stale: boolean, available: boolean) {
-    return renderToStaticMarkup(
-      createElement(CoachPanel, {
-        tutor: {
-          answer: {
-            source: '# Original\n\n\nfor row in field.rows[::2]:',
-            lesson,
-            label: 'Saved Gemini example',
-            id: 1,
-          },
-          visible: true,
-          stale,
-          available,
-        },
-        apply: () => assert.fail('displaying a hint must leave the script unchanged'),
-      }),
-    )
+  const { useCoach } = await server.ssrLoadModule('/src/game/useCoach.ts')
+  const original = '# Original\n\n\nfor row in field.rows[::2]:'
+  // Drive the local hook through a close, edit and reopen without a DOM or live account.
+  function Panel({ edit }: { edit: boolean }) {
+    const [step, setStep] = useState(0)
+    const source = edit && step >= 2 ? original.replace('[::2]', '') : original
+    const tutor = useCoach({ farm: initial(), fieldId: 0 }, source, 'python', '', {
+      checkOnMount: true,
+    })
+    if (step === 0) void tutor.open(false, lesson)
+    if (step === 1) tutor.close()
+    if (step === 2) void tutor.open()
+    if (step < 3) {
+      setStep(step + 1)
+      return null
+    }
+    assert.equal(tutor.visible, true)
+    assert.equal(tutor.answer.lesson, lesson)
+    assert.equal(tutor.stale, edit)
+    assert.equal(tutor.line, edit ? undefined : lesson.line)
+    assert.deepEqual(tutor.rows, edit ? undefined : lesson.rows)
+    return createElement(CoachPanel, {
+      tutor: { ...tutor, available: edit },
+      apply: () => assert.fail('displaying a hint must leave the script unchanged'),
+    })
   }
-  const fresh = panel(false, false)
+  const fresh = renderToStaticMarkup(createElement(Panel, { edit: false }))
   assert.match(fresh, /<dialog[^>]+aria-labelledby=/)
   assert.match(fresh, /aria-label="Close coach"/)
   assert.match(fresh, /Saved Gemini example/)
@@ -119,7 +127,8 @@ test('the coach presents the question before the solution and hides stale positi
     fresh,
     /corrected_script|Remove the slice|Use this script|Diagnose with Gemini/,
   )
-  const changed = panel(true, true)
+  const changed = renderToStaticMarkup(createElement(Panel, { edit: true }))
+  assert.match(changed, /Saved Gemini example/)
   assert.match(changed, /Your code changed/)
   assert.match(changed, /Diagnose with Gemini/)
   assert.doesNotMatch(changed, /Line 4|View rows 2, 4, 6|Review fix/)

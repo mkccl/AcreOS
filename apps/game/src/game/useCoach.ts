@@ -85,8 +85,10 @@ export function useCoach(
   async function open(diagnose = false, example?: Lesson) {
     if (sim.running || phase) return
     setVisible(true)
-    if (!diagnose && answer && answer.source === code) return
-    if (!answer || answer.source !== code) hint(example)
+    // Edits make the previous lesson stale, but the player may still want to
+    // read it. Replace it only on an explicit hint or a successful diagnosis.
+    if (!diagnose && answer) return
+    if (!answer) hint(example)
     if (!diagnose && checkOnMount) return
     const id = ++request.current
     setPhase('checking')

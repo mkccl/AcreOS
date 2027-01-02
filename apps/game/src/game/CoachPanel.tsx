@@ -96,24 +96,8 @@ export function CoachPanel({ tutor, apply, localFarm = false, children }: Props)
             <X size={21} />
           </button>
         </header>
-        {gate ? (
-          <GeminiAccess
-            initial={gate}
-            localFarm={localFarm}
-            onReady={tutor.enable}
-            onCancel={tutor.dismissGate}
-          />
-        ) : phase === 'thinking' ? (
-          <>
-            <p className="coachBody" role="status">
-              Gemini is checking your code and field…
-            </p>
-            <footer>
-              <PixelButton onClick={tutor.cancel}>Stop waiting</PixelButton>
-            </footer>
-          </>
-        ) : answer ? (
-          <LessonPanel key={answer.id} tutor={tutor} apply={apply} />
+        {answer ? (
+          <LessonPanel key={answer.id} tutor={tutor} apply={apply} localFarm={localFarm} />
         ) : (
           visible && (
             <>
@@ -169,8 +153,8 @@ function inlineCode(text: string) {
     .map((part, i) => (i % 2 ? <code key={i}>{part.slice(1, -1)}</code> : part))
 }
 
-function LessonPanel({ tutor, apply }: Props) {
-  const { answer, phase, stale } = tutor
+function LessonPanel({ tutor, apply, localFarm = false }: Props) {
+  const { answer, phase, stale, gate } = tutor
   const [picked, setPicked] = useState<number>()
   const [review, setReview] = useState(false)
   const body = useRef<HTMLElement>(null)
@@ -179,10 +163,31 @@ function LessonPanel({ tutor, apply }: Props) {
     // When the previous step's button disappears, start at the new content.
     if (body.current?.closest('dialog[open]') && document.activeElement === document.body)
       body.current.focus({ preventScroll: true })
-  }, [review])
+  }, [review, gate, phase])
   useLayoutEffect(() => {
     feedback.current?.scrollIntoView({ block: 'nearest' })
   }, [picked])
+  // Keep the selected answer and review step while sign-in or a request is pending.
+  if (gate)
+    return (
+      <GeminiAccess
+        initial={gate}
+        localFarm={localFarm}
+        onReady={tutor.enable}
+        onCancel={tutor.dismissGate}
+      />
+    )
+  if (phase === 'thinking')
+    return (
+      <>
+        <p className="coachBody" role="status">
+          Gemini is checking your code and field…
+        </p>
+        <footer>
+          <PixelButton onClick={tutor.cancel}>Stop waiting</PixelButton>
+        </footer>
+      </>
+    )
   if (!answer) return null
   const { lesson, source, label } = answer
   const { line, rows, quiz } = lesson
