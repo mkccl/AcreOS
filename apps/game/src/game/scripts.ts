@@ -45,7 +45,7 @@ import { tendPython, businessRoutine, cropList, productList } from './routines.t
 import { eventRoutine } from './eventRoutine.ts'
 import { productionScript } from './productionScript.ts'
 import { member } from './pythonValues.ts'
-import { forFarm, usesYard, yardStarter } from './yardScripts.ts'
+import { forFarm, usesYard } from './yardScripts.ts'
 import { toolSpots } from './yard.ts'
 
 const jobs = {
