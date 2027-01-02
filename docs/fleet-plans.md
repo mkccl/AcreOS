@@ -40,7 +40,7 @@ machines.tractor("tractor-1").run("#K7NP2X");
 
 Use `machines.tractors` or `machines.harvesters` to list one kind of vehicle. Each entry gives you `id`, `name`, `kind`, `model`, `field`, and `scripts`. A tractor’s field is its assigned field name. Shared harvesters have no assigned field (`None` in Python, `null` in TypeScript).
 
-You can call `unit.run("Whole field")` directly on a listed tractor that has that script. Run tractors on their assigned field. The ID stays the same when you rename a machine or move it to another garage.
+You can call `unit.run("Whole field")` directly on a listed tractor that has that script. Run tractors on their assigned field. The ID stays the same when you rename a machine or move it to another field.
 
 ## Call a job from a global script
 
@@ -54,7 +54,7 @@ Choose **Run job** to run the open machine script directly. To control when it r
 
 ## Program the machines
 
-The wheat rotation example adds three tractor jobs. **Cultivate** prepares bare soil. **Plant** uses `job.crop`, which defaults to `Crop.Wheat`. Interrupted rows keep their paid seed. **Water** considers moisture, tonight’s rain and frost. Each job parks before changing tools and leaves time for the return trip. A direct drill lets the seeder work fresh soil in one pass.
+The wheat rotation example adds three tractor jobs. **Cultivate** prepares bare soil. **Plant** uses `job.crop`, which defaults to `Crop.Wheat`. Interrupted rows keep their paid seed. **Water** considers moisture, tonight’s rain and frost. Each job fetches its tool from the parking yard, puts it back afterwards, and leaves time for the return trip. A direct drill lets the seeder work fresh soil in one pass.
 
 The grain combine has a **Harvest** job. In a harvester script, collect rows in the order you want. Passing the list makes one round trip. Calling once for each row spends travel time on every call. Here is a wheat-only version.
 
@@ -133,7 +133,7 @@ The optional third argument sets the earliest start on that machine’s shift. U
 
 ### Give planting to a second tractor
 
-Open **Machines → Buy extra unit**. Choose an unlocked model and its garage. An extra A84 costs $1,200 and an extra grain combine costs $1,500. The yard has room for 11 extra machines across all models. Each gets its own shift and fuel.
+Open **Machines → Buy extra unit**. Choose an unlocked model and its field. An extra A84 costs $1,200 and an extra grain combine costs $1,500. The yard has room for 11 extra machines across all models. Each gets its own shift and fuel. An extra tractor also brings a cultivator, seeder and sprayer.
 
 1. Choose the second tractor and name it **Planter**. Link the existing **Plant** script.
 2. In the field plan, change the last call to `machines.tractor("Planter").run("Plant", Crop.Wheat)`.
@@ -141,7 +141,7 @@ Open **Machines → Buy extra unit**. Choose an unlocked model and its garage. A
 
 `machines.tractor()` selects the field’s primary tractor. A name or stable ID selects a specific unit. Copy its ID from **Machines** if you plan to rename it. `machines.harvester("grain")` selects the original grain combine. Choose a second combine by name or ID.
 
-To change fields, park the tractors first. **Swap garages** exchanges two primary tractors. **Transfer tractor** moves an extra tractor. Its name, scripts, attachment, fuel and shift follow it. Field upgrades and morning assignments stay with the land. Recheck the plan’s machine links after a swap. Harvesters can serve any field from their bays.
+To change fields, park the tractors first. **Swap fields** exchanges two primary tractors. **Transfer tractor** moves an extra tractor. Its name, scripts, fuel and shift follow it. Tools, field upgrades and morning assignments stay with the land. Recheck the plan’s machine links after a swap. Harvesters can serve any field from their parking spots.
 
 ## Decide which field goes first
 
@@ -160,7 +160,7 @@ fields.north.priority = 2;
 if (fields.east.scheduled) fields.east.runPlan();
 ```
 
-Use `fields.all` to loop over owned fields or `fields.get(0)` to select the first. **Run farm** executes only the plans you explicitly call. At 06:00, after overnight growth and any eligible automatic garage routes, the enabled farm plan runs. Each remaining assignment then runs once in priority order. A scheduled field plan pauses separate automatic harvester routes on its field so it controls the order of work.
+Use `fields.all` to loop over owned fields or `fields.get(0)` to select the first. **Run farm** executes only the plans you explicitly call. At 06:00, after overnight growth and any eligible automatic harvester routes, the enabled farm plan runs. Each remaining assignment then runs once in priority order. A scheduled field plan pauses separate automatic harvester routes on its field so it controls the order of work.
 
 **Run morning** advances the day. Jobs and plans cannot call `farm.wait()`. A failed morning routine leaves its own planned work uncommitted. Other fields can still run. During playback, **Stop** keeps completed steps. Preview the field plan again to finish the remaining sections.
 

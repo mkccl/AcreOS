@@ -13,8 +13,23 @@ export const stressRoutine = [
   '            tractor.work(row)',
 ].join('\n')
 
+// Tractors on a farm with parking yards cannot harvest, so they drive the rows.
+export const yardStressRoutine = [
+  'farm.harvest(Crop.Wheat)',
+  'tractor.drive_to_field()',
+  'for row in field.rows:',
+  '    tractor.move(row)',
+  '    for direction in tractor.route:',
+  '        tractor.move(direction)',
+  'tractor.park()',
+].join('\n')
+
 export function findStressRoutine(programs: Program[]) {
   return programs.find(
-    (p) => !p.role && p.code === stressRoutine && p.language === 'python' && !p.helper,
+    (p) =>
+      !p.role &&
+      (p.code === stressRoutine || p.code === yardStressRoutine) &&
+      p.language === 'python' &&
+      !p.helper,
   )
 }

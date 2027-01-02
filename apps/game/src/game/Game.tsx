@@ -51,7 +51,9 @@ import { addEvents } from './events'
 import { cashChange, clockTime, money, resetFarm, type Farm, type Program, type Step } from './farm'
 import { depotCapacity, estates, siteIndex } from './logistics'
 import { activeOffer, canDeliver, capacity, deliver, stored, surplusPercent } from './market'
-import { mission, samplesFor, skipsRows } from './scripts'
+import { farmSamples, mission, skipsRows } from './scripts'
+import { YardInspector } from './YardPanel'
+import { forFarm } from './yardScripts'
 import { dayLesson, guidance } from './dayLesson'
 import { languages, type Language } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
@@ -133,7 +135,7 @@ const titles = {
   farms: 'Farms & logistics',
   contracts: 'Contracts',
   crops: 'Crop planner',
-  fleet: 'Harvester garage',
+  fleet: 'Fleet and parking',
   machines: 'Machines',
   operations: 'Operations',
   newFleetScript: 'New fleet script',
@@ -269,7 +271,7 @@ export default function Game(props: GameProps) {
   const file = active?.name ?? languages[language].file
   const driveCommand =
     language === 'typescript' ? 'tractor.driveToField()' : 'tractor.drive_to_field()'
-  const samples = samplesFor(language)
+  const samples = farmSamples(farm, language, fieldId)
   const [demoBase] = useState(() => (demo ? demoProgress() : undefined))
   const demoStarter =
     demoBase?.language === language ? demoBase.code : demoBase?.otherDrafts?.[language]?.code
@@ -1140,6 +1142,20 @@ export default function Game(props: GameProps) {
           </nav>
         }
         sim={sim}
+        inspector={
+          sim.inspectedId &&
+          farm.parking && (
+            <YardInspector
+              id={sim.inspectedId}
+              farm={farm}
+              fieldId={fieldId}
+              busy={running}
+              trade={trade}
+              language={language}
+              close={sim.closeInspector}
+            />
+          )
+        }
         manageMachines={() => show('machines')}
         wide={wide}
         setWide={(next) => (next ? setWide(true) : showWorkspace())}
@@ -1609,7 +1625,12 @@ export default function Game(props: GameProps) {
             />
           )}
           {menu === 'crops' && (
-            <CropBook {...business} initialCrop={selectedCrop} language={language} load={replace} />
+            <CropBook
+              {...business}
+              initialCrop={selectedCrop}
+              language={language}
+              load={(source) => replace(forFarm(farm, source, language, fieldId))}
+            />
           )}
           {menu === 'production' && (
             <Production
@@ -1728,7 +1749,8 @@ export default function Game(props: GameProps) {
                 <b>1. Supply the bakery</b>
                 <p>
                   Run {languages[language].file} to list your vehicles and call the tractor’s Whole
-                  field job, which cultivates every row. Click the tractor to see how it moves and
+                  field job, which picks up the cultivator in the
+                  parking yard, cultivates every row and puts the cultivator back. Click the tractor to see how it moves and
                   works one 8 m section at a time. Save your edits so the global script can use
                   them. Choose “Load next script” to plant. Choose Next day above the field to let
                   the wheat ripen overnight, then harvest.
@@ -1774,8 +1796,12 @@ export default function Game(props: GameProps) {
               <div className="entry">
                 <b>3. Plan the shift</b>
                 <p>
-                  Start with {driveCommand}. To change tools, call tractor.park(),
-                  tractor.attach(Attachment.Seeder) and {driveCommand} in that order. The A84 needs
+                  Tractors start without a tool. Click a tool in the parking yard to see its spot
+                  number. Call tractor.move(parking.get(4)) to drive to spot 4, tractor.attach() to
+                  pick up whatever tool is there and {driveCommand} to head out. Attaching fails in
+                  a spot without a tool. Afterwards, tractor.park(4) returns to that spot and
+                  tractor.detach() leaves the tool there. Any machine or tool can use
+                  any free spot. Click one in the yard to see what it is or move it. The A84 needs
                   8 minutes each way, 4 to hitch and 36 per pass. Each tractor starts at 06:00 with
                   60 L. Refills take 12 minutes. Shifts end at 18:00.
                 </p>

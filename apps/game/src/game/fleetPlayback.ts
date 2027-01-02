@@ -1,6 +1,7 @@
 import { currentRow, replayWork, type Farm, type Field, type Step } from './farm.ts'
 import { commitMachine, machineById, machineView, reserveStart } from './machines.ts'
 import type { Clip } from './playback.ts'
+import { applyYardChange } from './yard.ts'
 
 // Different bays and garages meet on the approach to a field. A departure
 // uses the gate at the end of its drive, a return at the beginning. Look for
@@ -51,6 +52,11 @@ function withRows(pose: Field, field: Field): Field {
 // only its own machine's movement and replay the validated work on the live
 // rows. No future seed, crates, wear or in-progress passes may reach Stop.
 function complete(state: Farm, step: Step): Farm {
+  const next = advance(state, step)
+  return step.yard ? applyYardChange(next, step.field, step.yard) : next
+}
+
+function advance(state: Farm, step: Step): Farm {
   const id = step.machineId!
   const index = step.field
   if (step.startAt !== undefined) {
@@ -94,6 +100,8 @@ export function scheduleMachines(initial: Farm, clips: Clip[]) {
   const lanes = new Map<string, Clip>()
   const rows = new Map<string, Clip>()
   const gates = new Map<number, Crossing[]>()
+  // Changes to the same spot or tool must play in planning order.
+  const yard = new Map<string, Clip>()
   for (const [i, clip] of clips.entries()) {
     const { step } = clip
     const machine = step.machineId!
@@ -121,7 +129,22 @@ export function scheduleMachines(initial: Farm, clips: Clip[]) {
       }
       if (!entering) rows.set(key, clip)
     }
-    if (step.kind === 'drive' || step.kind === 'park') {
+    const claims = step.yard
+      ? [
+          ...step.yard.uses.map((spot) => step.field + '/spot/' + spot),
+          ...(step.yard.tool ? [step.field + '/' + step.yard.tool.id] : []),
+        ]
+      : []
+    for (const key of claims) {
+      const last = yard.get(key)
+      if (last && last.step.machineId !== machine && last.end > start) {
+        start = last.end
+        clip.waitReason = 'Parking yard · ' + (last.step.machineName ?? last.step.machineId)
+      }
+      yard.set(key, clip)
+    }
+    const inYard = !!step.yard && step.vehicle?.from.last === -1 && step.kind === 'park'
+    if ((step.kind === 'drive' || step.kind === 'park') && !inYard) {
       const crossings = gates.get(step.field) ?? []
       start = reserveGate(crossings, clip, start)
       gates.set(step.field, crossings)

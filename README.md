@@ -20,7 +20,7 @@ The [first commit](https://github.com/mkccl/AcreOS/commit/2397ee44c32a71b7a9054b
 
 Choose **Debug with Gemini** on the main menu or open [the local demo](http://localhost:3100/debug) after [starting the game](#run-locally). No save slot or sign-in is needed.
 
-1. Choose **Run script**. The combine picks up three of the six wheat crates. Watch it return to the garage.
+1. Choose **Run script**. The combine picks up three of the six wheat crates. Watch it return to its parking spot.
 2. Choose **See Gemini example**. The coach opens in the center of the screen with the line to inspect and a question. Choose an answer for an explanation. **View rows 2, 4, 6** takes you back to the field, and **Resume lesson** reopens the coach with your answer intact.
 3. Edit the loop yourself or choose **Review fix** and **Use this script**. Choose **Run script** again. The combine finishes the three remaining rows on the same field.
 4. Switch to **TypeScript** for a fresh field and a different bug. Switching languages keeps both drafts. Restarting clears them.
@@ -149,8 +149,8 @@ Choose **Skip tutorial** or press Escape to leave it at any point. To see it aga
 
 The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
 
-1. Select **Run script** in the editor. Your only tractor, the A84, drives out of the garage with its cultivator, cultivates all six rows on North Field and returns.
-2. Select **Load next script** in the console, then run it. The tractor attaches the seeder in the garage and drives back out. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
+1. Select **Run script** in the editor. Your only tractor, the A84, picks up the cultivator in the [parking yard](#parking-yard-and-tools), cultivates all six rows on North Field and puts the cultivator back.
+2. Select **Load next script** in the console, then run it. The tractor fetches the seeder from its parking spot and drives back out. Planting costs $25 per row. The balance falls from $1,250 to $1,100.
 3. Choose **Next day** above the field. The button lights up when it’s time, and the wheat ripens on day 2.
 4. Load and run the harvest script. You now have six crates in **Storage**. Choose **Deliver to Local bakery** to collect $800. Your balance is $1,900.
 5. Buy the **Carrot top-lifter** for $600 in **Shop → Harvesters**. Then choose the village grocer in **Contracts**. The grocer wants ten carrots in five days. With six rows, you’ll need two harvests. Plant the first batch today.
@@ -214,7 +214,8 @@ To edit a long routine, use the magnifying glass or press Ctrl or ⌘ + F inside
 The global starter lists your vehicles with `machines.all` and runs the tractor’s **Whole field** job by its short ID. Click the tractor to open **Whole field**. This job visits every row in `field.rows` and loops over `tractor.route` to cultivate it. Each step moves 8 m and works one section. You can also write the steps yourself. Pair each horizontal move with a work call to use the tool as the tractor moves. Leave out the work call to skip that section. You can run the starter again. `tractor.can_work()` skips rows that are already cultivated, so the tractor finishes only the bare ones.
 
 ```python
-tractor.attach(Attachment.Cultivator)
+tractor.move(parking.get(3))
+tractor.attach()
 tractor.drive_to_field()
 tractor.move(Direction.Right)
 tractor.work()
@@ -222,11 +223,11 @@ tractor.move(Direction.Right)
 tractor.work()
 ```
 
-With **Wide implements** equipped on a compatible tractor, `tractor.work()` automatically unfolds the cultivator, seeder (including the direct drill) or sprayer to cover the current row and the row below. It stays narrow on the last row or when the rows can’t be worked together. The seeder charges for each new row and stays narrow if you can only afford one. Use `tractor.work(tractor.row)` to work just the current row. A two-row harvest uses a second machine and still requires `tractor.work_pair()` in Python or `tractor.workPair()` in TypeScript.
+With **Wide implements** equipped on a compatible tractor, `tractor.work()` automatically unfolds the cultivator, seeder (including the direct drill) or sprayer to cover the current row and the row below. It stays narrow on the last row or when the rows can’t be worked together. The seeder charges for each new row and stays narrow if you can only afford one. Use `tractor.work(tractor.row)` to work just the current row.
 
 The two moves cover 16 m. A 40 m row has five sections. The stage changes when you finish all five. Read `tractor.position.column` for the grid line from 0 to 5, and `tractor.row.completed` for the number of sections worked in the current stage. The seeder charges once when planting begins. Growth and harvest rewards start only when the row is complete.
 
-Select **Grid** below the camera controls to see each 8 m section as a tile. Rows start at **R1** on the garage side. Columns start at **C1** by the entrance. For example, **R2 C3** is the 16–24 m section of `field.rows[1]`. The tractor stops on the lines between tiles.
+Select **Grid** below the camera controls to see each 8 m section as a tile. Rows start at **R1** on the north side. Columns start at **C1** by the entrance. For example, **R2 C3** is the 16–24 m section of `field.rows[1]`. The tractor stops on the lines between tiles.
 
 Read `tractor.position` and `field.size` in either language. Each is a snapshot, so read it again after moving or expanding the field.
 
@@ -239,7 +240,7 @@ size = field.size
 print(size.rows, size.columns, size.tiles)    # 6 5 30
 ```
 
-`pos.row` is the index in `field.rows`, starting at 0. `pos.column` is the grid line where the tool stopped. `pos.tile` gives the label of the tile you just crossed, even after `tractor.work()`. Moving left from the right edge of row 2 crosses `"R2 C5"` and stops at column 4. Before the first crossing and after changing rows, the tile is `None` in Python or `null` in TypeScript. In the garage all three values are empty.
+`pos.row` is the index in `field.rows`, starting at 0. `pos.column` is the grid line where the tool stopped. `pos.tile` gives the label of the tile you just crossed, even after `tractor.work()`. Moving left from the right edge of row 2 crosses `"R2 C5"` and stops at column 4. Before the first crossing and after changing rows, the tile is `None` in Python or `null` in TypeScript. In the parking yard all three values are empty.
 
 Printing `tractor.position` shows the current row and grid line, starting at `R1 C0` at the entrance. After the left move above it prints `R2 C4` while `tractor.position.tile` still reads `R2 C5`. When parked it prints `Garage`.
 
@@ -260,7 +261,7 @@ Open **Example scripts → Back and forth** to cultivate successive rows. After 
 | `tractor.position.isFirstRow` | On the first row, including the field entrance |
 | `tractor.position.isLastRow` | On the bottom row, where moving down would leave the field |
 
-All four checks are false in the garage. The left and right edges stay fixed whichever way you drive.
+All four checks are false in the parking yard. The left and right edges stay fixed whichever way you drive.
 
 ```python
 # After driving out with the cultivator attached
@@ -292,8 +293,8 @@ Type `RowState.` or `Attachment.` in the editor to see the available choices. Th
 
 ```python
 if tractor.tool != Attachment.Cultivator:
-    tractor.park()
-    tractor.attach(Attachment.Cultivator)
+    tractor.move(parking.get(3))
+    tractor.attach()
 tractor.drive_to_field()
 for row in field.rows:
     if row.state != RowState.Soil:
@@ -313,7 +314,7 @@ Check the planted crop with `row.crop == Crop.Wheat`, the current tool with `tra
 2. On a new farm, choose **Preview** to check today’s work, then **Run all**. Your tractor cultivates and plants six rows. **Operations → Preview morning** shows the next day’s grain combine trip, bakery delivery and replanting. **Run morning** advances the farm by one day.
 3. Pick a vehicle in the field or in **Machines**. Use **Run job** to test a single script. **Save** makes your edits available to plans. Use **Run field** to test a field plan or **Run farm** to call several field plans. The **API** tab and completions follow the selected script.
 
-Each machine has its own tank, shift and linked scripts. Open **Schedules** to reach **Machines** and **Operations**. **Machines** lets you name units, link the same script to several machines, buy extras and transfer tractors between garages. **Operations** sets the order for sharing machinery and storage. Independent machines can work different rows at the same time. Select a job on the timeline to see its field, script and any waits.
+Each machine has its own tank, shift and linked scripts. Open **Schedules** to reach **Machines** and **Operations**. **Machines** lets you name units, link the same script to several machines, buy extras and transfer tractors between fields. **Operations** sets the order for sharing machinery and storage. Independent machines can work different rows at the same time. Select a job on the timeline to see its field, script and any waits.
 
 See [Machine scripts and plans](docs/fleet-plans.md) for Python and TypeScript examples, machine IDs, priorities and how to switch from a single script. You can use these features from day one.
 
@@ -414,25 +415,59 @@ Select any action to inspect the farm at that moment. For example, follow sunflo
 
 - **Edit** or Escape discards the plan. If the script fails, go back to the editor and check the highlighted line.
 - Select an action to see where each tractor will be, how much fuel it will have and what will change in storage and cash. The arrow keys move through actions. Home and End jump to the first and last. Actions that finish together show their combined result. Inspecting an action leaves the farm unchanged.
-- **Run one step** commits the first action and pauses. On a new farm that takes the tractor out of the garage. Select **Step** again to move and cultivate the first 8 m. A horizontal move and its matching work call play together. Tractors finishing at the same instant also stop together.
+- **Run one step** commits the first action and pauses. On a new farm that drives the tractor to the cultivator. Keep selecting **Step** to attach it, drive out and cultivate the first 8 m. A horizontal move and its matching work call play together. Tractors finishing at the same instant also stop together.
 - **Run all** plays the exact plan you reviewed. During manual playback, pause to step through the remaining actions, **Resume** to continue, or **Stop** to keep only completed work.
 
 Open **Fields & tractors** to see all five sections of every row. Select a row to check remaining sections, estimated time and blockers. **Follow tractor** returns to the current row. If you interrupted planting, `row.seed` gives the crop you already paid for. Finish with that seed to avoid starting a different crop on the same row.
+
+## Parking yard and tools
+
+Each field has a parking yard west of the field. A new farm starts with eight numbered spots. The tractor waits in spot 1 without a tool, the grain combine in spot 2, and the cultivator, seeder and sprayer in spots 3 to 5. No spot is reserved for one kind of equipment. The yard grows by two spots at a time as you buy machines, so there is always room for everything plus one spare.
+
+Click a machine or tool to see what it is. The card for a parked tractor or harvester lets you move it to another free spot. **Fleet** lists every spot in the yard.
+
+```python
+tractor.move(parking.get(4))  # the seeder starts in spot 4
+tractor.attach()
+tractor.drive_to_field()
+# ... plant ...
+tractor.park(parking.get(7))
+tractor.detach(Attachment.Seeder)
+tractor.park(6)
+```
+
+| Python | TypeScript | What it does |
+| --- | --- | --- |
+| `parking.all`, `parking.get(3)` | `parking.all`, `parking.get(3)` | List the spots or pick one by its painted number, starting at 1. |
+| `spot.number`, `spot.is_free`, `spot.tool`, `spot.machine` | `spot.number`, `spot.isFree`, `spot.tool`, `spot.machine` | What is in a spot. `machine` is a machine ID. |
+| `tractor.move(spot)`, `tractor.park(spot)` | `tractor.move(spot)`, `tractor.park(spot)` | Drive to a spot. `park` also takes a number. Without one it returns to the last spot, or the first free one. |
+| `tractor.attach()` | `tractor.attach()` | Pick up whatever tool is in this spot. Fails if there is none or the tractor already has one. |
+| `tractor.detach()`, `tractor.detach(tool)` | `tractor.detach()`, `tractor.detach(tool)` | Leave the tool in this spot. |
+| `tractor.spot`, `tractor.is_parked`, `tractor.tool` | `tractor.spot`, `tractor.isParked`, `tractor.tool` | Where the tractor is and what it tows. Empty values are `None` or `null`. |
+| `harvester.spot`, `harvester.park(spot)` | `harvester.spot`, `harvester.park(spot)` | Read or change the spot a harvester returns to. |
+
+Only a tractor without a tool can enter a spot that holds one. A tractor in the field frees its spot. Harvesters keep theirs during a trip. Attaching costs the usual hitch time. Detaching and moving between spots are free.
+
+Every tractor brings its own set of three tools, and any tractor on that field can use them. Harvesters serve every field, so each field's yard keeps a spot for them.
+
+There is no command that finds or fetches a tool for you. Your script names the spot number, and `tractor.attach()` takes whatever is there. Keep each tool in a fixed spot so the same numbers work on the next run. The example scripts fill in the numbers where your tools are now. Older scripts that call `tractor.attach(Attachment.Seeder)` need this change, and those that used `Attachment.Harvester` should call `farm.harvest(crop)`. Farms saved before the parking yard keep the tool their tractors had attached. Practice and challenges keep their own starting tools, the older `tractor.attach(tool)` call and no parking spots.
 
 ## Plan production
 
 The clock shows the selected tractor’s shift, from 06:00 to 18:00. An A84 takes 36 minutes per 40 m pass. Each tractor has its own shift. All fields share the day, money and active order. Each farm stores its harvest locally. Editing and changing playback speed cost no game time.
 
-Manual runs bring each tractor they use back to the garage at the start and end. When a script that used the tractor finishes, it drives home for the usual travel time (8 minutes for an A84), or whatever is left of the shift. If you stopped the last run or a scheduled script left it in the field, it drives home at the start instead. Crops, cash, the clock, fuel and the attached tool stay as they are. A trip at the start waits until the script first uses the tractor or checks its position or remaining time, so a script that only sells or calls `farm.wait()` leaves it where it is. Scheduled scripts continue from where the tractor stopped, and it keeps its position overnight.
+Manual runs bring each tractor they use back to the parking yard at the start and end. When a script that used the tractor finishes, it drives home for the usual travel time (8 minutes for an A84), or whatever is left of the shift. If you stopped the last run or a scheduled script left it in the field, it drives home at the start instead. Crops, cash, the clock, fuel and the attached tool stay as they are. A trip at the start waits until the script first uses the tractor or checks its position or remaining time, so a script that only sells or calls `farm.wait()` leaves it where it is. Scheduled scripts continue from where the tractor stopped, and it keeps its position overnight.
 
 Call `tractor.drive_to_field()` to reach the field entrance. Use explicit moves to change rows. Group rows by tool to save trips. To plant after cultivating, use the following sequence.
 
 ```python
 if tractor.tool != Attachment.Seeder:
-    tractor.park()
-    tractor.attach(Attachment.Seeder)
-if tractor.in_garage:
-    tractor.drive_to_field()
+    if tractor.tool == Attachment.Cultivator:
+        tractor.park(3)
+        tractor.detach()
+    tractor.move(parking.get(4))
+    tractor.attach()
+tractor.drive_to_field()
 
 for row in field.rows:
     if row.state != RowState.Tilled:
@@ -444,7 +479,7 @@ for row in field.rows:
             tractor.plant(row)
 ```
 
-Update older scripts to include these trips and explicit tool changes. Helpers like `tractor.plant(row)` require the matching tool. A standard seeder needs a cultivated row. Check `tractor.in_field` or `tractor.in_garage` in manual and scheduled runs. Each trip is a separate save point. Repeating a trip at its destination costs nothing. Budget `tractor.change_minutes` for the return and hitch, then `tractor.travel_minutes` to drive back out. Only horizontal steps consume fuel.
+Update older scripts to include these trips and explicit tool changes. Helpers like `tractor.plant(row)` require the matching tool. A standard seeder needs a cultivated row. Check `tractor.in_field` or `tractor.is_parked` (`tractor.in_garage` still works) in manual and scheduled runs. Each trip is a separate save point. Repeating a trip at its destination costs nothing. Budget `tractor.change_minutes` for the return and hitch, then `tractor.travel_minutes` to drive back out. Only horizontal steps consume fuel.
 
 | Crop | Unlock | Seed per row | Growth | Water |
 | --- | --- | ---: | --- | --- |
@@ -535,7 +570,7 @@ Buy East Field and South Field, then open **Shop** to expand. Each new farm adds
 
 Schedule **Harvest** on Brook Field and **Shuttle wheat** on Marsh Field, in either language. With 36 wheat crates at Riverbend, six ripe wheat rows on Brook and plenty of home space, regular pickup alone brings home 36. Marsh calls `farm.collect()` first, then carries the extra six for **42 crates home today**. Try the same pairing on Ridge and Vale at Highmoor.
 
-In Python and TypeScript, call `tractor.park()` then `tractor.shuttle(Crop.Wheat, 6)`. Either tractor at that depot can carry 1–6 crates of one crop. A round trip costs 120 shift minutes even for one crate, plus any time needed to park. Save those minutes for fieldwork if the next pickup can wait. The tractor returns to its garage with the same tool. Step commits the whole trip. Stop during the trip leaves the load and shift unchanged.
+In Python and TypeScript, call `tractor.park()` then `tractor.shuttle(Crop.Wheat, 6)`. Either tractor at that depot can carry 1–6 crates of one crop. A round trip costs 120 shift minutes even for one crate, plus any time needed to park. Save those minutes for fieldwork if the next pickup can wait. The tractor returns to its parking spot with the same tool. Step commits the whole trip. Stop during the trip leaves the load and shift unchanged.
 
 Morning scripts reserve crates and home space in planning order, even when fieldwork plays in parallel. Each trip waits for preceding work to finish. A request that no longer fits reports how many crates can move. A failed routine loses its own actions and memory writes. Later routines still run against the remaining stock. To require a successful harvest first, end the harvester script with `memory.set("brook", farm.day)` and check that `memory.get("brook")` equals today's day before sending Marsh.
 

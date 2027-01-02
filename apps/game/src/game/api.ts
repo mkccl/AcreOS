@@ -11,6 +11,51 @@ import { buyerGoal, cropInfo, crops } from './market.ts'
 // Marks the entries that need the Farm computer.
 export const COMPUTER_ONLY = 'Requires the Farm computer. '
 
+function parkingApi(ts: boolean) {
+  const none = ts ? 'null' : 'None'
+  return [
+    [
+      'parking.all · parking.get(1)',
+      'Every parking spot beside this field. Any tractor, harvester or tool can use any free spot. Numbers start at 1 and match the numbers painted on the ground.',
+    ],
+    [
+      ts ? 'spot.number · spot.isFree' : 'spot.number · spot.is_free',
+      'The painted number of a parking spot, and whether it is empty.',
+    ],
+    [
+      'spot.tool · spot.machine',
+      `The tool stored in this spot and the ID of the machine parked there, or ${none}. A tractor without a tool can share a spot with a tool to pick it up or leave it.`,
+    ],
+  ]
+}
+
+const attachEntry = [
+  'tractor.attach()',
+  'Pick up the tool standing in the current parking spot. Drive to that spot by its number first. The call fails when the spot holds no tool or the tractor already has one. The cultivator prepares soil, the seeder plants and the sprayer waters.',
+]
+const waterEntry = [
+  'tractor.water(row)',
+  'Use the sprayer on the last section crossed to water a growing row.',
+]
+
+function yardApi(ts: boolean) {
+  return [
+    attachEntry,
+    [
+      'tractor.move(spot) · tractor.park(spot)',
+      'Drive to a parking spot from the field or from another spot. The trip from the field costs the usual travel time. Moves inside the yard are free. tractor.park also accepts a spot number.',
+    ],
+    [
+      'tractor.detach() · tractor.detach(Attachment.Cultivator)',
+      'Leave the attached tool in the current parking spot. Name the tool to check that it is the one you expect. Detaching is free.',
+    ],
+    [
+      ts ? 'tractor.spot · tractor.isParked' : 'tractor.spot · tractor.is_parked',
+      `The parking spot this tractor stands in, or ${ts ? 'null' : 'None'} in the field, and whether it is parked.`,
+    ],
+  ]
+}
+
 function makeApi(language: Language) {
   const ts = language === 'typescript'
   return [
@@ -135,21 +180,21 @@ function makeApi(language: Language) {
     ],
     [
       ts ? 'tractor.inGarage · tractor.inField' : 'tractor.in_garage · tractor.in_field',
-      'Check this tractor’s location. Manual runs on your farm start and end in the garage for the usual travel time. Practice and challenges have their own starting positions. Scheduled scripts start where the tractor stopped.',
+      'Check this tractor’s location. Manual runs on your farm start and end in the parking yard for the usual travel time. Practice and challenges have their own starting positions. Scheduled scripts start where the tractor stopped.',
     ],
     [
       ts
         ? 'tractor.travelMinutes · tractor.changeMinutes'
         : 'tractor.travel_minutes · tractor.change_minutes',
-      'Time for one trip, and time to change tools including the return to the garage if needed. Budget another trip to drive out.',
+      'Time for one trip, and time to change tools including the return to the parking yard if needed. Budget another trip to drive out.',
     ],
     [
       'farm.harvest(Crop.Wheat)',
-      'Dispatch the owned machine for this crop. It collects matching ripe rows on the current field, then returns to its bay. It uses its own fuel and shift. Schedule a machine in Harvesters to run before tractor scripts.',
+      'Dispatch the owned machine for this crop. It collects matching ripe rows on the current field, then returns to its parking spot. It uses its own fuel and shift. Schedule a machine in Harvesters to run before tractor scripts.',
     ],
     [
       'tractor.attach(Attachment.Cultivator)',
-      'Switch tools only in the garage. Use Attachment.Cultivator to prepare soil, Attachment.Seeder to plant, Attachment.Sprayer to water and Attachment.Harvester to collect ripe crops.',
+      'Switch tools only while parked. Use Attachment.Cultivator to prepare soil, Attachment.Seeder to plant, Attachment.Sprayer to water and Attachment.Harvester to collect ripe crops.',
     ],
     [
       'tractor.move(Direction.Right)',
@@ -165,19 +210,19 @@ function makeApi(language: Language) {
     ],
     [
       'tractor.position.row · tractor.position.column',
-      `Row index starting at 0 and the grid line along that row, from 0 on the left to field.size.columns on the right. Both are ${ts ? 'null' : 'None'} in the garage.`,
+      `Row index starting at 0 and the grid line along that row, from 0 on the left to field.size.columns on the right. Both are ${ts ? 'null' : 'None'} in the parking yard.`,
     ],
     [
       'tractor.position.isRowStart · tractor.position.isRowEnd',
-      'Check the left edge (start) and right edge (end) of the row. These stay fixed when driving left. Both are false in the garage.',
+      'Check the left edge (start) and right edge (end) of the row. These stay fixed when driving left. Both are false in the parking yard.',
     ],
     [
       'tractor.position.isFirstRow · tractor.position.isLastRow',
-      'Check the first and last rows before moving up or down. The field entrance counts as the first row. Both are false in the garage.',
+      'Check the first and last rows before moving up or down. The field entrance counts as the first row. Both are false in the parking yard.',
     ],
     [
       'tractor.position.tile',
-      `Grid label of the last tile crossed on this row, such as "R2 C5". It stays available after work and reads ${ts ? 'null' : 'None'} before the first crossing, after changing rows or in the garage.`,
+      `Grid label of the last tile crossed on this row, such as "R2 C5". It stays available after work and reads ${ts ? 'null' : 'None'} before the first crossing, after changing rows or in the parking yard.`,
     ],
     ['field.size', 'Dimensions of the selected field. Read again after expanding the field.'],
     [
@@ -237,7 +282,7 @@ function makeApi(language: Language) {
     }),
     [
       ts ? 'tractor.canWork(row, Crop.Wheat)' : 'tractor.can_work(row, Crop.Wheat)',
-      `Returns false in the garage. Checks the attached tool, row, shift, storage, unlocks and cash before a pass. Cultivated rows return false for the cultivator, so scans skip them. If time runs out for the full route, you can still work the last section you crossed. Add ${ts ? 'true as the third argument' : 'pair=True'} for two rows.`,
+      `Returns false in the parking yard. Checks the attached tool, row, shift, storage, unlocks and cash before a pass. Cultivated rows return false for the cultivator, so scans skip them. If time runs out for the full route, you can still work the last section you crossed. Add ${ts ? 'true as the third argument' : 'pair=True'} for two rows.`,
     ],
     [
       ts ? 'tractor.workPair(row, Crop.Wheat)' : 'tractor.work_pair(row, Crop.Wheat)',
@@ -412,7 +457,7 @@ function makeApi(language: Language) {
     ],
     [
       'tractor.shuttle(Crop.Wheat, 6)',
-      'From a remote garage, carry 1–6 crates from the shared depot to home and return in 120 shift minutes. Independent of daily pickup. Schedule the harvester on the first field and the shuttle on the second.',
+      'From a remote parking yard, carry 1–6 crates from the shared depot to home and return in 120 shift minutes. Independent of daily pickup. Schedule the harvester on the first field and the shuttle on the second.',
     ],
     [
       'farm.haul(Crop.Wheat, 6) · farm.collect()',
@@ -604,11 +649,7 @@ function fleetApi(language: Language, role: FleetRole) {
   ]
   if (role === 'tractor')
     return [
-      [
-        'tractor.attach(Attachment.Cultivator)',
-        'Park before changing tools. Use Attachment.Cultivator to prepare soil, Attachment.Seeder to plant or Attachment.Sprayer for care. Assign harvesting to a separate machine.',
-      ],
-      ['tractor.water(row)', 'Use the sprayer on the last section crossed to water a growing row.'],
+      waterEntry,
       ...common,
     ]
   return [
@@ -619,6 +660,10 @@ function fleetApi(language: Language, role: FleetRole) {
     [
       'harvester.harvest(row) · harvester.harvest(rows)',
       'Collect one row or an ordered list in a single round trip. The machine reserves return travel when leaving. The call returns true if it harvested any sections.',
+    ],
+    [
+      'harvester.spot · harvester.park(spot)',
+      'The parking spot this harvester returns to after each trip. Park in another free spot to move it there.',
     ],
     [
       'harvester.crops',
@@ -639,11 +684,30 @@ const tsApi = makeApi('typescript')
 export function apiFor(language: Language, role?: FleetRole) {
   const base = language === 'typescript' ? tsApi : api
   if (!role) return base
-  if (role === 'global') return [...base, ...fleetApi(language, 'field')]
+  // Roles only exist on a player's farm, where tools wait in the parking yard.
+  const ts = language === 'typescript'
+  const yard = base.map(([heading, description]) =>
+    heading === 'tractor.model · tractor.tool'
+      ? [heading, description + ` Without a tool, tractor.tool is ${ts ? 'null' : 'None'}.`]
+      : [heading, description],
+  )
+  if (role === 'global')
+    return [
+      ...yard.flatMap((entry) =>
+        entry[0].startsWith('tractor.attach(')
+          ? [...yardApi(ts), ...parkingApi(ts)]
+          : entry[0].startsWith('tractor.harvest(')
+            ? [waterEntry]
+            : [entry],
+      ),
+      ...fleetApi(language, 'field'),
+    ]
   const entries = fleetApi(language, role)
+  if (role === 'tractor') entries.push(...yardApi(ts))
+  if (role !== 'farm') entries.push(...parkingApi(ts))
   // The reference and editor draw from the same list. Remove old
   // combined entries before adding their supported members individually.
-  for (const [heading, description] of base) {
+  for (const [heading, description] of yard) {
     if (/^(farm\.(wait|harvest)|tractor\.(attach|harvest))\(/.test(heading)) continue
     if (role !== 'tractor') {
       if (heading.startsWith('tractor.')) continue

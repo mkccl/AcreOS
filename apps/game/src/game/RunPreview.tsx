@@ -70,7 +70,7 @@ export function RunPreview({
       machineName = step.machineName
       break
     }
-    if (['work', 'move', 'drive', 'park', 'attach', 'shuttle'].includes(step.kind)) break
+    if (['work', 'move', 'drive', 'park', 'attach', 'detach', 'shuttle'].includes(step.kind)) break
   }
   const difference = end.balance - farm.balance
   const warnings = clips.filter(({ step }) => step.error)

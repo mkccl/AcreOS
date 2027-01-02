@@ -17,6 +17,17 @@ import {
 } from './harvesters.ts'
 import { updateMemory, type Memory } from './memory.ts'
 import {
+  attachTool,
+  detachTool,
+  enterSpot,
+  leaveSpot,
+  settleYards,
+  spotLabel,
+  withParking,
+  type Yard,
+  type YardChange,
+} from './yard.ts'
+import {
   asItem,
   asProduct,
   batchSize,
@@ -133,7 +144,10 @@ export const facesRight = (field: Field) =>
 
 export const tools = ['cultivator', 'seeder', 'harvester', 'sprayer'] as const
 export type Tool = (typeof tools)[number]
+// A tractor on a farm with parking yards can stand without a tool.
+export type Hitch = Tool | 'none'
 export const names = {
+  none: 'No tool',
   cultivator: 'Cultivator',
   seeder: 'Seeder',
   harvester: 'Harvester',
@@ -184,7 +198,7 @@ export const tractors = {
 export type TractorState = {
   tractor: TractorModel
   fuel: number
-  tool: Tool
+  tool: Hitch
   last: number | 'entrance' // -1 in the garage, otherwise the last row or the field entrance
   lastDirection?: 1 | -1
   lastPair: boolean
@@ -225,6 +239,9 @@ export interface Farm extends Market {
   extraHarvesters?: { kind: Harvester; log: MachineLog }[]
   fields: Field[]
   harvests: number
+  parking?: Yard[]
+  // Only inside a machine view: the tractor whose place an extra unit took.
+  standIn?: { id: string; fieldId: number; unit: TractorState }
 }
 export type Program = {
   // Machine script references survive renames and are shared by every linked vehicle.
@@ -247,6 +264,7 @@ export type Step = {
     | 'drive'
     | 'park'
     | 'attach'
+    | 'detach'
     | 'wait'
     | 'buy'
     | 'print'
@@ -269,6 +287,7 @@ export type Step = {
   state: Farm
   message: string
   vehicle?: { from: Field; to: Field }
+  yard?: YardChange
   worked?: number[]
   section?: number
   crop?: Crop
@@ -383,11 +402,16 @@ export function initial(seed?: Seed, eventsPerSeason?: FarmEvents['perSeason']):
   }
 }
 
+// The farm a player starts, with every tool waiting in the parking yard.
+export function newGame(seed?: Seed, eventsPerSeason?: FarmEvents['perSeason']): Farm {
+  return withParking(initial(seed, eventsPerSeason), true)
+}
+
 export function resetFarm(farm: Farm): Farm {
   const current = seasonNumber(farm)
   const prior = farm.seasons?.filter((r) => r.season < current)
   return {
-    ...initial(farm.seed, farm.events?.perSeason),
+    ...(farm.parking ? newGame : initial)(farm.seed, farm.events?.perSeason),
     ...(farm.season !== undefined && { season: farm.season }),
     ...(farm.rules !== undefined && { rules: farm.rules }),
     ...(prior?.length && { seasons: prior }),
@@ -473,10 +497,10 @@ export function harvesterQuote(farm: Farm, kind: Harvester) {
 export function buyHarvester(farm: Farm, kind: Harvester): Farm {
   const { price, reason } = harvesterQuote(farm, kind)
   if (reason) throw Error(reason)
-  return {
+  return settleYards({
     ...postCash(farm, 'purchases', price),
     ownedHarvesters: [...farm.ownedHarvesters, kind],
-  }
+  })
 }
 
 export function tractorQuote(farm: Farm, model: TractorModel) {
@@ -614,19 +638,21 @@ export function purchase(farm: Farm, fieldId: number, item: Purchase): Farm {
   const { price, reason } = quote(farm, field, item)
   if (reason) throw Error(reason)
   const next = postCash(farm, 'purchases', price)
+  const plot = (id: number): Field =>
+    farm.parking ? { ...newField(id, farm.seed), tool: 'none' } : newField(id, farm.seed)
   if (item === 'farm') {
     const start = farm.fields.length
-    return {
+    return settleYards({
       ...next,
-      fields: [...farm.fields, newField(start, farm.seed), newField(start + 1, farm.seed)],
+      fields: [...farm.fields, plot(start), plot(start + 1)],
       depots: [...farm.depots, newDepot()],
-    }
+    })
   }
   if (item === 'warehouse') return { ...next, warehouse: true }
   if (item === 'workspace') return { ...next, workspace: true }
   if (item === 'silo') return { ...next, silo: true }
   if (item === 'field')
-    return { ...next, fields: [...farm.fields, newField(farm.fields.length, farm.seed)] }
+    return settleYards({ ...next, fields: [...farm.fields, plot(farm.fields.length)] })
   const upgraded = { ...field }
   if (item === 'expand')
     upgraded.rows = [
@@ -765,6 +791,7 @@ export const recultivates = (field: Field, row: Row) =>
   field.tool === 'cultivator' && row.state === 'tilled' && !row.progress
 function fits(field: Field, row: Row) {
   if (field.tool === 'seeder') return canSow(field, row)
+  if (field.tool === 'none') return false
   return row.state === required[field.tool] && !(row.state === 'soil' && row.progress?.seed)
 }
 function rowHint(field: Field, row: Row) {
@@ -845,6 +872,16 @@ export function workRows(
 ) {
   if (!Number.isInteger(index) || !field.rows[index]) throw Error('Choose a row in field.rows.')
   requireField(field)
+  if (field.tool === 'none') {
+    const wanted = care ? careTools[care] : nextTool(field, field.rows[index])
+    if (wanted === 'harvester')
+      throw Error('No tool attached. Send a harvester to collect ripe crops.')
+    throw Error(
+      'No tool attached. Drive to the parking spot with the ' +
+        wanted +
+        ' and call tractor.attach().',
+    )
+  }
   if (pair && !tractors[field.tractor].wide)
     throw Error('The C65 cannot use wide implements. Use tractor.work(row) or switch models.')
   if (pair && !field.wide) throw Error('Buy wide implements to work two rows at once.')
@@ -1010,13 +1047,26 @@ export function returnHome(
   fieldId: number,
   message = 'Returned to the garage for a new run',
 ): Step {
+  const home = garaged(farm.fields[fieldId])
+  if (farm.parking) {
+    const { farm: next, change } = enterSpot(farm, fieldId)
+    return {
+      kind: 'park',
+      field: fieldId,
+      value: '',
+      line: 0,
+      message: message.replace('the garage', spotLabel(change.spot)),
+      yard: change,
+      state: updateField(next, home),
+    }
+  }
   return {
     kind: 'park',
     field: fieldId,
     value: '',
     line: 0,
     message,
-    state: updateField(farm, garaged(farm.fields[fieldId])),
+    state: updateField(farm, home),
   }
 }
 
@@ -1063,7 +1113,7 @@ export function sectionResult(
   seed: Crop,
   day: number,
   irrigation: boolean,
-  tool?: Tool,
+  tool?: Hitch,
   care?: Care,
 ): Row {
   const { progress, ...base } = row
@@ -1305,7 +1355,7 @@ export function dispatchHarvester(
   }
   if (steps.length)
     push(
-      { kind: 'park', message: 'Returned to bay' },
+      { kind: 'park', message: start.parking ? 'Returned to its parking spot' : 'Returned to bay' },
       { ...pose, last: -1, position: 0, minutes: log().minutes },
     )
   if (blocked || (!steps.length && !crop))
@@ -1344,6 +1394,27 @@ export function plan(
     case 'drive':
     case 'park': {
       const leaving = kind === 'drive'
+      if (farm.parking && (leaving ? field.last === -1 : field.last !== -1 || value !== '')) {
+        const inYard = !leaving && field.last === -1
+        const cost = inYard ? 0 : tractors[field.tractor].travel
+        checkTime(field, cost)
+        const moved = leaving ? leaveSpot(farm, fieldId) : enterSpot(farm, fieldId, value)
+        return {
+          ...step,
+          message: leaving ? 'Arrived at ' + field.name : moved.message,
+          yard: moved.change,
+          state: updateField(moved.farm, {
+            ...field,
+            last: leaving ? 'entrance' : -1,
+            lastPair: false,
+            lastDirection: undefined,
+            position: 0,
+            pendingSection: undefined,
+            facesRight: leaving,
+            minutes: field.minutes + cost,
+          }),
+        }
+      }
       if (leaving !== (field.last === -1))
         throw Error(leaving ? 'Already in the field.' : 'Already in the garage.')
       const cost = tractors[field.tractor].travel
@@ -1363,8 +1434,33 @@ export function plan(
         }),
       }
     }
+    case 'detach': {
+      if (!farm.parking) throw Error('Tools stay attached in practice and challenges.')
+      const left = detachTool(farm, fieldId, value)
+      return {
+        ...step,
+        message: left.message,
+        yard: left.change,
+        state: updateField(left.farm, { ...field, tool: left.tool }),
+      }
+    }
     case 'attach': {
       const tool = value as Tool
+      if (farm.parking) {
+        const taken = attachTool(farm, fieldId, value)
+        const cost = tractors[field.tractor].attach
+        checkTime(field, cost)
+        return {
+          ...step,
+          message: taken.message,
+          yard: taken.change,
+          state: updateField(taken.farm, {
+            ...field,
+            tool: taken.tool,
+            minutes: field.minutes + cost,
+          }),
+        }
+      }
       if (!tools.includes(tool))
         throw Error(
           'Choose Attachment.Cultivator, Attachment.Seeder, Attachment.Harvester or Attachment.Sprayer.',

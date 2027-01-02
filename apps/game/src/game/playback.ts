@@ -50,8 +50,12 @@ function duration(step: Step, before: Farm) {
     case 'shuttle':
       return 6000
     case 'drive':
-    case 'park':
       return 4000
+    case 'park':
+      if (step.yard && field.last === -1) return step.yard.uses[0] === step.yard.spot ? 40 : 2200
+      return 4000
+    case 'detach':
+      return 700
     case 'attach':
       return field.tool === step.value ? 40 : tractors[field.tractor].attach * 250
     case 'memory':
@@ -128,7 +132,7 @@ export function timeline(initial: Farm, steps: Step[], debug = false) {
       parallel &&
       !inspecting &&
       !usesReserve &&
-      ['work', 'move', 'drive', 'park', 'attach', 'print', 'notice'].includes(step.kind)
+      ['work', 'move', 'drive', 'park', 'attach', 'detach', 'print', 'notice'].includes(step.kind)
     ) {
       // Old routines can borrow a harvester as a tractor attachment. Finish
       // that work before issuing a scoped job for the same physical machine.

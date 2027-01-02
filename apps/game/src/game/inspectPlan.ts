@@ -20,7 +20,7 @@ export type Value = { label: string; now: string; was?: string }
 export type Total = { label: string; now: string; change: number; difference?: string }
 
 function place(field: Field) {
-  if (field.last === -1) return 'Garage'
+  if (field.last === -1) return 'Parked'
   if (field.last === 'entrance') return 'Entrance'
   const row = field.last + 1
   const rows = field.lastPair ? 'Rows ' + row + '–' + (row + 1) : 'Row ' + row

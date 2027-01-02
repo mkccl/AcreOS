@@ -43,7 +43,7 @@ import './programs.css'
 import './scriptShare.css'
 import { IncomeStallHelp } from './IncomeStall.tsx'
 import { siteName } from './logistics'
-import { samplesFor } from './scripts'
+import { farmSamples } from './scripts'
 
 type Props = {
   farm: Farm
@@ -145,7 +145,7 @@ export function Programs({
   }
 
   const updates = programs.flatMap((program) => {
-    const replacement = program.fields.length && dailyReplacement(program)
+    const replacement = program.fields.length && dailyReplacement(program, farm)
     return replacement ? [{ program, replacement }] : []
   })
 
@@ -318,7 +318,7 @@ export function Programs({
       <IncomeStallHelp
         farm={farm}
         busy={busy}
-        load={() => load(samplesFor(language)['Farm manager'], language)}
+        load={() => load(farmSamples(farm, language, field.id)['Farm manager'], language)}
       />
       <details className="routineUpdate">
         <summary>
@@ -374,7 +374,7 @@ export function Programs({
         )}
         {garage && (
           <button className="smallButton" onClick={garage}>
-            Harvester garage <ArrowRight />
+            Fleet and parking <ArrowRight />
           </button>
         )}
       </div>
@@ -520,7 +520,7 @@ export function Programs({
           type="button"
           className="link"
           disabled={busy}
-          onClick={() => load(samplesFor(language)['Daily routine'], language)}
+          onClick={() => load(farmSamples(farm, language, field.id)['Daily routine'], language)}
         >
           Load daily routine example <ArrowRight />
         </button>
@@ -529,7 +529,7 @@ export function Programs({
         <button
           className="link"
           disabled={busy}
-          onClick={() => load(samplesFor(language)['Farm manager'], language)}
+          onClick={() => load(farmSamples(farm, language, field.id)['Farm manager'], language)}
         >
           Load Farm manager <ArrowRight />
         </button>

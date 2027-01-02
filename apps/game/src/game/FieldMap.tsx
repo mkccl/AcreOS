@@ -58,7 +58,7 @@ export function FieldMap({
       <div className="mapYard" aria-hidden="true">
         <span>
           {spot.place === 'garage' && marker}
-          {trip ? 'Shuttle route' : 'Garage'}
+          {trip ? 'Shuttle route' : 'Parking'}
         </span>
         <i />
         <span>

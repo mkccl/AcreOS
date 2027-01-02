@@ -13,7 +13,8 @@ export function workCue(before: Farm, step: Step): Tool | undefined {
   const changed = step.worked?.some(
     (i) => from.rows[i].progress?.sections.length !== to.rows[i].progress?.sections.length,
   )
-  if (changed) return step.vehicle?.from.tool ?? from.tool
+  const tool = step.vehicle?.from.tool ?? from.tool
+  if (changed && tool !== 'none') return tool
 }
 
 function createMusic(ctx: AudioContext) {

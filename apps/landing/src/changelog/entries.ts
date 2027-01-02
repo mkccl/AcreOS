@@ -35,6 +35,27 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'shared-parking-yard',
+    date: '2027-01-02',
+    scripts: [
+      {
+        text: '`tractor.attach(Attachment.Seeder)` no longer fetches a tool on your farm. Drive to the parking spot that holds it, such as `tractor.move(parking.get(4))`, then call `tractor.attach()`.',
+        link: { label: 'Read about parking and tools', doc: 'README.md#parking-yard-and-tools' },
+      },
+      {
+        text: 'Tractors on your farm can no longer use `Attachment.Harvester`. Send a harvester with `farm.harvest(Crop.Wheat)` or a harvester script.',
+      },
+    ],
+    features: [
+      {
+        text: 'A shared parking yard replaces the garage. Tractors start without a tool, and every machine and tool can use any free spot. Leave a tool with `tractor.detach()` or move a harvester with `harvester.park(spot)`.',
+      },
+      {
+        text: 'Click any machine or tool to see what it is. You can also move parked machines from that card or from the Fleet screen.',
+      },
+    ],
+  },
+  {
     id: 'cloud-save-recovery',
     date: '2027-01-02',
     fixes: [

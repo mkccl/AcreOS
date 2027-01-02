@@ -19,6 +19,8 @@ import type { Language } from './language'
 import { member } from './pythonValues'
 import { harvesterId } from './machines'
 import type { Program } from './farm'
+import { YardList } from './YardPanel'
+import { yardOf } from './yard'
 import './harvesterGarage.css'
 
 type Props = BusinessProps & {
@@ -68,6 +70,7 @@ export function HarvesterGarage({
   const left = SHIFT_MINUTES - log.minutes
   const fits = ripe.some((row) => canDispatch(farm, row))
   const name = farm.machineNames?.[harvesterId(kind)] ?? harvesterNames[kind]
+  const yard = farm.parking && yardOf(farm, field.id)
   const assigned = log.morning === undefined ? undefined : farm.fields[log.morning]
   const plan =
     assigned && programs.find((p) => p.role === 'field' && p.fields.includes(assigned.id))
@@ -95,7 +98,11 @@ export function HarvesterGarage({
               onClick={() => select(k)}
             >
               <img src={'/farm/harvesters/' + k + '.webp'} alt="" />
-              <span>Bay {String(harvesterIds.indexOf(k) + 1).padStart(2, '0')}</span>
+              <span>
+                {yard
+                  ? 'Spot ' + (yard.spots[harvesterId(k)] + 1)
+                  : 'Bay ' + String(harvesterIds.indexOf(k) + 1).padStart(2, '0')}
+              </span>
               <b>{farm.machineNames?.[harvesterId(k)] ?? harvesterNames[k]}</b>
             </button>
           ))}
@@ -213,7 +220,7 @@ export function HarvesterGarage({
                 assigned.name +
                 ' before the tractor starts.'
               : 'Assign a field to harvest automatically before tractor scripts run.'}{' '}
-          The machine returns to its bay after each trip.
+          The machine returns to its parking spot after each trip.
         </small>
       </section>
       <p>
@@ -223,6 +230,7 @@ export function HarvesterGarage({
         {serviceMinutes} minutes after each {serviceInterval} m. Charges settle overnight with seed
         money protected.
       </p>
+      {yard && <YardList farm={farm} fieldId={field.id} busy={busy} trade={trade} />}
     </div>
   )
 }

@@ -19,6 +19,7 @@ import {
   type Step,
   type Tool,
 } from './farm.ts'
+import { isImplement, toolSpots } from './yard.ts'
 import { harvesterNames, harvesterFor } from './harvesters.ts'
 import { calendar, cropInfo } from './crops.ts'
 import { eventTonight } from './events.ts'
@@ -93,7 +94,7 @@ export function mapSections(row: Row, day: number, irrigation: boolean): MapSect
 }
 
 export function tractorPlace(field: Field) {
-  if (field.last === -1) return { place: 'garage' as const, text: 'Parked in the garage' }
+  if (field.last === -1) return { place: 'garage' as const, text: 'Parked' }
   if (field.last === 'entrance')
     return { place: 'entrance' as const, text: 'At the field entrance, next to row 1' }
   const row = currentRow(field)
@@ -293,8 +294,25 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
   let blocker = ''
   try {
     let preview = returning ? returnHome(farm, field.id).state : farm
-    for (const { kind, value } of commands)
+    if (preview.parking && tool === 'harvester') {
+      // Keep estimating the tractor's share of an old-style harvest.
+      const { parking: _, ...plain } = preview
+      preview = plain
+    }
+    for (const { kind, value } of commands) {
+      if (kind === 'attach' && preview.parking && isImplement(value)) {
+        const spots = toolSpots(preview, field.id)
+        const held = preview.fields[field.id].tool
+        if (held !== 'none') {
+          if (isImplement(held)) preview = plan(preview, 'park', String(spots[held]), 0, field.id).state
+          preview = plan(preview, 'detach', '', 0, field.id).state
+        }
+        preview = plan(preview, 'park', String(spots[value]), 0, field.id).state
+        preview = plan(preview, 'attach', '', 0, field.id).state
+        continue
+      }
       preview = plan(preview, kind, value, 0, field.id, seed ?? 'wheat', false, care).state
+    }
     minutes = preview.fields[field.id].minutes - field.minutes
   } catch (e) {
     blocker = (e as Error).message

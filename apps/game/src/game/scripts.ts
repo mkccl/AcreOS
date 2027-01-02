@@ -45,6 +45,8 @@ import { tendPython, businessRoutine, cropList, productList } from './routines.t
 import { eventRoutine } from './eventRoutine.ts'
 import { productionScript } from './productionScript.ts'
 import { member } from './pythonValues.ts'
+import { forFarm, usesYard } from './yardScripts.ts'
+import { toolSpots } from './yard.ts'
 
 const jobs = {
   soil: {
@@ -393,7 +395,20 @@ if surplus > 0:
 export function samplesFor(language: Language): typeof samples {
   return language === 'typescript' ? tsSamples : samples
 }
-
+const yardSamples = new Map<string, typeof samples>()
+export function farmSamples(farm: Farm, language: Language, fieldId = 0): typeof samples {
+  const base = samplesFor(language)
+  if (!usesYard(farm)) return base
+  const key = [language, farm.fields[fieldId].tool, ...Object.values(toolSpots(farm, fieldId))].join()
+  let list = yardSamples.get(key)
+  if (!list) {
+    list = Object.fromEntries(
+      Object.entries(base).map(([name, code]) => [name, forFarm(farm, code, language, fieldId)]),
+    ) as typeof samples
+    yardSamples.set(key, list)
+  }
+  return list
+}
 // Allocate the longest-growing crops first. Already planted crops on all fields
 // count toward the plan, while only harvested crates count toward delivery.
 function planting(farm: Farm, field: Field) {
@@ -504,6 +519,11 @@ function hasTime(field: Field, tool: Tool, paidOnly = false, care?: Care) {
 }
 
 export function mission(farm: Farm, fieldId = 0, language: Language = 'python'): Mission {
+  const goal = suggest(farm, fieldId, language)
+  return usesYard(farm) ? { ...goal, code: forFarm(farm, goal.code, language, fieldId) } : goal
+}
+
+function suggest(farm: Farm, fieldId: number, language: Language): Mission {
   const { Grow: wait, 'Plant wheat': plant, 'Water corn': water } = samplesFor(language)
   const ts = language === 'typescript'
   const log = (property: string) =>

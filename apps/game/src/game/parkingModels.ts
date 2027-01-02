@@ -12,7 +12,7 @@ const steel = 0x45535b,
 export function createParking(rand: () => number) {
   const { box, place, tube, finish } = modelParts(rand)
   const yard = new T.Group()
-  yard.name = 'Harvester yard'
+  yard.name = 'Parking yard'
 
   // Paint two-digit stall numbers on the apron, readable from the aisle.
   function digit(x: number, z: number, value: number) {
@@ -87,7 +87,7 @@ export function createParking(rand: () => number) {
             )
         })
     }
-    const pair = finish('Harvester bays ' + (row * 2 + 1) + '–' + (row * 2 + 2))
+    const pair = finish('Parking spots ' + (row * 2 + 1) + '–' + (row * 2 + 2))
     yard.add(pair)
     return pair
   }

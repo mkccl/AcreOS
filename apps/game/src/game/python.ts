@@ -203,7 +203,45 @@ def _harvester_value(what):
     if _get("machine_kind") != "harvester":
         raise ValueError("Read harvester details in a harvester script.")
     return _get(what)
+class _Spot:
+    def __init__(self, number):
+        self.number = number
+    def __repr__(self):
+        return "Spot " + str(self.number)
+    def __eq__(self, other):
+        return isinstance(other, _Spot) and other.number == self.number
+    def __ne__(self, other):
+        return not self.__eq__(other)
+    def _read(self):
+        return _json.loads(_get("parking"))[self.number - 1]
+    tool = property(lambda self: self._read()[1])
+    machine = property(lambda self: self._read()[2])
+    is_free = property(lambda self: self._read()[1:] == [None, None])
+def _spot(number):
+    return _Spot(number) if number else None
+def _spot_number(spot):
+    if isinstance(spot, _Spot):
+        return spot.number
+    if type(spot) is int and spot > 0:
+        return spot
+    raise ValueError("Choose a parking spot, such as parking.get(1).")
+def _go(spot):
+    number = _spot_number(spot)
+    if _get("tractor_spot") != number:
+        _send("park", number)
+class _Parking:
+    all = property(lambda self: [_Spot(s[0]) for s in _json.loads(_get("parking"))])
+    def get(self, number):
+        count = len(_json.loads(_get("parking")))
+        if type(number) is not int or not 1 <= number <= count:
+            raise ValueError("Choose a parking spot from 1 to " + str(count) + ".")
+        return _Spot(number)
 class _Harvester:
+    spot = property(lambda self: _Spot(_harvester_value("harvester_spot")))
+    def park(self, spot):
+        number = _spot_number(spot)
+        if _harvester_value("harvester_spot") != number:
+            _send("park_harvester", number)
     crops = property(lambda self: _json.loads(_harvester_value("machine_crops")))
     fuel = property(lambda self: _harvester_value("machine_fuel"))
     minutes_left = property(lambda self: _harvester_value("machine_minutes_left"))
@@ -245,14 +283,18 @@ class _Tractor:
     route = property(lambda self: _get("route").split(","))
     row = property(lambda self: _Row(_get("tractor_row")))
     def move(self, target):
-        if isinstance(target, _Row):
+        if isinstance(target, _Spot):
+            _go(target)
+        elif isinstance(target, _Row):
             if self.in_garage or target.index != self.row.index:
                 _send("move", target.index)
         elif target in (Direction.Right, Direction.Left, Direction.Up, Direction.Down):
             _send("move", target)
         else:
             raise ValueError("Choose Direction.Right, Direction.Left, Direction.Up, Direction.Down or a row.")
-    tool = property(lambda self: _get("tool"))
+    tool = property(lambda self: _get("tool") or None)
+    spot = property(lambda self: _spot(_get("tractor_spot")))
+    is_parked = property(lambda self: _get("in_garage"))
     model = property(lambda self: _get("model"))
     fuel = property(lambda self: _get("fuel"))
     fuel_per_pass = property(lambda self: _get("fuel_per_pass"))
@@ -267,11 +309,15 @@ class _Tractor:
     def drive_to_field(self):
         if self.in_garage:
             _send("drive")
-    def park(self):
-        if not self.in_garage:
+    def park(self, spot=None):
+        if spot is not None:
+            _go(spot)
+        elif not self.in_garage:
             _send("park")
-    def attach(self, tool):
-        _send("attach", tool)
+    def attach(self, tool=None):
+        _send("attach", "" if tool is None else tool)
+    def detach(self, tool=None):
+        _send("detach", "" if tool is None else tool)
     def work(self, row=None, crop=Crop.Wheat):
         _send("work", "current" if row is None else row.index, crop)
     def work_pair(self, row=None, crop=Crop.Wheat):
@@ -280,7 +326,9 @@ class _Tractor:
         return _can_work((self.row if row is None else row).index, str(crop), pair)
     def _use(self, tool, row, crop=Crop.Wheat, care=""):
         if self.tool != tool:
-            raise ValueError("Call tractor.park(), tractor.attach(Attachment." + tool[0].upper() + tool[1:] + ") and tractor.drive_to_field() before working.")
+            name = "Attachment." + tool[0].upper() + tool[1:]
+            _get("wrong_tool", tool)
+            raise ValueError("Call tractor.park(), tractor.attach(" + name + ") and tractor.drive_to_field() before working.")
         _send("work", row.index, crop, care=care)
     def cultivate(self, row):
         self._use(Attachment.Cultivator, row)
@@ -456,7 +504,7 @@ class _Memory:
 def _env():
     return {
         "memory": _Memory(), "weather": _Weather(), "field": _Field(), "tractor": _Tractor(), "farm": _Farm(), "print": _print, "_mark": _mark,
-        "fields": _Fields(), "machines": _Machines(), "machine": _Machine(), "job": _Job(), "harvester": _Harvester(),
+        "fields": _Fields(), "machines": _Machines(), "machine": _Machine(), "job": _Job(), "harvester": _Harvester(), "parking": _Parking(),
         ${namespaces.map(([name]) => `"${name}": ${name}()`).join(', ')}
     }
 # A farm plan can call a field plan which calls another MicroPython script.
@@ -482,6 +530,8 @@ _labels = ${JSON.stringify(constantNames)}
 _tracing = True
 def _show(x, depth=0):
     t = type(x)
+    if t is _Spot:
+        return repr(x)
     if t is _Row:
         return "Row(" + str(x.index) + ")"
     if t is _Position:

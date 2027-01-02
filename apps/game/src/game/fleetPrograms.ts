@@ -1,6 +1,7 @@
 import { MAX_PROGRAMS, type Farm, type Program } from './farm.ts'
 import type { Language } from './language.ts'
 import { fleetExamples } from './machineExamples.ts'
+import { forFarm } from './yardScripts.ts'
 import { harvesterId, machineById, tractorId, type Machine } from './machines.ts'
 import { newScriptId } from './scriptReferences.ts'
 import { prepare } from './prepare.ts'
@@ -137,7 +138,7 @@ export function wheatRotation(
         { role: 'machine', machineId },
         language,
         title,
-        example.code,
+        forFarm(farm, example.code, language, fieldId),
         false,
       )
       references.set(example.name, next.at(-1)!.scriptId!)

@@ -20,7 +20,7 @@ export function lessons(farm: Farm, fieldId: number, starterLoaded: boolean): Le
   return [
     {
       title: 'Meet your tractor',
-      text: `${primaryName(farm, field)} tills, plants and waters ${field.name}. It only moves when a script tells it to, and parks in the garage to change tools.`,
+      text: `${primaryName(farm, field)} ${farm.parking ? `starts without a tool. Its cultivator, seeder and sprayer wait in the parking yard. A script tells it which tool to pick up for ${field.name}. Click any machine or tool to see what it is.` : `tills, plants and waters ${field.name}. It only moves when a script tells it to, and parks to change tools.`}`,
       machine: tractorId(field),
     },
     {

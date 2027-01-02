@@ -280,54 +280,6 @@ export function farmModels(rand: () => number) {
     },
   ]
 
-  // Drive-through workshop. Leave the near roof slope open like a cutaway,
-  // so the hitch and folded implements stay visible under the follow camera.
-  function createGarage() {
-    const steel = 0x33404a,
-      trim = 0xfff0cc,
-      safety = 0xf6b534
-    block(0, -0.12, 0, 15, 0.25, 12, 0xada99d)
-    block(0, 2.45, -5.7, 14, 4.9, 0.2, 0x9e3022)
-    for (let i = -22; i <= 22; i++) block(i * 0.31, 2.45, -5.56, 0.07, 4.9, 0.1, 0xc04931)
-    block(0, 0.4, -5.44, 14, 0.8, 0.26, 0x726f68)
-    block(0, 4.82, -5.4, 14.6, 0.26, 0.36, trim)
-    block(0, 6.32, 0, 14.8, 0.18, 0.28, steel)
-    // Corrugated metal roof and two clear doorways.
-    for (let i = -18; i <= 18; i++) {
-      const sheet = new T.BoxGeometry(0.405, 0.14, 6.34).toNonIndexed()
-      parts.push(
-        paint(sheet.rotateX(-0.25).translate(i * 0.4, 5.57, -3), i % 2 ? 0x586776 : 0x617482),
-      )
-    }
-    for (const side of [-1, 1]) {
-      const x = side * 6.8
-      block(0, 0.018, side * 4.3, 14.8, 0.01, 0.13, safety)
-      for (const end of [-1, 1]) {
-        const z = end * 5.35
-        block(x, 2.4, z, 0.24, 4.8, 0.24, steel)
-        block(x, 0.7, z, 0.48, 1.4, 0.48, steel)
-        for (let i = 0; i < 3; i++) block(x, 0.3 + i * 0.43, z, 0.5, 0.22, 0.5, safety)
-        const beam = new T.BoxGeometry(0.26, 0.26, 6.27).toNonIndexed()
-        parts.push(paint(beam.rotateX(end * 0.25).translate(x, 5.52, end * 3), trim))
-      }
-      block(x, 4.8, 0, 0.24, 0.2, 10.9, steel)
-      block(x, 5.52, 0, 0.2, 1.5, 0.2, trim)
-      block(side * 3.5, 3.26, -5.42, 4, 1.5, 0.16, steel)
-      for (let i = -1; i <= 1; i++)
-        block(side * 3.5 + i * 1.3, 3.26, -5.32, 1.18, 1.25, 0.07, 0x9dbdc3)
-      for (let i = 0; i < 4; i++) block(side * 6.8, 0.022, i * 2 - 3, 0.2, 0.01, 1.15, trim)
-    }
-    // Workbench and drawer cabinets along the back wall.
-    block(0, 1.1, -4.95, 8, 0.13, 1, 0xba8856)
-    for (const x of [-3, 0, 3]) {
-      block(x, 0.52, -4.95, 1.7, 1.04, 0.92, steel)
-      for (let i = 0; i < 4; i++) {
-        block(x, 0.22 + 0.22 * i, -4.47, 1.56, 0.18, 0.07, 0xc03827)
-        block(x, 0.26 + 0.22 * i, -4.42, 0.74, 0.045, 0.06, trim)
-      }
-    }
-    return scenery()
-  }
   function createBackdrop(index: number) {
     backdrops[index % backdrops.length]()
     return scenery()
@@ -491,6 +443,5 @@ export function farmModels(rand: () => number) {
     createYard,
     createBackdrop,
     createPasture,
-    createGarage,
   }
 }

@@ -1,10 +1,11 @@
+import type { Farm } from './farm.ts'
 import { runCalls } from './scriptCalls.ts'
 import { MAX_CODE, MAX_NAME, MAX_PROGRAMS, type Program } from './farm.ts'
 import type { Language } from './language.ts'
 import { legacySeed } from './legacyDaily.ts'
 import { isScriptId, newScriptId } from './scriptReferences.ts'
 import { prepare } from './prepare.ts'
-import { samplesFor } from './scripts.ts'
+import { farmSamples, samplesFor } from './scripts.ts'
 
 export function programLanguage(program: Pick<Program, 'language'>): Language {
   return program.language ?? 'python'
@@ -164,10 +165,13 @@ export function duplicateProgram(
   }
 }
 
-export function dailyReplacement(program: Program): Program | undefined {
+export function dailyReplacement(program: Program, farm?: Farm): Program | undefined {
   if (program.role) return
   const seed = legacySeed(program)
   if (seed === undefined) return
-  const daily = samplesFor(programLanguage(program))['Daily routine']
+  const language = programLanguage(program)
+  const daily = (farm ? farmSamples(farm, language, program.fields[0] ?? 0) : samplesFor(language))[
+    'Daily routine'
+  ]
   return { ...program, code: daily.replace('Crop.Wheat', seed) }
 }

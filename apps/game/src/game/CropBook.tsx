@@ -220,7 +220,7 @@ export function CropBook({
           )}
           {!needsMachine && (
             <button className="link" onClick={() => open('fleet', machine)}>
-              Harvester garage <ArrowRight />
+              Fleet and parking <ArrowRight />
             </button>
           )}
           <button className="link" onClick={() => open('stock')}>

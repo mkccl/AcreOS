@@ -258,8 +258,8 @@ export function Operations({
                 <small className="operationRoute">
                   <MapPinned size={14} /> {routes.map((m) => m.name).join(', ')} ·{' '}
                   {plan?.role === 'field'
-                    ? 'Garage route paused by field plan'
-                    : 'Garage route runs first'}
+                    ? 'Harvester route paused by field plan'
+                    : 'Harvester route runs first'}
                 </small>
               )}
             </div>

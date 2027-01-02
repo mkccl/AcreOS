@@ -62,7 +62,7 @@ for (const language of ['python', 'typescript']) {
     assert.deepEqual(playing.stock, { ...emptyStock(), wheat: 36, carrot: 9, corn: 5 })
     assert.deepEqual(reportTotals(report.days), { crates: 20, deliveries: 1, net: 1304 })
     assert.equal(cashStatement(playing).days.at(-1).seed, 780)
-    assert.equal(playing.fields[2].minutes, 636)
+    assert.equal(playing.fields[2].minutes, 424)
     assert.deepEqual(playing, steps.at(-1).state)
   })
 }

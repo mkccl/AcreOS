@@ -13,7 +13,7 @@ import {
   tractors,
   type Farm,
   type Field,
-  type Tool,
+  type Hitch,
   type TractorModel,
   type TractorState,
 } from './farm.ts'
@@ -28,6 +28,7 @@ import {
   type MachineLog,
 } from './harvesters.ts'
 import { postCash } from './cashFlow.ts'
+import { isImplement, settleYards } from './yard.ts'
 
 // Keep room for every field's original tractor and each crop specialist even
 // when the player fills the yard with duplicates before unlocking new land.
@@ -44,7 +45,7 @@ export type Machine = {
   metres: number
   parked: boolean
 } & (
-  | { kind: 'tractor'; model: TractorModel; fieldId: number; tool: Tool }
+  | { kind: 'tractor'; model: TractorModel; fieldId: number; tool: Hitch }
   | { kind: 'harvester'; model: Harvester; fieldId?: undefined; tool?: undefined }
 )
 
@@ -200,19 +201,19 @@ export function buyMachine(farm: Farm, model: TractorModel | Harvester, fieldId:
   const next = postCash(farm, 'purchases', price)
   if (isHarvester(model)) {
     const unit = { kind: model, log: machineLog(undefined, model) }
-    return { ...next, extraHarvesters: [...(farm.extraHarvesters ?? []), unit] }
+    return settleYards({ ...next, extraHarvesters: [...(farm.extraHarvesters ?? []), unit] })
   }
   const unit: TractorState & { fieldId: number } = {
     fieldId,
     tractor: model,
-    tool: 'cultivator',
+    tool: farm.parking ? 'none' : 'cultivator',
     minutes: 0,
     fuel: TANK_LITRES,
     last: -1,
     lastPair: false,
     distance: 0,
   }
-  return { ...next, extraTractors: [...(farm.extraTractors ?? []), unit] }
+  return settleYards({ ...next, extraTractors: [...(farm.extraTractors ?? []), unit] })
 }
 
 const poseKeys = ['lastDirection', 'position', 'pendingSection', 'facesRight', 'aligned'] as const
@@ -241,18 +242,30 @@ export function transferTractor(farm: Farm, id: string, fieldId: number): Farm {
   if (unit.kind !== 'tractor') throw Error('Harvesters are already shared across all fields.')
   if (unit.fieldId === fieldId) return farm
   if (!unit.parked) throw Error('Park this tractor before transferring it.')
+  // Tools belong to their field's yard, so a moving tractor leaves its own behind.
+  const bare = <T extends TractorState>(t: T): T =>
+    farm.parking && isImplement(t.tool) ? { ...t, tool: 'none' } : t
   if (!unit.primary) {
     const extraTractors = farm.extraTractors!.map((t, i) =>
-      i === tractorIndex(id) ? { ...t, fieldId } : t,
+      i === tractorIndex(id) ? { ...bare(t), fieldId } : t,
     )
-    return { ...farm, extraTractors }
+    return settleYards({ ...farm, extraTractors })
   }
-  if (target.last !== -1) throw Error('Park both tractors before swapping their garages.')
+  if (target.last !== -1) throw Error('Park both tractors before swapping fields.')
   const origin = farm.fields[unit.fieldId]
   const fields = [...farm.fields]
-  fields[origin.id] = withTractor(origin, target, target.tractorNumber ?? target.id + 1)
-  fields[target.id] = withTractor(target, origin, origin.tractorNumber ?? origin.id + 1)
-  return { ...farm, fields }
+  fields[origin.id] = withTractor(origin, bare(target), target.tractorNumber ?? target.id + 1)
+  fields[target.id] = withTractor(target, bare(origin), origin.tractorNumber ?? origin.id + 1)
+  if (!farm.parking) return { ...farm, fields }
+  // Each tractor takes over the other's spot.
+  const parking = settleYards(farm).parking!.map((yard, i) => {
+    const [from, to] =
+      i === origin.id ? [id, tractorId(target)] : i === target.id ? [tractorId(target), id] : []
+    if (!from || !to) return yard
+    const { [from]: spot, ...spots } = yard.spots
+    return { ...yard, spots: { ...spots, [to]: spot } }
+  })
+  return settleYards({ ...farm, fields, parking })
 }
 
 const tractorIndex = (id: string) => Number(id.slice('tractor-'.length)) - fieldNames.length - 1
@@ -290,7 +303,13 @@ export function machineView(farm: Farm, id: string, fieldId: number): Farm {
       farm.extraTractors![index],
       fieldNames.length + index + 1,
     )
-    return { ...farm, fields }
+    if (!farm.parking) return { ...farm, fields }
+    const original = farm.fields[fieldId]
+    return {
+      ...farm,
+      fields,
+      standIn: { id: tractorId(original), fieldId, unit: tractorState(original) },
+    }
   }
   const index = harvesterIndex(farm, id, unit.model)
   const extraHarvesters = [...farm.extraHarvesters!]
@@ -310,7 +329,9 @@ export function commitMachine(before: Farm, view: Farm, id: string, fieldId: num
     fields[fieldId] = withTractor(field, original, original.tractorNumber)
     const extraTractors = [...view.extraTractors!]
     extraTractors[tractorIndex(id)] = { ...tractorState(field), fieldId }
-    return { ...view, fields, extraTractors }
+    const state: Farm = { ...view, fields, extraTractors }
+    delete state.standIn
+    return state
   }
   const extraHarvesters = [...view.extraHarvesters!]
   const kind = unit.model
@@ -348,7 +369,7 @@ export function validTractorState(t: TractorState, field: Field) {
   return (
     !!t &&
     tractorModels.includes(t.tractor) &&
-    tools.includes(t.tool) &&
+    (t.tool === 'none' || tools.includes(t.tool)) &&
     typeof t.lastPair === 'boolean' &&
     (!t.lastPair ||
       (field.wide &&

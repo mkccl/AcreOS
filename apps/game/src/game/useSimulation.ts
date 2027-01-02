@@ -1,4 +1,5 @@
 import { awayMachines } from './fieldWorld'
+import { withParking, yardOf } from './yard'
 import type { Snapshot } from './debug'
 import { languages, scriptKey, type Language } from './language'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -7,6 +8,7 @@ import {
   cashChange,
   clockTime,
   initial,
+  newGame,
   names,
   shiftTime,
   withRunLimits,
@@ -72,7 +74,10 @@ export function useSimulation(
   pickMachine?: (id?: string) => void,
 ) {
   const practiceStart = kind === 'practice' ? progress?.farm : undefined
-  const [farm, setFarm] = useState(() => progress?.farm ?? initial(seed, events))
+  const yarded = kind === 'farm' || kind === 'demo'
+  const [farm, setFarm] = useState(() =>
+    progress ? (yarded ? withParking(progress.farm) : progress.farm) : yarded ? newGame(seed, events) : initial(seed, events),
+  )
   const [fieldId, setFieldId] = useState(progress?.fieldId ?? 0)
   const [phase, setPhase] = useState<PlaybackPhase>('idle')
   const stepping = phase === 'stepping'
@@ -111,7 +116,12 @@ export function useSimulation(
         text: (season > 1 ? `Season ${season} restored` : 'Farm restored') + ' · Day ' + farm.day,
         tone: 'success',
       },
-      { text: field.name + ' · ' + names[field.tool] + ' connected' },
+      {
+        text:
+          field.name +
+          ' · ' +
+          (field.tool === 'none' ? 'No tool attached' : names[field.tool] + ' connected'),
+      },
     ]
   })
   const [line, highlight] = useState(0)
@@ -139,6 +149,13 @@ export function useSimulation(
   const selected = useRef(fieldId)
   const focused = useRef(progress?.machineId)
   const [focusedId, setFocusedId] = useState(progress?.machineId)
+  // The machine or tool described in the card above the dock.
+  const inspected = useRef<string | undefined>(undefined)
+  const [inspectedId, setInspectedId] = useState<string>()
+  function inspect(id?: string) {
+    inspected.current = id
+    setInspectedId(id)
+  }
   const onPick = useRef(pickMachine)
   onPick.current = pickMachine
   const frame = useRef<Activity[]>([])
@@ -161,7 +178,7 @@ export function useSimulation(
         .filter((m) => m.kind === 'tractor' && m.fieldId === id)
         .map((m) => [m.id, machineView(f, m.id, id).fields[id]]),
     )
-    return { machines: roster, tractorPoses }
+    return { machines: roster, tractorPoses, yard: f.parking && yardOf(f, id) }
   }
   const fleetCache = useRef<{ farm: Farm; id: number; view: ReturnType<typeof fleetState> }>(null)
   function visibleFleet() {
@@ -179,7 +196,7 @@ export function useSimulation(
     return {
       ...f.fields[selected.current],
       ...visibleFleet(),
-      selectedMachineId: focused.current,
+      selectedMachineId: inspected.current ?? focused.current,
       event: eventTonight(f, 'frost')
         ? ('frost' as const)
         : eventTonight(f, 'gale')
@@ -217,6 +234,7 @@ export function useSimulation(
   }
 
   function choose(id: number) {
+    if (id !== selected.current) inspect()
     selected.current = id
     setFieldId(id)
     draw()
@@ -224,6 +242,7 @@ export function useSimulation(
   }
 
   function focusMachine(id?: string) {
+    if (id && id !== inspected.current) inspect()
     focused.current = id
     setFocusedId(id)
     draw()
@@ -231,6 +250,7 @@ export function useSimulation(
   }
 
   function commit(f: Farm) {
+    if (yarded) f = withParking(f)
     current.current = f
     setFarm(f)
     if (!f.fields[selected.current]) choose(0)
@@ -280,7 +300,16 @@ export function useSimulation(
           cameraMode === 'overview',
           kind !== 'practice',
           setCameraMode,
-          kind === 'practice' ? undefined : (id) => onPick.current?.(id),
+          kind === 'practice'
+            ? undefined
+            : (id) => {
+                if (!yarded) return onPick.current?.(id)
+                inspect(id)
+                // Tools have no scripts, so the editor returns to the global scripts.
+                if (!id?.startsWith('tool-')) onPick.current?.(id)
+                else if (focused.current) onPick.current?.()
+                draw()
+              },
         )
         if (!alive) {
           w.dispose()
@@ -310,8 +339,12 @@ export function useSimulation(
 
   const changeView = useCallback((view: View) => {
     // Automatic coach framing must keep the file that the lesson refers to.
-    if (focused.current && ['free', 'reset', 'overview', 'overhead'].includes(view))
-      onPick.current?.()
+    const leaving = ['free', 'reset', 'overview', 'overhead'].includes(view)
+    if (leaving && inspected.current) {
+      inspect()
+      draw()
+    }
+    if (focused.current && leaving) onPick.current?.()
     world.current?.view(view)
   }, [])
 
@@ -450,7 +483,8 @@ export function useSimulation(
               actions.some(
                 (a) =>
                   a.step.field === selected.current &&
-                  ['work', 'move', 'drive', 'park', 'shuttle'].includes(a.step.kind),
+                  ['work', 'move', 'drive', 'park', 'shuttle'].includes(a.step.kind) ||
+                  (a.step.field === selected.current && !!a.step.yard),
               )
             ) {
               draw()
@@ -482,6 +516,7 @@ export function useSimulation(
             if (
               fast ||
               step.vehicle ||
+              step.yard ||
               prior.fields[step.field]?.tool === 'harvester' ||
               (step.field === selected.current &&
                 ['work', 'move', 'drive', 'park', 'shuttle', 'attach', 'buy'].includes(
@@ -585,6 +620,12 @@ export function useSimulation(
     field: farm.fields[fieldId],
     focusedId,
     focusMachine,
+    inspectedId,
+    closeInspector() {
+      inspect()
+      if (!focused.current) world.current?.view('free')
+      draw()
+    },
     choose,
     commit,
     run,

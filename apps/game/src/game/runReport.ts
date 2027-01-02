@@ -137,6 +137,7 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
     if (row.progress?.sections.includes(step.section)) continue
     const crop = field.tool === 'seeder' ? step.crop : row.crop
     const action = {
+      none: 'Work',
       cultivator: 'Cultivate',
       seeder: 'Plant',
       harvester: 'Harvest',

@@ -10,17 +10,17 @@ Choose **Machines** and select a harvester. Create a script using the **Harvest*
 
 In a field plan, `machines.harvester("grain").run("Harvest")` calls the saved job on your original grain combine. **Buy extra unit** adds another machine with its own shift and service history. Reference it by name or stable ID. A single script can be linked to both units. See [Machine scripts and plans](fleet-plans.md) for examples in both languages.
 
-## Use the harvester garage
+## Use the Fleet screen
 
-Open **Fleet** and select a numbered bay. Choose a field and **Harvest** to collect its ripe rows, or **Load script** to put the commands in your editor. The field overview shows the yard west of the farm.
+Open **Fleet** and select a harvester. Choose a field and **Harvest** to collect its ripe rows, or **Load script** to put the commands in your editor. The field overview shows the parking yard west of the farm. Choose another free spot under **Parking yard**, or call `harvester.park(spot)` in a harvester script.
 
-In a free Python or TypeScript script, `farm.harvest(Crop.Wheat)` sends the grain combine to harvest only wheat on the current field. The machine leaves its own bay, works in 8 m sections and returns. Each trip reserves eight minutes each way. Stopping keeps completed work and the time reserved for both journeys. Run again to finish any gaps. The tractor keeps its attachment, position, fuel and shift.
+In a free Python or TypeScript script, `farm.harvest(Crop.Wheat)` sends the grain combine to harvest only wheat on the current field. The machine leaves its parking spot, works in 8 m sections and returns. Each trip reserves eight minutes each way. Stopping keeps completed work and the time reserved for both journeys. Run again to finish any gaps. The tractor keeps its attachment, position, fuel and shift.
 
 For daily automation, select a field under **Every morning at 06:00**. Each assigned machine collects all its compatible ripe crops there, in purchase order, before tractor scripts run. A scheduled field plan takes over harvesting on that field and pauses these automatic routes. A machine with no matching work stays parked. **Schedules** lets you preview or run the morning. Full storage or an exhausted shift leaves unfinished crops in place.
 
 Each machine shares one tank, 12-hour shift and service history across fields. Tanks refill at dawn. A mid-shift refill takes 12 minutes. After each 1,000 m, automatic service before the next section takes 30 minutes and costs $25. After three different buyers, fuel also costs $1 per litre for each complete 40 m of work. Costs settle with nightly operations, with wheat seed money protected.
 
-Existing tractor scripts can still use `Attachment.Harvester` and wide passes. These use tractor travel and work time as well as the matching machines’ working time, fuel and service. Use the independent command to leave the tractor available.
+Tractors on your farm cannot harvest. Update older scripts that used `Attachment.Harvester` to call `farm.harvest(crop)` or a harvester script.
 
 ## Older farms
 

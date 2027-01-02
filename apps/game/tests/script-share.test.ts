@@ -4,7 +4,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
-import { initial, MAX_CODE, MAX_NAME, MAX_PROGRAMS, type Program } from '../src/game/farm.ts'
+import { initial, newGame, MAX_CODE, MAX_NAME, MAX_PROGRAMS, type Program } from '../src/game/farm.ts'
 import {
   addSharedScriptToSave,
   buildScriptShareUrl,
@@ -474,5 +474,5 @@ test('a shared script added to an unplayed farm keeps its seed', () => {
   const save: Farm = { name: 'Seeded', createdAt: 100, lastPlayedAt: 100, seed: 'CLOVER' }
   const shared = { language: 'python', code: 'print(farm.day)' } as const
   const added = addSharedScriptToSave(save, shared, 'Friend routine').save
-  assert.deepEqual(added.progress!.farm, initial('CLOVER'))
+  assert.deepEqual(added.progress!.farm, newGame('CLOVER'))
 })

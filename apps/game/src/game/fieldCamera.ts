@@ -46,7 +46,13 @@ export function fieldCamera(
   tractor: T.Object3D,
   overview: boolean,
   onMode: (mode: CameraMode) => void,
-  bounds: () => { west: number; east: number; south: number; rows: number },
+  bounds: () => {
+    west: number
+    east: number
+    south: number
+    rows: number
+    yard?: { x: number; z: number }
+  },
   onRelease?: () => void,
 ) {
   const camera = new T.OrthographicCamera(-12, 12, 10, -10, 0.1, 350)
@@ -229,6 +235,13 @@ export function fieldCamera(
     } else aim(locked ?? active)
     camera.position.copy(orbit.target).add(mode === 'overview' ? overviewOffset : followOffset)
     camera.zoom = mode === 'overview' ? fit() : 1
+    // Open on the whole parking yard while the tractor stands in it.
+    const { yard } = bounds()
+    if (mode === 'free' && yard && orbit.target.x < yard.x + 25 && orbit.target.z > 8) {
+      orbit.target.set(yard.x, 1, yard.z)
+      camera.position.copy(orbit.target).add(followOffset)
+      camera.zoom = Math.min((camera.right * 2) / 100, (camera.top * 2) / 80)
+    }
     camera.updateProjectionMatrix()
     orbit.update()
     autoFit = mode === 'overview'
