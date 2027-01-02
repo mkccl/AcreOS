@@ -32,8 +32,9 @@ export function coachHint(
   if (!library) return localLesson(sim.farm, sim.fieldId, language, code, error, teach)
   const program = library.programs.find((p) => p.name === library.file)
   const role = coachRole(sim.farm, program, library.machineId)
-  const { farm, harvester } = coachView(sim.farm, sim.fieldId, library.machineId)
-  return localLesson(farm, sim.fieldId, language, code, error, teach, role, harvester)
+  const { harvester } = coachView(sim.farm, sim.fieldId, library.machineId)
+  // The same suggestion as the objective, which ownCodeLesson recognizes.
+  return localLesson(sim.farm, sim.fieldId, language, code, error, teach, role, harvester)
 }
 
 // Without a library the request keeps its original shape, as on /debug.

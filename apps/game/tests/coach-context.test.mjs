@@ -11,9 +11,10 @@ import { createFleetFile, wheatRotation } from '../src/game/fleetPrograms.ts'
 import { getAdvice } from '../src/game/gemini.server.ts'
 import { sown } from '../src/game/growing.ts'
 import { buyMachine, machines } from '../src/game/machines.ts'
+import { ownCodeLesson, ownCodeTask } from '../src/game/ownCode.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { pythonRunner } from '../src/game/python.ts'
-import { advise } from '../src/game/scripts.ts'
+import { advise, mission } from '../src/game/scripts.ts'
 import { runSummary } from '../src/game/runHistory.ts'
 import { freshScripts, tractorStarter } from '../src/game/starterScripts.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
@@ -659,3 +660,26 @@ for (const language of languages) {
     assert.match(global.code, /farm\.harvest/)
   })
 }
+
+test('a local hint for an extra tractor still matches the objective', () => {
+  const farm = buyMachine({ ...newGame(), balance: 50000 }, 'a84', 0)
+  farm.fields[0].tool = 'seeder'
+  const unit = machines(farm).find((m) => m.kind === 'tractor' && !m.primary)
+  const programs = createFleetFile(
+    farm,
+    [],
+    { role: 'machine', machineId: unit.id },
+    'python',
+    'Extra',
+    'print(1)',
+    false,
+  )
+  const goal = mission(farm, 0, 'python')
+  const task = ownCodeTask(farm, 0, 'python', goal, { role: 'machine', machine: unit })
+  const hint = coachHint(snap(farm), 'print(1)', 'python', '', false, {
+    programs,
+    file: 'Extra',
+    machineId: unit.id,
+  })
+  assert.equal(ownCodeLesson(hint, goal, task).solution, true)
+})
