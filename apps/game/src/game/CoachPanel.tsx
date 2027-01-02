@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Circle,
   Copy,
   Eye,
   EyeOff,
@@ -17,7 +18,7 @@ import { cashChange } from './farm'
 import type { RunTotals } from './fixCheck'
 import { GeminiAccess } from './GeminiAccess'
 import { scriptChange } from './lesson'
-import type { FixTest, useCoach } from './useCoach'
+import type { CoachInspection, FixTest, useCoach } from './useCoach'
 import './coach.css'
 
 type Tutor = ReturnType<typeof useCoach>
@@ -331,6 +332,102 @@ function FixOutcome({
   )
 }
 
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+const languages = { python: 'Python', typescript: 'TypeScript' }
+const roles: Record<CoachInspection['role'], string> = {
+  global: 'global script',
+  tractor: 'tractor job',
+  harvester: 'harvester job',
+  field: 'field plan',
+  farm: 'farm plan',
+  practice: 'coding exercise',
+  demo: 'harvest demo',
+}
+
+// Shown while the request is on its way, so the first step is always done.
+function Pipeline({ sent }: { sent: CoachInspection }) {
+  const { language, lines, mode, rows, calledFiles, hasImage, hasHistory } = sent
+  const facts = [
+    `${count(lines, 'line')} of ${languages[language]}`,
+    count(rows, 'field row'),
+    hasHistory && (mode === 'practice' ? 'last attempt report' : 'last run report'),
+    calledFiles.length > 0 && count(calledFiles.length, 'called script'),
+    hasImage && '3D field snapshot',
+  ]
+  return (
+    <div className="coachPipeline">
+      <p>{facts.filter(Boolean).join(' · ')}</p>
+      <ol>
+        <li data-state="done">
+          <Check aria-hidden="true" />
+          <span>
+            <span className="sr-only">Done: </span>Sent script and simulation state
+          </span>
+        </li>
+        <li data-state="active" aria-current="step">
+          <Star />
+          <span>Diagnosing with Gemini</span>
+        </li>
+        <li data-state="next">
+          <Circle aria-hidden="true" />
+          <span>
+            <span className="sr-only">Next: </span>Simulator test on a copy of the field
+          </span>
+        </li>
+      </ol>
+    </div>
+  )
+}
+
+function simulatorCheck({ status, result, retried }: FixTest, outdated: boolean) {
+  if (outdated) return 'Needs another test because your farm or saved scripts changed'
+  if (status === 'retrying') return 'Retrying after simulator check…'
+  if (status === 'testing')
+    return retried
+      ? 'Testing second attempt on a copy of your field…'
+      : 'Testing fix on a copy of your field…'
+  if (status === 'stopped') return 'Stopped before it finished'
+  if (status === 'unavailable' || !result) return 'Could not run'
+  if (!result.passed) return 'Fix did not pass simulator check'
+  return retried ? 'Verified on second attempt' : 'Verified on first attempt'
+}
+
+function Inspected({ sent, check }: { sent: CoachInspection; check?: string }) {
+  const { language, lines, mode, role, rows, calledFiles, hasImage, hasHistory } = sent
+  const last = mode === 'practice' ? 'last attempt' : 'last run'
+  return (
+    <details className="coachInspected">
+      <summary>What Gemini inspected</summary>
+      <dl>
+        <dt>Script</dt>
+        <dd>
+          {languages[language]} · {count(lines, 'line')} · {roles[role]}
+        </dd>
+        <dt>Simulation report</dt>
+        <dd>
+          {count(rows, 'field row')} · {hasHistory ? `${last} included` : `no ${last}`}
+        </dd>
+        {calledFiles.length > 0 && (
+          <>
+            <dt>Called scripts</dt>
+            <dd>{calledFiles.join(', ')}</dd>
+          </>
+        )}
+        <dt>Visual input</dt>
+        <dd>
+          {hasImage ? '3D field snapshot included' : 'Structured simulation report (no image)'}
+        </dd>
+        {check && (
+          <>
+            <dt>Simulator check</dt>
+            <dd>{check}</dd>
+          </>
+        )}
+      </dl>
+    </details>
+  )
+}
+
 function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
   const { answer, phase, stale, gate } = tutor
   const [picked, setPicked] = useState<number>()
@@ -360,9 +457,10 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
   if (phase === 'thinking')
     return (
       <>
-        <p className="coachBody" role="status">
-          Gemini is checking your code and field…
-        </p>
+        <section className="coachBody">
+          <p role="status">Gemini is checking your code and field…</p>
+          {tutor.pendingInspection && <Pipeline sent={tutor.pendingInspection} />}
+        </section>
         <footer>
           <PixelButton onClick={tutor.stop}>Stop waiting</PixelButton>
         </footer>
@@ -374,7 +472,7 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
         Checking access…
       </p>
     )
-  const { lesson, label, target, test } = answer
+  const { lesson, label, target, test, inspected } = answer
   const offered = !test || (!tutor.outdated && test.status === 'done' && !!test.result?.passed)
   const outcome = test && !stale && (
     <FixOutcome
@@ -472,6 +570,12 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
               </>
             ) : null}
             {outcome}
+            {inspected && (
+              <Inspected
+                sent={inspected}
+                check={test && !stale ? simulatorCheck(test, tutor.outdated) : undefined}
+              />
+            )}
           </>
         )}
       </section>

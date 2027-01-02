@@ -550,3 +550,141 @@ test('practice tests a fix against the exercise and retries once', async () => {
   tutor.sim.farm = { ...tutor.sim.farm }
   assert.equal(tutor.update().outdated, false)
 })
+
+// Starts a diagnosis and reads the hook while Gemini's answer is pending.
+async function waiting(tutor, start) {
+  let finish
+  const respond = reply
+  reply = () => new Promise((resolve) => (finish = () => resolve(respond())))
+  const asked = start()
+  await tutor.until(() => finish)
+  const now = tutor.now
+  assert.equal(now.phase, 'thinking')
+  reply = respond
+  finish()
+  await asked
+  return now.pendingInspection
+}
+
+test('a guest diagnosis on /debug reports what was sent', async () => {
+  const tutor = coach(demo, starters.python, half)
+  await tutor.now.open(true)
+  const { session } = tutor.now.gate.guest
+  assert.equal(tutor.now.pendingInspection, undefined)
+  await confirmCoach(session, true)
+  const pending = await waiting(tutor, () => tutor.now.enable(session))
+  assert.deepEqual(pending, {
+    language: 'python',
+    lines: starters.python.split('\n').length,
+    mode: 'demo',
+    role: 'demo',
+    rows: 6,
+    calledFiles: [],
+    hasImage: false,
+    hasHistory: false,
+  })
+  const now = await tested(tutor)
+  assert.equal(now.answer.label, 'Gemini')
+  assert.deepEqual(now.answer.inspected, pending)
+  assert.equal(now.pendingInspection, undefined)
+  assert.equal(captured, 0)
+})
+
+test('a farm diagnosis reports its called job and one captured frame', async () => {
+  signIn(true)
+  const home = newGame()
+  const { editor, programs } = freshScripts(home, 'python')
+  const [job] = programs
+  const library = { programs: [{ ...job, code: 'tractor.attach()' }] }
+  const tutor = coach({ library }, editor.code, home)
+  tutor.sim.lastRun = () => ({
+    code: editor.code,
+    fieldId: 0,
+    scheduled: false,
+    outcome: 'finished',
+    before: home,
+    after: home,
+    steps: [],
+  })
+  const second = { ...lesson('Second', job.code), line: 1, rows: [], file: 'file1' }
+  answers({ ...second, note: 'First', code: 'tractor.attach()\nmissing()' }, second)
+  tutor.update()
+  const pending = await waiting(tutor, () => tutor.now.open(true))
+  assert.deepEqual(pending, {
+    language: 'python',
+    lines: editor.code.split('\n').length,
+    mode: 'farm',
+    role: 'global',
+    rows: home.fields[0].rows.length,
+    calledFiles: [job.name],
+    hasImage: true,
+    hasHistory: true,
+  })
+  assert.equal(posts[0].body.image, 'aW1hZ2U=')
+  assert.deepEqual(
+    posts[0].body.context.files.map((f) => f.name),
+    pending.calledFiles,
+  )
+  // The second attempt answers the same request, without another frame.
+  const now = await tested(tutor)
+  assert.equal(now.answer.lesson.note, 'Second')
+  assert.deepEqual(now.answer.inspected, pending)
+  assert.equal(captured, 1)
+})
+
+test('a farm diagnosis without a frame or a matching run says so', async () => {
+  signIn(true)
+  const home = newGame()
+  const [job] = freshScripts(home, 'python').programs
+  const library = { programs: [job], file: job.name, machineId: job.machines[0] }
+  const tutor = coach({ library }, job.code, home)
+  tutor.sim.capture = () => ''
+  // The latest run belongs to another file, so the report leaves it out.
+  // The line a farm opens with is no run either.
+  tutor.sim.logs = [{ text: 'Farm restored · Day 1' }]
+  tutor.sim.lastRun = () => ({ file: 'Another file', scheduled: false })
+  answers({ ...lesson('Live answer', job.code), line: 0, rows: [] })
+  tutor.update()
+  await tutor.now.open(true)
+  const { inspected } = tutor.now.answer
+  assert.deepEqual(
+    [inspected.role, inspected.hasImage, inspected.hasHistory],
+    ['tractor', false, false],
+  )
+})
+
+test('a practice diagnosis reports the exercise and its last attempt', async () => {
+  signIn(true)
+  const { exercise, code, tutor } = practice()
+  answers(lesson('First', code.replace('farm.need(crop)', 'farm.shortage(crop)')))
+  const pending = await waiting(tutor, () => tutor.now.open(true))
+  assert.deepEqual(pending, {
+    language: 'python',
+    lines: code.split('\n').length,
+    mode: 'practice',
+    role: 'practice',
+    rows: exercise.start().fields[0].rows.length,
+    calledFiles: [],
+    hasImage: false,
+    hasHistory: true,
+  })
+  assert.deepEqual((await tested(tutor)).answer.inspected, pending)
+  assert.equal(captured, 0)
+})
+
+test('saved examples describe their recorded request and local hints inspect nothing', async () => {
+  options.enabled = false
+  const tutor = coach(demo, starters.python, half)
+  await tutor.now.open(false, example)
+  const { inspected } = tutor.now.answer
+  assert.deepEqual(
+    [inspected.mode, inspected.role, inspected.rows, inspected.hasImage, inspected.hasHistory],
+    ['demo', 'demo', 6, true, true],
+  )
+  tutor.now.hint()
+  assert.equal(tutor.now.answer.label, 'Local hint')
+  assert.equal(tutor.now.answer.inspected, undefined)
+  assert.equal(tutor.now.pendingInspection, undefined)
+  assert.equal(captured, 0)
+  assert.equal(posts.length, 0)
+})

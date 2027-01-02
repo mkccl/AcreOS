@@ -16,10 +16,27 @@ import { createFixCheck, type FixCheck, type FixGoal } from './fixCheck'
 import { guestCodeLimit, guestRequest, guestRetry } from './guestCoach'
 import type { Language } from './language'
 import type { Lesson } from './lesson'
+import type { FleetRole } from './machineExamples'
 import { runnable } from './planRequest'
 import { createPlanner } from './playback'
 import type { PracticeCoach } from './practice/coach'
 import type { useSimulation } from './useSimulation'
+
+// What a diagnosis request contained, recorded when it was sent.
+export type CoachInspection = {
+  language: Language
+  lines: number
+  mode: 'demo' | 'practice' | 'farm'
+  role: FleetRole | 'practice' | 'demo'
+  // Rows on the inspected field.
+  rows: number
+  // Names of the called scripts that fit in the request.
+  calledFiles: string[]
+  hasImage: boolean
+  // Whether the last run or attempt was part of the report. Log lines alone
+  // don't count, because a farm opens with welcome messages.
+  hasHistory: boolean
+}
 
 type Answer = {
   lesson: Lesson
@@ -28,7 +45,8 @@ type Answer = {
   target?: CalledTarget
   label: 'Gemini' | 'Local hint' | 'Saved Gemini example'
   id: number
-  // Absent for local hints, which come from game rules.
+  // Both are absent for local hints, which come from game rules.
+  inspected?: CoachInspection
   test?: FixTest
 }
 
@@ -134,6 +152,7 @@ export function useCoach(
     }
   }, [checkOnMount, demo])
   const [phase, setPhase] = useState<'checking' | 'thinking'>()
+  const [inspecting, setInspecting] = useState<CoachInspection>()
   const [message, setMessage] = useState('')
   const [answer, setAnswer] = useState<Answer>()
   const [hidden, setHidden] = useState(false)
@@ -274,10 +293,36 @@ export function useCoach(
     }
   }
 
-  function display(lesson: Lesson, label: Answer['label'], target?: CalledTarget, retry?: Retry) {
+  const inspection = (
+    sent: Pick<CoachInspection, 'rows' | 'hasImage' | 'hasHistory'> & Partial<CoachInspection>,
+  ): CoachInspection => ({
+    language,
+    lines: code.split('\n').length,
+    mode: practice ? 'practice' : demo ? 'demo' : 'farm',
+    role: practice ? 'practice' : demo ? 'demo' : 'global',
+    calledFiles: [],
+    ...sent,
+  })
+
+  function display(
+    lesson: Lesson,
+    label: Answer['label'],
+    {
+      inspected,
+      target,
+      retry,
+    }: { inspected?: CoachInspection; target?: CalledTarget; retry?: Retry } = {},
+  ) {
     setHidden(false)
     setMessage('')
-    const shown = { lesson, label, source: code, id: request.current, ...(target && { target }) }
+    const shown: Answer = {
+      lesson,
+      label,
+      source: code,
+      id: request.current,
+      ...(target && { target }),
+      ...(inspected && { inspected }),
+    }
     if (label === 'Local hint') {
       halt()
       setAnswer(shown)
@@ -287,9 +332,20 @@ export function useCoach(
   const localHint = () =>
     practice ? practice.hint() : coachHint(sim, code, language, error, teach, library)
 
+  // Describes the recorded request in coachDemo.ts, which included the end of
+  // the run's log. Only the Python one had a field image.
+  const displaySaved = (example: Lesson) =>
+    display(example, 'Saved Gemini example', {
+      inspected: inspection({
+        rows: sim.farm.fields[0].rows.length,
+        hasImage: demo && language === 'python',
+        hasHistory: true,
+      }),
+    })
+
   function hint(example?: Lesson) {
     cancel()
-    if (example) display(example, 'Saved Gemini example')
+    if (example) displaySaved(example)
     else display(localHint(), 'Local hint')
   }
 
@@ -297,13 +353,38 @@ export function useCoach(
   function fallBack() {
     if (!demo) return
     setDeclined(true)
-    if (!answer || answer.source !== code)
-      display(saved ?? localHint(), saved ? 'Saved Gemini example' : 'Local hint')
+    if (answer && answer.source === code) return
+    if (saved) displaySaved(saved)
+    else display(localHint(), 'Local hint')
   }
 
   function askForAccess(access: CoachAccess) {
     pending.current = { code, language }
     setGate(access)
+  }
+
+  function practiceCall(practice: PracticeCoach) {
+    const body = practice.request()
+    const inspected = inspection({
+      rows: practice.start.fields[0].rows.length,
+      hasImage: false,
+      hasHistory: body.attempt !== null,
+    })
+    return { body, targets: [] as CalledTarget[], inspected }
+  }
+
+  // Captures a frame, so call it only for a diagnosis the player asked for.
+  function farmCall() {
+    const image = sim.capture()
+    const { request: body, targets } = diagnosis(sim, code, language, error, image, library)
+    const inspected = inspection({
+      ...(!demo && { role: body.context?.role ?? 'global' }),
+      rows: sim.field.rows.length,
+      calledFiles: body.context?.files?.map((f) => f.name) ?? [],
+      hasImage: !!image,
+      hasHistory: !!(historyFor(sim.lastRun?.(), library) || error),
+    })
+    return { body, targets, inspected }
   }
 
   // Reopening a lesson is local. Only a diagnosis request may capture a frame
@@ -339,21 +420,23 @@ export function useCoach(
       if (visitor && visitor.confirmed && visitor.left > 0 && code.length <= guestCodeLimit) {
         if (!diagnose) return
         asGuest = true
+        const body = guestRequest(sim.farm, language, code, error, sim.logs, sim.lastRun?.())
+        const { run } = body
+        const inspected = inspection({
+          rows: run.rows.length,
+          hasImage: false,
+          hasHistory: !!(run.history || run.error),
+        })
+        setInspecting(inspected)
         setPhase('thinking')
         let again: string | undefined
-        const lesson = await guestCoach(
-          visitor.session,
-          guestRequest(sim.farm, language, code, error, sim.logs, sim.lastRun?.()),
-          (token) => (again = token),
-        )
+        const lesson = await guestCoach(visitor.session, body, (token) => (again = token))
         if (id === request.current) {
           setDeclined(false)
           const once = again
-          display(
-            lesson,
-            'Gemini',
-            undefined,
-            once
+          display(lesson, 'Gemini', {
+            inspected,
+            retry: once
               ? async ({ error = '', after }) => ({
                   lesson: await retryGuestCoach(
                     visitor.session,
@@ -361,7 +444,7 @@ export function useCoach(
                   ),
                 })
               : undefined,
-          )
+          })
         }
         return
       }
@@ -373,10 +456,9 @@ export function useCoach(
       const token = access.player.session
       setSession(token)
       if (!diagnose) return
+      const { body, targets, inspected } = practice ? practiceCall(practice) : farmCall()
+      setInspecting(inspected)
       setPhase('thinking')
-      const { request: body, targets } = practice
-        ? { request: practice.request(), targets: [] as CalledTarget[] }
-        : diagnosis(sim, code, language, error, sim.capture(), library)
       let again: string | undefined
       const lesson = await coach(token, body, (offered) => (again = offered))
       const place = (lesson: Lesson) => {
@@ -388,11 +470,10 @@ export function useCoach(
       if (id === request.current) {
         setDeclined(false)
         const once = again
-        display(
-          lesson,
-          'Gemini',
+        display(lesson, 'Gemini', {
+          inspected,
           target,
-          once
+          retry: once
             ? async ({ failure }) =>
                 place(
                   await retryCoach(token, {
@@ -401,7 +482,7 @@ export function useCoach(
                   }),
                 )
             : undefined,
-        )
+        })
       }
     } catch (e) {
       if (id !== request.current) return
@@ -452,6 +533,7 @@ export function useCoach(
     message,
     gate,
     phase,
+    pendingInspection: phase === 'thinking' ? inspecting : undefined,
     stale,
     hidden,
     available: offered && session !== null,
