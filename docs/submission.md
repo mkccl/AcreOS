@@ -6,168 +6,157 @@ Material for [Build the future with the Gemini API: New Year Virtual Hackathon](
 
 **Title:** AcreOS
 
-**Pitch:** Program a 3D farm in Python or TypeScript. Gemini debugs your code against the simulation, and the game tests each fix before offering it.
+**Pitch:** An adaptive coding course for adults. Gemini designs your next exercise from your last mistake, and a 3D farm simulator tests it first.
 
-The pitch is 138 characters long. The limit is 150.
+The pitch is 135 characters long. The limit is 150.
 
 ## Project description
 
 ### The problem
 
-Some of the most frustrating bugs raise no error. The program runs to the end, does the wrong thing and gives you no message to look up. It is hard to trace that result back to the line that caused it, especially while you are learning or when your code coordinates several machines. Getting a corrected script back from an AI tool may not tell you why the original went wrong or whether the replacement works.
+Adults switching into software often learn alone. When they get stuck, an AI assistant usually hands over working code. The exercise is done, but nobody knows whether they learned anything. Fixed courses have the opposite problem. Everyone gets the same next exercise, whatever went wrong.
 
 ### Who it helps
 
-AcreOS is for developers, career changers and hobbyists who want to practice programming and automation. Someone switching into software can start with loops and conditions. An experienced developer can coordinate a fleet in which each machine has its own fuel and working hours while all of them draw on the same storage and budget. The game runs in the browser and is free to play.
+AcreOS is for adults changing careers into software who are learning their first programming concepts. It runs in the browser, is free and needs no account. Experienced developers can go on to the open campaign, where scripts coordinate a fleet of machines.
 
 ### How it works
 
-AcreOS is a 3D farm simulation that you control with Python or TypeScript. Both languages run in the browser. A mistake in your logic shows up in the field. If a loop skips every other row, half the wheat stays standing.
+The course teaches six concepts in Python or TypeScript: loops, conditions, counters, filters, sorting and while loops. Each exercise is a short job on a 3D field, such as watering only the dry rows.
 
-When you ask for help, Gemini reads your script together with a structured report from the simulation. The report describes each row, the machinery, the weather, your stock and what the last run did. Gemini marks the affected rows on the field and the line responsible in the editor. It then asks you to predict what that code does before it explains the answer.
+- **Hidden fields catch shortcuts.** A script that solves the field also runs on hidden fields with the same goal and a different layout. Hard-coded rows pass once and fail there.
+- **Help comes in steps.** Gemini offers a question first, then a hint. The full solution is the last resort, and the course records how much help was used.
+- **Gemini designs the next exercise.** It reads the learner's code and failed attempts, names the gap and proposes a follow-up with a reference solution.
+- **The simulator checks Gemini's work.** The reference solution must pass the new field and its hidden fields. The learner's previous script must fail on it. If a proposal doesn't hold up, Gemini gets the reason and one more try. A built-in designer covers outages, and every exercise says who designed it.
+- **Mastery has to be shown.** A concept counts as mastered only when the learner solves it without help. The progress page counts the follow-ups solved that way and exports an anonymous report.
 
-Gemini also proposes a small fix. Before offering it, AcreOS runs the fix in the simulator on a copy of your field and shows the outcome, such as "3 of 6 crates → 6 of 6". If the fix fails that test, Gemini gets the failure and one more attempt. You review the change and decide whether to use it. Nothing runs on your farm until you start it.
+Two learners who struggle differently on the same exercise get different follow-ups. The comparison page shows this side by side.
 
-The coach works in three settings:
-
-- The debug demo is a single broken harvest script in Python or TypeScript. You can try a live diagnosis there without an account.
-- On your own farm, Gemini knows whether a script drives a tractor, drives a harvester or plans work across machines. It reads the saved scripts that yours calls and can put the fix in the file where the fault is.
-- In coding practice, 12 exercises cover topics such as loops, sorting, deadlines and coordinating two fields. Gemini knows each goal and is asked to keep the concept the exercise teaches. A fix has to pass the exercise's own check.
-
-The campaign starts with six rows and one wheat order. Ready-made scripts cover the first two buyers. After that, objectives give you a goal and a useful command or two, and you write the script. A full campaign has 20 crops, 14 harvesters, five processing plants, seven fields on three farms and 19 buyers. Six scored challenges and a daily challenge reward shorter, faster and more fuel-efficient solutions.
+The same simulator powers an open campaign with 20 crops, 14 harvesters and 19 buyers, where Gemini debugs the player's own scripts.
 
 AcreOS was built during the hackathon. The [development history](../README.md#hackathon-development-history) links to the first commit and pull requests.
 
 ## Live app and code
 
-- Live app for judges: https://play.acreos.hivedale.com/debug
+- Live app for judges: https://play.acreos.hivedale.com/learn
+- Two learners side by side: https://play.acreos.hivedale.com/learn?demo=compare
 - Project website: https://acreos.hivedale.com/
 - Source code: https://github.com/mkccl/AcreOS, under the [MIT license](../LICENSE)
 
-### Get a live Gemini diagnosis
+### Try the course in two minutes
 
 You don't need an account. Use a desktop browser with WebGL 2 for the 3D view.
 
-1. Open https://play.acreos.hivedale.com/debug, or choose **Debug with Gemini** on the game's main menu.
-2. Choose **Run script**. The combine harvests three of the six rows, and the goal card reads 3/6 crates.
-3. Choose **Diagnose with Gemini** on the goal card or in the console.
-4. Tick **I confirm that I am at least 18 years old.** and choose **Diagnose with Gemini** in the dialog. The diagnosis starts right away.
-5. Check that the answer is labelled **Live Gemini**. Answer the prediction question to read the explanation. Choose the button that names the affected rows, for example **View rows 2, 4, 6**, to see them on the field. **Resume lesson** brings the dialog back.
-6. Look for the simulator result, such as "Tested in the simulator: 3 of 6 crates → 6 of 6". Choose **Review fix**, then **Use this script**.
-7. Choose **Run script**. The combine harvests the remaining rows and the console shows "Six crates in storage".
+1. Open https://play.acreos.hivedale.com/learn. Tick **I am at least 18 years old.** and choose **Use Gemini**.
+2. Choose **Conditions** and change `row.index == 0` to `row.index in [0, 2, 3]`.
+3. Choose **Run script**. The field passes, the hidden fields fail, and the result reads "It works here, but not everywhere yet".
+4. Choose **Practice this on a new field**. Watch Gemini design a follow-up and the simulator test it. The card should read **Designed by Gemini**.
+5. Choose **Start this exercise** and solve it with a condition on `row.needs_water`. The result reads "Solved on your own".
 
-To try your own bug, choose **Play again** and **Restart demo**, edit the script, run it and ask again. You can also switch the editor to **TypeScript** for a different bug on a fresh field.
+For the quickest look, open https://play.acreos.hivedale.com/learn?demo=compare, turn on Gemini the same way and choose **Design both follow-ups**.
 
-Each browser gets three guest diagnoses a day, 20 seconds apart. All guests together share 60 a day. After that, sign in with Google for more. An answer labelled **Saved Gemini example** replays an earlier Gemini response. The demo shows it when a live diagnosis is cancelled, limited or unavailable.
+Each browser gets 20 Gemini requests a day. A card labelled **Built-in exercise** means the built-in designer was used, and it gives the reason when Gemini was asked.
 
-### Try the coach elsewhere
+### Try the rest
 
-- **Coding practice.** Open https://play.acreos.hivedale.com/practice, choose **Run script** and then **Diagnose with Gemini** in the console. Sign in with Google and confirm your age once.
-- **Your own farm.** Open https://play.acreos.hivedale.com/, choose **New Game**, sign in or choose **Play offline**, name the farm and choose **Start Game**. Open **Example scripts** with the folder icon above the editor, choose **Debug skipped rows**, then **Gemini coach** and **Diagnose with Gemini**. If you ask before running the script, the result compares your script with the fix.
-- **Automation demo.** Open https://play.acreos.hivedale.com/demo and choose **Preview delivery**, then **Run all**. This shows a fleet at work and needs no sign-in.
+- **Debug demo.** Open https://play.acreos.hivedale.com/debug, choose **Run script** and then **Diagnose with Gemini**. No account is needed.
+- **Automation demo.** Open https://play.acreos.hivedale.com/demo and choose **Preview delivery**, then **Run all**.
+- **Your own farm.** Open https://play.acreos.hivedale.com/ and choose **New Game**.
 
 ## Gemini API write-up
 
-Word count: 275. The limit is 150 to 300 words.
+Word count: 253. The limit is 150 to 300 words.
 
-AcreOS calls the Gemini API at runtime when a player asks for a diagnosis. The server sends a generateContent request to Gemini 4 Hydrogen over REST, with medium thinking and a JSON response schema. The API key stays on the server.
+AcreOS calls the Gemini API at runtime in its adaptive course. The server sends generateContent requests to Gemini 4 Hydrogen over REST with a JSON response schema. The key stays on the server.
 
-Gemini receives the player's Python or TypeScript script and a structured report from the simulation covering rows, machinery, weather, stock and the last run. On a farm it also gets the script's role, the saved scripts it calls and, when available, an image of the field. In practice, the server adds the exercise goal and constraints. The system instructions list the commands that script may use.
+After each exercise, Gemini receives the learner's Python or TypeScript script, up to three failed attempts, the help used and recent history. It names the gap and proposes two follow-up exercises. Each proposal fills in one of twelve templates and includes a reference solution. The server validates the settings. The browser then runs both scripts in the simulator. The reference solution must pass the new field and hidden fields with other layouts, and the learner's previous script must fail. If neither proposal passes, Gemini gets the failures and one retry before a built-in designer takes over.
 
-The response holds affected rows, a source line, a prediction question, an explanation and a fix. The server rejects rows and lines outside the submitted data. The browser then runs the fix in the simulator on a copy of the farm. If the fix fails that test, the server sends the failure back to Gemini once. A fix that still fails is not offered.
+One further call returns a question, a hint and a solution, revealed in that order. The simulator tests that solution too. On farms, Gemini also diagnoses scripts from simulation reports and field images.
 
-Live requests require an 18+ confirmation and have daily limits. Guests get three diagnoses a day in the debug demo. Elsewhere, players sign in with Google.
+Requests need an 18+ confirmation and have daily limits. Guests need no account.
 
 Disclosures: The project started from the blank TanStack Start template with shadcn/ui. Main libraries are React, Vite, Tailwind CSS, Base UI, Three.js, Monaco, CodeMirror, Pyright, MicroPython, Sucrase, quickjs-emscripten and jose. Third-party APIs are the Gemini API and Sign in with Google. Assets include Fontsource fonts, Lucide and pixelarticons icons, CC0 recordings from BigSoundBank and Freesound, and a menu background generated with OpenAI's image tool. AI coding tools, including Gemini 4 Neon and Google Antigravity, helped build the project.
 
 ---
 
-The [README](../README.md#how-the-coach-works) explains the coach in more detail and has a fuller list of [disclosures](../README.md#disclosures). The integration lives in [`gemini.server.ts`](../apps/game/src/game/gemini.server.ts), [`geminiTransport.server.ts`](../apps/game/src/game/geminiTransport.server.ts), [`coachPrompt.ts`](../apps/game/src/game/coachPrompt.ts) and [`fixCheck.ts`](../apps/game/src/game/fixCheck.ts).
+The [README](../README.md#learn-with-an-adaptive-course) explains the course in more detail and has a fuller list of [disclosures](../README.md#disclosures). The integration lives in [`tutor.server.ts`](../apps/game/src/game/learn/tutor.server.ts), [`learn.server.ts`](../apps/game/src/server/learn.server.ts), [`adapt.ts`](../apps/game/src/game/learn/adapt.ts) and [`geminiTransport.server.ts`](../apps/game/src/game/geminiTransport.server.ts).
 
 ## Focus area, models and tools
 
-**Suggested focus area:** The future of work. AcreOS helps people build programming and automation skills, and it applies Gemini to a developer task, debugging code that controls several machines and shared resources.
+**Suggested focus area:** Science and discovery. The builder guide lists simulations and learning apps there.
 
 | Use | Model or tool |
 | --- | --- |
-| Runtime diagnoses | Gemini 4 Hydrogen (`gemini-4-hydrogen`) through the Gemini API |
+| Exercise design, help and diagnoses | Gemini 4 Hydrogen (`gemini-4-hydrogen`) through the Gemini API |
 | Sign-in for cloud saves and live diagnoses | Sign in with Google, Google Identity Services |
 | Development and code review | Gemini 4 Neon |
 | Development of some features | Google Antigravity |
 
 ## Demo video script
 
-The script runs for 105 seconds in English. Every shot is a screen recording of the live app. The app is on screen from the first frame, and a live diagnosis appears at about 0:14.
+The script runs for about 110 seconds in English. Every shot is a screen recording of the live app. The app is on screen from the first frame.
 
-Gemini words each answer differently, so the narration describes what the coach does and quotes none of its text. Adjust a line or record another take if an answer differs, for example if it marks no rows or fixes the caller on the farm.
+Gemini words each answer differently and may choose another field, so the narration quotes none of its text. Record another take if a card reads **Built-in exercise**.
 
 ### Before recording
 
-- Sign in with Google and complete the age confirmation. **Diagnose with Gemini** then starts immediately, and your email address stays off screen. Each account has 15 diagnoses a day by default, with 20 seconds between them.
-- On `/debug`, set the speed beside **Preview** to 5×. The first run then takes about 5 seconds.
-- Create a new farm and skip the tutorial. In the menu above the editor, switch from **Global scripts** to **A84–01** to open the **Whole field** job. Change `parking.get(3)` to `parking.get(7)` and return to the `farm.py` tab.
-- Record each diagnosis in one take. If you shorten the wait for Gemini, say so on screen.
-- Use only answers labelled **Live Gemini**.
+- Use a fresh browser profile, turn Gemini on and set the speed beside **Preview** to 10×.
+- If you shorten a wait for Gemini, say so on screen.
+- Fill in the numbers in shot 8 from the benchmark and the learner study, or cut that shot.
 
-### 1. The bug, 0:00 to 0:09
+### 1. The shortcut, 0:00 to 0:12
 
-**On screen.** `/debug` with the Python starter. Choose **Run script** right away. The combine harvests every other row and the goal card stops at 3/6 crates.
+**On screen.** The Conditions exercise with `row.index in [0, 2, 3]`. Choose **Run script**. The tractor waters three rows.
 
-**Narration.** "This code runs without a single error, and it still leaves half my wheat in the field."
+**Narration.** "This code works. It also proves nothing, because I just typed in the row numbers."
 
-### 2. Ask Gemini, 0:09 to 0:14
+### 2. Hidden fields, 0:12 to 0:22
 
-**On screen.** Choose **Diagnose with Gemini**. The dialog shows "Gemini is checking your code and field…".
+**On screen.** The hidden fields fail one by one.
 
-**Narration.** "This is AcreOS. Gemini reads my code alongside the simulation."
+**Narration.** "AcreOS runs the same code on fields I haven't seen. There it falls apart."
 
-### 3. The diagnosis, 0:14 to 0:24
+### 3. Gemini designs, 0:22 to 0:40
 
-**On screen.** The answer labelled **Live Gemini**. Hold on the marked line, then choose one of the two answers so the explanation appears.
+**On screen.** Choose **Practice this on a new field**. Follow the steps on the left, then hold on the card.
 
-**Narration.** "It finds the line responsible and asks me to predict what that code does. Only then does it explain."
+**Narration.** "Gemini reads my code, names the gap and designs my next exercise. Before I see it, the simulator checks two things. A real solution passes, and my old code fails."
 
-### 4. See it in the field, 0:24 to 0:30
+### 4. Proof of learning, 0:40 to 0:54
 
-**On screen.** Choose **View rows 2, 4, 6**. The rows are outlined and the line is highlighted in the editor.
+**On screen.** Start the follow-up, write the condition and run it. Hold on "Solved on your own".
 
-**Narration.** "Here are the rows it skipped, right next to the loop that skipped them."
+**Narration.** "This time I write a condition. No hints. That's what counts as mastered here."
 
-### 5. A tested fix, 0:30 to 0:44
+### 5. Help in steps, 0:54 to 1:08
 
-**On screen.** Choose **Resume lesson**. Point to "Tested in the simulator: 3 of 6 crates → 6 of 6". Choose **Review fix** to show the changed line, then **Use this script**.
+**On screen.** Open Counters, run the starter, choose **Get help**, **Ask for a nudge** and **Show a hint**.
 
-**Narration.** "Gemini also suggests a fix. AcreOS has already run it in the simulator on a copy of this field. If a fix fails, Gemini gets one more try. I decide whether to use it."
+**Narration.** "When I'm stuck, Gemini starts with a question. A hint comes second, and the full answer is the last resort."
 
-### 6. Finish the harvest, 0:44 to 0:51
+### 6. Two learners, 1:08 to 1:30
 
-**On screen.** Choose **Run script**. The combine clears the remaining rows and the console shows "Six crates in storage".
+**On screen.** `/learn?demo=compare`. Choose **Design both follow-ups** and show both cards.
 
-**Narration.** "Same field, one line changed. All six crates are in."
+**Narration.** "Same exercise, two different mistakes. Each learner gets a different follow-up, and both were tested before they appeared."
 
-### 7. Coding practice, 0:51 to 1:09
+### 7. Beyond the course, 1:30 to 1:38
 
-**On screen.** `/practice`. Choose **Next exercise** to reach "Water dry corn" and choose **Run script**. Only one row is watered. Choose **Diagnose with Gemini** in the console and hold on "Tested in the simulator: 1/3 dry rows watered → 3/3".
+**On screen.** The fleet in `/demo`.
 
-**Narration.** "Developers, career changers and hobbyists can work through twelve exercises like this one. Gemini knows the goal and is told to keep the concept being taught. A fix has to pass the exercise before I can use it."
+**Narration.** "The same simulator runs a full farm for when you're ready for more."
 
-### 8. A fault in another file, 1:09 to 1:27
+### 8. Evidence, 1:38 to 1:46
 
-**On screen.** The prepared farm. Choose **Run script**. The console reports "Spot 7 has nothing to attach." Choose **Diagnose with Gemini**. Show "In the called script Whole field" and the table of test results. Choose **Review fix** and **Use this script**, which opens the **Whole field** tab.
+**On screen.** The progress page.
 
-**Narration.** "On my own farm, scripts call other scripts. Gemini reads those too, along with my machines and where each tool is parked. It traced this failure into the tractor's job, and the fix goes into that file."
+**Narration.** "[N] learners tried it and solved [X] of [Y] follow-ups on their own."
 
-### 9. A working fleet, 1:27 to 1:39
+### 9. Close, 1:46 to 1:50
 
-**On screen.** `/demo`. Choose **Preview delivery** and **Run all**, then **Open field** to give the farm the full window. Show the machines working on North Field, switch to **East** and cut to the "Demo complete" message.
+**On screen.** The course start page with the address visible.
 
-**Narration.** "Later on, plans in Python and TypeScript run a whole fleet, fill orders and supply processing plants."
-
-### 10. Close, 1:39 to 1:45
-
-**On screen.** The main menu, or the `/debug` page with the address visible.
-
-**Narration.** "AcreOS. Try it in your browser. The code is open source."
+**Narration.** "AcreOS. Try it in your browser."
 
 ## Pre-submission checklist
 
@@ -175,19 +164,19 @@ These steps need the project owner.
 
 ### Live Gemini in production
 
-The automated tests use simulated Gemini responses. Check the current coach against the live API before submitting.
+The automated tests use simulated Gemini responses. Check the course against the live API before submitting.
 
-- [ ] Run `GEMINI_API_KEY=... node apps/game/benchmarks/gemini-smoke.mjs` with the production model settings. It sends the two `/debug` starters and prints the latency and whether each fix works.
-- [ ] On `/debug` in a private window, follow the judge steps above as a guest in Python and in TypeScript. Confirm the **Live Gemini** label and a passing test result.
-- [ ] On a farm, signed in, diagnose the **Debug skipped rows** example and a fault inside the **Whole field** job. Confirm that the second answer names the called script and opens it with the fix.
-- [ ] In coding practice, signed in, diagnose several exercises, including one that needs `farm.wait()` or `farm.deliver()`, such as exercise 10, Deadlines.
-- [ ] Check the `gemini_call` lines in the server log for failures and slow responses. Confirm that any proxy keeps `/api/coach` open for at least 55 seconds.
+- [ ] Run `GEMINI_API_KEY=... node apps/game/benchmarks/learn-bench.mjs --json learn-bench.json` with the production model settings. Fix the causes of frequent fallbacks and add the acceptance rate and median latency to the write-up.
+- [ ] On `/learn` in a private window, follow the judge steps above. Confirm **Designed by Gemini** and **Written by Gemini**.
+- [ ] Run the comparison at `/learn?demo=compare` several times and confirm both cards come from Gemini and differ.
+- [ ] Run the [learner study](learner-study.md) and add its results to the description and the video.
+- [ ] Check the `gemini_call` lines in the server log for failures and slow responses. Confirm that any proxy keeps `/api/learn` and `/api/coach` open for at least 55 seconds.
 - [ ] Run `pnpm check:live` after the final deploy.
 
 ### Billing and quota
 
 - [ ] Confirm that billing is active on the Google Cloud project behind the production key. The [Gemini API terms](https://ai.google.dev/gemini-api/terms) require paid services when an app serves users in the European Economic Area, Switzerland or the United Kingdom. On a prepay account, keep a positive balance through judging.
-- [ ] Compare the project's [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) in Google AI Studio with the app's defaults of 300 calls a day for the site and 15 per account. `ACREOS_GEMINI_SITE_DAILY_LIMIT` and `ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT` change them. The shared limit of 60 guest calls a day is fixed in [`geminiUsage.server.ts`](../apps/game/src/server/geminiUsage.server.ts).
+- [ ] Compare the project's [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) in Google AI Studio with the app's defaults of 300 calls a day for the site and 15 per account. `ACREOS_GEMINI_SITE_DAILY_LIMIT` and `ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT` change them. Course guests share 200 of those 300 calls. Raise `ACREOS_GEMINI_SITE_DAILY_LIMIT` and `ACREOS_LEARN_GUESTS_DAILY_LIMIT` for the judging days.
 - [ ] Confirm that `ACREOS_GEMINI_GUESTS_ENABLED` is not set to `false` in production. If `GEMINI_MODEL` names another model, update the write-up and the model list.
 - [ ] Sign in with a Google account outside the project to confirm that the OAuth consent screen is open to the public.
 
@@ -203,5 +192,6 @@ The automated tests use simulated Gemini responses. Check the current coach agai
 - [ ] Open the live app, the repository and the video in a private window.
 - [ ] List every team member, up to four, and appoint one representative.
 - [ ] Confirm eligibility under the Official Rules on the [event page](https://cerebralvalley.ai/e/gemini-new-year-hackathon). This covers age of majority, excluded territories, the exclusion of Google and Cerebral Valley staff, judges and government employees, employer consent where it applies, and the requirement that the project is original work built during the hackathon.
-- [ ] Review the audience eligibility terms noted under [Optional Gemini setup](../README.md#optional-gemini-setup).
+- [ ] Ask the organizers on Discord whether a coding course for adults with an 18+ confirmation is acceptable under the [Gemini API terms](https://ai.google.dev/gemini-api/terms). See [Optional Gemini setup](../README.md#optional-gemini-setup).
+- [ ] Remove the Google DeepMind and Cerebral Valley logos from the landing page badge, or get permission. The submission guide excludes unauthorized third-party logos.
 - [ ] Submit before the deadline and keep the app and video online through January 18, 2027.

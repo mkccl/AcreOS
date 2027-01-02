@@ -274,6 +274,23 @@ export async function readSession(request: Request, options: AccountOptions, bod
   return { db, session, tokenHash, body, cookie, extend }
 }
 
+export function anonymousSession(
+  db: DatabaseSync,
+  session: Session | undefined,
+  cookie: (token: string, maxAge: number) => string,
+) {
+  if (session) return { nonce: session.nonce, cookie: undefined }
+  const token = secret()
+  const nonce = secret()
+  db.prepare('DELETE FROM sessions WHERE expires <= ?').run(Date.now())
+  db.prepare('INSERT INTO sessions (digest, nonce, expires) VALUES (?, ?, ?)').run(
+    digest(token),
+    nonce,
+    Date.now() + loginSeconds * 1000,
+  )
+  return { nonce, cookie: cookie(token, loginSeconds) }
+}
+
 export function loginChallenge(
   db: DatabaseSync,
   session: Session | undefined,

@@ -68,6 +68,12 @@ export const publicPageMeta = {
     description:
       'Write Python or TypeScript in the browser to drive 3D tractors, grow 20 crops, run processing plants, and schedule fleets across three farms.',
   },
+  learn: {
+    path: '/learn',
+    title: 'Learn to code · AcreOS',
+    description:
+      'An adaptive Python and TypeScript course for career changers. Gemini designs each follow-up from your last mistake and a farm simulator tests it before you see it.',
+  },
   practice: {
     path: '/practice',
     title: 'Coding practice · AcreOS',

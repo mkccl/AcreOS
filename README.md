@@ -2,7 +2,9 @@
 
 Built for the [Gemini New Year Virtual Hackathon](https://cerebralvalley.ai/e/gemini-new-year-hackathon), hosted by [Google DeepMind](https://deepmind.google/) and [Cerebral Valley](https://cerebralvalley.ai/). [See the development history](#hackathon-development-history).
 
-AcreOS is a 3D farm simulation that you run with Python or TypeScript. You write the code that drives tractors and harvesters, and Gemini helps you debug it. AcreOS is built for developers, career changers and hobbyists who want to practice programming and automation.
+AcreOS is a 3D farm simulation that you run with Python or TypeScript. You write the code that drives tractors and harvesters, and Gemini helps you debug it. AcreOS is built for adults, including career changers, developers and hobbyists, who want to practice programming and automation.
+
+The [adaptive course](#learn-with-an-adaptive-course) teaches six programming concepts to adults moving into software. Gemini designs each follow-up exercise around the learner's last mistake, and the simulator checks that exercise before the learner sees it.
 
 It's easy to get stuck on a bug that raises no error. The program finishes, does the wrong thing and leaves you no message to look up. In AcreOS you can see that kind of mistake in the field. A loop that skips every other row runs cleanly and leaves half the wheat standing.
 
@@ -12,7 +14,7 @@ Gemini also suggests a small fix. AcreOS runs that fix on a copy of your field f
 
 In the campaign you start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and coordinate a fleet across seven fields on three farms. Supply 19 buyers, up to the national retailers with their 320-crate order.
 
-[Play AcreOS](https://play.acreos.hivedale.com/) · [Coding practice](https://play.acreos.hivedale.com/practice) · [Challenges](https://play.acreos.hivedale.com/challenges) · [Try the automation demo](https://play.acreos.hivedale.com/demo) · [Run locally](#run-locally) · [Google sign-in](#google-sign-in-and-cloud-saves) · [First delivery](#first-delivery) · [Events](#farm-events) · [Scripting](#choose-a-language) · [Machine scripts and plans](#program-a-fleet) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
+[Start the course](https://play.acreos.hivedale.com/learn) · [Play AcreOS](https://play.acreos.hivedale.com/) · [Coding practice](https://play.acreos.hivedale.com/practice) · [Challenges](https://play.acreos.hivedale.com/challenges) · [Try the automation demo](https://play.acreos.hivedale.com/demo) · [Run locally](#run-locally) · [Google sign-in](#google-sign-in-and-cloud-saves) · [First delivery](#first-delivery) · [Events](#farm-events) · [Scripting](#choose-a-language) · [Machine scripts and plans](#program-a-fleet) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
 
 ![A Python script harvesting row 4 on North Field, with three of the six wheat crates already in storage](docs/screenshots/harvest.webp)
 
@@ -21,6 +23,45 @@ In the campaign you start with six rows of bare soil and a wheat order from the 
 I built AcreOS from scratch during the hackathon. The build window opened on December 31, 2026 at 17:00 UTC. [GitHub records the repository’s creation](https://api.github.com/repos/mkccl/AcreOS) at 21:55 UTC that day, just under five hours later.
 
 The [first commit](https://github.com/mkccl/AcreOS/commit/2397ee44c32a71b7a9054bd8598c2025b6a49514) set up TanStack Start and shadcn/ui. The home page displayed only “AcreOS”. The first two pull requests added the [start menu and three save slots](https://github.com/mkccl/AcreOS/pull/1) and the [first playable 3D farm controlled with Python](https://github.com/mkccl/AcreOS/pull/2). The [commit history](https://github.com/mkccl/AcreOS/commits/main/) tracks the game’s development from there.
+
+## Learn with an adaptive course
+
+Choose **Learn to code** on the main menu or open [the course](https://play.acreos.hivedale.com/learn). It needs no account or save slot. Pick Python or TypeScript and start with loops, or jump to any concept.
+
+| Concept | First task | Twist |
+| --- | --- | --- |
+| Loops | Cultivate every row. | Cultivate every other row. |
+| Conditions | Water only the dry rows. | Water only the dry rows of one crop. |
+| Counters | Plant an exact number of rows. | Plant the last rows that qualify. |
+| Filters | Plant only on one soil type. | Also skip rows that are already planted. |
+| Sorting | Harvest the largest yields. | Harvest the smallest yields. |
+| While loops | Work while time allows and park by 18:00. | Skip rows that are already tilled. |
+
+Each exercise is one run on one field. The tractor is already there with the right tool.
+
+**Hidden fields.** When your script solves the field, the same script runs on two or three hidden fields with the same goal and a different layout. A script that names fixed rows or repeats a fixed number of passes passes the first field and fails there. The course calls that a shortcut. You can improve the script or practice the idea on a new field.
+
+**Help in steps.** **Ask for a nudge** gives you a question. **Show a hint** points at what to change. **Show the solution** is the last resort and asks you to confirm. The simulator tests every solution before you see it. The course records the highest step you used.
+
+**The next exercise.** Solving an exercise without help masters its concept and moves you on. After help, a shortcut or a skip, you get a follow-up on the same concept. Gemini reads your script and up to three failed attempts, names the gap and proposes two fields, each with a reference solution. The [verification](apps/game/src/game/learn/adapt.ts) in your browser accepts a proposal only when:
+
+1. The settings are valid for one of the [twelve exercise templates](apps/game/src/game/learn/templates.ts) and the concept is one the course allows next.
+2. The reference solution passes the new field and all of its hidden fields.
+3. Your previous script fails on the new field.
+
+If both proposals fail, Gemini gets the reasons and one more try. After that, or when Gemini is off, busy or out of requests, a built-in designer chooses the field and runs the same checks. The card says **Designed by Gemini** or **Built-in exercise** and lists what the simulator checked. If your script already solves every field the designer can find, the card says so. After three follow-ups in a row without an independent solve, the course moves to another concept and comes back later.
+
+**Progress.** **Progress** shows how many follow-ups you solved without help, along with your history per concept. **Download report** saves an anonymous JSON summary without your code. Progress stays in this browser.
+
+**Two sample learners.** [The comparison](https://play.acreos.hivedale.com/learn?demo=compare) shows two invented learners who finished the same watering exercise. One hard-coded the dry rows and the other needed the solution. Choose whether to use Gemini, then **Design both follow-ups** to see what each gets next. Nothing there changes your progress.
+
+### Gemini in the course
+
+The course uses the same [Gemini setup](#optional-gemini-setup). Nothing is sent until you tick **I am at least 18 years old.** and choose **Use Gemini**. You can also continue without Gemini. Requests go to `/api/learn` and carry your script, recent attempts and results. The [server](apps/game/src/server/learn.server.ts) rebuilds the exercise from its settings and asks for structured JSON through the [course prompts](apps/game/src/game/learn/tutor.server.ts). Help uses low thinking unless `GEMINI_THINKING_LEVEL` is set.
+
+The course has its own daily budget: 20 requests per guest, 200 for all guests together and 40 per account, with three seconds between requests. Change them with `ACREOS_LEARN_GUEST_DAILY_LIMIT`, `ACREOS_LEARN_GUESTS_DAILY_LIMIT` and `ACREOS_LEARN_ACCOUNT_DAILY_LIMIT`. These requests count toward the site limit of 300 and leave the `/debug` guest allowance alone. A second attempt counts only toward the shared limits. `ACREOS_GEMINI_GUESTS_ENABLED=false` turns off guest access here too.
+
+To measure live quality, run `GEMINI_API_KEY=... node apps/game/benchmarks/learn-bench.mjs --json learn-bench.json`. It sends prepared learner cases through the real course logic and reports how often Gemini's answers pass verification, how long they take and how many tokens they use. Add `--limit 4` for a short run.
 
 ## Debug the harvest with Gemini
 

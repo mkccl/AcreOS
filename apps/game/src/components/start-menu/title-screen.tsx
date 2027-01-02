@@ -283,6 +283,13 @@ function Menu({
               </PixelButton>
               <Link
                 className="menu-choice"
+                to="/learn"
+                onClick={sound.muted ? undefined : playSound}
+              >
+                Learn to code
+              </Link>
+              <Link
+                className="menu-choice"
                 to="/debug"
                 onClick={sound.muted ? undefined : playSound}
               >
@@ -438,6 +445,13 @@ function Menu({
                   {section === 'guide' && (
                     <>
                       <Guide />
+                      <Link
+                        className="pixel-button"
+                        to="/learn"
+                        onClick={sound.muted ? undefined : playSound}
+                      >
+                        Learn to code
+                      </Link>
                       <Link
                         className="pixel-button"
                         to="/practice"
