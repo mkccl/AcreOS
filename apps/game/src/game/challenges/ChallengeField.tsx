@@ -130,7 +130,9 @@ export function ChallengeField({
       const result = scoreRun(challenge, steps, code, language)
       setOutcome(result)
       if (!result.score) return
-      setFinished({ score: result.score, code, ...save({ score: result.score, code }) })
+      const record = save({ score: result.score, code })
+      if (record.improved) sound.play('achievement')
+      setFinished({ score: result.score, code, ...record })
       showScores(true)
     }
     sim.run(code, language, [], 0, finish, setError, inspect)

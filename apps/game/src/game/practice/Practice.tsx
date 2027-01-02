@@ -229,7 +229,10 @@ function PracticeField({
     function finish({ after, steps }: RunResult) {
       const outcome = lesson.check(after, steps)
       setResult(outcome)
-      if (outcome.done) solve()
+      if (outcome.done) {
+        if (!session[index].solved) sound.play('achievement')
+        solve()
+      }
     }
     sim.run(code, language, lesson.programs?.[language] ?? [], 0, finish, setError, inspect)
   }

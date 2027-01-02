@@ -541,6 +541,7 @@ export default function Game(props: GameProps) {
       sim.commit(next)
       const location = machineId && machines(next).find((m) => m.id === machineId)?.fieldId
       if (typeof location === 'number' && location !== fieldId) sim.choose(location)
+      if (next.served.length > farm.served.length) sound.play('achievement')
       const reward = unlocks(farm, next)
       report(message + (reward ? ' · ' + reward : ''))
       invalidateHint()

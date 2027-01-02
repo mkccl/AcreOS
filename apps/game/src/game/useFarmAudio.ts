@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { createFarmAudio, fadeOutSeconds } from './farmAudio'
-import type { Tool } from './farm'
+import { createFarmAudio, fadeOutSeconds, type Cue } from './farmAudio'
 import { useSoundSettings } from '../lib/useSoundSettings'
 
-export function useFarmAudio(mode: Tool | 'idle' | 'drive' | 'off') {
+export function useFarmAudio(active: boolean) {
   const sound = useSoundSettings()
   const { muted, music } = sound
   const player = useRef<{ ctx: AudioContext; bank: ReturnType<typeof createFarmAudio> } | null>(
@@ -38,12 +37,12 @@ export function useFarmAudio(mode: Tool | 'idle' | 'drive' | 'off') {
 
   useEffect(() => {
     function sync() {
-      player.current?.bank.update(document.hidden || muted ? 'off' : mode, music)
+      player.current?.bank.update(active && !document.hidden && !muted, music)
     }
     sync()
     document.addEventListener('visibilitychange', sync)
     return () => document.removeEventListener('visibilitychange', sync)
-  }, [mode, muted, music])
+  }, [active, muted, music])
 
   useEffect(() => {
     return () => {
@@ -56,5 +55,13 @@ export function useFarmAudio(mode: Tool | 'idle' | 'drive' | 'off') {
     }
   }, [])
 
-  return sound
+  function play(cue: Cue) {
+    try {
+      player.current?.bank.play(cue)
+    } catch {
+      // A failed sound must never interrupt a committed action.
+    }
+  }
+
+  return { ...sound, play }
 }
