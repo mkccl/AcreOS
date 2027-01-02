@@ -101,7 +101,7 @@ else:
   }
 }
 
-function switchTool(tool: string) {
+function switchTool(tool: Attachment) {
   if (tractor.tool !== tool) {
     tractor.park();
     tractor.attach(tool);

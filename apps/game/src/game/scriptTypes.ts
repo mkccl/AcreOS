@@ -67,7 +67,7 @@ const objects = {
     inField: boolean
     travelMinutes: number
     changeMinutes: number
-    move(target: Direction | Row): void
+    move(target: MoveDirection | Row): void
     attach(tool: Attachment): void
     shuttle(crop: Crop, count: number): void
     driveToField(): void
@@ -88,14 +88,9 @@ const objects = {
     year: number
     rainExpected: boolean
     rainMoisture: number`,
-  EventInfo: `
-    kind: FarmEvent
+  EventData: `
     day: number
-    daysLeft: number
-    crop: Crop | null
-    crates: number | null
-    reward: number | null
-    sowBy: number | null`,
+    daysLeft: number`,
   Farm: `
     events: EventInfo[]
     eventTonight(kind: FarmEvent): boolean
@@ -223,7 +218,7 @@ function pythonType(type: string): string {
   }
   if (type.includes(' | ')) return type.split(' | ').map(pythonType).join(' | ')
   if (type.endsWith('[]')) return 'list[' + pythonType(type.slice(0, -2)) + ']'
-  return builtins[type] ?? (Object.hasOwn(pythonValues, type) ? type + 'Value' : type)
+  return builtins[type] ?? type
 }
 
 function pythonMember(line: string, position: boolean) {
@@ -246,24 +241,24 @@ function pythonMember(line: string, position: boolean) {
 
 export function scriptTypes(language: Language, role?: FleetRole, fields: string[] = []) {
   const py = language === 'python'
-  const out = py ? ['from typing import Any, Literal'] : []
+  const out = py ? ['from typing import Any, Literal', 'from enum import Enum'] : []
   for (const [group, ids] of Object.entries(pythonValues)) {
     const values = ids.filter(
       (id) => !(role === 'tractor' && group === 'Attachment' && id === 'harvester'),
     )
-    const literals = values.map((value) => JSON.stringify(value))
-    if (py) {
-      out.push(group + 'Value = Literal[' + literals.join(', ') + ']', 'class ' + group + ':')
-      values.forEach((value, i) =>
-        out.push('    ' + member(value) + ': Literal[' + literals[i] + ']'),
-      )
-    } else {
-      out.push('type ' + group + ' = ' + literals.join(' | '), 'declare const ' + group + ': {')
-      values.forEach((value, i) => out.push('  readonly ' + member(value) + ': ' + literals[i]))
-      out.push('}')
-    }
+    // String enums keep a default argument or a list of crops typed as Crop.
+    out.push(py ? 'class ' + group + '(str, Enum):' : 'declare enum ' + group + ' {')
+    for (const value of values)
+      out.push('    ' + member(value) + ' = ' + JSON.stringify(value) + (py ? '' : ','))
+    if (!py) out.push('}')
   }
-  out.push(py ? 'Item = CropValue | ProductValue' : 'type Item = Crop | Product')
+  out.push((py ? '' : 'type ') + 'Item = Crop | Product')
+  const directions = pythonValues.Direction.map((id) => JSON.stringify(id))
+  out.push(
+    py
+      ? 'MoveDirection = Direction | Literal[' + directions.join(', ') + ']'
+      : 'type MoveDirection = Direction | ' + directions.join(' | '),
+  )
   for (const [name, text] of Object.entries(objects)) {
     const position = name === 'Position'
     out.push(
@@ -289,30 +284,51 @@ export function scriptTypes(language: Language, role?: FleetRole, fields: string
     }
     if (!py) out.push('}')
   }
+  // Only rush orders have a crop, quantity and deadline.
+  out.push(
+    py
+      ? `class _Rush(EventData):
+    kind: Literal[FarmEvent.Rush]
+    crop: Crop
+    crates: int
+    reward: int
+    sow_by: int
+class _WeatherEvent(EventData):
+    kind: Literal[FarmEvent.Frost, FarmEvent.Gale]
+    crop: None
+    crates: None
+    reward: None
+    sow_by: None
+EventInfo = _Rush | _WeatherEvent`
+      : `type EventInfo = EventData & (
+  | {readonly kind: FarmEvent.Rush, readonly crop: Crop, readonly crates: number, readonly reward: number, readonly sowBy: number}
+  | {readonly kind: FarmEvent.Frost | FarmEvent.Gale, readonly crop: null, readonly crates: null, readonly reward: null, readonly sowBy: null}
+)`,
+  )
   // The planner only exposes a crop on growing and ripe rows. Narrow both
   // state and readiness so a guarded waterUse(row.crop) is type-safe.
   out.push(
     py
       ? `class _Empty(RowData):
-    state: Literal["soil", "tilled"]
+    state: Literal[RowState.Soil, RowState.Tilled]
     is_ready: Literal[False]
     is_empty: Literal[True]
     crop: None
 class _Growing(RowData):
-    state: Literal["growing"]
+    state: Literal[RowState.Growing]
     is_ready: Literal[False]
     is_empty: Literal[False]
-    crop: CropValue
+    crop: Crop
 class _Ripe(RowData):
-    state: Literal["ripe"]
+    state: Literal[RowState.Ripe]
     is_ready: Literal[True]
     is_empty: Literal[False]
-    crop: CropValue
+    crop: Crop
 Row = _Empty | _Growing | _Ripe`
       : `type Row = RowData & (
-  | {readonly state: "soil" | "tilled", readonly isReady: false, readonly isEmpty: true, readonly crop: null}
-  | {readonly state: "growing", readonly isReady: false, readonly isEmpty: false, readonly crop: Crop}
-  | {readonly state: "ripe", readonly isReady: true, readonly isEmpty: false, readonly crop: Crop}
+  | {readonly state: RowState.Soil | RowState.Tilled, readonly isReady: false, readonly isEmpty: true, readonly crop: null}
+  | {readonly state: RowState.Growing, readonly isReady: false, readonly isEmpty: false, readonly crop: Crop}
+  | {readonly state: RowState.Ripe, readonly isReady: true, readonly isEmpty: false, readonly crop: Crop}
 )`,
   )
   const globals = ['memory', 'field', 'farm', 'weather']

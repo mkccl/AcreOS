@@ -10,6 +10,8 @@ import { initial } from '../src/game/farm.ts'
 import { firstRowScripts } from '../src/game/starterScripts.ts'
 import { helperSources } from '../src/game/prepare.ts'
 import { scriptTypes } from '../src/game/scriptTypes.ts'
+import { lessons } from '../src/game/practice/lessons.ts'
+import { samplesFor } from '../src/game/scripts.ts'
 import { fleetExamples } from '../src/game/machineExamples.ts'
 
 test('only enabled, same-language helpers used by the draft contribute bindings', () => {
@@ -29,21 +31,26 @@ test('only enabled, same-language helpers used by the draft contribute bindings'
   )
 })
 
-test('TypeScript infers row and method types and isolates independent tabs', () => {
+test('TypeScript checks samples and practice starters in independent tabs', () => {
   const options = {
     target: ts.ScriptTarget.ES2020,
     lib: ['lib.es2020.d.ts'],
     moduleDetection: ts.ModuleDetectionKind.Force,
+    strict: false, // Match Monaco’s bundled TypeScript defaults.
     types: [],
     noEmit: true,
   }
   const files = {
     'acre.d.ts': scriptTypes('typescript', 'global'),
     'starter.ts': firstRowScripts(initial(), 0, 'typescript', []).code + '\nfarm.wait(1);',
-    'first.ts': 'const row = field.rows[0]; tractor.plant(row, Crop.Corn); console.log(row.index)',
+    'first.ts':
+      'const row = field.rows[0]; tractor.plant(row, Crop.Corn); console.log(row.index); tractor.move("right")',
     'second.ts':
       'const row = field.rows[1]; tractor.move(42); row.missing; tractor.attach(Crop.Wheat)',
   }
+  for (const lesson of lessons) files['lesson-' + lesson.id + '.ts'] = lesson.starter.typescript
+  for (const [name, code] of Object.entries(samplesFor('typescript')))
+    files['example-' + name + '.ts'] = code
   const host = ts.createCompilerHost(options)
   const read = host.readFile
   host.readFile = (path) => files[path] ?? read(path)
@@ -59,7 +66,7 @@ test('TypeScript infers row and method types and isolates independent tabs', () 
   )
 })
 
-test('Pyright checks actual fleet examples, typed arguments and row members', (t) => {
+test('Pyright checks samples, practice starters and fleet examples', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'acre-types-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   writeFileSync(join(dir, 'globalapi.pyi'), scriptTypes('python', 'global'))
@@ -67,8 +74,15 @@ test('Pyright checks actual fleet examples, typed arguments and row members', (t
     join(dir, 'starter.py'),
     'from globalapi import *\n' +
       firstRowScripts(initial(), 0, 'python', []).code +
-      '\nfarm.wait(1)',
+      '\nfarm.wait(1)\ntractor.move("right")',
   )
+  for (const lesson of lessons)
+    writeFileSync(
+      join(dir, 'lesson-' + lesson.id + '.py'),
+      'from globalapi import *\n' + lesson.starter.python,
+    )
+  for (const [name, code] of Object.entries(samplesFor('python')))
+    writeFileSync(join(dir, 'example-' + name + '.py'), 'from globalapi import *\n' + code)
   for (const role of ['farm', 'field', 'harvester', 'tractor']) {
     writeFileSync(join(dir, role + 'api.pyi'), scriptTypes('python', role, ['North Field']))
     const examples = fleetExamples(role, 'python')

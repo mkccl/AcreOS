@@ -451,6 +451,9 @@ def _execute(source, scope):
         exec(source, scope)
         entry = scope.get("run")
         if callable(entry) and _get("role") == "machine":
+            # The top-level script has returned. Its entry point starts a new stack.
+            if "_depth" in scope:
+                scope["_depth"][0] = -1
             entry(_get("job_crop"))
     finally:
         _mark(original)
@@ -501,7 +504,7 @@ def _inspector():
         return call
     def trace(line, fn, reads):
         _trace(line, fn, reads, depth[0])
-    return {"_trace": trace, "_frame": frame}
+    return {"_trace": trace, "_frame": frame, "_depth": depth}
 def _trace(line, fn, reads, depth):
     global _tracing
     if not _tracing:

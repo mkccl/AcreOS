@@ -180,6 +180,13 @@ export function ScriptPane({
   const editorRef = useRef<EditorHandle>(null)
   const [views] = useState<EditorViews>(() => new Map())
   const viewKey = tabKey(filename, machineId)
+  const modelKeys = useMemo(
+    () =>
+      (openTabs ?? []).flatMap((t) =>
+        Object.keys(languages).map((l) => l + tabKey(t.name, t.machineId)),
+      ),
+    [openTabs],
+  )
   useEffect(() => {
     if (!openTabs) return
     const keys = new Set(openTabs.map((tab) => tabKey(tab.name, tab.machineId)))
@@ -345,9 +352,7 @@ export function ScriptPane({
                   <MonacoEditor
                     fallback={fallback}
                     tab={language + viewKey}
-                    openTabs={(openTabs ?? []).flatMap((t) =>
-                      ['python', 'typescript'].map((l) => l + tabKey(t.name, t.machineId)),
-                    )}
+                    openTabs={modelKeys}
                     programs={programs}
                     fields={choose ? sim.farm.fields : undefined}
                     choose={choose}

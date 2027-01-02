@@ -337,7 +337,8 @@ export default function MonacoEditor(props: Props) {
           !view.getSelection()?.isEmpty()
         )
           return
-        const pos = model.getOffsetAt(target.position)
+        // Monaco snaps the caret to the next column on the right half of a glyph.
+        const pos = model.getOffsetAt(target.range?.getStartPosition() ?? target.position)
         const { links, openFile } = latest.current
         const job = jobAt(links, pos)
         if (job) openFile?.(job.name, job.machineId)
@@ -375,7 +376,7 @@ export default function MonacoEditor(props: Props) {
       }
     }
     const view = instance.current!
-    if (view.getValue() !== code) {
+    if (view.getValue() !== code.replace(/\r\n?/g, '\n')) {
       view.setValue(code)
       view.getModel()!.setEOL(editor.EndOfLineSequence.LF)
     }

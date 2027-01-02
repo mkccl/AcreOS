@@ -15,6 +15,8 @@ import {
   RenameRequest,
   HoverRequest,
   SignatureHelpRequest,
+  type RequestType,
+  type CancellationToken,
   type Range as LspRange,
   type Location,
   type TextEdit,
@@ -102,8 +104,16 @@ export function startPyright(model: editor.ITextModel, api: string, failed: () =
       .filter((m) => m.uri === textDocument.uri && m.range.start.line >= offset)
       .map((m) => ({ uri: model.uri, range: range(m.range) }))
   }
-  function stale(v: number) {
-    return disposed || version !== v
+  async function request<P, R, E>(type: RequestType<P, R, E>, args: P, token: CancellationToken) {
+    const v = version
+    const stale = () => disposed || token.isCancellationRequested || version !== v
+    try {
+      const result = await connection.sendRequest(type, args, token)
+      if (!stale()) return result
+    } catch (error) {
+      // JSON-RPC rejects outstanding requests when a tab closes or a request is cancelled.
+      if (!stale()) throw error
+    }
   }
   function dispose() {
     if (disposed) return
@@ -171,9 +181,8 @@ export function startPyright(model: editor.ITextModel, api: string, failed: () =
           triggerCharacters: ['.'],
           async provideCompletionItems(doc, pos, _, token) {
             if (doc !== model) return
-            const v = version
-            const result = await connection.sendRequest(CompletionRequest.type, params(pos), token)
-            if (!result || stale(v)) return
+            const result = await request(CompletionRequest.type, params(pos), token)
+            if (!result) return
             const word = model.getWordUntilPosition(pos)
             const edit = new Range(pos.lineNumber, word.startColumn, pos.lineNumber, word.endColumn)
             const entries = Array.isArray(result) ? result : result.items
@@ -195,9 +204,8 @@ export function startPyright(model: editor.ITextModel, api: string, failed: () =
         languages.registerHoverProvider('python', {
           async provideHover(doc, pos, token) {
             if (doc !== model) return
-            const v = version
-            const hover = await connection.sendRequest(HoverRequest.type, params(pos), token)
-            if (!hover || stale(v)) return
+            const hover = await request(HoverRequest.type, params(pos), token)
+            if (!hover) return
             const values = Array.isArray(hover.contents) ? hover.contents : [hover.contents]
             return { contents: values.map((value) => ({ value: documentation(value) ?? '' })) }
           },
@@ -207,13 +215,8 @@ export function startPyright(model: editor.ITextModel, api: string, failed: () =
           signatureHelpRetriggerCharacters: [')'],
           async provideSignatureHelp(doc, pos, token) {
             if (doc !== model) return
-            const v = version
-            const result = await connection.sendRequest(
-              SignatureHelpRequest.type,
-              params(pos),
-              token,
-            )
-            if (!result || stale(v)) return
+            const result = await request(SignatureHelpRequest.type, params(pos), token)
+            if (!result) return
             return {
               dispose() {},
               value: {
@@ -234,9 +237,8 @@ export function startPyright(model: editor.ITextModel, api: string, failed: () =
         languages.registerDefinitionProvider('python', {
           async provideDefinition(doc, pos, token) {
             if (doc !== model) return
-            const v = version
-            const result = await connection.sendRequest(DefinitionRequest.type, params(pos), token)
-            if (!result || stale(v)) return
+            const result = await request(DefinitionRequest.type, params(pos), token)
+            if (!result) return
             return locations(
               Array.isArray(result)
                 ? result.map((m) =>
@@ -249,13 +251,8 @@ export function startPyright(model: editor.ITextModel, api: string, failed: () =
         languages.registerReferenceProvider('python', {
           async provideReferences(doc, pos, context, token) {
             if (doc !== model) return
-            const v = version
-            const result = await connection.sendRequest(
-              ReferencesRequest.type,
-              { ...params(pos), context },
-              token,
-            )
-            if (result && !stale(v)) return locations(result)
+            const result = await request(ReferencesRequest.type, { ...params(pos), context }, token)
+            if (result) return locations(result)
           },
         }),
         languages.registerRenameProvider('python', {
@@ -266,13 +263,8 @@ export function startPyright(model: editor.ITextModel, api: string, failed: () =
                 edits: [],
                 rejectReason: 'Choose a Python identifier starting with a letter.',
               }
-            const v = version
-            const result = await connection.sendRequest(
-              RenameRequest.type,
-              { ...params(pos), newName },
-              token,
-            )
-            if (stale(v)) return
+            const result = await request(RenameRequest.type, { ...params(pos), newName }, token)
+            if (result === undefined) return
             const changes: TextEdit[] = [...(result?.changes?.[textDocument.uri] ?? [])]
             for (const change of result?.documentChanges ?? []) {
               if ('textDocument' in change && change.textDocument.uri === textDocument.uri)

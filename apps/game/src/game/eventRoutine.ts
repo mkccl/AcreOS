@@ -5,14 +5,14 @@ import type { Language } from './language.ts'
 export function eventRoutine(language: Language) {
   if (language === 'typescript')
     return `// Save and assign this to a tractor. Without events it runs like a normal day.
-let crop: string = Crop.Wheat;
+let crop: Crop = Crop.Wheat;
 const frost = farm.eventTonight(FarmEvent.Frost);
 const gale = farm.eventTonight(FarmEvent.Gale);
 let rush = farm.events.find(event => event.kind === FarmEvent.Rush);
 // Leave time to park before a gale.
 const reserve = gale ? tractor.travelMinutes : 0;
 
-function tend(tool: string, state: string) {
+function tend(tool: Attachment, state: string) {
   for (const row of field.rows) {
     if (row.state !== state || row.care) continue;
     if (tool === Attachment.Harvester && row.crates > farm.localLeft) continue;
