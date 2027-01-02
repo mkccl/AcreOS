@@ -538,7 +538,7 @@ function Menu({
         <p className="sr-only" role="status">
           {notice}
         </p>
-        {!action && !backup && !sharedOpen && error && <p role="alert">{error}</p>}
+        {!creating && !action && !backup && !sharedOpen && error && <p role="alert">{error}</p>}
       </ButtonSound.Provider>
     </main>
   )
