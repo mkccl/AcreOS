@@ -1,4 +1,4 @@
-import { harvesterFor, harvesterNames } from './harvesters.ts'
+import { harvesterFor, harvesterNames, harvesterPrices } from './harvesters.ts'
 import { OUTLOOK_DAYS } from './storage.ts'
 import type { Language } from './language.ts'
 import type { FleetRole } from './machineExamples.ts'
@@ -277,7 +277,7 @@ function makeApi(language: Language) {
             : '') +
           ' Machine: ' +
           harvesterNames[harvesterFor[c]] +
-          '.',
+          (harvesterPrices[harvesterFor[c]] ? ' ($' + harvesterPrices[harvesterFor[c]] + ').' : '.'),
       ]
     }),
     [
@@ -394,6 +394,10 @@ function makeApi(language: Language) {
     [
       'farm.accept(Buyer.Bakery)',
       'Take an available order at its current deadline. An unavailable buyer or an existing contract raises an error. Recurring orders stay active after delivery.',
+    ],
+    [
+      'farm.cancel()',
+      'Cancel the active order, including a recurring one. Your stock stays in storage. That buyer is unavailable for the rest of today, or until its next pickup window after a delivery. Check farm.buyer first, because cancelling without an order raises an error.',
     ],
     [
       ts ? 'farm.readyFor(Buyer.Bakery)' : 'farm.ready_for(Buyer.Bakery)',
@@ -529,6 +533,16 @@ function makeApi(language: Language) {
       'Choose ' +
         pythonValues.Gear.map((id) => 'Gear.' + member(id)).join(', ') +
         '. Purchases keep enough cash for a full wheat planting.',
+    ],
+    [
+      ts
+        ? 'farm.hasHarvester(Crop.Carrot) · farm.canBuyHarvester(Crop.Carrot)'
+        : 'farm.has_harvester(Crop.Carrot) · farm.can_buy_harvester(Crop.Carrot)',
+      'Check whether you own the machine that harvests this crop, or whether you can buy it now and keep enough cash for a full wheat planting. The grain combine comes with the farm.',
+    ],
+    [
+      ts ? 'farm.buyHarvester(Crop.Carrot)' : 'farm.buy_harvester(Crop.Carrot)',
+      'Buy the machine that harvests this crop once. All fields share it, and it is ready in the same run. As in the shop, you can buy it before the crop unlocks, so check farm.unlocked first. Each crop in this reference lists its machine and price.',
     ],
     [
       'farm.expand() · farm.upgrade()',

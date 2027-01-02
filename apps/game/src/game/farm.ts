@@ -94,6 +94,7 @@ import {
   accept,
   activeOffer,
   buyerGoal,
+  cancel,
   canDeliver,
   cropInfo,
   crops,
@@ -267,6 +268,7 @@ export type Step = {
     | 'detach'
     | 'wait'
     | 'buy'
+    | 'buy_harvester'
     | 'print'
     | 'deliver'
     | 'rush'
@@ -277,6 +279,7 @@ export type Step = {
     | 'ship'
     | 'process'
     | 'accept'
+    | 'cancel'
     | 'route'
     | 'shuttle'
     | 'haul'
@@ -1524,6 +1527,24 @@ export function plan(
       const state = purchase(farm, fieldId, item)
       const { name, price } = quote(farm, field, item)
       return { ...step, state, message: name + ' −' + money(price) }
+    }
+    case 'buy_harvester': {
+      const machine = harvesterFor[asCrop(value)]
+      const { name, price, owned } = harvesterQuote(farm, machine)
+      if (owned) throw Error('You already own the ' + name.toLowerCase() + '.')
+      return {
+        ...step,
+        state: buyHarvester(farm, machine),
+        message: name + ' purchased · −' + money(price),
+      }
+    }
+    case 'cancel': {
+      const state = cancel(farm)
+      return {
+        ...step,
+        state,
+        message: activeOffer(farm)!.name + ' cancelled · Stock kept',
+      }
     }
     case 'accept': {
       const state = accept(farm, value)

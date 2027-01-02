@@ -114,7 +114,9 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
   if (
     [
       'accept',
+      'cancel',
       'buy',
+      'buy_harvester',
       'deliver',
       'rush',
       'sell',

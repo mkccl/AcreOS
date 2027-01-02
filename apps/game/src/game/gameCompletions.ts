@@ -14,6 +14,10 @@ const contexts = [
   ],
   ['Crop', /\.(?:crop|seed)\s*[!=]==?\s*\w*$/],
   ['Crop', /\.(?:has_ripe|hasRipe)\(\s*\w*$/],
+  [
+    'Crop',
+    /\bfarm\.(?:has_harvester|hasHarvester|can_buy_harvester|canBuyHarvester|buy_harvester|buyHarvester)\(\s*\w*$/,
+  ],
   ['Crop', /\.run\(\s*"[^"]+"\s*,\s*\w*$/],
   [
     'Crop',

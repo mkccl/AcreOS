@@ -378,6 +378,7 @@ const library = String.raw`
     },
     canAccept(buyer) { return get("can_accept", buyer) },
     accept(buyer) { send("accept", buyer) },
+    cancel() { send("cancel") },
     get canDeliver() { return get("can_deliver") },
     get due() { return get("due") || null },
     inSeason(crop) { return get("in_season", crop) },
@@ -412,6 +413,9 @@ const library = String.raw`
     sell(crop, count) { send("sell", count, crop) },
     deliver() { send("deliver") },
     buy(item) { send("buy", item) },
+    hasHarvester(crop) { return get("has_harvester", crop) },
+    canBuyHarvester(crop) { return get("can_buy_harvester", crop) },
+    buyHarvester(crop) { send("buy_harvester", crop) },
     expand() { farm.buy("expand") },
     upgrade() { farm.buy("turbo") },
     wait(days = 1) {
