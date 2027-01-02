@@ -68,13 +68,16 @@ export function assignProgram(programs: Program[], fieldId: number, name: string
       throw Error('Choose a field plan or a tractor routine.')
     schedulable(target)
   }
-  return programs.map((p) => ({
-    ...p,
-    fields:
-      p.name === name
-        ? [...new Set([...p.fields, fieldId])]
-        : p.fields.filter((id) => id !== fieldId),
-  }))
+  // Edits with farm.wait() become valid once their file has no schedule.
+  return saveDrafts(
+    programs.map((p) => ({
+      ...p,
+      fields:
+        p.name === name
+          ? [...new Set([...p.fields, fieldId])]
+          : p.fields.filter((id) => id !== fieldId),
+    })),
+  )
 }
 
 export function enableFarmPlan(programs: Program[], name: string): Program[] {

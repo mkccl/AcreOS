@@ -258,3 +258,13 @@ test('drafts left from before autosave are saved when they are valid', () => {
   assert.deepEqual(second, { ...originals[1], draft: 'console.log(;' })
   assert.equal(third, originals[2])
 })
+
+test('edits that only a schedule forbids are saved when the schedule ends', () => {
+  const originals = samplePrograms()
+  const edited = editFile(originals, 'Wheat morning', 'farm.wait(1)')
+  assert.deepEqual(assignProgram(edited, 0, '')[0], {
+    ...originals[0],
+    fields: [],
+    code: 'farm.wait(1)',
+  })
+})

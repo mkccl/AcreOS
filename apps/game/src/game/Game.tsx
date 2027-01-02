@@ -821,6 +821,12 @@ export default function Game(props: GameProps) {
     setTabs((current) => reconcileTabs(current, next, renamed))
     machineFiles.current = reconcileMachineFiles(machineFiles.current, next, renamed)
     setPrograms(next)
+    setReplaced((current) =>
+      current.filter(({ name }) => {
+        const file = next.find((p) => p.name === name)
+        return file && file.code === programs.find((p) => p.name === name)?.code
+      }),
+    )
     if (lastGlobal.current && !next.some((p) => p.name === lastGlobal.current))
       lastGlobal.current = renamed
     if (activeFile && !next.some((p) => p.name === activeFile)) {

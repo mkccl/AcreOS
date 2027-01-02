@@ -723,13 +723,9 @@ export function Programs({
                       disabled={
                         busy ||
                         (code === p.code && language === lang) ||
-                        (p.draft !== undefined && p.name !== activeFile)
+                        p.draft !== undefined
                       }
-                      title={
-                        p.draft !== undefined && p.name !== activeFile
-                          ? 'Open this file and fix it first.'
-                          : undefined
-                      }
+                      title={p.draft !== undefined ? 'Open this file and fix it first.' : undefined}
                       aria-label={'Update ' + p.name}
                       onClick={() => {
                         setEdit(undefined)
