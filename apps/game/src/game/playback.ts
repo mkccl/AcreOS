@@ -1,6 +1,7 @@
 import type { Snapshot, Trace } from './debug.ts'
 import { cropInfo } from './crops.ts'
 import type { Language } from './language.ts'
+import type { PlanRequest } from './planRequest.ts'
 import { canDeliver, capacity, stored } from './market.ts'
 import { animationOrder, scheduleMachines } from './fleetPlayback.ts'
 import {
@@ -179,6 +180,12 @@ type Playback = {
   incomplete?: () => void
 }
 
+const loadLimit = 15000
+const runLimit = 2200
+const timeLimit = 'Time limit reached. Check your loops and daily scripts.'
+const scriptWorker = () =>
+  new Worker(new URL('./script.worker.ts', import.meta.url), { type: 'module' })
+
 // Reuse the loaded worker between jobs, with a fresh interpreter for each plan.
 export function createPlayer() {
   let worker: Worker | undefined
@@ -190,8 +197,64 @@ export function createPlayer() {
   return {
     dispose,
     play(options: Playback) {
-      worker ??= new Worker(new URL('./script.worker.ts', import.meta.url), { type: 'module' })
+      worker ??= scriptWorker()
       return play(options, worker, ++sequence, dispose)
+    },
+  }
+}
+
+export type Planned = { steps: Step[]; error?: undefined } | { error: string; steps?: undefined }
+
+// Plans runs in a worker of its own, with the same time limits as a real run.
+// Nothing is played or committed. Rejects when the runtime itself is unavailable.
+export function createPlanner() {
+  let worker: Worker | undefined
+  let sequence = 0
+  let abort: (() => void) | undefined
+  function dispose() {
+    worker?.terminate()
+    worker = undefined
+  }
+  return {
+    dispose() {
+      abort?.()
+      dispose()
+    },
+    plan(request: PlanRequest): Promise<Planned> {
+      return new Promise((resolve, reject) => {
+        const id = ++sequence
+        let ready = false
+        let timer: ReturnType<typeof setTimeout>
+        const settle = (outcome: () => void, broken = false) => {
+          clearTimeout(timer)
+          abort = undefined
+          if (worker) worker.onmessage = worker.onerror = null
+          if (broken) dispose()
+          outcome()
+        }
+        const unavailable = () =>
+          settle(() => reject(Error('The simulator could not start.')), true)
+        abort = () => settle(() => reject(Error('Cancelled')), true)
+        timer = setTimeout(unavailable, loadLimit)
+        try {
+          worker ??= scriptWorker()
+          worker.onerror = unavailable
+          worker.onmessage = ({ data }) => {
+            if (data.id !== id) return
+            if (data.ready) {
+              ready = true
+              clearTimeout(timer)
+              timer = setTimeout(() => settle(() => resolve({ error: timeLimit }), true), runLimit)
+            } else if (!ready) unavailable()
+            else if (data.error !== undefined)
+              settle(() => resolve({ error: data.error || 'The script failed.' }))
+            else settle(() => resolve({ steps: data.steps }))
+          }
+          worker.postMessage({ ...request, id })
+        } catch {
+          unavailable()
+        }
+      })
     },
   }
 }
@@ -203,7 +266,7 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
   const steps: Step[] = []
   let remaining = options.preview ? (options.previewMornings ?? 0) : 0
   function planFrom(state: Farm) {
-    timer = window.setTimeout(() => fail('Script runtime failed to load. Try again.'), 15000)
+    timer = window.setTimeout(() => fail('Script runtime failed to load. Try again.'), loadLimit)
     worker.postMessage({
       id,
       manual: options.manual,
@@ -241,15 +304,12 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
     if (stopped || !compiling || data.id !== id) return
     clearTimeout(timer)
     if (data.ready) {
-      timer = window.setTimeout(
-        () => fail('Time limit reached. Check your loops and daily scripts.'),
-        2200,
-      )
+      timer = window.setTimeout(() => fail(timeLimit), runLimit)
       return
     }
     if (data.tracing) {
       planned = data
-      timer = window.setTimeout(abandonTrace, 2200)
+      timer = window.setTimeout(abandonTrace, runLimit)
       return
     }
     accept(planned ?? data, data.trace)

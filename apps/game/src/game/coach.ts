@@ -1,6 +1,7 @@
 import { accountChannel } from '../lib/account.ts'
 import { coachTimeout, failureMessage, timeoutMessage, type CoachFailure } from './coachErrors.ts'
-import type { GuestRequest } from './guestCoach.ts'
+import { retryHeader, type RetryRequest } from './coachRetry.ts'
+import type { GuestRequest, GuestRetry } from './guestCoach.ts'
 import type { Lesson } from './lesson.ts'
 import type { Context } from './gemini.server.ts'
 
@@ -21,7 +22,13 @@ export class CoachError extends Error {
   }
 }
 
-async function coachApi(method: string, session?: string, data?: unknown, guest = false) {
+async function coachApi(
+  method: string,
+  session?: string,
+  data?: unknown,
+  guest = false,
+  offered?: (retry: string) => void,
+) {
   const signal = AbortSignal.timeout(method === 'POST' ? coachTimeout : 15000)
   const lost = (error: unknown) => {
     if (method === 'POST' && signal.aborted) throw new CoachError(504, timeoutMessage)
@@ -53,6 +60,8 @@ async function coachApi(method: string, session?: string, data?: unknown, guest 
       body?.error,
     )
   }
+  const retry = offered && response.headers.get(retryHeader)
+  if (retry) offered(retry)
   return response.json().catch(lost)
 }
 
@@ -65,8 +74,21 @@ export function coachAccess(session?: string, guest = false): Promise<CoachAcces
 export const confirmCoach = (session: string, guest = false): Promise<null> =>
   coachApi('PUT', session, { confirmed: true }, guest)
 
-export const coach = (session: string, data: Context): Promise<Lesson> =>
+// `offered` receives the token for one second attempt.
+export const coach = (
+  session: string,
+  data: Context,
+  offered?: (retry: string) => void,
+): Promise<Lesson> => coachApi('POST', session, data, false, offered)
+
+export const guestCoach = (
+  session: string,
+  data: GuestRequest,
+  offered?: (retry: string) => void,
+): Promise<Lesson> => coachApi('POST', session, data, true, offered)
+
+export const retryCoach = (session: string, data: RetryRequest): Promise<Lesson> =>
   coachApi('POST', session, data)
 
-export const guestCoach = (session: string, data: GuestRequest): Promise<Lesson> =>
+export const retryGuestCoach = (session: string, data: GuestRetry): Promise<Lesson> =>
   coachApi('POST', session, data, true)

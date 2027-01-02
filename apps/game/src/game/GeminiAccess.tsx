@@ -98,12 +98,16 @@ export function GeminiAccess({
         signing in.
       </p>
       {asGuest ? (
-        <p>AcreOS shares your script, farm state and recent log with Google Gemini.</p>
+        <p>
+          AcreOS shares your script, farm state and recent log with Google Gemini. If the suggested
+          fix fails a test run, AcreOS sends the result back once for a second attempt.
+        </p>
       ) : (
         <p>
           When you request a diagnosis, AcreOS shares your script, any saved scripts it calls, your
           machines and their script names, farm state, recent log and field image (if available)
-          with Google Gemini.
+          with Google Gemini. If the suggested fix fails a test run, AcreOS sends the error back
+          once for a second attempt.
         </p>
       )}
       <p>

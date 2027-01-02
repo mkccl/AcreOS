@@ -6,7 +6,7 @@ AcreOS is a programmable farm simulation in which you write Python or TypeScript
 
 People learning to code get stuck when a program runs without errors and still does the wrong thing. There is no error message to follow. In AcreOS that mistake is visible in the field. A loop that skips every other row finishes cleanly and leaves half the wheat standing.
 
-Gemini debugs your code against the live world model of the simulation. When you ask for a diagnosis on your farm or in the debug demo, Gemini reads your script together with a report on the simulation, including the state of each row, the tractor, the weather and your stock. It points out the affected rows and the line responsible, asks you to predict what the code does and explains the answer. It also proposes a small fix for you to review. AcreOS never runs a suggestion on its own. [Debug the harvest](#debug-the-harvest-with-gemini) to see how a single line changes the field.
+Gemini debugs your code against the live world model of the simulation. When you ask for a diagnosis on your farm or in the debug demo, Gemini reads your script together with a report on the simulation, including the state of each row, the tractor, the weather and your stock. It points out the affected rows and the line responsible, asks you to predict what the code does and explains the answer. It also proposes a small fix for you to review. AcreOS tests that fix on a copy of your farm and never runs it on your real farm. [Debug the harvest](#debug-the-harvest-with-gemini) to see how a single line changes the field.
 
 In the campaign you start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and coordinate a fleet across seven fields on three farms. Supply 19 buyers, up to the national retailers with their 320-crate order.
 
@@ -26,7 +26,7 @@ Choose **Debug with Gemini** on the main menu or open [the debug demo](https://p
 
 1. Choose **Run script**. The combine picks up three of the six wheat crates. Watch it return to its parking spot.
 2. Choose **Diagnose with Gemini** for a live diagnosis, or **See Gemini example** in the console for a saved one. When live Gemini is off, **See Gemini example** is the main button. The coach opens in the center of the screen with the line to inspect and a question. Choose an answer for an explanation. **View rows 2, 4, 6** takes you back to the field, and **Resume lesson** reopens the coach with your answer intact.
-3. Edit the loop yourself or choose **Review fix** and **Use this script**. Choose **Run script** again. The combine finishes the three remaining rows on the same field.
+3. Edit the loop yourself or choose **Review fix** and **Use this script**. The coach has already tested the fix in the simulator and shows the result, such as 3 of 6 crates → 6 of 6. Choose **Run script** again. The combine finishes the three remaining rows on the same field.
 4. Switch to **TypeScript** for a fresh field and a different bug. Switching languages keeps both drafts. Restarting clears them.
 
 ![The saved Gemini example connects three unfinished wheat rows to the slice on line 4](apps/landing/public/debug-harvest.webp)
@@ -39,7 +39,17 @@ On a [configured installation](#optional-gemini-setup), **Diagnose with Gemini**
 
 On a farm, the [coach context](apps/game/src/game/coachFiles.ts) adds the script’s role, so a tractor job, harvester job, field plan or farm plan gets the commands and an example for that role. It also includes the machine roster and the saved source of up to eight jobs, plans and helpers the script calls. When the fault is in one of those files, the coach names it and **Use this script** opens that file with the fix as an unsaved draft. Local hints for harvester jobs and plans explain the problem without offering a replacement script.
 
-AcreOS checks that row and line numbers fit the submitted snapshot. The highlights follow the camera and also appear in the fallback table. Editing the script clears the highlights and prevents applying a stale fix. The game never runs a suggestion automatically.
+AcreOS checks that row and line numbers fit the submitted snapshot. The highlights follow the camera and also appear in the fallback table. Editing the script clears the highlights and prevents applying a stale fix. The game never runs a suggestion on your farm automatically.
+
+#### Tested fixes
+
+Before the coach offers a fix from Gemini, live or saved, the [fix check](apps/game/src/game/fixCheck.ts) runs it in a background worker on a copy of your farm. The test uses the same language, field, role, machine, saved scripts and garage rules as your next run. A fix for a called script is tested by running the caller with that script replaced. Nothing from the test reaches your farm. Local hints are not tested.
+
+In the demo, a fix has to finish the harvest, and the coach shows the crates before and after. On a farm, the coach shows whether the fix runs and reports rows worked, crates harvested, cash and errors. It puts your own script beside the fix when both can start from the same farm. If your script already ran and changed the farm, the coach shows only the fix. It also warns when a fix adds purchases, sales, contract changes, deliveries or time advances that your script did not contain.
+
+When a live fix fails to run or misses the demo's goal, the coach sends the failure to Gemini once and tests the second attempt. If that fails too, the coach says so and does not offer the fix. You can stop a test at any time. Editing the script or changing the farm discards the result.
+
+A later mode can pass a `FixGoal` to the check. With `start` set, every test begins on that field under practice rules, and `check` takes the same form as a practice exercise's check.
 
 ## Practice on a fresh field
 
@@ -752,7 +762,7 @@ Live assistance is off by default. Local hints work without Google sign-in, age 
 
 When enabled, choosing **Diagnose with Gemini** in a farm asks guests to sign in with Google inside the coach dialog. The current browser farm stays local. Players must then confirm they are at least 18 and select **Diagnose with Gemini** in the dialog. Cancelling leaves local hints available. AcreOS stores the confirmation timestamp against the verified Google account ID in SQLite, without collecting a birth date. It remembers the choice across sessions and devices. The dialog says that continuing sends the current run to Gemini. Once sign-in and confirmation are complete, AcreOS starts the diagnosis the player asked for. Cancelling sends nothing.
 
-**Diagnose with Gemini** sends the current script, the saved scripts it calls, your machines with the names and IDs of their linked scripts, farm report (including a summary of the last run, recent log entries and errors) and a field image when WebGL is available to the server for analysis by Google Gemini. Use only scripts and logs you are comfortable sharing. The server defines the question. No suggestion runs automatically.
+**Diagnose with Gemini** sends the current script, the saved scripts it calls, your machines with the names and IDs of their linked scripts, farm report (including a summary of the last run, recent log entries and errors) and a field image when WebGL is available to the server for analysis by Google Gemini. Use only scripts and logs you are comfortable sharing. If the suggested fix fails its [test](#tested-fixes), AcreOS sends the error back once for a second attempt. The server defines the question. No suggestion runs on your farm automatically.
 
 Before enabling live assistance, review the [Gemini API terms](https://ai.google.dev/gemini-api/terms), including audience eligibility and regional billing requirements. Self-declaration records a player's statement. It does not verify age or establish that a mixed-age application qualifies. Leave the feature disabled until eligibility is resolved.
 
@@ -760,11 +770,13 @@ For an eligible installation, configure [Google sign-in](#google-sign-in-and-clo
 
 The server allows 15 requests per Google account and 300 across the site per UTC day, with 20 seconds between requests per account. It counts dispatched requests even if the provider fails. The SQLite usage record holds the most recent usage day, count and last request time for each account. At the limit or during an outage, players can still use local hints. The coach says whether they need to wait a few seconds or until the daily reset, and whether Gemini timed out, was busy or failed for another reason. Change the daily limits with `ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT` and `ACREOS_GEMINI_SITE_DAILY_LIMIT`. A blank or invalid value keeps the default, and `0` refuses every request.
 
+Each successful diagnosis allows one second attempt within two minutes, from the same browser session. The server keeps the original request and the first fix in memory for that time and accepts only an error message of up to 500 characters from the browser. The second attempt passes the same access checks, skips the 20-second wait and does not use another of the player's requests. It counts toward the site limit.
+
 #### Guest diagnoses in the demo
 
 In the [debug demo](#debug-the-harvest-with-gemini), players can try live Gemini without a Google account. Farms still require Google sign-in. Guests tick the same 18+ confirmation. AcreOS stores its timestamp against the anonymous browser session, which lasts 24 hours from then, and checks it on every guest request. Signing in later does not carry it over to the account.
 
-The server allows 3 guest diagnoses per session and 60 across the site per UTC day, with 20 seconds between requests per session. Guest requests also count toward the site limit above. When the guest allowance runs out, the coach offers Google sign-in. AcreOS stores no IP addresses, so clearing cookies starts a new session within the shared limit of 60.
+The server allows 3 guest diagnoses per session and 60 across the site per UTC day, with 20 seconds between requests per session. Guest requests also count toward the site limit above. A second attempt after a failed fix does not use one of the guest's 3 diagnoses, but it counts toward the shared guest limit and the site limit. Guests report that failure as a short error or a crate count. When the guest allowance runs out, the coach offers Google sign-in. AcreOS stores no IP addresses, so clearing cookies starts a new session within the shared limit of 60.
 
 The [guest handler](apps/game/src/server/guestCoach.server.ts) accepts only the demo scenario. It builds the farm report from the demo's six rows and a few checked values, such as row states, the rows the last run worked, the error and eight short log lines. Guests can send scripts up to 2,000 characters and no field image. Guest access is on whenever live assistance is. Set `ACREOS_GEMINI_GUESTS_ENABLED=false` and restart to require sign-in in the demo too.
 

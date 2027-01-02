@@ -11,7 +11,6 @@ import {
   newGame,
   names,
   shiftTime,
-  withRunLimits,
   type Farm,
   type RunLimits,
   type Program,
@@ -22,6 +21,7 @@ import { harvesterNames } from './harvesters'
 import { machineView, machines, visibleMachine } from './machines'
 import { buyer, offers } from './market'
 import { activeRules, formatRuleList, seasonNumber } from './seasons'
+import { planRequest } from './planRequest'
 import { createPlayer, scheduleStop, type Activity, type Clip } from './playback'
 import { newReport, recordCommit, type Report } from './runReport'
 import type { RunHistory } from './runHistory'
@@ -452,20 +452,22 @@ export function useSimulation(
       const start = remaining === days ? before : current.current
       try {
         job.current = player.play({
-          language,
-          code: days ? 'farm.wait(1)' : source,
-          farm: withRunLimits(start, limits),
-          fieldId: target,
-          program,
-          machineId: program?.role === 'machine' ? machineId : undefined,
-          programs: programs
-            .filter((p) => p.fields.length || p.helper || p.role === 'machine' || p.enabled)
-            .map(({ draft, ...p }) => p),
+          ...planRequest({
+            code: source,
+            language,
+            farm: start,
+            fieldId: target,
+            programs,
+            file: filename,
+            machineId,
+            limits,
+            scheduled: days > 0,
+            practice: !!practiceStart,
+          }),
           speed: () => rate.current,
           fast,
           preview: inspect,
           manual: !days,
-          fromGarage: !days && !practiceStart && !program?.role,
           debugHelpers: !rootLines?.length ? [...fileLines.keys()] : [],
           breakpoint: debugging
             ? (s) => !!(s.script ? fileLines.get(s.script) : rootLines)?.includes(s.line)

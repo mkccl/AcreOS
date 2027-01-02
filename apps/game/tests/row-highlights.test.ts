@@ -91,10 +91,11 @@ test('the coach presents the question before the solution and hides stale positi
   const { useCoach } = await server.ssrLoadModule('/src/game/useCoach.ts')
   const original = '# Original\n\n\nfor row in field.rows[::2]:'
   // Drive the local hook through a close, edit and reopen without a DOM or live account.
+  const farm = initial()
   function Panel({ edit }: { edit: boolean }) {
     const [step, setStep] = useState(0)
     const source = edit && step >= 2 ? original.replace('[::2]', '') : original
-    const tutor = useCoach({ farm: initial(), fieldId: 0 }, source, 'python', '', {
+    const tutor = useCoach({ farm, fieldId: 0 }, source, 'python', '', {
       checkOnMount: true,
     })
     if (step === 0) void tutor.open(false, lesson)
@@ -109,8 +110,15 @@ test('the coach presents the question before the solution and hides stale positi
     assert.equal(tutor.stale, edit)
     assert.equal(tutor.line, edit ? undefined : lesson.line)
     assert.deepEqual(tutor.rows, edit ? undefined : lesson.rows)
+    assert.equal(tutor.answer.test.status, 'testing')
+    const totals = { rows: 3, crates: 3, cash: 0, days: 0, errors: [] }
+    const test = {
+      ...tutor.answer.test,
+      status: 'done',
+      result: { passed: true, progress: '3 of 6 crates → 6 of 6', totals, added: [] },
+    }
     return createElement(CoachPanel, {
-      tutor: { ...tutor, available: edit },
+      tutor: { ...tutor, available: edit, answer: { ...tutor.answer, test } },
       apply: () => assert.fail('displaying a hint must leave the script unchanged'),
     })
   }
@@ -123,6 +131,7 @@ test('the coach presents the question before the solution and hides stale positi
   assert.match(fresh, /View rows 2, 4, 6/)
   assert.match(fresh, /Which rows does this loop visit/)
   assert.match(fresh, /Review fix/)
+  assert.match(fresh, /Tested in the simulator: 3 of 6 crates → 6 of 6/)
   assert.doesNotMatch(
     fresh,
     /corrected_script|Remove the slice|Use this script|Diagnose with Gemini/,
@@ -131,7 +140,7 @@ test('the coach presents the question before the solution and hides stale positi
   assert.match(changed, /Saved Gemini example/)
   assert.match(changed, /Your code changed/)
   assert.match(changed, /Diagnose with Gemini/)
-  assert.doesNotMatch(changed, /Line 4|View rows 2, 4, 6|Review fix/)
+  assert.doesNotMatch(changed, /Line 4|View rows 2, 4, 6|Review fix|Tested in the simulator/)
 })
 
 test('the coach names a called file and hides fixes that do not apply', async () => {
@@ -166,4 +175,50 @@ test('the coach names a called file and hides fixes that do not apply', async ()
   const called = renderToStaticMarkup(createElement(Panel, { called: true }))
   assert.match(called, /<strong>Helper file<\/strong>/)
   assert.match(called, /<code>two\(\)<\/code>/)
+})
+
+test('the coach offers only a fix that passed in the simulator', async () => {
+  const { CoachPanel } = await server.ssrLoadModule('/src/game/CoachPanel.tsx')
+  const { useCoach } = await server.ssrLoadModule('/src/game/useCoach.ts')
+  const lesson = { note: 'Look.', code: 'suggested()', line: 0, rows: [] }
+  const totals = { rows: 6, crates: 6, cash: -25, days: 0, errors: ['No passes'] }
+  function render(test: object, outdated = false) {
+    function Panel() {
+      const tutor = useCoach({ farm: initial(), fieldId: 0 }, 'a', 'python', '', {
+        checkOnMount: true,
+      })
+      const answer = { lesson, source: 'a', label: 'Gemini', id: 1, test }
+      return createElement(CoachPanel, {
+        tutor: { ...tutor, answer, outdated, stale: false },
+        apply: () => {},
+      })
+    }
+    return renderToStaticMarkup(createElement(Panel))
+  }
+  const passed = {
+    status: 'done',
+    result: { passed: true, totals, own: { ...totals, rows: 3, errors: [] }, added: ['sales'] },
+  }
+  const good = render(passed)
+  assert.match(good, /Tested in the simulator: this fix runs/)
+  assert.match(good, /Your script/)
+  assert.match(good, /−\$25/)
+  assert.match(good, /No passes/)
+  assert.match(good, /adds sales/)
+  assert.match(good, /Review fix/)
+
+  const failed = { passed: false, error: 'Line 1 · boom', failure: 'Line 1 · boom' }
+  const bad = render({ status: 'done', retried: true, result: failed })
+  assert.match(bad, /neither fix works/)
+  assert.match(bad, /Line 1 · boom/)
+  for (const html of [
+    bad,
+    render(passed, true),
+    render({ status: 'testing' }),
+    render({ status: 'retrying', result: failed }),
+    render({ status: 'stopped' }),
+    render({ status: 'unavailable' }),
+  ])
+    assert.doesNotMatch(html, /Review fix|Use this script/)
+  assert.match(render({ status: 'testing' }), /Stop test/)
 })

@@ -1,10 +1,23 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Check, Copy, Eye, EyeOff, Lightbulb, Trash2, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  Lightbulb,
+  Trash2,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
 import { PixelButton } from '@/components/ui/pixel-button'
 import type { CalledTarget } from './coachFiles'
+import { cashChange } from './farm'
+import type { RunTotals } from './fixCheck'
 import { GeminiAccess } from './GeminiAccess'
 import { scriptChange } from './lesson'
-import type { useCoach } from './useCoach'
+import type { FixTest, useCoach } from './useCoach'
 import './coach.css'
 
 type Tutor = ReturnType<typeof useCoach>
@@ -161,6 +174,144 @@ function inlineCode(text: string) {
     .map((part, i) => (i % 2 ? <code key={i}>{part.slice(1, -1)}</code> : part))
 }
 
+const metrics: [string, (t: RunTotals) => number, (n: number) => string][] = [
+  ['Rows worked', (t) => t.rows, String],
+  ['Crates harvested', (t) => t.crates, String],
+  ['Cash', (t) => t.cash, cashChange],
+  ['Days passed', (t) => t.days, String],
+  ['Errors', (t) => t.errors.length, String],
+]
+
+const listed = (items: string[]) =>
+  items.length > 1 ? items.slice(0, -1).join(', ') + ' and ' + items.at(-1) : items[0]
+
+function FixOutcome({
+  test,
+  outdated,
+  code,
+  review,
+  tutor,
+}: {
+  test: FixTest
+  outdated: boolean
+  code: string
+  review: boolean
+  tutor: Tutor
+}) {
+  const { status, result, retried, problem } = test
+  const again = (
+    <button className="coachLink" disabled={!!tutor.phase} onClick={tutor.retest}>
+      Test again
+    </button>
+  )
+  if (outdated)
+    return (
+      <div className="fixTest">
+        <p>Your farm or saved scripts changed, so this fix needs another test.</p>
+        {again}
+      </div>
+    )
+  if (status === 'testing' || status === 'retrying')
+    return (
+      <div className="fixTest">
+        <p>
+          {status === 'retrying'
+            ? 'Gemini’s fix didn’t work in the simulator. Asking Gemini for a second attempt…'
+            : retried
+              ? 'The first fix didn’t work. Testing Gemini’s second attempt…'
+              : 'Testing the suggested fix in the simulator…'}
+        </p>
+        <button className="coachLink" onClick={tutor.stopTest}>
+          Stop test
+        </button>
+      </div>
+    )
+  if (status !== 'done' || !result)
+    return (
+      <div className="fixTest">
+        <p>
+          {status === 'stopped'
+            ? 'You stopped the test. The suggested fix stays hidden until it has been tested.'
+            : (problem ?? 'The simulator couldn’t test the suggested fix.')}
+        </p>
+        {again}
+      </div>
+    )
+  if (!result.passed)
+    return (
+      <div className="fixTest" data-passed="false">
+        <p className="fixVerdict">
+          <X aria-hidden="true" />
+          <span>
+            {retried
+              ? 'Gemini tried twice, and neither fix works in the simulator.'
+              : 'This fix doesn’t work in the simulator.'}
+          </span>
+        </p>
+        <p className="fixError">{result.detail ?? result.failure}</p>
+        {problem && <p>No second attempt. {problem}</p>}
+        <details>
+          <summary>Show the failed script</summary>
+          <pre>{code}</pre>
+        </details>
+      </div>
+    )
+  const { progress, totals, own, note, added } = result
+  const before = own && 'rows' in own ? own : undefined
+  return (
+    <div className="fixTest" data-passed="true">
+      <p className="fixVerdict">
+        <Check aria-hidden="true" />
+        <span>Tested in the simulator: {progress ?? 'this fix runs'}</span>
+      </p>
+      {retried && <p>This is Gemini’s second attempt. The first fix didn’t work.</p>}
+      {!progress && (
+        <>
+          {own && 'error' in own && <p>Your script stops with an error.</p>}
+          <table>
+            {before && (
+              <thead>
+                <tr>
+                  <td />
+                  <th scope="col">Your script</th>
+                  <th scope="col">Fix</th>
+                </tr>
+              </thead>
+            )}
+            <tbody>
+              {metrics
+                .filter(
+                  ([label, read]) =>
+                    label !== 'Days passed' || read(totals) || (before && read(before)),
+                )
+                .map(([label, read, show]) => (
+                  <tr key={label}>
+                    <th scope="row">{label}</th>
+                    {before && <td>{show(read(before))}</td>}
+                    <td>{show(read(totals))}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+          {totals.errors.slice(0, 3).map((error) => (
+            <p key={error} className="fixError">
+              {error}
+            </p>
+          ))}
+          {note && <p>{note}</p>}
+        </>
+      )}
+      {added.length > 0 && (
+        <p className="fixWarning">
+          <TriangleAlert aria-hidden="true" />
+          <span>This fix adds {listed(added)} that your script didn’t have.</span>
+        </p>
+      )}
+      {review && <p>The test ran on a copy. Nothing changes until you run the script.</p>}
+    </div>
+  )
+}
+
 function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
   const { answer, phase, stale, gate } = tutor
   const [picked, setPicked] = useState<number>()
@@ -203,7 +354,17 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
         Checking access…
       </p>
     )
-  const { lesson, label, target } = answer
+  const { lesson, label, target, test } = answer
+  const offered = !test || (!tutor.outdated && test.status === 'done' && !!test.result?.passed)
+  const outcome = test && !stale && (
+    <FixOutcome
+      test={test}
+      outdated={tutor.outdated}
+      code={lesson.code}
+      review={review}
+      tutor={tutor}
+    />
+  )
   const source = target?.source ?? answer.source
   const { line, rows, quiz } = lesson
   const right = quiz && picked === quiz.correct
@@ -236,6 +397,7 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
         )}
         {review ? (
           <>
+            {outcome}
             <Review source={source} proposal={lesson.code} />
             {target && !stale && (
               <p className="lessonStatus">
@@ -280,6 +442,7 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
                 )}
               </>
             )}
+            {outcome}
           </>
         )}
       </section>
@@ -291,7 +454,13 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
             </PixelButton>
             <PixelButton
               tone="primary"
-              disabled={!!stale || !!phase || (!!target && !applyToFile) || source === lesson.code}
+              disabled={
+                !!stale ||
+                !!phase ||
+                !offered ||
+                (!!target && !applyToFile) ||
+                source === lesson.code
+              }
               onClick={() => (target ? applyToFile?.(lesson.code, target) : apply(lesson.code))}
             >
               <Copy /> Use this script
@@ -324,7 +493,7 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
               </button>
             )}
             <PixelButton onClick={tutor.close}>Back to field</PixelButton>
-            {!stale && !lesson.nextDay && !lesson.solution && !lesson.noFix && (
+            {!stale && offered && !lesson.nextDay && !lesson.solution && !lesson.noFix && (
               <PixelButton tone="primary" onClick={() => setReview(true)}>
                 Review fix <ArrowRight />
               </PixelButton>

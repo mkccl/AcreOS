@@ -333,6 +333,7 @@ export default function Game(props: GameProps) {
     playerSession: player?.session,
     teach,
     library: { programs, file: activeFile, machineId },
+    limits: developerLimits,
   })
   const { cancel: cancelCoachRequest } = tutor
   const resumeLesson = !!tutor.answer && !tutor.stale

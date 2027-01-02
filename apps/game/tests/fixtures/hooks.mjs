@@ -63,5 +63,16 @@ export function mount(hook) {
       }
       return host.value
     },
+    // Waits for slower work, such as a test run in the simulator.
+    async until(done) {
+      for (let i = 0; i < 500; i++) {
+        if (done(render())) return host.value
+        await new Promise((resolve) => setTimeout(resolve, 5))
+      }
+      throw Error('Timed out waiting for the hook')
+    },
+    unmount() {
+      for (const cell of host.slots) cell.cleanup?.()
+    },
   }
 }

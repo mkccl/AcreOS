@@ -1,10 +1,11 @@
 import { reportLimit } from '../game/coachReport.ts'
+import { validRetry, wantsRetry } from '../game/coachRetry.ts'
 import type { Context } from '../game/gemini.server.ts'
 import { guestBodyLimit } from '../game/guestCoach.ts'
 import { isLanguage } from '../game/language.ts'
 import { validCoachContext } from '../game/coachContext.ts'
 import { loginChallenge, readSession, reply, type AccountOptions } from './accounts.server.ts'
-import { dispatch, reserve, type UsageOptions } from './geminiUsage.server.ts'
+import { dispatch, reserve, retry, type UsageOptions } from './geminiUsage.server.ts'
 import { guestCoachRequest, guestsEnabled, wantsGuestAccess } from './guestCoach.server.ts'
 
 type Options = AccountOptions &
@@ -53,7 +54,7 @@ export async function coachRequest(
   const limit = guests ? guestBodyLimit : 1_750_000
   const context = await readSession(request, options, method === 'POST' ? limit : 128)
   if (context instanceof Response) return context
-  const { db, session, cookie, body } = context
+  const { db, session, tokenHash, cookie, body } = context
   if (!session?.subject) {
     if (guests) return guestCoachRequest(request, context, clientId, key, options)
     return method === 'GET' && !headers.has('X-AcreOS-Session')
@@ -84,8 +85,10 @@ export async function coachRequest(
   }
   if (method !== 'POST') return reply(null, 405)
   if (!confirmed) return reply(null, 403)
+  const asker = { db, session: tokenHash }
+  if (wantsRetry(body)) return validRetry(body) ? retry(asker, body, key, options) : reply(null, 400)
   if (!validContext(body)) return reply(null, 400)
   const refused = reserve(db, subject, options)
   if (refused) return reply(refused, 429)
-  return dispatch(body, key, options)
+  return dispatch(body, key, options, { asker })
 }
