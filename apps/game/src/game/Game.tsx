@@ -55,14 +55,7 @@ import { mission, samplesFor, skipsRows } from './scripts'
 import { dayLesson, guidance } from './dayLesson'
 import { languages, type Language } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
-import {
-  freshScripts,
-  initialScripts,
-  isStarterCaller,
-  starterFits,
-  starterJobScripts,
-  tractorStarter,
-} from './starterScripts'
+import { starterJobScripts, freshScripts, initialScripts, isStarterCaller } from './starterScripts'
 import { demoProgress } from './demo'
 import { ScriptIcon } from './ScriptIcon'
 import { RunBar, ScriptPane, runLabel, useRunKeys } from './ScriptPane'
@@ -994,18 +987,6 @@ export default function Game(props: GameProps) {
     }
     if (!running) invalidateHint()
   }
-  // The starter job already does the work of the suggested cultivation script.
-  const starterReady =
-    !setup &&
-    objective.code === samples.Cultivate &&
-    starterFits(field) &&
-    (!active
-      ? isStarterCaller(farm, fieldId, programs, language, code)
-      : active.role === 'machine' &&
-        selectedMachine?.kind === 'tractor' &&
-        selectedMachine.fieldId === fieldId &&
-        code === tractorStarter(language))
-  const objectiveLoaded = !setup && (code === objective.code || starterReady)
   function next() {
     if (running) return
     if (objective.target !== undefined) {
@@ -1017,7 +998,7 @@ export default function Game(props: GameProps) {
       show('contracts')
       trade(deliver, offer.name + ' delivered · +' + money(offer.reward))
     } else if (objective.action) show(objective.action, objective.machine)
-    else if (objectiveLoaded) run()
+    else if (!setup && code === objective.code) run()
     else replace(objective.code)
   }
   useEffect(() => {
@@ -1050,7 +1031,7 @@ export default function Game(props: GameProps) {
       ? 'Next day · ' + objective.title
       : navigation
         ? objective.title
-        : (objectiveLoaded ? 'Run · ' : 'Load · ') + objective.title
+        : (!setup && code === objective.code ? 'Run · ' : 'Load · ') + objective.title
   const weather = calendar(farm.day, farm.seed)
   const compactMax = codeLimit(farm, language)
   const tokenBudget =
@@ -1427,7 +1408,7 @@ export default function Game(props: GameProps) {
             )}
             {!running && (finished || lessonShown) && !missed && (
               <button className="link" onClick={next}>
-                {navigation || objectiveLoaded || code === objective.code
+                {navigation || code === objective.code
                   ? nextLabel
                   : 'Load next script · ' + objective.title}
                 <ArrowRight />

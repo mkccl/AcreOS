@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
-import { initial, SHIFT_MINUTES } from '../src/game/farm.ts'
+import { initial } from '../src/game/farm.ts'
 import { createFleetFile, wheatRotation } from '../src/game/fleetPrograms.ts'
 import { sown } from '../src/game/growing.ts'
 import { fleetExamples } from '../src/game/machineExamples.ts'
 import { compilePlan } from '../src/game/planner.ts'
-import { firstRowStarter, initialScripts, starterFits, starterJobScripts, tractorStarter } from '../src/game/starterScripts.ts'
+import { firstRowStarter, initialScripts, starterJobScripts, tractorStarter } from '../src/game/starterScripts.ts'
 import { renameMachine } from '../src/game/machines.ts'
 import { parseFarm } from '../src/lib/saves.ts'
 import { timeline } from '../src/game/playback.ts'
@@ -163,22 +163,6 @@ for (const language of ['python', 'typescript']) {
       JSON.stringify({ name: 'Test', createdAt: 1, lastPlayedAt: 1, progress }),
     ).progress
     assert.deepEqual(initialScripts(farm, restored), { editor, programs })
-  })
-
-  test(language + ' starter is offered only while the whole trip fits in the shift', () => {
-    const { programs, code } = starterJobScripts(initial(), 0, language, [])
-    const play = (farm) =>
-      compilePlan(runners, code, farm, { programs, language, fromGarage: true }).at(-1).state
-    const used = play(initial()).fields[0].minutes
-    const farm = initial()
-    farm.fields[0].minutes = SHIFT_MINUTES - used
-    assert.ok(starterFits(farm.fields[0]))
-    const done = play(farm)
-    assert.ok(done.fields[0].rows.every((row) => row.state === 'tilled'))
-    assert.equal(done.fields[0].last, -1)
-    assert.ok(!starterFits(done.fields[0]))
-    farm.fields[0].minutes++
-    assert.ok(!starterFits(farm.fields[0]))
   })
 
   test(language + ' migrates only untouched starters, preserving names and drafts', () => {

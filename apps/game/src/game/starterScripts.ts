@@ -1,16 +1,6 @@
 import type { Progress } from '../lib/saves.ts'
 import type { EditorDrafts } from './drafts.ts'
-import {
-  garaged,
-  MAX_PROGRAMS,
-  nextTool,
-  SHIFT_MINUTES,
-  tractors,
-  workMinutes,
-  type Farm,
-  type Field,
-  type Program,
-} from './farm.ts'
+import { MAX_PROGRAMS, type Farm, type Program } from './farm.ts'
 import { availableName, createFleetFile } from './fleetPrograms.ts'
 import type { Language } from './language.ts'
 import { tractorId } from './machines.ts'
@@ -131,22 +121,6 @@ export function isStarterCaller(
     job.scriptId && job.machines?.includes(id) && code === globalStarter(language, id, job.scriptId)
     && job.code === tractorStarter(job.language ?? 'python'),
   )
-}
-
-// Whether the whole starter, including its return trip, fits in this shift.
-// Later in the day the suggested script, which stops in time, is the safer offer.
-export function starterFits(field: Field) {
-  const start = garaged(field)
-  const rows = start.rows.flatMap((row, index) =>
-    !row.progress?.care && nextTool(start, row) === 'cultivator' ? [index] : [],
-  )
-  if (!rows.length) return false
-  const out = { ...start, tool: 'cultivator' as const, last: rows[0], position: 0 }
-  const minutes = rows.reduce(
-    (sum, index, n) => sum + workMinutes(n ? out : start, index),
-    start.minutes + tractors[start.tractor].travel,
-  )
-  return minutes <= SHIFT_MINUTES
 }
 
 export function freshScripts(farm: Farm, language: Language = 'python', programs: Program[] = []) {
