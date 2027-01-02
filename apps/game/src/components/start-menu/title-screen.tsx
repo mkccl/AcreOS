@@ -18,6 +18,7 @@ import { TitleSharedScriptDialog, useSharedScriptHash } from '@/game/SharedScrip
 import { backupFilename, createBackup, prepareRestore, restoreBackup } from '@/lib/backups'
 import type { FarmStore } from '@/lib/farmStore'
 import { readMenuSaves, slotLabel, type SavedFarm, type Slot, type Farm } from '@/lib/saves'
+import { changelogUrl, useUnreadChangelog } from '@/lib/useChangelog'
 import { useCopy } from '@/lib/useCopy'
 import { useSoundSettings } from '@/lib/useSoundSettings'
 import { AccountBadge, AccountPanel, NewGameOptions, useAccount } from './account'
@@ -84,6 +85,7 @@ function Menu({
   const shared = useSharedScriptHash()
   const sound = useSoundSettings()
   const playSound = useMenuSound()
+  const changelog = useUnreadChangelog()
 
   useEffect(() => {
     if (!auth.account || store.player) return
@@ -319,6 +321,18 @@ function Menu({
               </PixelButton>
               {!sharedOpen && <AccountBadge auth={auth} onOpen={() => openSection('account')} />}
               <nav className="project-links" aria-label="About AcreOS">
+                <a
+                  href={changelogUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={changelog.unread ? 'Changelog, new updates' : undefined}
+                  onClick={changelog.markSeen}
+                  onAuxClick={(event) => event.button === 1 && changelog.markSeen()}
+                >
+                  {changelog.unread && <span className="unread-dot" aria-hidden="true" />}
+                  Changelog
+                  <ExternalLink size={16} aria-hidden="true" />
+                </a>
                 <a
                   href="https://github.com/mkccl/AcreOS/tree/main"
                   target="_blank"

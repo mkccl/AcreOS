@@ -133,10 +133,11 @@ Reset and presets keep your scripts and drafts, unlink machinery and disable sch
 
 Install once from the workspace root with `pnpm install --frozen-lockfile`. Use the same lockfile for both apps.
 
-- **Game** — Run `pnpm build:game` and deploy the TanStack Start server and client from `apps/game/dist`. Keep the game on its existing origin so browser saves and shared links continue to work. Move any existing game `.env.local` into `apps/game`.
+- **Game** — Run `pnpm build:game` and deploy the TanStack Start server and client from `apps/game/dist`. Keep the game on its existing origin so browser saves and shared links continue to work. Move any existing game `.env.local` into `apps/game`. The **Changelog** link defaults to `https://acreos.hivedale.com` in production and `http://localhost:3101` in development. To change it, set `VITE_LANDING_URL` to the landing origin before starting Vite or building the game.
 - **Landing page** — Run `pnpm build:landing` and publish `apps/landing/dist` at the root of a static site. The trailer and field example are included. Game links default to `https://acreos.hivedale.com` in production and `http://localhost:3100` in development. To change the destination, set `VITE_GAME_URL` to the game origin before starting Vite or building the page. The landing site needs no game server or keys to render.
+- **Changelog** — The landing build writes `changelog.html`. Configure the static host to serve it at `/changelog`. Both builds read `apps/landing/src/changelog/entries.ts`, so build from the full repository and deploy both apps together after changing it.
 
-`pnpm preview` serves both built apps on ports 4173 (game) and 4174 (landing). For a fully local preview, build with `VITE_GAME_URL=http://localhost:4173 pnpm build`.
+`pnpm preview` serves both built apps on ports 4173 (game) and 4174 (landing). For a fully local preview, build with `VITE_GAME_URL=http://localhost:4173 VITE_LANDING_URL=http://localhost:4174 pnpm build`.
 
 ## First delivery
 
@@ -670,6 +671,12 @@ To move a farm using a file, open **Load Game**, select the farm and choose **Do
 Before switching devices, choose **Settings → Quit to main menu** and wait for the menu to appear. If a save fails, keep the tab open and choose **Settings → Download recovery copy** to keep your farm, assignments and drafts. Retry after reconnecting. If the slot changed elsewhere or your sign-in expired, download the recovery copy before reloading. You can import the file into an empty slot without overwriting newer progress.
 
 Use the arrow keys and Enter to choose an option, or click or tap it. Escape goes back. **Settings** controls sound, in-game music and fullscreen on supported browsers.
+
+### Changelog
+
+[The changelog](https://acreos.hivedale.com/changelog) lives on the landing site. It groups updates by date and puts changes that affect existing scripts first. **Changelog** beside **View source on GitHub** on the main menu opens it in a new tab. A dot beside that link marks updates added since you last followed it. The game remembers this in your browser, and first-time visitors start with everything read.
+
+Entries live in [`entries.ts`](apps/landing/src/changelog/entries.ts). [AGENTS.md](AGENTS.md) explains when to add one.
 
 ### Model gallery
 

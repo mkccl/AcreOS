@@ -349,6 +349,9 @@ body:has(dialog[open]) { overflow: hidden }
 
 @media (max-width: 1080px) {
   .wrap { width: 90% }
+  .bar { gap: 16px }
+  nav { gap: 2.2vw; font-size: 1.45rem }
+  .bar .button.small { padding-inline: 16px; font-size: 1.45rem; white-space: nowrap }
   .hero { min-height: clamp(585px,64vw,680px) }
   .landscape, #hero-video {
     top: auto;

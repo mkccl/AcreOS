@@ -517,6 +517,14 @@
   color: var(--game-gold);
 }
 
+.unread-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--game-gold);
+  box-shadow: 0 0 0 3px #ffd06440;
+}
+
 .project-links a:is(:hover, :focus) {
   color: var(--game-gold);
   text-decoration: underline;

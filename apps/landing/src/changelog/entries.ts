@@ -1,0 +1,83 @@
+// Player-facing changelog shown at /changelog on the landing site. The game reads
+// the same entries to mark unread updates. See AGENTS.md for when to add an entry.
+//
+// Add each update as a new entry at the top. The page groups entries by date and
+// lists `scripts`, then `features`, then `fixes`. Wrap code in backticks.
+
+export const changelogPages = [
+  '/',
+  '/practice',
+  '/challenges',
+  '/debug',
+  '/demo',
+  '/models',
+] as const
+
+export type ChangelogLink =
+  // A page in the game.
+  | { label: string; to: (typeof changelogPages)[number] }
+  // Path from the repository root, optionally with an #anchor.
+  | { label: string; doc: string }
+
+export type ChangelogItem = { text: string; link?: ChangelogLink }
+
+export type ChangelogEntry = {
+  // Browsers remember seen entries by id. Keep it unchanged once published.
+  id: string
+  // YYYY-MM-DD
+  date: string
+  summary?: string
+  // Changes that can break or alter saved scripts, and what players should do.
+  scripts?: ChangelogItem[]
+  features?: ChangelogItem[]
+  fixes?: ChangelogItem[]
+}
+
+export const changelog: ChangelogEntry[] = [
+  {
+    id: 'launch',
+    date: '2027-01-02',
+    summary:
+      'AcreOS launched for the Gemini New Year Virtual Hackathon. This is what the game included at launch.',
+    features: [
+      {
+        text: 'Drive tractors and harvesters with Python or TypeScript. Every new farm starts with a skippable tutorial and an order for six crates of wheat.',
+        link: { label: 'Play AcreOS', to: '/' },
+      },
+      {
+        text: 'Grow 20 crops, run five processing plants and supply 19 buyers across three farms. After the last buyer, start a new season with harder rules.',
+      },
+      {
+        text: 'Give each machine its own scripts, combine them in field plans and schedule them to run every morning.',
+        link: { label: 'Read about machine scripts and plans', doc: 'docs/fleet-plans.md' },
+      },
+      {
+        text: 'Choose from three tractor models and 14 harvesters, each built for its own crops.',
+        link: { label: 'Open the model gallery', to: '/models' },
+      },
+      {
+        text: 'Preview a script before it spends anything. Use `farm.wait()` to skip days from code, and inspect variables with breakpoints, a call stack and watches.',
+        link: { label: 'Read the debugging guide', doc: 'README.md#debug-a-script' },
+      },
+      {
+        text: 'Find out why a harvest script skipped three rows in a guided Gemini example.',
+        link: { label: 'Debug with Gemini', to: '/debug' },
+      },
+      {
+        text: 'Learn with 12 coding exercises on fields that reset after every run.',
+        link: { label: 'Open coding practice', to: '/practice' },
+      },
+      {
+        text: 'Earn medals in six fixed challenges and a daily challenge that is the same for everyone.',
+        link: { label: 'Open challenges', to: '/challenges' },
+      },
+      {
+        text: 'Watch three tractors finish a supermarket order on a farm that needs no save slot.',
+        link: { label: 'Try the automation demo', to: '/demo' },
+      },
+      {
+        text: 'Share a farm seed to play the same land as a friend, prepare for frost, gales and rush orders, and collect 36 achievements.',
+      },
+    ],
+  },
+]

@@ -26,6 +26,9 @@ function checkLinks(html, origin) {
   const footer = html.match(/<footer>[\s\S]*?<\/footer>/)?.[0]
   assert.ok(hero?.includes(`href="${repository}"`), 'hero links to the source')
   assert.ok(footer?.includes(`href="${repository}"`), 'footer links to the source')
+  const header = html.match(/<header[\s\S]*?<\/header>/)?.[0]
+  assert.ok(header?.includes('href="/changelog"'), 'header links to the changelog')
+  assert.ok(footer?.includes('href="/changelog"'), 'footer links to the changelog')
   assert.ok(html.includes('content="' + origin + '/og-preview.jpg"'))
 }
 
