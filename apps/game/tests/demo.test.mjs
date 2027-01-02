@@ -3,13 +3,14 @@ import { test } from 'node:test'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import { buyerProgress } from '../src/game/buyerProgress.ts'
 import { cashStatement } from '../src/game/cashFlow.ts'
+import { validCoachContext } from '../src/game/coachContext.ts'
+import { coachHint, diagnosis } from '../src/game/coachRequest.ts'
 import { cropInfo, crops, emptyStock, inSeason } from '../src/game/crops.ts'
 import { demoProgress } from '../src/game/demo.ts'
 import { loadDraft, selectDraft } from '../src/game/drafts.ts'
 import { newGame, tomorrow } from '../src/game/farm.ts'
 import { harvesterFor } from '../src/game/harvesters.ts'
 import { productInfo } from '../src/game/industry.ts'
-import { localLesson } from '../src/game/lesson.ts'
 import { machines } from '../src/game/machines.ts'
 import { offers } from '../src/game/market.ts'
 import { compilePlan } from '../src/game/planner.ts'
@@ -29,7 +30,12 @@ const runners = {
 }
 
 const run = ({ farm, programs, fieldId }, code = 'farm.wait(1)', language = 'python') =>
-  compilePlan(runners, code, farm, { programs, language, fieldId, fromGarage: true })
+  compilePlan(runners, code, farm, {
+    programs,
+    language,
+    fieldId,
+    fromGarage: true,
+  })
 
 test('the demo farm is a consistent mid-game farm', () => {
   const progress = demoProgress()
@@ -104,12 +110,7 @@ for (const language of ['python', 'typescript']) {
       clips
         .filter(({ step }) => !step.program && step.kind === 'print')
         .map(({ step }) => step.message),
-      [
-        'Missing soybeans 3',
-        'Missing sunflowers 4',
-        'Oil pressing 3',
-        'Balance 23645',
-      ],
+      ['Missing soybeans 3', 'Missing sunflowers 4', 'Oil pressing 3', 'Balance 23645'],
     )
     const seconds = clips.at(-1).end / progress.speed / 1000
     assert.ok(seconds > 10 && seconds < 60, 'playback lasts ' + seconds + ' s')
@@ -141,7 +142,11 @@ for (const language of ['python', 'typescript']) {
       cotton: 1,
       grape: 7,
     })
-    assert.deepEqual(reportTotals(report.days), { crates: 37, deliveries: 1, net: 5185 })
+    assert.deepEqual(reportTotals(report.days), {
+      crates: 37,
+      deliveries: 1,
+      net: 5185,
+    })
     assert.equal(cashStatement(playing).days.at(-1).seed, 820)
     assert.deepEqual(playing, steps.at(-1).state)
 
@@ -245,8 +250,16 @@ test('shared scripts and bundles can be tried in the demo', () => {
   }
   const own = base.programs.find((p) => p.role === 'field')
   for (const bundle of [
-    collectBundle(sender, [file, job], { code: file.code, language: 'typescript', file }),
-    collectBundle(base.farm, base.programs, { code: own.code, language: 'python', file: own }),
+    collectBundle(sender, [file, job], {
+      code: file.code,
+      language: 'typescript',
+      file,
+    }),
+    collectBundle(base.farm, base.programs, {
+      code: own.code,
+      language: 'python',
+      file: own,
+    }),
   ]) {
     const demo = addBundleToDemo(base, bundle)
     const program = demo.programs.find((p) => p.name === demo.activeFile)
@@ -263,12 +276,54 @@ test('shared scripts and bundles can be tried in the demo', () => {
   }
 })
 
-test('the local coach has advice for every demo field', () => {
-  const { farm, code } = demoProgress()
+test('the coach has advice for every demo field and script', () => {
+  const progress = demoProgress()
+  const { farm, code, programs } = progress
+  const snap = (state, fieldId, last) => ({
+    farm: state,
+    field: state.fields[fieldId],
+    fieldId,
+    logs: [],
+    lastRun: () => last,
+  })
   for (const { id } of farm.fields) {
-    const hint = localLesson(farm, id, 'python', code, '')
+    const hint = coachHint(snap(farm, id), code, 'python', '', false, {
+      programs,
+    })
     assert.ok(hint.note && hint.code)
     assert.deepEqual(hint.rows, [])
+  }
+
+  const steps = run(progress, code)
+  const after = steps.at(-1).state
+  const last = {
+    code,
+    fieldId: 0,
+    scheduled: false,
+    outcome: 'finished',
+    before: farm,
+    after,
+    steps,
+  }
+  const ask = (sim, source, language, library) => {
+    const { request } = diagnosis(sim, source, language, '', '', library)
+    assert.ok(validCoachContext(JSON.parse(JSON.stringify(request.context))), library.file)
+    return request
+  }
+  assert.equal(
+    JSON.parse(ask(snap(after, 0, last), code, 'python', { programs }).report).run.outcome,
+    'finished',
+  )
+  for (const program of programs) {
+    const machineId = program.machines?.[0]
+    const fieldId =
+      machines(farm).find((m) => m.id === machineId)?.fieldId ?? program.fields[0] ?? 0
+    const library = { programs, file: program.name, machineId }
+    const sim = snap(farm, fieldId)
+    assert.ok(coachHint(sim, program.code, program.language, '', false, library).note, program.name)
+    const { context } = ask(sim, program.code, program.language, library)
+    // The farm plan calls every other demo script.
+    if (program.role === 'farm') assert.equal(context.files.length, programs.length - 1)
   }
 })
 

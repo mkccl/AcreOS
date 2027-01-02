@@ -101,7 +101,9 @@ export function useSimulation(
     if (kind === 'demo')
       return [
         { text: 'Automation demo · Supply the Growers’ co-op', tone: 'success' },
-        { text: 'Preview the delivery, then choose Run all. Field plans send harvesters and tractors to work on all three fields.' },
+        {
+          text: 'Preview the delivery, then choose Run all. Field plans send harvesters and tractors to work on all three fields.',
+        },
         { text: 'Demo changes are temporary. Your saves stay untouched.', tone: 'sub' },
       ]
     if (!progress) return welcome
