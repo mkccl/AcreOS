@@ -658,7 +658,8 @@ export function observe(
     overnight(evening)
     while (evening.day + 1 < after.day) {
       evening = tomorrow(evening)
-      if (evening.cashFlow?.at(-1)?.aid) ids.push('bailout')
+      // Aid leaves the books and prices recover before a long wait ends.
+      ids.push(...farmGoals(evening))
       overnight(evening)
     }
   }

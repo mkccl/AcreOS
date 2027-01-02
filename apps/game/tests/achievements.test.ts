@@ -329,6 +329,8 @@ test('frost and gales reward preparation and punish a tractor left outside', () 
   assert.ok(watch(none, eve, [plan(eve, 'wait', '3', 1, 0)]).ids.includes('hatches'))
   const broke = { ...initial(), balance: 0 }
   assert.ok(watch(none, broke, [plan(broke, 'wait', '20', 1, 0)]).ids.includes('bailout'))
+  const glut = sell(storeCrop(initial(), 'wheat', 8), 'wheat', 8)
+  assert.ok(watch(none, glut, [plan(glut, 'wait', '2', 1, 0)]).ids.includes('crash'))
 })
 
 test('rush orders and last-day deliveries are counted from any delivery', () => {
