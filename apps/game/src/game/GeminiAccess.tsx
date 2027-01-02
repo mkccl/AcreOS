@@ -74,8 +74,9 @@ export function GeminiAccess({
         signing in.
       </p>
       <p>
-        When you request a diagnosis, AcreOS shares your script, farm state, recent log and field
-        image (if available) with Google Gemini.
+        When you request a diagnosis, AcreOS shares your script, any saved scripts it calls, your
+        machines and their script names, farm state, recent log and field image (if available)
+        with Google Gemini.
       </p>
       {localFarm && <p>This farm stays in this browser when you sign in.</p>}
       {access.player ? (

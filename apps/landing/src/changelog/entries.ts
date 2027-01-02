@@ -35,6 +35,21 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'coach-knows-script-roles',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'The Gemini coach now knows whether it is checking a tractor job, a harvester job or a plan, and reads the saved scripts yours calls. A fix for a called script opens in that file as an unsaved draft.',
+        link: { label: 'How the coach works', doc: 'README.md#how-the-coach-works' },
+      },
+    ],
+    fixes: [
+      {
+        text: 'Local hints no longer offer a tractor script as the fix for a harvester job or a plan.',
+      },
+    ],
+  },
+  {
     id: 'tractor-harvest-in-practice',
     date: '2027-01-02',
     scripts: [

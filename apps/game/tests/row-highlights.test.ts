@@ -133,3 +133,37 @@ test('the coach presents the question before the solution and hides stale positi
   assert.match(changed, /Diagnose with Gemini/)
   assert.doesNotMatch(changed, /Line 4|View rows 2, 4, 6|Review fix/)
 })
+
+test('the coach names a called file and hides fixes that do not apply', async () => {
+  const { CoachPanel } = await server.ssrLoadModule('/src/game/CoachPanel.tsx')
+  const { useCoach } = await server.ssrLoadModule('/src/game/useCoach.ts')
+  const job = {
+    name: 'Picker',
+    code: 'a\nb',
+    role: 'machine',
+    machines: ['harvester-grain'],
+    fields: [],
+  }
+  function Panel({ called }: { called: boolean }) {
+    const [step, setStep] = useState(0)
+    const tutor = useCoach({ farm: initial(), fieldId: 0 }, 'a\nb', 'python', 'Line 2 · Oops', {
+      checkOnMount: true,
+      library: { programs: [job], file: 'Picker', machineId: 'harvester-grain' },
+    })
+    if (step === 0) {
+      tutor.hint()
+      setStep(1)
+      return null
+    }
+    const target = { name: 'Helper file', source: 'one\ntwo()', fieldId: 0 }
+    const shown = called ? { ...tutor, answer: { ...tutor.answer, target } } : tutor
+    return createElement(CoachPanel, { tutor: shown, apply: () => {} })
+  }
+  const local = renderToStaticMarkup(createElement(Panel, { called: false }))
+  assert.match(local, /Line 2 · Oops/)
+  assert.match(local, /<code>harvester.harvest\(rows\)<\/code>/)
+  assert.doesNotMatch(local, /Review fix/)
+  const called = renderToStaticMarkup(createElement(Panel, { called: true }))
+  assert.match(called, /<strong>Helper file<\/strong>/)
+  assert.match(called, /<code>two\(\)<\/code>/)
+})

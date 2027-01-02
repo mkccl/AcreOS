@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { coach, coachAccess, CoachError, type CoachAccess } from './coach'
-import { coachReport } from './coachReport'
+import { targetState, type CalledTarget, type CoachLibrary } from './coachFiles'
+import { coachHint, diagnosis } from './coachRequest'
 import type { Language } from './language'
-import { localLesson, type Lesson } from './lesson'
+import type { Lesson } from './lesson'
 import type { useSimulation } from './useSimulation'
 
 type Answer = {
   lesson: Lesson
   source: string
+  // Set when the lesson's line and fix belong to a called file.
+  target?: CalledTarget
   label: 'Gemini' | 'Local hint' | 'Saved Gemini example'
   id: number
 }
@@ -21,7 +24,13 @@ export function useCoach(
     playerSession,
     checkOnMount = false,
     teach = false,
-  }: { playerSession?: string; checkOnMount?: boolean; teach?: boolean } = {},
+    library,
+  }: {
+    playerSession?: string
+    checkOnMount?: boolean
+    teach?: boolean
+    library?: CoachLibrary
+  } = {},
 ) {
   const [visible, setVisible] = useState(false)
   const [gate, setGate] = useState<CoachAccess>()
@@ -72,16 +81,16 @@ export function useCoach(
     setMessage('')
   }
 
-  function display(lesson: Lesson, label: Answer['label']) {
+  function display(lesson: Lesson, label: Answer['label'], target?: CalledTarget) {
     setHidden(false)
     setMessage('')
-    setAnswer({ lesson, label, source: code, id: request.current })
+    setAnswer({ lesson, label, source: code, id: request.current, ...(target && { target }) })
   }
 
   function hint(example?: Lesson) {
     cancel()
     if (example) display(example, 'Saved Gemini example')
-    else display(localLesson(sim.farm, sim.fieldId, language, code, error, teach), 'Local hint')
+    else display(coachHint(sim, code, language, error, teach, library), 'Local hint')
   }
 
   // Reopening a lesson is local. Only a diagnosis request may capture a frame
@@ -114,13 +123,18 @@ export function useCoach(
       setSession(token)
       if (!diagnose) return
       setPhase('thinking')
-      const lesson = await coach(token, {
-        language,
+      const { request: body, targets } = diagnosis(
+        sim,
         code,
-        image: sim.capture(),
-        report: coachReport(sim.farm, sim.field, error, sim.logs),
-      })
-      if (id === request.current) display(lesson, 'Gemini')
+        language,
+        error,
+        sim.capture(),
+        library,
+      )
+      const lesson = await coach(token, body)
+      const target = targets.find((t) => t.name === lesson.file)
+      if (lesson.file !== undefined && !target) throw Error('Unknown file')
+      if (id === request.current) display(lesson, 'Gemini', target)
     } catch (e) {
       if (id !== request.current) return
       setSession(undefined)
@@ -136,7 +150,9 @@ export function useCoach(
     }
   }
 
-  const stale = answer && answer.source !== code
+  const called =
+    answer?.target && targetState(answer.target, library?.programs ?? [], answer.lesson.code)
+  const stale = answer && (answer.source !== code || !!called?.stale)
   const active = !sim.running && !stale && phase !== 'thinking' ? answer?.lesson : undefined
   const showRows = !!active?.rows.length && !hidden
   const { changeView } = sim
@@ -155,7 +171,8 @@ export function useCoach(
     hidden,
     available: offered && session !== null,
     rows: hidden ? undefined : active?.rows,
-    line: active?.line || undefined,
+    line: (!answer?.target && active?.line) || undefined,
+    unsaved: !!called?.unsaved,
     toggleRows: () => setHidden(!hidden),
     viewRows() {
       setHidden(false)

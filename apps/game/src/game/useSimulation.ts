@@ -24,6 +24,7 @@ import { buyer, offers } from './market'
 import { activeRules, formatRuleList, seasonNumber } from './seasons'
 import { createPlayer, scheduleStop, type Activity, type Clip } from './playback'
 import { newReport, recordCommit, type Report } from './runReport'
+import type { RunHistory } from './runHistory'
 import { workCue } from './farmAudio'
 import { useFarmAudio } from './useFarmAudio'
 import type { Acceleration } from './graphics'
@@ -87,6 +88,12 @@ export function useSimulation(
   const [activities, setActivities] = useState<Activity[]>([])
   const [report, setReport] = useState<Report>()
   const recording = useRef<Report | null>(null)
+  const history = useRef<RunHistory | undefined>(undefined)
+  const attempt = useRef<RunHistory | null>(null)
+  function endAttempt(outcome: RunHistory['outcome']) {
+    if (attempt.current) history.current = { ...attempt.current, outcome, after: current.current }
+    attempt.current = null
+  }
   const [automatic, setAutomatic] = useState(false)
   const [speed, setSpeed] = useState(progress?.speed ?? 5)
   const [logs, setLogs] = useState<Log[]>(() => {
@@ -266,6 +273,8 @@ export function useSimulation(
       setReport(recording.current)
     }
     recording.current = null
+    if (!silent) endAttempt('stopped')
+    attempt.current = null
     const scheduled =
       automatic ||
       frame.current.some((a) => !!a.step.program && !a.step.machineId && !a.step.planName)
@@ -379,6 +388,21 @@ export function useSimulation(
         ? newReport()
         : null
     const fast = days > 7
+    attempt.current =
+      practiceStart || fast
+        ? null
+        : {
+            code: source,
+            file: filename,
+            machineId,
+            fieldId: target,
+            scheduled: days > 0,
+            outcome: 'finished',
+            before,
+            after: before,
+            steps: [],
+          }
+    if (fast) history.current = undefined
     setAutomatic(days > 0)
     setLine(0)
     if (!inspect)
@@ -411,6 +435,7 @@ export function useSimulation(
       setSnapshot({ ...s, text: script(s)?.split('\n')[s.line - 1] })
     }
     function fail(message: string, snapshot?: Snapshot) {
+      endAttempt('failed')
       stop(true)
       if (!days) setLine(Number(message.match(/^Line (\d+)/)?.[1]) || 0)
       if (snapshot) inspectLine(snapshot)
@@ -509,6 +534,7 @@ export function useSimulation(
           },
           commit(step) {
             const prior = current.current
+            attempt.current?.steps.push(step)
             if (recording.current && !fast) recordCommit(recording.current, prior, step)
             const { runLimits, ...f } = step.state
             current.current = f
@@ -601,6 +627,7 @@ export function useSimulation(
               launch(remaining - 1)
               return
             }
+            endAttempt('finished')
             stop(true)
             draw()
             finish({ before, after, fieldId: target, steps: all, days })
@@ -642,7 +669,9 @@ export function useSimulation(
     setLine,
     speed,
     report,
+    lastRun: () => history.current,
     clearReport: () => {
+      history.current = undefined
       setReport(undefined)
       setLastClips([])
     },

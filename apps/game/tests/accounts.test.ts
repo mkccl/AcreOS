@@ -551,6 +551,41 @@ test('Gemini sign-in and confirmation are separate and do not send a diagnosis',
   assert.equal(calls(), 1)
 })
 
+test('Gemini accepts script context and rejects invalid context before dispatch', async () => {
+  const account = await login()
+  const { options } = coachFixture()
+  const sent: { role?: string }[] = []
+  const send: typeof fetch = async (_, init) => {
+    sent.push(JSON.parse(JSON.parse(String(init?.body)).contents[0].parts[0].text))
+    return Response.json({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(advice) }] } }],
+    })
+  }
+  const call = (method: string, data: unknown) =>
+    coachRequest(
+      new Request(origin + '/api/coach', {
+        method,
+        headers: {
+          origin,
+          'X-AcreOS': '1',
+          'Content-Type': 'application/json',
+          cookie: account.cookie,
+          'X-AcreOS-Session': account.player.session,
+        },
+        body: JSON.stringify(data),
+      }),
+      { ...options, db, send },
+    )
+  const request = { ...diagnosis, context: { role: 'harvester', machines: [] } }
+  assert.equal((await call('POST', request)).status, 403)
+  await call('PUT', { confirmed: true })
+  for (const context of [null, { role: 'admin' }, { role: 'global', prompt: 'custom' }])
+    assert.equal((await call('POST', { ...diagnosis, context })).status, 400)
+  assert.equal(sent.length, 0)
+  assert.deepEqual(await (await call('POST', request)).json(), advice)
+  assert.equal(sent[0].role, 'harvester')
+})
+
 test('Gemini remembers the Google subject across logins, email changes and server restarts', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'acreos-coach-'))
   const path = join(folder, 'data.sqlite')

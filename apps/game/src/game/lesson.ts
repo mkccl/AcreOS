@@ -1,6 +1,8 @@
 import { guidance } from './dayLesson.ts'
 import type { Farm } from './farm.ts'
+import type { Harvester } from './harvesters.ts'
 import type { Language } from './language.ts'
+import type { FleetRole } from './machineExamples.ts'
 import { advise, skipsRows } from './scripts.ts'
 
 export type Question = {
@@ -21,6 +23,10 @@ export type Lesson = {
   nextDay?: boolean
   // The player writes this script, so the finished one is only a fallback.
   solution?: boolean
+  // Advice only. No ready-made script fits this kind of file.
+  noFix?: boolean
+  // The called file that line and code refer to. Absent for the open script.
+  file?: string
 }
 
 export function localLesson(
@@ -30,11 +36,15 @@ export function localLesson(
   code: string,
   error: string,
   teach = false,
+  role?: FleetRole,
+  machine?: Harvester,
 ): Lesson {
-  const hint = advise(farm, code, error, fieldId, language)
+  const hint = advise(farm, code, error, fieldId, language, role, machine)
   const errorLine = Number(error.match(/^Line (\d+)/)?.[1]) || 0
   const line = errorLine <= code.split('\n').length ? errorLine : 0
+  if (role && role !== 'global' && role !== 'tractor') return { ...hint, line }
   const goal = teach ? guidance(farm, fieldId, language) : undefined
+  if (role === 'tractor' && goal?.lesson && goal.lesson !== 'nextDay') return { ...hint, line }
   if (goal?.lesson)
     return {
       note: (error ? error + ' ' : '') + goal.description,
@@ -43,7 +53,7 @@ export function localLesson(
       rows: [],
       nextDay: goal.lesson === 'nextDay',
     }
-  if (error || !hint.rows.length || !skipsRows(code, language)) {
+  if (error || hint.noFix || !hint.rows.length || !skipsRows(code, language)) {
     return { ...hint, line }
   }
   const python = language === 'python'
@@ -56,7 +66,7 @@ export function localLesson(
   if (python) lines[index] = lines[index].replace('[::2]', '')
   else lines.splice(index, 1)
   return {
-    ...hint,
+    rows: hint.rows,
     line: index + 1,
     code: lines.join('\n'),
     note: 'Look at the spacing between the unfinished rows.',
