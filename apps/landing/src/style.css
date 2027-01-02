@@ -177,6 +177,7 @@ nav a:hover, footer a:hover { color: var(--gold) }
   width: 20px;
   height: 20px;
 }
+.hackathon .code { --icon: url('pixelarticons/svg/code.svg'); width: 36px; height: 36px }
 .hackathon:is(:hover, :focus-visible) { background: white; color: var(--gold) }
 .hackathon:is(:hover, :focus-visible)::before { background: #30284a }
 h1,h2,h3 { font: 400 4rem/.9 var(--pixel); text-wrap: balance }
@@ -454,8 +455,8 @@ body:has(dialog[open]) { overflow: hidden }
   .small .icon { width: 18px; height: 18px }
   .toggle { background: transparent }
   .hackathon { padding: 10px 12px; gap: 8px; font-size: min(5.2vw,1.45rem) }
-  .hackathon img { width: 32px; height: 32px }
   .hackathon .icon { width: 16px; height: 16px }
+  .hackathon .code { width: 30px; height: 30px }
   h1 { font-size: min(17vw,6.1rem); line-height: .86 }
   h2 { font-size: min(12vw,3.8rem) }
   .hero p { margin: 22px auto 23px; max-width: 22em; width: 100% }
