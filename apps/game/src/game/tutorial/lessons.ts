@@ -8,7 +8,7 @@ export type Lesson = {
   text: string
   // The card sits below a machine in the scene, or points at a control.
   machine?: string
-  control?: 'scripts' | 'shop'
+  control?: 'scripts' | 'nextDay' | 'shop'
 }
 
 // Read the names and order from the farm, so a replay matches what the player owns now.
@@ -36,6 +36,11 @@ export function lessons(farm: Farm, fieldId: number, starterLoaded: boolean): Le
           ? 'Click the underlined ID to open the tractor’s job, then use the global tab to return. Press Run script to till row 1.'
           : 'Preview shows what a script will do before you run it.'),
       control: 'scripts',
+    },
+    {
+      title: 'Start the next day',
+      text: 'Crops grow overnight. After planting, press Next day, the sunrise button, to start a fresh shift the next morning. Wheat ripens in one night.',
+      control: 'nextDay',
     },
     {
       title: 'Visit the shop',

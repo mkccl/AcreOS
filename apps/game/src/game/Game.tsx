@@ -25,6 +25,7 @@ import {
   RotateCcw,
   Settings,
   Sun,
+  Sunrise,
   Sprout,
   CloudRain,
   Terminal,
@@ -51,6 +52,7 @@ import { cashChange, clockTime, money, resetFarm, type Farm, type Program, type 
 import { depotCapacity, estates, siteIndex } from './logistics'
 import { activeOffer, canDeliver, capacity, deliver, stored, surplusPercent } from './market'
 import { mission, samplesFor, skipsRows } from './scripts'
+import { dayLesson, guidance } from './dayLesson'
 import { languages, type Language } from './language'
 import { editDraft, selectDraft, loadDraft, type EditorDrafts } from './drafts'
 import { firstRowScripts, freshScripts, initialScripts, isFirstRowCaller } from './starterScripts'
@@ -307,7 +309,14 @@ export default function Game(props: GameProps) {
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
   const [reference, setReference] = useState(false)
   const [err, setErr] = useState('')
-  const tutor = useCoach(sim, code, language, err, { playerSession: player?.session })
+  const lesson = demo ? undefined : dayLesson(farm)
+  // Scheduled work can change the field overnight, so only teach farm.wait() on a manual farm.
+  const teach =
+    lesson === 'nextDay' ||
+    (lesson === 'wait' &&
+      !programs.some((p) => p.fields.length || p.enabled) &&
+      !farm.ownedHarvesters.some((k) => farm.fleet?.[k]?.morning !== undefined))
+  const tutor = useCoach(sim, code, language, err, { playerSession: player?.session, teach })
   const { cancel: cancelCoachRequest } = tutor
   const resumeLesson = !!tutor.answer && !tutor.stale
   const [finished, setFinished] = useState(false)
@@ -321,7 +330,11 @@ export default function Game(props: GameProps) {
   const shared = useSharedScriptHash()
   const logArea = useRef<HTMLDivElement>(null)
   const menuContent = useRef<HTMLElement>(null)
-  const objective = mission(farm, fieldId, language)
+  const objective = useMemo(
+    () => guidance(farm, fieldId, language, teach),
+    [farm, fieldId, language, teach],
+  )
+  const suggestNextDay = objective.lesson === 'nextDay'
   const offer = activeOffer(farm)
   const { sound } = sim
   const saveTimer = useRef<number | undefined>(undefined)
@@ -610,7 +623,7 @@ export default function Game(props: GameProps) {
     [activeFile, cancelCoachRequest],
   )
   function scratchDraft(target: Language) {
-    return selectDraft(editor, target, mission(farm, fieldId, target).code)
+    return selectDraft(editor, target, guidance(farm, fieldId, target, teach).code)
   }
   function openFile(name?: string, unitId?: string, files = programs, at = fieldId) {
     invalidateHint()
@@ -874,7 +887,7 @@ export default function Game(props: GameProps) {
       !active?.role &&
       !inspect &&
       !days &&
-      code === samples.Grow &&
+      (code === samples.Grow || (objective.lesson === 'wait' && code === objective.code)) &&
       farm.contract?.due === farm.day
     ) {
       advance(1)
@@ -949,6 +962,10 @@ export default function Game(props: GameProps) {
       show('advance')
     } else run(days)
   }
+  function nextDay() {
+    setPendingAdvance('tomorrow')
+    show('advance')
+  }
   function choose(id: number) {
     if (id === fieldId) return
     if (setup) {
@@ -972,6 +989,8 @@ export default function Game(props: GameProps) {
     if (running) return
     if (objective.target !== undefined) {
       choose(objective.target)
+    } else if (suggestNextDay) {
+      nextDay()
     } else if (objective.action === 'deliver') {
       if (!offer) return
       show('contracts')
@@ -1001,13 +1020,16 @@ export default function Game(props: GameProps) {
     run,
     setup && !wide && !running ? cancelSetup : showWorkspace,
   )
-  const navigation = objective.action || objective.target !== undefined
+  const navigation = objective.action || objective.target !== undefined || suggestNextDay
+  const lessonShown = !!objective.lesson && !running && !err && !missed
   const firstPreview = demo && farm === progress?.farm && code === demoStarter
   const nextLabel = firstPreview
     ? 'Preview delivery'
-    : navigation
-      ? objective.title
-      : (!setup && code === objective.code ? 'Run · ' : 'Load · ') + objective.title
+    : suggestNextDay
+      ? 'Next day · ' + objective.title
+      : navigation
+        ? objective.title
+        : (!setup && code === objective.code ? 'Run · ' : 'Load · ') + objective.title
   const weather = calendar(farm.day, farm.seed)
   const compactMax = codeLimit(farm, language)
   const tokenBudget =
@@ -1137,11 +1159,9 @@ export default function Game(props: GameProps) {
         run={() => run()}
         next={firstPreview ? () => run(0, true) : next}
         nextLabel={nextLabel}
+        highlightAdvance={suggestNextDay && farm.contract?.due !== farm.day}
         choose={choose}
-        advance={() => {
-          setPendingAdvance('tomorrow')
-          show('advance')
-        }}
+        advance={nextDay}
         open={show}
         unlock={
           celebrating && (
@@ -1375,7 +1395,13 @@ export default function Game(props: GameProps) {
                 <span>{text}</span>
               </div>
             ))}
-            {!running && finished && !missed && (
+            {lessonShown && (
+              <div className="dayLesson">
+                <Sunrise size={14} />
+                <span>{objective.description}</span>
+              </div>
+            )}
+            {!running && (finished || lessonShown) && !missed && (
               <button className="link" onClick={next}>
                 {navigation || code === objective.code
                   ? nextLabel
@@ -1405,7 +1431,7 @@ export default function Game(props: GameProps) {
                 Restore previous script
               </button>
             )}
-            {!running && !finished && !err && (
+            {!running && !finished && !lessonShown && !err && (
               <div className="prompt">
                 <ChevronRight />
                 <i />
@@ -1645,6 +1671,8 @@ export default function Game(props: GameProps) {
               programs={programs}
               choose={choose}
               load={replace}
+              teach={teach}
+              advance={nextDay}
             />
           )}
           {(menu === 'programs' || (schedulePreview && previewParent === 'programs')) && (
@@ -1718,7 +1746,8 @@ export default function Game(props: GameProps) {
                   Run {languages[language].file} to list your vehicles and call the tractor’s First
                   row job. Click the tractor to see how it moves and works one 8 m section at a
                   time. Save your edits so the global script can use them. Choose “Load next script”
-                  to finish the field, then plant, grow and harvest.
+                  to finish the field, then plant. Choose Next day above the field to let the wheat
+                  ripen overnight, then harvest.
                 </p>
               </div>
               <div className="entry">
@@ -1731,6 +1760,32 @@ export default function Game(props: GameProps) {
                   fields. Supply different buyers to unlock land and crops. Each buyer pays once per
                   pickup window.
                 </p>
+              </div>
+              <div className="entry">
+                <b>Skip days from code</b>
+                {lesson === 'nextDay' ? (
+                  <p>
+                    For now, choose Next day above the field whenever crops need time or your shift
+                    runs out. After your first delivery, you’ll learn to do the same from a script.
+                  </p>
+                ) : (
+                  <>
+                    <p>
+                      <code>farm.wait(1)</code> does the same job as Next day. Pass 1 to 30 days,
+                      such as <code>farm.wait(2)</code> for carrots. The script continues the next
+                      morning, so one run can plant, wait, harvest and repeat. Scheduled work runs
+                      each morning you skip. Use it in {languages[language].file} or another global
+                      script. Daily routines, machine scripts and plans can’t call it.
+                    </p>
+                    <button
+                      className="link"
+                      disabled={running}
+                      onClick={() => replace(samples['Automate three seasons'])}
+                    >
+                      Load “Automate three seasons” <ArrowRight />
+                    </button>
+                  </>
+                )}
               </div>
               <div className="entry">
                 <b>3. Plan the shift</b>

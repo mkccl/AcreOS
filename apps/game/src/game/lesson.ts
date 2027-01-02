@@ -1,3 +1,4 @@
+import { guidance } from './dayLesson.ts'
 import type { Farm } from './farm.ts'
 import type { Language } from './language.ts'
 import { advise, skipsRows } from './scripts.ts'
@@ -16,6 +17,8 @@ export type Lesson = {
   line: number
   rows: number[]
   quiz?: Question
+  // The advice is to press Next day, so there is no script to review.
+  nextDay?: boolean
 }
 
 export function localLesson(
@@ -24,11 +27,22 @@ export function localLesson(
   language: Language,
   code: string,
   error: string,
+  teach = false,
 ): Lesson {
   const hint = advise(farm, code, error, fieldId, language)
   const errorLine = Number(error.match(/^Line (\d+)/)?.[1]) || 0
+  const line = errorLine <= code.split('\n').length ? errorLine : 0
+  const goal = teach ? guidance(farm, fieldId, language) : undefined
+  if (goal?.lesson)
+    return {
+      note: (error ? error + ' ' : '') + goal.description,
+      code: goal.code,
+      line,
+      rows: [],
+      nextDay: goal.lesson === 'nextDay',
+    }
   if (error || !hint.rows.length || !skipsRows(code, language)) {
-    return { ...hint, line: errorLine <= code.split('\n').length ? errorLine : 0 }
+    return { ...hint, line }
   }
   const python = language === 'python'
   const lines = code.split('\n')

@@ -17,7 +17,11 @@ export function useCoach(
   code: string,
   language: Language,
   error: string,
-  { playerSession, checkOnMount = false }: { playerSession?: string; checkOnMount?: boolean } = {},
+  {
+    playerSession,
+    checkOnMount = false,
+    teach = false,
+  }: { playerSession?: string; checkOnMount?: boolean; teach?: boolean } = {},
 ) {
   const [visible, setVisible] = useState(false)
   const [gate, setGate] = useState<CoachAccess>()
@@ -77,7 +81,7 @@ export function useCoach(
   function hint(example?: Lesson) {
     cancel()
     if (example) display(example, 'Saved Gemini example')
-    else display(localLesson(sim.farm, sim.fieldId, language, code, error), 'Local hint')
+    else display(localLesson(sim.farm, sim.fieldId, language, code, error, teach), 'Local hint')
   }
 
   // Reopening a lesson is local. Only a diagnosis request may capture a frame

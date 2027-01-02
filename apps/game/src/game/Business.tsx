@@ -46,7 +46,7 @@ import { CashFlow } from './CashFlowPanel'
 import { itemInfo, items, products, productInfo, processing, type Item } from './industry'
 import { siteName } from './logistics'
 import { primaryName } from './machines'
-import { mission } from './scripts'
+import { guidance } from './dayLesson'
 import { calendar } from './crops'
 import { plantingBlock, rainCovers, rainMoisture, rowNeedsWater } from './growing'
 
@@ -558,6 +558,8 @@ type FleetProps = BusinessProps & {
   programs: Program[]
   choose: (id: number) => void
   load: (script: string) => void
+  teach?: boolean
+  advance?: () => void
 }
 export function Fields({
   farm,
@@ -570,8 +572,10 @@ export function Fields({
   paused,
   trip,
   load,
+  teach,
+  advance,
 }: FleetProps) {
-  const goal = mission(farm, field.id, language)
+  const goal = guidance(farm, field.id, language, teach)
   return (
     <div className="fleetLayout">
       <section aria-label="Fleet">
@@ -640,6 +644,10 @@ export function Fields({
           {goal.target !== undefined ? (
             <button className="smallButton" onClick={() => choose(goal.target!)}>
               {goal.title}
+            </button>
+          ) : goal.lesson === 'nextDay' ? (
+            <button className="smallButton" disabled={busy} onClick={advance}>
+              Next day
             </button>
           ) : goal.action ? (
             <button
