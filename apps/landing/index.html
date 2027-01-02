@@ -144,6 +144,49 @@
         ></a>
       </section>
 
+      <section class="wrap section debugging" id="debugging" aria-labelledby="debugging-title">
+        <div>
+          <h2 id="debugging-title">Find bugs that <em>raise no error</em></h2>
+          <p>
+            AcreOS helps adults learning programming and automation, including developers, career
+            changers, and hobbyists.
+          </p>
+          <p>
+            It’s easy to get stuck when code runs without errors and still does the wrong thing.
+            In this programmable simulation, you can see that mistake in a 3D field. If a loop
+            skips rows, the wheat is still standing.
+          </p>
+        </div>
+        <div class="diagnosis">
+          <h3>How Gemini debugs your run</h3>
+          <ol>
+            <li>
+              <strong>Checks your code against the live simulation.</strong>
+              Gemini reads your script together with the current state of each row, the tractor,
+              the weather, and your stock.
+            </li>
+            <li>
+              <strong>Points to the problem.</strong>
+              It marks the affected rows on the field and the line of code responsible.
+            </li>
+            <li>
+              <strong>Asks for your prediction.</strong>
+              Choose what you think the code does, then read the explanation.
+            </li>
+            <li>
+              <strong>Proposes a small fix.</strong>
+              You review it and decide whether to use it. AcreOS never runs it on its own.
+            </li>
+          </ol>
+        </div>
+        <div class="try">
+          <a class="text-link" href="%VITE_GAME_URL%/debug"
+            >Try the Gemini demo <i class="icon arrow"></i
+          ></a>
+          <p>Gemini also debugs scripts on your own farm.</p>
+        </div>
+      </section>
+
       <section class="features" id="features">
         <div class="wrap section">
           <div>

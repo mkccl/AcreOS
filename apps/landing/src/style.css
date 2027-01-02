@@ -288,6 +288,46 @@ code strong { color: #d7a8ff; font-weight: inherit }
 .text-link:hover,.modes a:hover .text-link { color: #fff1be }
 .text-link .arrow { transition: transform .18s }
 .text-link:hover .arrow,.modes a:hover .arrow { transform: translateX(4px) }
+.debugging {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.1fr);
+  grid-template-rows: 1fr auto auto 1fr;
+  column-gap: clamp(32px,5vw,72px);
+  max-width: 1152px;
+  padding-top: 0;
+  scroll-margin-top: 48px;
+}
+.debugging > div:first-child { grid-area: 2 / 1 }
+.debugging h2 { font-size: clamp(3rem,4.6vw,4.5rem) }
+.debugging p { text-wrap: pretty }
+.debugging p + p { margin-top: 14px }
+.diagnosis {
+  grid-area: 1 / 2 / 5 / 3;
+  align-self: center;
+  padding: 26px 28px 28px;
+  background: #14142a;
+  border: 3px solid #555274;
+  box-shadow: 0 8px #080817;
+}
+.diagnosis h3 { font-size: 2.2rem; line-height: 1 }
+.diagnosis ol { display: grid; gap: 16px; margin: 22px 0 0; padding: 0; list-style: none; counter-reset: step }
+.diagnosis li { position: relative; padding-left: 46px; counter-increment: step; color: var(--dim) }
+.diagnosis li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font: 400 1.6rem/1 var(--pixel);
+  color: var(--ink);
+  background: var(--gold);
+}
+.diagnosis strong { display: block; color: var(--cream); font-weight: 600 }
+.try { grid-area: 3 / 1; margin-top: 28px }
+.debugging .try p { margin-top: 8px; font-size: .95rem }
 .features { background: #191932; border-block: 1px solid #32304a }
 .features .wrap { position: relative; padding-right: min(45%,592px) }
 .features .wrap > div { min-height: 462px }
@@ -377,6 +417,9 @@ body:has(dialog[open]) { overflow: hidden }
   .actions { gap: 8px }
   .button:not(.small) { font-size: 1.53rem; padding-inline: 15px; gap: 5px }
   .button:not(.small) i { width: 24px; height: 24px }
+  .debugging { display: block; max-width: 620px }
+  .diagnosis { margin-top: 28px }
+  .try { margin-top: 34px }
   .features .wrap { padding-right: 0; max-width: 620px }
   .features .wrap > div { min-height: 0 }
   .scene { position: static; transform: none; width: 100%; margin-bottom: 26px }
@@ -422,6 +465,11 @@ body:has(dialog[open]) { overflow: hidden }
   .divider img,.divider i { width: 34px; height: 34px }
   .section { padding-block: 60px }
   .gameplay { padding-top: 35px }
+  .debugging { padding-top: 0 }
+  .debugging h2 { font-size: min(11vw,3.4rem) }
+  .diagnosis { padding: 20px 18px 22px }
+  .diagnosis h3 { font-size: 1.9rem }
+  .diagnosis li { padding-left: 40px; font-size: .95rem }
   .section p { font-size: 1rem }
   .example { margin-block: 25px }
   .modes { grid-template-columns: 1fr; gap: 52px }

@@ -2,9 +2,13 @@
 
 Built for the [Gemini New Year Virtual Hackathon](https://cerebralvalley.ai/e/gemini-new-year-hackathon), hosted by [Google DeepMind](https://deepmind.google/) and [Cerebral Valley](https://cerebralvalley.ai/). [See the development history](#hackathon-development-history).
 
-Write Python or TypeScript to drive tractors and harvesters in a 3D farming game. Start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and coordinate a fleet across seven fields on three farms. Supply 19 buyers, from the local bakery to the national retailers with their 320-crate order.
+AcreOS is a programmable farm simulation in which you write Python or TypeScript to drive tractors and harvesters in 3D. It is for adults learning programming and automation, including developers, career changers and hobbyists.
 
-A script can finish without errors and leave half the wheat standing. [Debug the harvest](#debug-the-harvest-with-gemini) to see how a single line changes the field.
+People learning to code get stuck when a program runs without errors and still does the wrong thing. There is no error message to follow. In AcreOS that mistake is visible in the field. A loop that skips every other row finishes cleanly and leaves half the wheat standing.
+
+Gemini debugs your code against the live world model of the simulation. When you ask for a diagnosis on your farm or in the debug demo, Gemini reads your script together with a report on the simulation, including the state of each row, the tractor, the weather and your stock. It points out the affected rows and the line responsible, asks you to predict what the code does and explains the answer. It also proposes a small fix for you to review. AcreOS never runs a suggestion on its own. [Debug the harvest](#debug-the-harvest-with-gemini) to see how a single line changes the field.
+
+In the campaign you start with six rows of bare soil and a wheat order from the local bakery. Grow 20 crops, run five processing plants and coordinate a fleet across seven fields on three farms. Supply 19 buyers, up to the national retailers with their 320-crate order.
 
 [Play AcreOS](https://play.acreos.hivedale.com/) · [Coding practice](https://play.acreos.hivedale.com/practice) · [Challenges](https://play.acreos.hivedale.com/challenges) · [Try the automation demo](https://play.acreos.hivedale.com/demo) · [Run locally](#run-locally) · [Google sign-in](#google-sign-in-and-cloud-saves) · [First delivery](#first-delivery) · [Events](#farm-events) · [Scripting](#choose-a-language) · [Machine scripts and plans](#program-a-fleet) · [Preview a script](#preview-a-script) · [Production](#plan-production) · [Crops](#plan-a-rotation) · [Farms](#manage-three-farms) · [Automation](#automate-the-mornings) · [Debugging](#debug-a-script) · [Development](#implementation-and-checks)
 
