@@ -35,6 +35,15 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'cloud-save-recovery',
+    date: '2027-01-02',
+    fixes: [
+      {
+        text: 'A dropped connection no longer stops cloud saving with a false warning that the farm changed on another device. The game now retries on its own until the save goes through.',
+      },
+    ],
+  },
+  {
     id: 'farm-computer',
     date: '2027-01-02',
     features: [

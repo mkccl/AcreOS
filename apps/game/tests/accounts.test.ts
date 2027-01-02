@@ -10,6 +10,7 @@ import { initial, TANK_LITRES } from '../src/game/farm.ts'
 import { todayNet } from '../src/game/cashFlow.ts'
 import { developerFunds, guest, maxCloudBytes, maxSaveBytes } from '../src/lib/account.ts'
 import { slotId } from '../src/lib/saves.ts'
+import { FarmAutosave, FarmStore } from '../src/lib/farmStore.ts'
 
 const slots = ['sprout', 'carrot', 'wheat']
 
@@ -319,6 +320,54 @@ test('validated saves reject stale edits, deletion and reuse, including after re
   assert.deepEqual((await player.get()).saves, [])
   assert.equal((await save(farm)).status, 200)
   assert.equal((await save(null, original)).status, 409)
+})
+
+test('a save whose reply was lost does not block the same client’s later saves', async (t) => {
+  const account = await login()
+  await account.write({ slot, farm, revision: null })
+  const store = new FarmStore(await account.get())
+  const autosave = new FarmAutosave(store, slot, store.read(slot)!, () => {})
+  let network: 'up' | 'down' | 'lose reply' | 'delay' = 'up'
+  let delayed: unknown
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body))
+    if (network === 'delay') delayed = body
+    if (network === 'down' || network === 'delay') throw TypeError('offline')
+    const response = await account.write(body)
+    if (network === 'lose reply') throw TypeError('connection reset')
+    return response
+  })
+  const save = (speed: number, mode: typeof network = 'up') => {
+    network = mode
+    autosave.pending = { ...farm.progress, speed }
+    return autosave.flush()
+  }
+  const stored = async () => JSON.parse((await account.get()).saves[0].data).progress.speed
+
+  assert.equal(await save(1, 'lose reply'), false)
+  assert.equal(await stored(), 1)
+  assert.equal(await save(2, 'down'), false)
+  assert.equal(await save(10, 'lose reply'), false)
+  assert.equal(await save(2), true)
+  assert.equal(await stored(), 2)
+
+  // Returning to the last confirmed content must still replace the unconfirmed save.
+  assert.equal(await save(1, 'lose reply'), false)
+  assert.equal(await save(2), true)
+  assert.equal(await stored(), 2)
+
+  // An attempt that arrives after a newer one cannot undo it.
+  assert.equal(await save(1, 'delay'), false)
+  assert.equal(await save(10), true)
+  assert.equal((await account.write(delayed)).status, 409)
+  assert.equal(await stored(), 10)
+
+  // A real change from another device still wins.
+  assert.equal(await save(1, 'lose reply'), false)
+  const [{ revision }] = (await account.get()).saves
+  assert.equal((await account.write({ slot, farm, revision })).status, 200)
+  assert.equal(await save(2), false)
+  assert.equal(await stored(), 5)
 })
 
 test('closing and reopening the database preserves the farm and the still-valid session', async () => {
