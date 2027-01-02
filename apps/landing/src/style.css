@@ -327,7 +327,7 @@ code strong { color: #d7a8ff; font-weight: inherit }
 }
 .diagnosis strong { display: block; color: var(--cream); font-weight: 600 }
 .try { grid-area: 3 / 1; margin-top: 28px }
-.try p { margin-top: 8px; font-size: .95rem }
+.debugging .try p { margin-top: 8px; font-size: .95rem }
 .features { background: #191932; border-block: 1px solid #32304a }
 .features .wrap { position: relative; padding-right: min(45%,592px) }
 .features .wrap > div { min-height: 462px }
