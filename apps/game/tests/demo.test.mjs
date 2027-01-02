@@ -87,6 +87,12 @@ test('the demo farm is a consistent mid-game farm', () => {
   )
   assert.equal(programs.filter((p) => p.role === 'farm' && p.enabled).length, 1)
   assert.deepEqual(initialScripts(farm, progress).programs, programs)
+
+  const [first] = cashStatement(farm).days
+  assert.ok(first.closing - first.net >= 0, 'the cash history opens with a real balance')
+  // Five batches and five shipments, then tonight's upkeep for 20 rows.
+  const today = tomorrow(farm).cashFlow.find((d) => d.day === farm.day)
+  assert.equal(today.operations, 325 + 320)
 })
 
 for (const language of ['python', 'typescript']) {

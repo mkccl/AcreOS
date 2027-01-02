@@ -384,15 +384,16 @@ function campaign(): Farm {
   farm = buyMachine(farm, 'a84', 0)
   farm = renameMachine(farm, machines(farm).at(-1)!.id, 'Planter')
 
+  // The distributor's payment bought the textile mill and the cotton and grape harvesters.
   const cashFlow: CashDay[] = [
-    { day: 33, orders: 19500, sales: 960, seed: 620, purchases: 2100, operations: 512 },
-    { day: 34, orders: 0, sales: 2210, seed: 480, purchases: 2500, operations: 640 },
+    { day: 33, orders: 19500, sales: 960, seed: 620, purchases: 8100, operations: 512 },
+    { day: 34, orders: 0, sales: 2210, seed: 480, purchases: 4800, operations: 640 },
     { day: 35, orders: 0, sales: 1840, seed: 700, purchases: 1200, operations: 575 },
     { day: 36, orders: 0, sales: 2460, seed: 540, purchases: 0, operations: 498 },
     { day: 37, orders: 0, sales: 1720, seed: 780, purchases: 0, operations: 690 },
     { day: 38, orders: 5100, sales: 2050, seed: 450, purchases: 0, operations: 720 },
-    // Upkeep for 20 rows, five batches started and five shipped.
-    { day: 39, orders: 0, sales: 0, seed: 130, purchases: 0, operations: 645 },
+    // Five batches started and five shipped. Tonight adds the upkeep for 20 rows.
+    { day: 39, orders: 0, sales: 0, seed: 130, purchases: 0, operations: 325 },
   ]
   return {
     ...farm,
