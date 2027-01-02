@@ -27,6 +27,7 @@ import { items, type Item } from '../game/industry.ts'
 import { cropInfo, emptyStock, soils, yearDays, type Crop } from '../game/crops.ts'
 import { DEFAULT_EVENTS, MAX_EVENTS, validEvents, validFrequency } from '../game/events.ts'
 import { parseSeed } from '../game/seeds.ts'
+import { carryAchievements, validAchievements, type Achievements } from '../game/achievements.ts'
 import {
   normalizeRules,
   recordedSeasons,
@@ -45,6 +46,7 @@ export type Progress = EditorDrafts & {
   programs?: Program[]
   activeFile?: string
   machineId?: string
+  achievements?: Achievements
 }
 
 type LegacyFarm = Pick<FieldFarm, 'day' | 'balance' | 'harvests'> &
@@ -354,6 +356,7 @@ function validProgress(data: Progress) {
     (data.fieldId === undefined || (isCount(data.fieldId) && data.fieldId < f.fields.length)) &&
     (f.workspace === undefined || typeof f.workspace === 'boolean') &&
     (data.programs === undefined || validPrograms(data.programs, f)) &&
+    (data.achievements === undefined || validAchievements(data.achievements)) &&
     (data.activeFile === undefined ||
       data.programs?.some((p) => p.name === data.activeFile && (f.workspace || p.role))) &&
     (machineId === undefined ||
@@ -563,6 +566,7 @@ export function createNewSeasonSave(
     ...(progress.programs !== undefined && {
       programs: disableSchedules(progress.programs, 'new'),
     }),
+    ...(progress.achievements && { achievements: carryAchievements(progress.achievements) }),
     speed: progress.speed,
     follow: progress.follow,
   }

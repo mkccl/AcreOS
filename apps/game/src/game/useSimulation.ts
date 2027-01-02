@@ -318,6 +318,9 @@ export function useSimulation(
     filename?: string,
     limits?: RunLimits,
     machineId?: string,
+    // Every committed step, with the farm as it was before. Long schedules commit a whole
+    // morning at once and report its steps right after.
+    observed?: (before: Farm, step: Step) => void,
   ) {
     if (job.current || !ready) return
     // Reset an actual attempt before planning so even a script that fails to
@@ -521,6 +524,7 @@ export function useSimulation(
             }
             const unlocked = unlocks(prior, f)
             if (unlocked && !practiceStart) append(unlocked, 'success')
+            if (!fast) observed?.(prior, step)
           },
           done(steps) {
             if (fast) {
@@ -528,6 +532,7 @@ export function useSimulation(
               let prior = start
               for (const step of steps) {
                 if (recording.current) recordCommit(recording.current, prior, step)
+                observed?.(prior, step)
                 prior = step.state
                 for (const news of step.night ?? []) append(news)
                 if (step.error) {

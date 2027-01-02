@@ -489,6 +489,56 @@ Scripts can inspect active season rules in both languages:
 - `weather.rain_moisture` / `weather.rainMoisture`, `farm.water_use(Crop.Corn)` / `farm.waterUse(Crop.Corn)` and `farm.code_limit` / `farm.codeLimit` expose the active numbers.
 - Forecasts, crop margins, storage rates, upkeep totals, field reports and hints automatically reflect the active rules. Demo, Coding practice and Challenges are unaffected.
 
+## Collect achievements
+
+Each saved farm has a **Seed rack** in the dock, next to **Settings**. Every achievement is a seed packet, and the color of its edge shows the tier.
+
+| Shelf | Packet | Tier | Goal |
+| --- | --- | --- | --- |
+| Campaign and growth | **Fresh Out of the Garage** | Bronze | Deliver 6 wheat crates to the Local bakery. |
+| Campaign and growth | **Double Digits** | Silver | Supply 10 different buyers. |
+| Campaign and growth | **Industrial Revolution** | Bronze | Build a processing plant. |
+| Campaign and growth | **Vertical Integration** | Gold | Build all 5 processing plants. |
+| Campaign and growth | **Cross the River** | Silver | Buy the Riverbend farm. |
+| Campaign and growth | **Three-Farm Empire** | Gold | Own all 3 farms. |
+| Campaign and growth | **AcreOS Legend** | Legend | Supply all 19 buyers in one season. |
+| Coding and automation | **Hello, Furrow** | Bronze | Work every section of a whole field in one script run. |
+| Coding and automation | **Hands-Off Morning** | Silver | Have scheduled scripts work 3 fields in one morning. |
+| Coding and automation | **Full Orchestra** | Gold | Have scheduled tractors work all 7 fields across 3 farms in one morning. |
+| Coding and automation | **Polyglot Farmer** | Silver | Work the land with a Python script and with a TypeScript script. |
+| Coding and automation | **Clean Architecture** | Silver | Work the land with a script that loads a helper with use(). |
+| Coding and automation | **Long-Term Memory** | Silver | Store a value with memory.set() and read it with memory.get() on a later day. |
+| Coding and automation | **Autonomous Week** | Gold | Let schedules run 7 mornings in a row, with a scripted delivery and no help from you. |
+| Crops and industry | **Botanist** | Gold | Harvest all 20 crops. |
+| Crops and industry | **Perennial Harvest** | Silver | Harvest strawberries, grapes or apples from a row that has grown back. |
+| Crops and industry | **Sommelier** | Silver | Supply the Vineyard hotel with wine. |
+| Crops and industry | **Haute Couture** | Silver | Supply the Tailor’s workshop with fabric. |
+| Crops and industry | **Greenhouse Effect** | Silver | Harvest a crop in a greenhouse outside its season. |
+| Crops and industry | **Peak Fertility** | Gold | Harvest every row of one field without weeds and on its preferred soil. |
+| Crops and industry | **Silo to Warehouse** | Silver | Build the silo, then the 320-crate warehouse. |
+| Machines and money | **Full Garage** | Silver | Own all 3 tractor models. |
+| Machines and money | **Machinery Collector** | Gold | Own all 14 kinds of harvester. |
+| Machines and money | **84 Rows Strong** | Gold | Expand all 7 fields to 12 rows. |
+| Machines and money | **Six-Figure Farmer** | Gold | Reach a balance of $100,000. |
+| Machines and money | **Conveyor Belt** | Silver | Turn on automatic pickup at Riverbend and Highmoor. |
+| Weather and seasons | **Frostproof** | Silver | Get through a frost with at least 6 growing rows and none set back. |
+| Weather and seasons | **Batten Down the Hatches** | Silver | Get through a gale with 6 planted rows, none of them ripe, and every tractor parked. |
+| Weather and seasons | **Express Delivery** | Silver | Deliver 3 rush orders. |
+| Weather and seasons | **Spotless Record** | Legend | Supply all 19 buyers in a season with no missed orders and no spoiled crates. |
+| Weather and seasons | **Grandmaster of the Soil** | Legend | Supply all 19 buyers in a season with all 5 rules on. |
+
+The sixth shelf holds five **secret packets**. They show only a hint until you find them.
+
+Sealed packets show the goal and, where it can be counted, how far you are. Open a found packet for a 1200 × 630 card and share it:
+
+- **Copy image** and **Save image** give you the card as a PNG for Discord, chats or a post.
+- **Post on X** and **Facebook** open a post with a link to the card's own page.
+- **Copy link** copies that link.
+
+Anyone can open the link without a save. It shows the card and a button to play. You can leave the farm name and the farm seed off the card, which also leaves them out of the link. The preview that X and Facebook show is a general picture of the packet, without your farm's details.
+
+Packets are stored in the farm's save and its backups, and they carry over to a new season. Resetting a farm removes the ones found in the current season. Farms from before achievements get every packet their records still prove. The demo farm, Coding practice and Challenges have no packets.
+
 ## Choose a tractor
 
 Select a field and open **Shop**. Choose equipment or a farm expansion to inspect it in 3D. The Script workspace upgrade has a zoomable illustration. Drag to rotate, scroll or pinch to zoom, and use **Reset view** to return to the starting angle. With the 3D view focused, use the arrow keys to rotate, **+** and **−** to zoom, and **Home** to reset. **Q** and **E** switch items.
@@ -620,5 +670,7 @@ Editable scenes for the farm and warehouse previews are in [crop-shop.blend](app
 Tests compare both runtimes across all examples, exercise mixed-language schedules and play from a new save through both large supply orders. They also cover shift and storage limits, equipment, parallel playback, script failures, legacy saves, seeded farms, farm events, skipped-row recovery and the Gemini adapter with a simulated response.
 
 Each seed's weather, soil, prices and orders are calculated from its text in `apps/game/src/game/seeds.ts` and `apps/game/src/game/seededMarket.ts`. Saves store only the seed, so changing those formulas changes farms in progress. The tests play the first orders on 250 seeds and the full campaign on 20 to check that every sampled farm can be won.
+
+Achievements and their goals live in `apps/game/src/game/achievements.ts`. `packetArt.ts` draws every packet and share card on a canvas, so the copied image is the one on screen. The public page is `apps/game/src/routes/achievements.$id.tsx`. Its preview pictures in `apps/game/public/achievements` are rendered ahead of time. After changing a packet, its title or its text, run `CHROME=/path/to/chrome node art/achievement-cards.mjs` in `apps/game` to render them again.
 
 New Season rules live in `apps/game/src/game/seasons.ts`. `apps/game/tests/seasons.test.mjs` verifies each rule, both language APIs, legacy saves, backups and the full five-rule playthrough. Run `node apps/game/benchmarks/seasons.mjs` to check every single rule and the five-rule combination in both Python and TypeScript.

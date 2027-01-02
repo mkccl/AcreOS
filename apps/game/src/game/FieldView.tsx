@@ -59,6 +59,7 @@ type Props = {
   navigation?: ReactNode
   manageMachines?: () => void
   mission?: ReactNode
+  unlock?: ReactNode
   open: (tab: 'fields' | 'contracts' | 'programs') => void
 }
 
@@ -77,6 +78,7 @@ export function FieldView({
   navigation,
   manageMachines,
   mission,
+  unlock,
   open,
 }: Props) {
   const {
@@ -407,6 +409,7 @@ export function FieldView({
           <span>{action}</span>
         </button>
       )}
+      {unlock}
       <div className="fieldResize" role="status">
         <div className="game-panel">
           <img src="/menu/acreos.svg" width="180" height="56" alt="AcreOS" />
