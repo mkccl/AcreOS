@@ -126,7 +126,7 @@ const titles = {
   newSeason: 'Start a new season',
   rack: 'Seed rack',
 }
-type Menu = keyof typeof titles | 'tutorial' | null
+type Menu = keyof typeof titles | null
 const departments = [
   ['contracts', Truck, 'Contracts'],
   ['crops', Sprout, 'Crops'],
@@ -280,9 +280,8 @@ export default function Game(props: GameProps) {
       setExpandPlayback(false)
     }
   }, [sim.snapshot])
-  const [panel, setPanel] = useState<Menu | 'shop' | 'silo' | 'advance'>(
-    !demo && props.tutorial ? 'tutorial' : null,
-  )
+  const [panel, setPanel] = useState<Menu | 'shop' | 'silo' | 'advance'>(null)
+  const [tutorial, setTutorial] = useState(!demo && props.tutorial ? 'new' : undefined)
   const [shopItem, setShopItem] = useState<ShopItem>()
   const shopping = panel === 'shop' || panel === 'silo'
   const menu = shopping || !ready ? null : panel
@@ -359,7 +358,7 @@ export default function Game(props: GameProps) {
     if (!demo) unlock(collected.current, farmGoals(farm), farm)
   }, [farm])
   // Wait until the player is looking at the field. Anything missed stays marked in the rack.
-  const watching = ready && !panel && !shared.incoming
+  const watching = ready && !panel && !shared.incoming && !tutorial
   useEffect(() => {
     if (!watching) setCelebrating(undefined)
     else if (!celebrating && waiting.length) {
@@ -1443,8 +1442,7 @@ export default function Game(props: GameProps) {
           )}
         </div>
       </Workspace>
-      {menu === 'tutorial' && <Tutorial language={language} close={() => show(null)} />}
-      {menu && menu !== 'advance' && menu !== 'tutorial' && (
+      {menu && menu !== 'advance' && (
         <GameMenu
           contentRef={menuContent}
           title={
@@ -1723,13 +1721,18 @@ export default function Game(props: GameProps) {
           )}
           {menu === 'guide' && (
             <>
-              {!demo && (
+              {!demo && !tutorial && (
                 <button
                   className="example"
-                  onClick={() => show('tutorial')}
-                  disabled={running && mode !== 'paused'}
+                  disabled={running}
+                  onClick={() => {
+                    show(null)
+                    showWorkspace()
+                    setTutorial('replay')
+                  }}
                 >
-                  <BookOpen /> Replay farm tutorial <ChevronRight />
+                  <BookOpen /> Replay farm tutorial
+                  {running ? <span>Stop the run first</span> : <ChevronRight />}
                 </button>
               )}
               <p>
@@ -2074,6 +2077,24 @@ export default function Game(props: GameProps) {
           back={() => show(null)}
           notice={notice}
           clearNotice={() => setNotice(undefined)}
+        />
+      )}
+      {ready && tutorial && (
+        <Tutorial
+          sim={sim}
+          app={app}
+          opening={tutorial === 'new'}
+          worker={selectedMachine?.id}
+          starterLoaded={code === starter && field.rows[0].state === 'soil'}
+          failed={!!err}
+          covered={!!panel || reference || !!shared.incoming}
+          wide={wide}
+          showWorkspace={showWorkspace}
+          close={() => {
+            setTutorial(undefined)
+            if (tutorial === 'new')
+              append('Replay the tutorial any time from the Field guide.', 'sub')
+          }}
         />
       )}
       {!ready && (

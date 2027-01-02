@@ -71,7 +71,15 @@ test('the meadow fills the camera at maximum zoom out, including the near and fa
     camera.zoom = 0.075
     camera.updateProjectionMatrix()
     const sunrise = sunriseCamera(new Texture())
-    for (const lens of [camera, sunrise.follow(target, angle, 0.37, camera.zoom, width / height)]) {
+    const aspect = width / height
+    for (const view of [
+      () => camera,
+      () => sunrise.follow(target, angle, 0.37, camera.zoom, aspect),
+      // The tour shifts both lenses to keep a machine above its card.
+      () => sunrise.follow(target, angle, 0.37, camera.zoom, aspect, aspect, 0.3),
+      () => (camera.setViewOffset(1, 1, 0, 0.3, 1, 1), camera),
+    ]) {
+      const lens = view()
       lens.updateMatrixWorld()
       fitMeadow(lens, target, ground)
       for (const x of [-1, 1]) {

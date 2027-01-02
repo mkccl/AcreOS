@@ -23,6 +23,7 @@ export default defineConfig(({ mode }) => {
     // Discover the worker's lazy runtimes up front so the first run doesn't reload the game.
     optimizeDeps: {
       include: [
+        '@base-ui/react/popover',
         '@lezer/python',
         '@lezer/javascript',
         '@jitl/quickjs-singlefile-browser-release-sync',

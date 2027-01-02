@@ -123,9 +123,9 @@ Install once from the workspace root with `pnpm install --frozen-lockfile`. Use 
 
 Choose **New Game**. If you’re signed out, sign in with Google for cloud saves when available or choose **Play offline** to save in this browser. Pick an empty slot, name your farm and select **Start Game**. You can keep the suggested [farm seed](#farm-seeds).
 
-The four-step tutorial introduces the tractor, lets you run the first row script, offers a practice engine upgrade and explains the first delivery. The practice field and budget are separate from your save. Choose **View code** to see the starter in your editor’s language and **Explain this code** for a walkthrough.
+You start on your farm with a four-step tutorial. The camera visits your tractor and your harvester, then the cards point out where to find their scripts and the shop. Everything on the farm works as usual in the meantime. Running the first script counts as its step.
 
-Use **Skip tutorial** at any point to go straight to your farm. To try it again, open **Guide → Replay farm tutorial**.
+Choose **Skip tutorial** or press Escape to leave it at any point. To see it again, open **Guide → Replay farm tutorial**.
 
 The local bakery has already ordered six crates of wheat for $800, due by the end of day 3.
 

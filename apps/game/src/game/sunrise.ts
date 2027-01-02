@@ -39,6 +39,7 @@ export function sunriseCamera(background: T.Texture) {
       zoom: number,
       aspect: number,
       framingAspect = aspect,
+      lift = 0,
     ) {
       const tilt = T.MathUtils.clamp(0.19 - pitchDelta + 1.45 * Math.max(0, 1 - zoom), 0.1, 1.5)
       const distance = Math.max(16, 19 / framingAspect) / zoom
@@ -50,10 +51,11 @@ export function sunriseCamera(background: T.Texture) {
       target.y = 2
       camera.position.setFromSphericalCoords(distance, Math.PI / 2 - tilt, angle).add(target)
       camera.lookAt(target)
-      camera.aspect = aspect
-      camera.updateProjectionMatrix()
+      // Shift the lens to raise the picture without tilting the horizon.
+      camera.setViewOffset(aspect, 1, 0, lift, aspect, 1)
       // Match the projected horizon without stretching the sun on narrow screens.
-      const horizon = 0.5 + Math.tan(tilt) / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)))
+      const horizon =
+        0.5 + lift + Math.tan(tilt) / (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)))
       const width = Math.min(1, aspect * 0.8)
       background.repeat.set(width, ((width / aspect) * skyWidth) / skyHeight)
       background.offset.set((1 - width) * 0.67, -horizon * background.repeat.y)
