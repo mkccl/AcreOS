@@ -233,7 +233,7 @@ tractor.drive_to_field()
 tractor.move(field.rows[0])
 for direction in tractor.route:
     tractor.move(direction)
-    tractor.work(crop=${choice(crop)})`,
+    tractor.work(tractor.row, ${choice(crop)})`,
       typescript: `for (const row of field.rows) {
   console.log(row.index, row.soil);
 }

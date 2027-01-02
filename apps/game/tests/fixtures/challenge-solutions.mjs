@@ -107,14 +107,14 @@ for row in field.rows:
         tractor.move(row)
         for direction in tractor.route:
             tractor.move(direction)
-            tractor.work()`,
+            tractor.work(row)`,
       typescript: `tractor.driveToField();
 for (const row of field.rows) {
   if (row.needsWater) {
     tractor.move(row);
     for (const direction of tractor.route) {
       tractor.move(direction);
-      tractor.work();
+      tractor.work(row);
     }
   }
 }`,

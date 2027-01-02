@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { initial, newField, dispatchHarvester } from '../src/game/farm.ts'
+import { initial, newField, dispatchHarvester, plan } from '../src/game/farm.ts'
 import { farmModels } from '../src/game/farmModels.ts'
 import { awayMachines, drivePath, entrance, gap, garage, random } from '../src/game/fieldWorld.ts'
 import { fieldTractors } from '../src/game/fieldTractor.ts'
@@ -99,12 +99,11 @@ test('sending a duplicate grain combine away leaves the original in its own bay'
   }
 })
 
-test('each simultaneous job drives its own model, wheels, implement and strip of ground', async () => {
+async function loadVehicles(scene) {
   const load = async (name) => {
     const file = await readFile(new URL('../public/models/' + name + '.glb', import.meta.url))
     return (await new GLTFLoader().parseAsync(Uint8Array.from(file).buffer, '')).scene
   }
-  const scene = new T.Scene()
   const contact = () => new T.Mesh()
   const create = fieldTractors(
     await load('a84'),
@@ -113,7 +112,55 @@ test('each simultaneous job drives its own model, wheels, implement and strip of
     farmModels(random(501)),
     contact,
   )
-  const vehicles = fieldVehicles(scene, create, contact, new T.MeshLambertMaterial())
+  return fieldVehicles(scene, create, contact, new T.MeshLambertMaterial())
+}
+
+test('wide implements unfold over both rows during work and fold on return', async () => {
+  const scene = new T.Scene()
+  const vehicles = await loadVehicles(scene)
+  for (const [tool, stage, partName] of [
+    ['cultivator', 'soil', 'Cage_roller'],
+    ['seeder', 'tilled', 'Seeder'],
+    ['seeder', 'soil', 'openers'],
+    ['sprayer', 'growing', 'boom'],
+  ]) {
+    const farm = initial()
+    const field = farm.fields[0]
+    Object.assign(field, { wide: true, tool, drill: partName === 'openers' })
+    for (const row of field.rows) {
+      row.state = stage
+      if (stage === 'growing') Object.assign(row, { crop: 'wheat', moisture: 10 })
+    }
+    const gate = plan(farm, 'drive', '', 1).state
+    const start = plan(gate, 'move', '1', 2).state
+    const moved = plan(start, 'move', 'right', 3).state
+    const work = plan(moved, 'work', 'current', 4)
+    const park = plan(work.state, 'park', '', 5)
+
+    function boundsAt(before, step, t) {
+      vehicles.draw(fieldFor(before), step, t, [], 1, false)
+      scene.updateMatrixWorld(true)
+      const bounds = new T.Box3()
+      let mist = 0
+      scene.traverseVisible((part) => {
+        if (part.name === partName) bounds.expandByObject(part, true)
+        if (part.name === 'mist') mist++
+      })
+      assert.equal(mist, tool === 'sprayer' && step === work && t > 0 ? 3 : 0)
+      return bounds
+    }
+    assert.ok(boundsAt(start, work, 0).max.y > 4, partName)
+    const down = boundsAt(start, work, 0.9)
+    assert.ok(down.max.y < 3, partName)
+    assert.ok(Math.abs(down.min.z - 0.5 * gap) < 0.15, partName)
+    assert.ok(Math.abs(down.max.z - 2.5 * gap) < 0.15, partName)
+    assert.ok(boundsAt(work.state, park, 1).max.y > 4, partName)
+  }
+})
+
+test('each simultaneous job drives its own model, wheels, implement and strip of ground', async () => {
+  const scene = new T.Scene()
+  const vehicles = await loadVehicles(scene)
   const farm = buyMachine(buyMachine(ready(), 'a84', 0), 'grain', 0)
   const field = fieldFor(farm)
   const spareTractor = field.machines.find((m) => m.kind === 'tractor' && !m.primary).id

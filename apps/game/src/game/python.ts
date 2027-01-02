@@ -241,7 +241,7 @@ class _Tractor:
     def attach(self, tool):
         _send("attach", tool)
     def work(self, row=None, crop=Crop.Wheat):
-        _send("work", (self.row if row is None else row).index, crop)
+        _send("work", "current" if row is None else row.index, crop)
     def work_pair(self, row=None, crop=Crop.Wheat):
         _send("work", (self.row if row is None else row).index, crop, True)
     def can_work(self, row=None, crop=Crop.Wheat, pair=False):

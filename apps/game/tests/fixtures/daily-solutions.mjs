@@ -22,7 +22,7 @@ const job = {
         tractor.move(field.rows[i])
         for way in tractor.route:
             tractor.move(way)
-            tractor.${pair ? 'work_pair' : 'work'}(crop=crop)
+            tractor.${pair ? 'work_pair(crop=crop)' : 'work(tractor.row, crop)'}
 `,
   typescript: (pair) => `function job(tool: Attachment, rows: number[], crop: Crop = Crop.Wheat) {
   tractor.park();
@@ -65,14 +65,14 @@ for row in field.rows:
         tractor.move(row)
         for direction in tractor.route:
             tractor.move(direction)
-            tractor.${pair ? 'work_pair' : 'work'}()`,
+            tractor.${pair ? 'work_pair()' : 'work(row)'}`,
   typescript: (pair, all) => `tractor.driveToField();
 for (const row of field.rows) {
   if (${all ? 'row' : 'row.needsWater'}) {
     tractor.move(row);
     for (const direction of tractor.route) {
       tractor.move(direction);
-      tractor.${pair ? 'workPair' : 'work'}();
+      tractor.${pair ? 'workPair()' : 'work(row)'};
     }
   }
 }`,
