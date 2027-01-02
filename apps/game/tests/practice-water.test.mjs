@@ -4,9 +4,12 @@ import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
 import { needsWater } from '../src/game/farm.ts'
 import { compilePlan } from '../src/game/planner.ts'
 import { timeline } from '../src/game/playback.ts'
-import { water } from '../src/game/practice/water.ts'
+import { lessons } from '../src/game/practice/lessons.ts'
 import { pythonRunner } from '../src/game/python.ts'
 import { loadTypeScript } from '../src/game/typescript.ts'
+
+// The registered lesson carries the practice rules the game runs with.
+const water = lessons.find((l) => l.id === 'water')
 
 const runners = {
   python: pythonRunner(await loadMicroPython()),

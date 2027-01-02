@@ -695,16 +695,34 @@ function fleetApi(language: Language, role: FleetRole) {
 
 export const api = makeApi('python')
 const tsApi = makeApi('typescript')
-export function apiFor(language: Language, role?: FleetRole) {
+// Practice and challenges harvest with the tractor, so they have no farm.harvest.
+const practiceApi = (entries: string[][]) =>
+  entries.filter(([heading]) => !heading.startsWith('farm.harvest('))
+const practice = { python: practiceApi(api), typescript: practiceApi(tsApi) }
+
+// Tractors on a player's farm cannot harvest.
+function yardDescription(heading: string, description: string, ts: boolean) {
+  if (heading === 'tractor.model · tractor.tool')
+    return description + ` Without a tool, tractor.tool is ${ts ? 'null' : 'None'}.`
+  if (heading === 'row.work_minutes' || heading === 'row.workMinutes')
+    return (
+      description +
+      ' For a ripe row this is only a tractor estimate. Harvesters collect ripe crops on their own shift.'
+    )
+  return description
+    .replace(' Harvest adds crates on the final section.', '')
+    .replace(' A paired harvest uses a second machine.', '')
+}
+
+export function apiFor(language: Language, role?: FleetRole, inPractice = false) {
   const base = language === 'typescript' ? tsApi : api
-  if (!role) return base
+  if (!role) return inPractice ? practice[language] : base
   // Roles only exist on a player's farm, where tools wait in the parking yard.
   const ts = language === 'typescript'
-  const yard = base.map(([heading, description]) =>
-    heading === 'tractor.model · tractor.tool'
-      ? [heading, description + ` Without a tool, tractor.tool is ${ts ? 'null' : 'None'}.`]
-      : [heading, description],
-  )
+  const yard = base.map(([heading, description]) => [
+    heading,
+    yardDescription(heading, description, ts),
+  ])
   if (role === 'global')
     return [
       ...yard.flatMap((entry) =>

@@ -35,6 +35,16 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'tractor-harvest-in-practice',
+    date: '2027-01-02',
+    scripts: [
+      {
+        text: '`farm.harvest()` no longer works in challenges and coding practice. Replace it with `tractor.attach(Attachment.Harvester)` and harvest each ripe row with the tractor.',
+        link: { label: 'Read about practice harvesting', doc: 'README.md#practice-on-a-fresh-field' },
+      },
+    ],
+  },
+  {
     id: 'write-your-own-scripts',
     date: '2027-01-02',
     features: [

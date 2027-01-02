@@ -53,7 +53,7 @@ test('TypeScript checks samples and practice starters in independent tabs', () =
     'second.ts':
       'const row = field.rows[1]; tractor.move(42); row.missing; tractor.attach(Crop.Wheat)',
   }
-  const practice = { 'acre.d.ts': scriptTypes('typescript') }
+  const practice = { 'acre.d.ts': scriptTypes('typescript', undefined, [], true) }
   for (const lesson of lessons) practice['lesson-' + lesson.id + '.ts'] = lesson.starter.typescript
   for (const [name, code] of Object.entries(samplesFor('typescript')))
     practice['example-' + name + '.ts'] = code
@@ -79,7 +79,7 @@ test('Pyright checks samples, practice starters and fleet examples', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'acre-types-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   writeFileSync(join(dir, 'globalapi.pyi'), scriptTypes('python', 'global'))
-  writeFileSync(join(dir, 'practiceapi.pyi'), scriptTypes('python'))
+  writeFileSync(join(dir, 'practiceapi.pyi'), scriptTypes('python', undefined, [], true))
   writeFileSync(
     join(dir, 'starter.py'),
     'from globalapi import *\n' +

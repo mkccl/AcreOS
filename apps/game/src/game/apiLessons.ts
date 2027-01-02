@@ -16,16 +16,19 @@ export type Lesson = {
   description: string
   concept: string
   keywords: string
+  // Shown in place of a video that does not match the lesson.
+  image?: { src: string; cutout?: boolean }
   more?: { title: string; sections: number[][]; explanation: string }
 }
 
 // Backticks mark individual API names and values in the explanations.
-export function lessonsFor(language: Language): Lesson[] {
+export function lessonsFor(language: Language, farm = false): Lesson[] {
   const python = language === 'python'
   const ready = python ? 'row.is_ready' : 'row.isReady'
   const pair = python ? 'tractor.work_pair' : 'tractor.workPair'
   const canWork = python ? 'tractor.can_work' : 'tractor.canWork'
-  return [
+  const hasRipe = python ? 'field.has_ripe' : 'field.hasRipe'
+  const lessons: Lesson[] = [
     {
       id: 'cultivate',
       title: 'Cultivate a row',
@@ -108,6 +111,41 @@ export function lessonsFor(language: Language): Lesson[] {
       },
     },
   ]
+  if (!farm) return lessons
+  // The recorded videos show a tractor harvesting, which farms no longer allow.
+  const onFarm: Record<string, Partial<Lesson>> = {
+    harvest: {
+      image: { src: '/farm/harvesters/grain.webp', cutout: true },
+      description:
+        'Wheat usually ripens overnight. Your grain combine leaves the parking yard, cuts the ripe wheat and sends each finished row to storage. Tractors on your farm cannot harvest.',
+      concept:
+        'A condition is a yes-or-no check. `' +
+        hasRipe +
+        '` tells you whether any row is ripe. How could you use that answer to send the combine with `farm.harvest` only when there is wheat to collect?',
+      keywords: 'conditions if collect crates combine machine ' + ready,
+    },
+    wide: {
+      image: { src: '/shop/wide.webp' },
+      description:
+        'Wide implements let the tractor cultivate, plant or water two rows side by side. Each pass covers the same section of the current row and the row immediately below it.',
+    },
+  }
+  return lessons.map((lesson) => {
+    const { more } = lesson
+    return {
+      ...lesson,
+      ...onFarm[lesson.id],
+      ...(more && {
+        more: {
+          ...more,
+          explanation: more.explanation.replace(
+            ' For a paired harvest, both crops also need to be ripe and use the same cutting attachment.',
+            '',
+          ),
+        },
+      }),
+    }
+  })
 }
 
 export function searchLessons(lessons: Lesson[], query: string) {

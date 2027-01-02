@@ -273,12 +273,18 @@ function pythonMember(line: string, position: boolean) {
   return 'def ' + snake(name) + '(' + args.join(', ') + ') -> ' + pythonType(type) + ': ...'
 }
 
-export function scriptTypes(language: Language, role?: FleetRole, fields: string[] = []) {
+export function scriptTypes(
+  language: Language,
+  role?: FleetRole,
+  fields: string[] = [],
+  practice = false,
+) {
   const py = language === 'python'
   const out = py ? ['from typing import Any, Literal', 'from enum import Enum'] : []
   for (const [group, ids] of Object.entries(pythonValues)) {
     const values = ids.filter(
-      (id) => !(role === 'tractor' && group === 'Attachment' && id === 'harvester'),
+      (id) =>
+        !((role === 'tractor' || role === 'global') && group === 'Attachment' && id === 'harvester'),
     )
     // String enums keep a default argument or a list of crops typed as Crop.
     out.push(py ? 'class ' + group + '(str, Enum):' : 'declare enum ' + group + ' {')
@@ -310,6 +316,7 @@ export function scriptTypes(language: Language, role?: FleetRole, fields: string
         if (/^[a-z]\w*$/.test(key) && !['get', 'all'].includes(key)) lines.push(key + ': FieldPlan')
     }
     for (let line of lines) {
+      if (practice && name === 'Farm' && line.startsWith('harvest(')) continue
       if (name === 'Tractor') {
         if (role && line.startsWith('attach(')) line = 'attach(): void'
         if (role && line.startsWith('harvest(')) continue

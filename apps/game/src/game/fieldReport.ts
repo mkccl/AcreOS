@@ -1,6 +1,7 @@
 import {
   canSow,
   currentRow,
+  dispatchHarvester,
   facesRight,
   garaged,
   hasWide,
@@ -20,7 +21,8 @@ import {
   type Tool,
 } from './farm.ts'
 import { isImplement, toolSpots } from './yard.ts'
-import { harvesterNames, harvesterFor } from './harvesters.ts'
+import { harvesterNames, harvesterFor, machineLog } from './harvesters.ts'
+import { member } from './pythonValues.ts'
 import { calendar, cropInfo } from './crops.ts'
 import { eventTonight } from './events.ts'
 import {
@@ -203,12 +205,15 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
   ]
   if (pickBy(row)) facts.push('Pick by day ' + pickBy(row) + ' to avoid spoilage.')
   const days = row.readyDay - farm.day
+  // On a farm with a parking yard only harvesters collect crops.
+  const machine = farm.parking && row.crop ? harvesterFor[row.crop] : undefined
 
   const rain = calendar(farm.day, farm.seed).rain
   const coveredByRain = rainCovers(row, farm)
   if (row.state === 'growing') {
     const count = rowYield(row, field)
-    if (row.crop) facts.push('Fleet · ' + harvesterNames[harvesterFor[row.crop]] + ' has its own shift. The directions below use the tractor.')
+    if (machine) facts.push('Fleet · ' + harvesterNames[machine] + ' will harvest this row.')
+    else if (row.crop && !farm.tractorHarvest) facts.push('Fleet · ' + harvesterNames[harvesterFor[row.crop]] + ' has its own shift. The directions below use the tractor.')
     facts.push('Expected harvest · ' + count + (count === 1 ? ' crate.' : ' crates.'))
     facts.push(
       status.dry && coveredByRain
@@ -232,7 +237,15 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
   }
   if (row.state === 'ripe' && care !== 'clear') {
     const count = rowYield(row, field)
-    if (row.crop) facts.push('Fleet · ' + harvesterNames[harvesterFor[row.crop]] + ' has its own shift. The directions below use the tractor.')
+    if (machine)
+      facts.push(
+        'Fleet · ' +
+          harvesterNames[machine] +
+          ' harvests this row on its own shift. Send it with farm.harvest(Crop.' +
+          member(row.crop!) +
+          ').',
+      )
+    else if (row.crop && !farm.tractorHarvest) facts.push('Fleet · ' + harvesterNames[harvesterFor[row.crop]] + ' has its own shift. The directions below use the tractor.')
     facts.push(
       'Ready to harvest. ' +
         count +
@@ -270,7 +283,7 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
     )
   if (row.state === 'growing' && row.progress && !care)
     facts.push('Watering only counts when all ' + SECTIONS + ' sections are done.')
-  if (row.progress && !care && hasWide(field)) {
+  if (row.progress && !care && hasWide(field) && !(machine && tool === 'harvester')) {
     const match = [index - 1, index + 1].some((i) => {
       const other = field.rows[i]
       return (
@@ -286,19 +299,23 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
   }
 
   const needed = row.state !== 'growing' || (status.dry && !coveredByRain) || !!row.progress
-  const commands = needed ? route(fromGarage ? garaged(field) : field, index, left) : []
+  const dispatch = machine && tool === 'harvester' ? machine : undefined
+  const commands =
+    needed && !dispatch ? route(fromGarage ? garaged(field) : field, index, left) : []
   const returning = fromGarage && field.last !== -1 && commands.length > 0
 
   // Simulate the work to include travel, tool changes and any blockers.
   let minutes = 0
   let blocker = ''
   try {
-    let preview = returning ? returnHome(farm, field.id).state : farm
-    if (preview.parking && tool === 'harvester') {
-      // Keep estimating the tractor's share of an old-style harvest.
-      const { parking: _, ...plain } = preview
-      preview = plain
+    if (dispatch) {
+      const trip = dispatchHarvester(farm, field.id, dispatch, 0, undefined, [index])
+      const last = trip.at(-1)!
+      if (last.error) throw Error(last.message)
+      const spent = (f: Farm) => machineLog(f.fleet, dispatch).minutes
+      minutes = spent(last.state) - spent(farm)
     }
+    let preview = returning ? returnHome(farm, field.id).state : farm
     for (const { kind, value } of commands) {
       if (kind === 'attach' && preview.parking && isImplement(value)) {
         const spots = toolSpots(preview, field.id)
@@ -313,7 +330,7 @@ export function rowReport(farm: Farm, field: Field, index: number, fromGarage = 
       }
       preview = plan(preview, kind, value, 0, field.id, seed ?? 'wheat', false, care).state
     }
-    minutes = preview.fields[field.id].minutes - field.minutes
+    if (!dispatch) minutes = preview.fields[field.id].minutes - field.minutes
   } catch (e) {
     blocker = (e as Error).message
   }

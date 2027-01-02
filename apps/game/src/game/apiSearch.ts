@@ -87,11 +87,15 @@ export function parseApiEntries(entries: ReadonlyArray<readonly string[]>): ApiR
 
 const cache = new Map<string, ApiReferenceEntry[]>()
 
-export function apiReferenceFor(language: Language, role?: FleetRole): ApiReferenceEntry[] {
-  const key = language + (role ?? '')
+export function apiReferenceFor(
+  language: Language,
+  role?: FleetRole,
+  practice = false,
+): ApiReferenceEntry[] {
+  const key = language + (role ?? (practice ? 'practice' : ''))
   let parsed = cache.get(key)
   if (!parsed) {
-    parsed = parseApiEntries(apiFor(language, role))
+    parsed = parseApiEntries(apiFor(language, role, practice))
     cache.set(key, parsed)
   }
   return parsed

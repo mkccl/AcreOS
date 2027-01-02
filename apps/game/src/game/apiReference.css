@@ -196,6 +196,9 @@ main.app.apiRef {
     width: 100%;
     object-fit: cover;
   }
+  .apiPlayer img[data-cutout='true'] {
+    object-fit: contain;
+  }
   .apiPlayer button:focus-visible {
     outline: none;
   }

@@ -17,6 +17,7 @@ export function farmWith(
   const rows = Array.from({ length: count }, (_, i) => ({ ...bareRow(0, i, seed), ...row(i) }))
   return {
     ...farm,
+    tractorHarvest: true,
     ownedHarvesters: [...harvesterIds],
     balance: 20000,
     silo: true,

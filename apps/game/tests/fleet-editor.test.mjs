@@ -62,6 +62,8 @@ for (const language of ['python', 'typescript']) {
 
   test(language + ' global scripts can drive directly and call linked jobs', async () => {
     assert.ok((await labels('global', 'farm.')).includes('wait'))
+    assert.ok((await labels('global', 'farm.')).includes('harvest'))
+    assert.deepEqual(await labels('global', 'Attachment.'), ['Cultivator', 'Seeder', 'Sprayer'])
     assert.ok((await labels('global', 'tractor.')).includes('move'))
     assert.deepEqual(await labels('global', 'machines.tractor().'), vehicleMembers)
     assert.deepEqual(await labels('global', 'machines.tractor().run("'), ['Sow "spring"'])

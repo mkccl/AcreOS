@@ -104,6 +104,7 @@ export default memo(function Editor({
   openFile,
   links,
   fleet,
+  practice,
   helpers,
   language,
   code,
@@ -122,6 +123,7 @@ export default memo(function Editor({
   links: JobLink[]
   openFile?: (name: string, machineId?: string) => void
   fleet?: FleetContext
+  practice?: boolean
   helpers?: string[]
   language: Language
   code: string
@@ -240,7 +242,7 @@ export default memo(function Editor({
           (context) => helperCompletions(context, helperNames.current),
           (context) => fleetCompletions(context, currentFleet.current),
           gameCompletionsFor(role),
-          farmCompletions(language, role, () => currentFleet.current),
+          farmCompletions(language, role, () => currentFleet.current, practice),
           ...native,
         ],
         activateOnTypingDelay: 60,
@@ -337,7 +339,7 @@ export default memo(function Editor({
       v.destroy()
       editor.current = null
     }
-  }, [language, role, viewKey, views])
+  }, [language, role, practice, viewKey, views])
   useEffect(() => {
     const v = editor.current!
     if (v.state.doc.toString() !== code)
@@ -350,7 +352,7 @@ export default memo(function Editor({
     const view = editor.current!
     if (links.length || view.state.field(scriptLinks).length)
       view.dispatch({ effects: linksFx.of(links) })
-  }, [links, language, role])
+  }, [links, language, role, practice])
   useEffect(() => {
     const view = editor.current!
     if (view.state.readOnly === locked) return
