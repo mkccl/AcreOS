@@ -76,6 +76,12 @@ export const publicPageMeta = {
     description:
       'Earn bronze, silver and gold medals in AcreOS with Python or TypeScript scripts that save time, fuel and code on fixed farms.',
   },
+  debug: {
+    path: '/debug',
+    title: 'Debug the harvest · AcreOS',
+    description:
+      'Run a broken harvest script, spot the skipped wheat rows and fix the loop with a guided Gemini example in Python or TypeScript.',
+  },
   demo: {
     path: '/demo',
     title: 'Automation demo · AcreOS',

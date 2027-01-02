@@ -1,0 +1,303 @@
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowLeft, ArrowRight, Check, Copy, Eye, EyeOff, Lightbulb, Trash2, X } from 'lucide-react'
+import { PixelButton } from '@/components/ui/pixel-button'
+import { GeminiAccess } from './GeminiAccess'
+import { scriptChange } from './lesson'
+import type { useCoach } from './useCoach'
+import './coach.css'
+
+type Tutor = ReturnType<typeof useCoach>
+
+type Props = {
+  tutor: Tutor
+  apply: (script: string) => void
+  localFarm?: boolean
+  children?: ReactNode
+}
+
+export function Star() {
+  return (
+    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+      <path
+        fill="#96c7ff"
+        d="M12 0C13.7 7.7 16 10.1 24 12c-8 1.8-10.4 4.3-12 12C10.3 16.3 8 13.8 0 12 8 10.1 10.3 7.7 12 0Z"
+      />
+    </svg>
+  )
+}
+
+export function CoachTools({
+  tutor,
+  disabled,
+  onOpen,
+}: {
+  tutor: Tutor
+  disabled: boolean
+  onOpen: () => void
+}) {
+  const toggle = tutor.hidden ? 'Show highlighted rows' : 'Hide highlighted rows'
+  return (
+    <>
+      <button aria-haspopup="dialog" disabled={disabled} onClick={onOpen}>
+        <Star /> Gemini coach
+      </button>
+      {!disabled && !tutor.stale && !!tutor.answer?.lesson.rows.length && (
+        <button className="icon" aria-label={toggle} title={toggle} onClick={tutor.toggleRows}>
+          {tutor.hidden ? <EyeOff /> : <Eye />}
+        </button>
+      )}
+    </>
+  )
+}
+
+// Keep the lesson mounted between visits. Closing the native dialog restores
+// focus to its opener and lets the player inspect the highlighted field.
+export function CoachPanel({ tutor, apply, localFarm = false, children }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const title = useId()
+  const { visible, gate, answer, phase } = tutor
+  useLayoutEffect(() => {
+    if (!visible) return
+    const modal = dialog.current!
+    modal.showModal()
+    return () => modal.close()
+  }, [visible])
+
+  return (
+    <dialog
+      className="coachDialog"
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault()
+        tutor.close()
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) tutor.close()
+      }}
+    >
+      <div className="game-panel coachSheet">
+        <header className="coachHeader">
+          <h2 id={title}>
+            <Star />
+            Gemini coach
+          </h2>
+          {answer && answer.label !== 'Saved Gemini example' && !gate && !phase && (
+            <button aria-label="Clear response" title="Clear response" onClick={tutor.clear}>
+              <Trash2 size={17} />
+            </button>
+          )}
+          <button
+            aria-label="Close coach"
+            title="Close coach (Esc)"
+            onClick={tutor.close}
+            autoFocus
+          >
+            <X size={21} />
+          </button>
+        </header>
+        {answer ? (
+          <LessonPanel key={answer.id} tutor={tutor} apply={apply} localFarm={localFarm} />
+        ) : (
+          visible && (
+            <>
+              <section className="coachBody">{children}</section>
+              <footer>
+                <PixelButton tone="primary" onClick={tutor.close}>
+                  Back to field
+                </PixelButton>
+              </footer>
+            </>
+          )
+        )}
+      </div>
+    </dialog>
+  )
+}
+
+function Review({ source, proposal }: { source: string; proposal: string }) {
+  const change = scriptChange(source, proposal)
+  if (!change) return <p>Your script already matches the suggestion.</p>
+  const { line, removed, added } = change
+  if (removed.length + added.length > 10) return <pre>{proposal}</pre>
+  return (
+    <>
+      <h3>Suggested change at line {line}</h3>
+      <pre className="codeChange">
+        {removed.map((text, i) => (
+          <del key={i}>
+            − {text}
+            {'\n'}
+          </del>
+        ))}
+        {added.map((text, i) => (
+          <ins key={i}>
+            + {text}
+            {'\n'}
+          </ins>
+        ))}
+      </pre>
+      <details>
+        <summary>Full suggested script</summary>
+        <pre>{proposal}</pre>
+      </details>
+    </>
+  )
+}
+
+// Gemini sometimes encloses snippets in backticks. Render only inline code,
+// treating all other model text as plain text.
+function inlineCode(text: string) {
+  return text
+    .split(/(`[^`\n]+`)/)
+    .map((part, i) => (i % 2 ? <code key={i}>{part.slice(1, -1)}</code> : part))
+}
+
+function LessonPanel({ tutor, apply, localFarm = false }: Props) {
+  const { answer, phase, stale, gate } = tutor
+  const [picked, setPicked] = useState<number>()
+  const [review, setReview] = useState(false)
+  const body = useRef<HTMLElement>(null)
+  const feedback = useRef<HTMLParagraphElement>(null)
+  useLayoutEffect(() => {
+    // When the previous step's button disappears, start at the new content.
+    if (body.current?.closest('dialog[open]') && document.activeElement === document.body)
+      body.current.focus({ preventScroll: true })
+  }, [review, gate, phase])
+  useLayoutEffect(() => {
+    feedback.current?.scrollIntoView({ block: 'nearest' })
+  }, [picked])
+  // Keep the selected answer and review step while sign-in or a request is pending.
+  if (gate)
+    return (
+      <GeminiAccess
+        initial={gate}
+        localFarm={localFarm}
+        onReady={tutor.enable}
+        onCancel={tutor.dismissGate}
+      />
+    )
+  if (phase === 'thinking')
+    return (
+      <>
+        <p className="coachBody" role="status">
+          Gemini is checking your code and field…
+        </p>
+        <footer>
+          <PixelButton onClick={tutor.cancel}>Stop waiting</PixelButton>
+        </footer>
+      </>
+    )
+  if (!answer) return null
+  const { lesson, source, label } = answer
+  const { line, rows, quiz } = lesson
+  const right = quiz && picked === quiz.correct
+
+  return (
+    <>
+      <section
+        ref={body}
+        className="coachBody"
+        key={String(review)}
+        tabIndex={-1}
+        aria-live="polite"
+      >
+        <div className="lessonSource">
+          <span>{label === 'Gemini' ? 'Live Gemini' : label}</span>
+          {!stale && !!rows.length && (
+            <button onClick={tutor.viewRows}>
+              <Eye size={16} /> View {rows.length === 1 ? 'row' : 'rows'} {rows.join(', ')}
+            </button>
+          )}
+        </div>
+        {stale && (
+          <p className="lessonStatus">Your code changed. Run it again to test your edit.</p>
+        )}
+        {tutor.message && <p className="lessonStatus">{tutor.message}</p>}
+        {review ? (
+          <Review source={source} proposal={lesson.code} />
+        ) : (
+          <>
+            <p>{inlineCode(lesson.note)}</p>
+            {!stale && line > 0 && (
+              <div className="coachLine">
+                <span>Line {line}</span>
+                <code>{source.split('\n')[line - 1]?.trim()}</code>
+              </div>
+            )}
+            {quiz && (
+              <>
+                <h3>{inlineCode(quiz.question)}</h3>
+                <div className="choices">
+                  {quiz.choices.map((choice, i) => (
+                    <button
+                      key={i}
+                      aria-pressed={picked === i}
+                      data-right={picked === i ? right : undefined}
+                      onClick={() => setPicked(i)}
+                    >
+                      <span aria-hidden="true">
+                        {picked === i ? right ? <Check /> : <X /> : i ? 'B' : 'A'}
+                      </span>
+                      {choice}
+                    </button>
+                  ))}
+                </div>
+                {picked !== undefined && (
+                  <p ref={feedback} className="explanation" role="status">
+                    <strong>{right ? 'Exactly. ' : 'Look again. '}</strong>
+                    {inlineCode(quiz.explanation)}
+                  </p>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </section>
+      <footer>
+        {review ? (
+          <>
+            <PixelButton onClick={() => setReview(false)}>
+              <ArrowLeft /> Back to hint
+            </PixelButton>
+            <PixelButton
+              tone="primary"
+              disabled={!!stale || !!phase || source === lesson.code}
+              onClick={() => apply(lesson.code)}
+            >
+              <Copy /> Use this script
+            </PixelButton>
+          </>
+        ) : (
+          <>
+            {tutor.available && (
+              <button
+                className="coachLink"
+                disabled={!!phase}
+                onClick={() => void tutor.open(true)}
+              >
+                <Star />
+                {phase
+                  ? 'Checking access…'
+                  : label === 'Gemini'
+                    ? 'Ask again'
+                    : 'Diagnose with Gemini'}
+              </button>
+            )}
+            {(label === 'Gemini' || stale) && (
+              <button className="coachLink" onClick={() => tutor.hint()}>
+                <Lightbulb /> Local hint
+              </button>
+            )}
+            <PixelButton onClick={tutor.close}>Back to field</PixelButton>
+            {!stale && (
+              <PixelButton tone="primary" onClick={() => setReview(true)}>
+                Review fix <ArrowRight />
+              </PixelButton>
+            )}
+          </>
+        )}
+      </footer>
+    </>
+  )
+}

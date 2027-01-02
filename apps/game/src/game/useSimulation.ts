@@ -64,7 +64,7 @@ export function unlocks(before: Farm, after: Farm) {
 export function useSimulation(
   progress: Progress | undefined,
   ready: boolean,
-  kind: 'farm' | 'demo' | 'practice',
+  kind: 'farm' | 'demo' | 'practice' | 'debug',
   seed?: string,
   events?: number,
   pickMachine?: (id: string) => void,
@@ -83,7 +83,7 @@ export function useSimulation(
   const [automatic, setAutomatic] = useState(false)
   const [speed, setSpeed] = useState(progress?.speed ?? 5)
   const [logs, setLogs] = useState<Log[]>(() => {
-    if (kind === 'practice') return []
+    if (kind === 'practice' || kind === 'debug') return []
     if (kind === 'demo')
       return [
         { text: 'Automation demo · Supply the supermarket', tone: 'success' },
@@ -285,6 +285,8 @@ export function useSimulation(
           return
         }
         world.current = w
+        if (kind === 'debug')
+          w.view(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'rows' : 'follow')
         if (initial.id !== selected.current || farm !== current.current) draw()
         if (w.acceleration === 'software' && !practiceStart)
           append('Software rendering detected. See Settings for GPU acceleration tips.', 'sub')
@@ -303,9 +305,9 @@ export function useSimulation(
     }
   }, [])
 
-  function changeView(view: View) {
+  const changeView = useCallback((view: View) => {
     world.current?.view(view)
-  }
+  }, [])
 
   function run(
     source: string,

@@ -1,4 +1,5 @@
 import { accountChannel } from '../lib/account.ts'
+import type { Lesson } from './lesson.ts'
 import type { Context } from './gemini.server.ts'
 
 export type CoachAccess =
@@ -47,5 +48,5 @@ export function coachAccess(session?: string): Promise<CoachAccess | null> {
 export const confirmCoach = (session: string): Promise<null> =>
   coachApi('PUT', session, { confirmed: true })
 
-export const coach = (session: string, data: Context): Promise<{ note: string; code: string }> =>
+export const coach = (session: string, data: Context): Promise<Lesson> =>
   coachApi('POST', session, data)

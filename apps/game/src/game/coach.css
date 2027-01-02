@@ -1,0 +1,339 @@
+.app.farmHud .consoleLabel {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  gap: 8px;
+  padding-inline: 12px;
+  color: var(--game-gold);
+  background: var(--screen);
+  font: 400 21px/1 var(--font-heading);
+  box-shadow: inset 0 -2px var(--game-gold);
+
+  svg {
+    width: 17px;
+  }
+}
+@container (max-width: 430px) {
+  .app.farmHud .consoleLabel {
+    padding-inline: 6px;
+    font-size: 17px;
+  }
+  .app.farmHud .consoleLabel svg {
+    display: none;
+  }
+  .app.farmHud .consoleTabs {
+    padding-right: 3px;
+  }
+}
+
+.coachDialog {
+  --gutter: clamp(16px, 4vw, 26px);
+  width: min(620px, calc(100vw - 24px));
+  margin: auto;
+  padding: 0;
+  border: none;
+  max-height: none;
+  max-width: none;
+  color-scheme: dark;
+  color: var(--game-light);
+  font:
+    16px/1.5 'Geist Variable',
+    sans-serif;
+  background: transparent;
+  overflow: visible;
+
+  &::backdrop {
+    background: rgb(5 7 22 / 65%);
+  }
+
+  .coachSheet {
+    padding: 2px;
+    gap: 0;
+    max-height: calc(100dvh - 32px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .coachHeader,
+  .lessonSource,
+  footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .coachHeader {
+    padding: 14px 14px 14px var(--gutter);
+    background: #292c4b;
+    border-bottom: 2px solid var(--game-ink);
+  }
+  .coachHeader h2 {
+    margin-right: auto;
+    font-size: 36px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .coachHeader h2 svg {
+    width: 26px;
+    height: 26px;
+  }
+  button,
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  :is(button:not(.pixel-button), summary, input):focus-visible {
+    outline: 2px solid var(--game-gold);
+    outline-offset: 2px;
+  }
+  .coachHeader button {
+    display: grid;
+    place-items: center;
+    height: 36px;
+    width: 36px;
+    flex-shrink: 0;
+    color: var(--game-muted);
+  }
+  .coachHeader button:hover {
+    color: var(--game-light);
+    background: var(--game-ink);
+  }
+  .coachBody,
+  .geminiAccess {
+    padding: 20px var(--gutter) 24px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    background: #171931;
+  }
+  .coachBody:focus {
+    outline: none;
+  }
+  .coachBody > * + *,
+  .geminiAccess > * + * {
+    margin-top: 14px;
+  }
+  .lessonSource {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--game-muted);
+  }
+  .lessonSource button,
+  .coachLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    color: var(--game-gold);
+  }
+  .lessonSource button:hover,
+  .coachLink:hover,
+  summary:hover {
+    text-decoration: underline;
+  }
+  .lessonStatus {
+    color: var(--game-muted);
+    font-size: 14px;
+  }
+  :is(p, h3) code {
+    font: 0.94em var(--font-mono);
+    color: var(--game-gold);
+  }
+  .coachLine,
+  pre {
+    background: var(--game-ink);
+    font: 14px/1.6 var(--font-mono);
+    padding: 12px 14px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    scrollbar-width: thin;
+  }
+  .coachLine {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    border-left: 3px solid var(--game-gold);
+  }
+  .coachLine span {
+    flex-shrink: 0;
+    color: var(--game-gold);
+    font-size: 13px;
+  }
+  .coachLine code {
+    min-width: 0;
+    max-height: 8em;
+    font: inherit;
+  }
+  h3 {
+    font-size: 19px;
+    line-height: 1.35;
+    font-weight: 650;
+    text-wrap: balance;
+  }
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .choices button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    padding: 12px;
+    background: var(--game-panel);
+    border: 2px solid #525777;
+    font-size: 15px;
+    font-weight: 550;
+    min-height: 56px;
+  }
+  .choices span {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    background: var(--game-ink);
+    font: 400 21px/1 var(--font-heading);
+  }
+  .choices svg,
+  footer svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+  .choices button:hover {
+    background: #303354;
+    border-color: var(--game-gold);
+  }
+  .choices button[data-right='true'] {
+    color: #c0ee75;
+    border-color: currentColor;
+  }
+  .choices button[data-right='false'] {
+    color: #ffaba2;
+    border-color: currentColor;
+  }
+  .explanation strong,
+  summary {
+    color: var(--game-gold);
+  }
+  .codeChange del,
+  .codeChange ins {
+    text-decoration: none;
+  }
+  .codeChange del {
+    color: #ffaba2;
+  }
+  .codeChange ins {
+    color: #c0ee75;
+  }
+  summary {
+    width: fit-content;
+    padding: 5px 0;
+    font-weight: 600;
+  }
+  footer {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    padding: 14px var(--gutter);
+    border-top: 2px solid var(--game-ink);
+  }
+  .pixel-button {
+    gap: 6px;
+    font-size: 23px;
+  }
+  .coachLink {
+    font-size: 14px;
+    font-weight: 600;
+    margin-right: auto;
+  }
+  .geminiAccess label {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    cursor: pointer;
+  }
+  .geminiAccess input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    flex-shrink: 0;
+    accent-color: var(--game-gold);
+  }
+  .geminiAccess [role='alert'] {
+    color: var(--game-danger);
+  }
+  .geminiAccess button {
+    display: flex;
+  }
+  @media (max-width: 560px) {
+    font-size: 15px;
+    .coachHeader {
+      gap: 2px;
+      padding: 10px;
+    }
+    .coachHeader h2 {
+      gap: 6px;
+      font-size: 28px;
+    }
+    .coachHeader h2 svg {
+      width: 20px;
+    }
+    .choices {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .choices button {
+      min-height: 46px;
+      padding: 9px;
+    }
+    .coachBody,
+    .geminiAccess {
+      padding-block: 14px;
+    }
+    .coachBody > * + * {
+      margin-top: 10px;
+    }
+    .lessonSource {
+      gap: 4px;
+      font-size: 13px;
+    }
+    .coachLine {
+      gap: 10px;
+      padding: 10px;
+      font-size: 13px;
+    }
+    footer {
+      padding: 10px;
+      gap: 4px;
+    }
+    .pixel-button {
+      padding-inline: 11px;
+      font-size: 20px;
+      flex: 1;
+    }
+    .coachLink {
+      flex: 1 1 auto;
+      justify-content: center;
+    }
+  }
+  @media (max-height: 500px) {
+    .coachHeader,
+    footer {
+      padding-block: 5px;
+    }
+    .coachHeader h2 {
+      font-size: 26px;
+    }
+    .coachBody,
+    .geminiAccess {
+      padding-block: 12px;
+    }
+  }
+}

@@ -162,12 +162,27 @@ test('coach sends the snapshot and script, then returns an editable proposal', a
   const input = {
     code: samples['Debug skipped rows'],
     image: 'c25hcHNob3Q=',
-    report: 'Rows 2, 4 and 6',
+    report: JSON.stringify({ rows: Array(6).fill([]) }),
   }
-  const expected = { code: samples.Cultivate, note: 'Remove the slice.' }
+  const expected = {
+    code: samples.Cultivate,
+    note: 'Three strips are still bare.',
+    rows: [2, 4, 6],
+    line: 3,
+    quiz: {
+      question: 'How far does the loop step?',
+      choices: ['One row', 'Two rows'],
+      correct: 1,
+      explanation: 'Remove the slice to visit every row.',
+    },
+  }
   const answer = await getAdvice(input, 'test-value', 'example', async (url, options) => {
     assert.ok(url.endsWith('/models/example:generateContent'))
-    const parts = JSON.parse(options.body).contents[0].parts
+    const payload = JSON.parse(options.body)
+    const parts = payload.contents[0].parts
+    const schema = payload.generationConfig.responseSchema
+    assert.deepEqual(new Set(schema.required), new Set(Object.keys(expected)))
+    assert.equal(schema.properties.quiz.properties.choices.maxItems, 2)
     assert.equal(JSON.parse(parts[0].text).script, input.code)
     assert.deepEqual(parts[1].inlineData, { mimeType: 'image/jpeg', data: input.image })
     return Response.json({

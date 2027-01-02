@@ -831,6 +831,7 @@ export function advise(
       : ''
   const partial = !goal.action && missing.length > 0 && missing.length < field.rows.length
   return {
+    rows: partial ? missing : [],
     note:
       tip +
       (partial ? 'Rows ' + missing.join(', ') + ' are still ' + waiting + '. ' : '') +

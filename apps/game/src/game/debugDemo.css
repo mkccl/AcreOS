@@ -1,0 +1,47 @@
+.app.farmHud.debugDemo {
+  .field .leaveDemo {
+    gap: 6px;
+    color: var(--game-light);
+    font: var(--label);
+    text-shadow: 0 2px var(--game-ink);
+  }
+  .leaveDemo:focus-visible {
+    outline: 2px solid var(--game-gold);
+    outline-offset: -6px;
+  }
+  .demoBrand {
+    width: clamp(72px, 16cqi, 135px);
+    filter: drop-shadow(0 3px var(--game-ink));
+    margin-left: 6px;
+  }
+  .replay {
+    margin-left: auto;
+  }
+  .wheatGoal {
+    padding: 10px 15px;
+  }
+  .wheatGoal .eyebrow {
+    text-shadow: none;
+    justify-content: flex-start;
+  }
+  .wheatGoal .eyebrow svg {
+    margin: 0;
+    color: var(--game-gold);
+  }
+  .field .wheatGoal .progress {
+    display: flex;
+    margin-top: 8px;
+  }
+  .logs .link {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    gap: 8px;
+    color: var(--game-gold);
+  }
+  @container (max-width: 480px) {
+    .field .leaveDemo {
+      font-size: 17px;
+    }
+  }
+}

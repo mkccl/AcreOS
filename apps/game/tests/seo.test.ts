@@ -27,6 +27,7 @@ test('all public routes wire head() with canonical URL, description, Open Graph,
       { file: '/src/routes/index.tsx', path: '/', image: DEFAULT_PREVIEW_IMAGE },
       { file: '/src/routes/practice.tsx', path: '/practice', image: DEFAULT_PREVIEW_IMAGE },
       { file: '/src/routes/challenges.tsx', path: '/challenges', image: DEFAULT_PREVIEW_IMAGE },
+      { file: '/src/routes/debug.tsx', path: '/debug', image: DEFAULT_PREVIEW_IMAGE },
       { file: '/src/routes/demo.tsx', path: '/demo', image: DEFAULT_PREVIEW_IMAGE },
       { file: '/src/routes/models.tsx', path: '/models', image: MODELS_PREVIEW_IMAGE },
     ]

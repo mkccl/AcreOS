@@ -43,6 +43,51 @@
     stroke: var(--leaf);
     stroke-width: 2.5;
   }
+  .rowHighlights {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    user-select: none;
+    text-anchor: middle;
+    font: 500 14px var(--mono);
+  }
+  .rowHighlights rect {
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: miter;
+    fill: none;
+  }
+  /* The dark edge keeps the gold rim visible over ripe crops. */
+  .rowHighlights .rowShade {
+    stroke: #0e1023d9;
+    stroke-width: 7;
+  }
+  .rowHighlights .rowGlow {
+    fill: #ffb52e3d;
+    stroke: var(--game-gold);
+    stroke-width: 3;
+  }
+  .rowBadge {
+    transform: var(--upright);
+  }
+  .rowBadge path {
+    fill: var(--game-ink);
+    stroke: var(--game-gold);
+    stroke-width: 2;
+  }
+  .rowBadge text {
+    fill: var(--game-light);
+  }
+  .rows [data-highlighted] th {
+    background: var(--game-gold);
+    color: var(--game-ink);
+  }
+  .rows [data-highlighted] td {
+    box-shadow:
+      inset 0 2px var(--game-gold),
+      inset 0 -2px var(--game-gold);
+  }
   .tileNames,
   .closeGrid .rowLabel,
   .closeGrid .colLabel {
