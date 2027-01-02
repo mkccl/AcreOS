@@ -238,7 +238,8 @@ export function fleetChoices(
           summaries[example.name],
           added.length && `Adds ${list(added)} to your machines.`,
           reused.length && `Reuses your ${list(reused)} ${reused.length === 1 ? 'job' : 'jobs'}.`,
-          full && `Delete unused scripts to make room for ${added.length + 1} files.`,
+          full &&
+            `Delete unused scripts to make room for ${added.length ? added.length + 1 + ' files' : '1 file'}.`,
         ]
           .filter(Boolean)
           .join(' '),
