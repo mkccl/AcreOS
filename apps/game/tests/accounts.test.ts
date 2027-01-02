@@ -211,6 +211,25 @@ test('a TLS proxy uses the public origin and secure cookies, while plain HTTP on
   assert.doesNotMatch(dev.headers.get('set-cookie')!, /Secure/)
 })
 
+test('login challenges cap anonymous sessions and preserve signed-in players', async () => {
+  const account = await login()
+  const now = Date.now()
+  db.prepare('UPDATE sessions SET expires = ? WHERE subject IS NOT NULL').run(now + 60_000)
+  const insert = db.prepare('INSERT INTO sessions (digest, nonce, expires) VALUES (?, ?, ?)')
+  for (let i = 0; i < 2001; i++) insert.run('guest-' + i, 'nonce-' + i, now + 86_400_000 - i)
+  const { cookie, nonce } = await challenge()
+  const count = db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE subject IS NULL')
+  assert.equal(count.get()!.n, 2000)
+  const find = db.prepare('SELECT 1 FROM sessions WHERE digest = ?')
+  assert.equal(find.get('guest-2000'), undefined)
+  assert.equal(find.get('guest-1999'), undefined)
+  assert.ok(find.get('guest-1998'))
+  assert.equal((await (await request('GET', cookie)).json()).google.nonce, nonce)
+  assert.equal((await account.get()).player.session, account.player.session)
+  await challenge()
+  assert.equal(count.get()!.n, 2000)
+})
+
 test('login tolerates a small clock difference between Google and the server', async () => {
   const { player } = await login({ iat: Math.floor(Date.now() / 1000) + 5 })
   assert.equal(player.email, 'player@example.org')
@@ -548,6 +567,20 @@ test('Gemini sign-in and confirmation are separate and do not send a diagnosis',
   assert.equal((await call('POST', account, { ...diagnosis, question: 'custom' })).status, 400)
   assert.equal((await call('POST', account, { ...diagnosis, code: 'x'.repeat(12001) })).status, 400)
   assert.deepEqual(await (await call('POST', account, diagnosis)).json(), advice)
+  assert.equal(calls(), 1)
+})
+
+test('malformed reports and images are rejected before reserving or sending a diagnosis', async () => {
+  const account = await login()
+  const { call, calls } = coachFixture()
+  assert.equal((await call('PUT', account, { confirmed: true })).status, 200)
+  for (const report of ['{', 'null', '[]', '1', '"text"', '{"rows":null}', '{"rows":{}}'])
+    assert.equal((await call('POST', account, { ...diagnosis, report })).status, 400, report)
+  for (const image of ['!!!!', 'abc', 'a===', 'ab=c', 'ab c'])
+    assert.equal((await call('POST', account, { ...diagnosis, image })).status, 400, image)
+  assert.equal(calls(), 0)
+  assert.equal(db.prepare('SELECT 1 FROM gemini_usage').get(), undefined)
+  assert.equal((await call('POST', account, { ...diagnosis, image: 'aW1hZ2U=' })).status, 200)
   assert.equal(calls(), 1)
 })
 

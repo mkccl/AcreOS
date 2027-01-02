@@ -16,6 +16,7 @@ import { lessons } from '../src/game/practice/lessons.ts'
 import type { RunHistory } from '../src/game/runHistory.ts'
 import { accountRequest, openAccounts } from '../src/server/accounts.server.ts'
 import { coachRequest } from '../src/server/coach.server.ts'
+import { maxPendingRetries } from '../src/server/geminiUsage.server.ts'
 import { guestsEnabled } from '../src/server/guestCoach.server.ts'
 
 const origin = 'https://acreos.example'
@@ -388,6 +389,60 @@ test('guests share 200 diagnoses a day and count toward the site limit', async (
   options.accountLimit = 0
   assert.equal((await access(second)).left, 0)
   assert.equal(await outcome(call('POST', second, diagnosis)), 'daily_limit')
+})
+
+test('guest access reflects the remaining site allowance, including signed-in calls', async () => {
+  const visitor = await confirmed()
+  const fresh = async () => (await (await call('GET')).json()).guest.left
+  options.siteLimit = '0'
+  assert.equal(await fresh(), 0)
+  assert.equal((await access(visitor)).left, 0)
+  options.siteLimit = '2'
+  assert.equal(await fresh(), 2)
+  assert.equal(await outcome(plain('POST', account('player'), farmDiagnosis)), 'ok')
+  assert.equal((await access(visitor)).left, 1)
+  assert.equal(await outcome(call('POST', visitor, diagnosis)), 'ok')
+  assert.equal(await fresh(), 0)
+  assert.equal((await access(visitor)).left, 0)
+  assert.equal(await outcome(call('POST', await confirmed(), diagnosis)), 'site_limit')
+  assert.equal(sent.length, 2)
+})
+
+async function offer(player: Visitor) {
+  const response = await plain('POST', player, farmDiagnosis)
+  const retry = response.headers.get(retryHeader)
+  assert.ok(retry)
+  return { retry, failure: 'Fix failed' }
+}
+
+test('pending retries evict the oldest offer and keep a replaced offer as the newest', async () => {
+  options.cooldownSeconds = 0
+  const first = account('first')
+  const second = account('second')
+  await offer(first)
+  const oldest = await offer(second)
+  const third = account('third')
+  const retained = await offer(third)
+  for (let i = 3; i < maxPendingRetries; i++) await offer(account('player-' + i))
+  const replaced = await offer(first)
+  const extra = account('extra')
+  const newest = await offer(extra)
+  assert.equal(await outcome(plain('POST', second, oldest)), 'retry_expired')
+  assert.equal(await outcome(plain('POST', third, retained)), 'ok')
+  assert.equal(await outcome(plain('POST', first, replaced)), 'ok')
+  assert.equal(await outcome(plain('POST', extra, newest)), 'ok')
+})
+
+test('signing out clears only that session’s pending retry', async () => {
+  const first = account('first')
+  const second = account('second')
+  const revoked = await offer(first)
+  const active = await offer(second)
+  const response = await accountRequest(request('/api/account', 'DELETE', first), { clientId, db })
+  assert.equal(response.status, 200)
+  // Restore the same test session so the retry check runs after authentication.
+  assert.equal(await outcome(plain('POST', account('first'), revoked)), 'retry_expired')
+  assert.equal(await outcome(plain('POST', second, active)), 'ok')
 })
 
 test('configured guest limits apply to access, diagnoses and shared retry usage', async () => {

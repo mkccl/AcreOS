@@ -2,13 +2,14 @@
 // Run from the repository root: pnpm check:live [origin] [--require-gemini] [--landing [url]]
 import { readFileSync, realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { parseSetCookie, splitSetCookieString } from 'cookie-es'
 
 import { achievements } from '../src/game/achievements.ts'
 import { achievementUrl } from '../src/game/achievementShare.ts'
 import { SITE_ORIGIN, publicPageMeta } from '../src/lib/seo.ts'
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>
-type Page = { status: number | string; url: string; type: string; body: string }
+type Page = { status: number | string; url: string; type: string; body: string; setCookie: string }
 
 export const readme = () => readFileSync(new URL('../../../README.md', import.meta.url), 'utf8')
 
@@ -45,7 +46,7 @@ const trimSlash = (path: string) => path.replace(/\/+$/, '') || '/'
 
 const get: Fetch = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(20_000) })
 
-function checkGemini(body: string): string | undefined {
+function checkGemini({ body, setCookie }: Page, origin: string): string | undefined {
   let access
   try {
     access = JSON.parse(body)
@@ -57,6 +58,14 @@ function checkGemini(body: string): string | undefined {
     return 'missing Google client ID (google.clientId)'
   if (typeof access.guest?.left !== 'number' || access.guest.left <= 0)
     return 'no guest diagnoses available (guest.left must be a positive number)'
+  const secure = new URL(origin).protocol === 'https:'
+  const name = secure ? '__Host-acreos' : 'acreos'
+  const session = splitSetCookieString(setCookie)
+    .map((cookie) => parseSetCookie(cookie))
+    .find((cookie) => cookie?.name === name)
+  if (!session?.value) return `missing ${name} session cookie in Set-Cookie`
+  if (secure && !session.secure)
+    return 'missing Secure attribute on the session cookie in Set-Cookie'
 }
 
 type LiveOptions = {
@@ -83,15 +92,24 @@ export async function checkLive({
     if (!page) {
       const request =
         requireGemini && url === coachUrl
-          ? load(url, { headers: { 'X-AcreOS': '1' } })
+          ? load(url, {
+              headers: { 'X-AcreOS': '1', Origin: origin, 'Sec-Fetch-Site': 'same-origin' },
+            })
           : load(url)
       page = request.then(
         async (response) => {
           const type = response.headers.get('content-type') ?? ''
+          const setCookie = response.headers.get('set-cookie') ?? ''
           const body = await response.text()
-          return { status: response.status, url: response.url || url, type, body }
+          return { status: response.status, url: response.url || url, type, body, setCookie }
         },
-        (error) => ({ status: String(error?.cause?.message ?? error), url, type: '', body: '' }),
+        (error) => ({
+          status: String(error?.cause?.message ?? error),
+          url,
+          type: '',
+          body: '',
+          setCookie: '',
+        }),
       )
       loaded.set(url, page)
     }
@@ -137,7 +155,7 @@ export async function checkLive({
   if (requireGemini) {
     const page = await expectOk('Gemini', coachUrl)
     if (page) {
-      const problem = checkGemini(page.body)
+      const problem = checkGemini(page, origin)
       if (problem) problems.push(`Gemini: ${coachUrl} ${problem}`)
     }
   }

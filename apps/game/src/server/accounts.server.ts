@@ -12,6 +12,7 @@ import { isSlot, MAX_FARM_NAME, parseFarm, type Slot } from '../lib/saves.ts'
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
 const sessionSeconds = 30 * 24 * 60 * 60
 const loginSeconds = 30 * 60
+const maxAnonymousSessions = 2000
 
 // The subject owns the saves. Only a verified email can qualify for developer tools.
 async function verifyGoogle(
@@ -52,6 +53,7 @@ export function openAccounts(path: string) {
       subject TEXT, email TEXT
     ) STRICT;
     CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
+    CREATE INDEX IF NOT EXISTS anonymous_expiry ON sessions(expires) WHERE subject IS NULL;
     CREATE TABLE IF NOT EXISTS gemini_confirmations (
       subject TEXT PRIMARY KEY, confirmed_at INTEGER NOT NULL
     ) STRICT;
@@ -300,12 +302,28 @@ export function loginChallenge(
   if (session) return reply({ player: null, google: { clientId, nonce: session.nonce } })
   const token = secret()
   const nonce = secret()
-  db.prepare('DELETE FROM sessions WHERE expires <= ?').run(Date.now())
-  db.prepare('INSERT INTO sessions (digest, nonce, expires) VALUES (?, ?, ?)').run(
-    digest(token),
-    nonce,
-    Date.now() + loginSeconds * 1000,
-  )
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const now = Date.now()
+    db.prepare('DELETE FROM sessions WHERE expires <= ?').run(now)
+    // Make room before insertion so even a full set of longer-lived guests
+    // cannot cause the challenge we are about to return to evict itself.
+    db.prepare(`
+      DELETE FROM sessions WHERE rowid IN (
+        SELECT rowid FROM sessions WHERE subject IS NULL ORDER BY expires, rowid
+        LIMIT MAX(0, (SELECT COUNT(*) FROM sessions WHERE subject IS NULL) + 1 - ?)
+      )
+    `).run(maxAnonymousSessions)
+    db.prepare('INSERT INTO sessions (digest, nonce, expires) VALUES (?, ?, ?)').run(
+      digest(token),
+      nonce,
+      now + loginSeconds * 1000,
+    )
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
   return reply({ player: null, google: { clientId, nonce } }, 200, cookie(token, loginSeconds))
 }
 
@@ -376,6 +394,8 @@ export async function accountRequest(
     return reply(null, 401)
   if (method === 'DELETE') {
     db.prepare('DELETE FROM sessions WHERE digest = ?').run(tokenHash)
+    const { clearPendingRetries } = await import('./geminiUsage.server.ts')
+    clearPendingRetries(db, tokenHash)
     return reply(null, 200, cookie('', 0))
   }
 

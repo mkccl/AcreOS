@@ -93,25 +93,27 @@ function guestLimits(options: UsageOptions) {
   }
 }
 
-// Diagnoses this guest may still request today, ignoring the overall site limit.
+// Diagnoses this guest may still request today across all three daily limits.
 export function guestAllowance(
   db: DatabaseSync,
   digest: string | undefined,
   options: UsageOptions,
 ) {
-  const day = new Date().toISOString().slice(0, 10)
+  const limits = guestLimits(options)
+  if (limits.accountLimit <= 0 || limits.siteLimit <= 0 || limits.guestSiteLimit <= 0) return 0
+  const day = new Date(Date.now()).toISOString().slice(0, 10)
   const own = digest
     ? db
         .prepare('SELECT calls FROM gemini_usage WHERE subject = ? AND day = ?')
         .get(guestPrefix + digest, day)
     : undefined
-  const total = db.prepare(`SELECT ${guestCalls} AS calls`).get(day)
-  const limits = guestLimits(options)
+  const total = db.prepare(`SELECT ${guestCalls} AS guests, ${siteCalls} AS site`).get(day, day)
   return Math.max(
     0,
     Math.min(
       limits.accountLimit - Number(own?.calls ?? 0),
-      limits.guestSiteLimit - Number(total?.calls ?? 0),
+      limits.guestSiteLimit - Number(total?.guests ?? 0),
+      limits.siteLimit - Number(total?.site ?? 0),
     ),
   )
 }
@@ -186,29 +188,52 @@ function reserveRetry(
 
 // The browser tests a fix right away, so a second attempt is only offered briefly.
 export const retryWindow = 120_000
+export const maxPendingRetries = 64
 
 // Who may ask again. `session` is the digest of the browser's session cookie.
 export type Asker = { db: DatabaseSync; session: string; guest?: boolean }
-type Pending = { token: string; expires: number; data: Context; fix: Omit<FailedFix, 'failure'> }
+type Pending = {
+  token: string
+  expires: number
+  timer: NodeJS.Timeout
+  data: Context
+  fix: Omit<FailedFix, 'failure'>
+}
 
-// Kept in memory only, at most one per session, so scripts and images never reach the disk.
+// Kept in memory only, at most one per session and scenario.
 const pending = new WeakMap<DatabaseSync, Map<string, Pending>>()
 const askerKey = ({ session, guest }: Asker) => (guest ? guestPrefix : 'account:') + session
+
+function removeOffer(offers: Map<string, Pending>, key: string) {
+  clearTimeout(offers.get(key)?.timer)
+  offers.delete(key)
+}
+
+export function clearPendingRetries(db: DatabaseSync, tokenHash: string) {
+  const offers = pending.get(db)
+  if (!offers) return
+  for (const prefix of ['account:', 'guest:', 'guest:debug:', 'guest:practice:'])
+    removeOffer(offers, prefix + tokenHash)
+}
 
 function offerRetry(asker: Asker, data: Context, { code, file }: Lesson) {
   let offers = pending.get(asker.db)
   if (!offers) pending.set(asker.db, (offers = new Map()))
   const key = askerKey(asker)
+  const now = Date.now()
+  removeOffer(offers, key)
+  for (const [id, offer] of offers) {
+    if (offer.expires <= now) removeOffer(offers, id)
+  }
+  if (offers.size >= maxPendingRetries) removeOffer(offers, offers.keys().next().value!)
   const token = randomBytes(32).toString('base64url')
   offers.set(key, {
     token,
-    expires: Date.now() + retryWindow,
+    expires: now + retryWindow,
+    timer: setTimeout(() => offers.delete(key), retryWindow).unref(),
     data,
     fix: { code, ...(file !== undefined && { file }) },
   })
-  setTimeout(() => {
-    if (offers.get(key)?.token === token) offers.delete(key)
-  }, retryWindow).unref()
   return token
 }
 
@@ -257,7 +282,7 @@ export async function retry(
   const offer = offers?.get(id)
   if (!offer || offer.token !== token || offer.expires <= Date.now())
     return reply({ error: 'retry_expired' } satisfies CoachFailure, 410)
-  offers!.delete(id)
+  removeOffer(offers!, id)
   const refused = reserveRetry(asker.db, !!asker.guest, options)
   if (refused) return reply(refused, 429)
   return dispatch(offer.data, key, options, { failed: { ...offer.fix, failure } })

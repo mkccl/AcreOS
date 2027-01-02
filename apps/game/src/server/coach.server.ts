@@ -17,6 +17,20 @@ type Options = AccountOptions &
     guests?: boolean | string
   }
 
+function validReport(report: string) {
+  try {
+    const parsed = JSON.parse(report)
+    return (
+      parsed !== null &&
+      typeof parsed === 'object' &&
+      !Array.isArray(parsed) &&
+      (parsed.rows === undefined || Array.isArray(parsed.rows))
+    )
+  } catch {
+    return false
+  }
+}
+
 function validContext(data: unknown): data is Context {
   if (!data || typeof data !== 'object') return false
   const value = data as Partial<Context>
@@ -27,8 +41,11 @@ function validContext(data: unknown): data is Context {
     value.code.length <= 12000 &&
     typeof value.image === 'string' &&
     value.image.length <= 1600000 &&
+    (value.image === '' ||
+      (value.image.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(value.image))) &&
     typeof value.report === 'string' &&
     value.report.length <= reportLimit &&
+    validReport(value.report) &&
     (value.context === undefined || validCoachContext(value.context))
   )
 }

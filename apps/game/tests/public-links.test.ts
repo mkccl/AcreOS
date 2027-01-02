@@ -85,17 +85,20 @@ test('the live check accepts previews on the game host and rejects others', asyn
 test('the optional Gemini check requires configured guest access on the game deployment', async () => {
   const origin = 'https://staging.example'
   const coachUrl = origin + '/api/coach?scenario=debug'
-  const game = deployment(origin)
-  const check = async (response: Response) => {
+  const check = async (response: Response, target = origin) => {
+    const game = deployment(target)
     let calls = 0
     const problems = await checkLive({
-      origin,
+      origin: target,
       markdown: SITE_ORIGIN + '/',
       requireGemini: true,
       load: async (url, init) => {
-        if (url !== coachUrl) return game(url)
+        if (url !== target + '/api/coach?scenario=debug') return game(url)
         calls++
-        assert.equal(new Headers(init?.headers).get('X-AcreOS'), '1')
+        const headers = new Headers(init?.headers)
+        assert.equal(headers.get('X-AcreOS'), '1')
+        assert.equal(headers.get('Origin'), target)
+        assert.equal(headers.get('Sec-Fetch-Site'), 'same-origin')
         return response
       },
     })
@@ -105,17 +108,27 @@ test('the optional Gemini check requires configured guest access on the game dep
 
   const google = { clientId: 'test-client' }
   const guest = { left: 6 }
-  assert.deepEqual(await check(Response.json({ google, guest })), [])
+  const secure = '__Host-acreos=test; Secure; HttpOnly; SameSite=Lax; Path=/'
+  const local = 'acreos=test; HttpOnly; SameSite=Lax; Path=/'
+  const json = (body: unknown, cookie = secure) =>
+    Response.json(body, { headers: { 'set-cookie': cookie } })
+  assert.deepEqual(await check(json({ google, guest })), [])
+  assert.deepEqual(await check(json({ google, guest }, local), 'http://localhost:4173'), [])
+  const missingLocal = await check(Response.json({ google, guest }), 'http://localhost:4173')
+  assert.match(missingLocal[0], /Set-Cookie/)
   for (const [response, reason] of [
-    [Response.json(null), /disabled or unconfigured/],
+    [Response.json({ google, guest }), /Set-Cookie/],
+    [json({ google, guest }, local), /__Host-acreos/],
+    [json({ google, guest }, secure.replace('; Secure', '')), /Secure/],
+    [json(null), /disabled or unconfigured/],
     [Response.json(null, { status: 503 }), /returned 503/],
-    [new Response('<html>'), /invalid JSON/],
-    [Response.json({ guest }), /google\.clientId/],
-    [Response.json({ google: { clientId: '  ' }, guest }), /google\.clientId/],
-    [Response.json({ google }), /guest\.left/],
-    [Response.json({ google, guest: { left: '6' } }), /guest\.left/],
-    [Response.json({ google, guest: { left: 0 } }), /guest\.left/],
-    [Response.json({ google, guest: { left: -1 } }), /guest\.left/],
+    [new Response('<html>', { headers: { 'set-cookie': secure } }), /invalid JSON/],
+    [json({ guest }), /google\.clientId/],
+    [json({ google: { clientId: '  ' }, guest }), /google\.clientId/],
+    [json({ google }), /guest\.left/],
+    [json({ google, guest: { left: '6' } }), /guest\.left/],
+    [json({ google, guest: { left: 0 } }), /guest\.left/],
+    [json({ google, guest: { left: -1 } }), /guest\.left/],
   ] as const) {
     const problems = await check(response)
     assert.equal(problems.length, 1)
