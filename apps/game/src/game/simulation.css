@@ -881,8 +881,21 @@
     top: 0;
     background: var(--panel);
   }
+  .rows th[scope='row'] {
+    width: 36px;
+  }
   .rows td:last-child {
-    width: 90px;
+    width: 104px;
+  }
+  /* Keep the crop beside its state, so a row stays one line tall. */
+  .field.simple .rows td:last-child span {
+    display: inline;
+    margin-right: 5px;
+  }
+  .field.simple .rows td:last-child img {
+    display: inline;
+    margin-right: 4px;
+    vertical-align: -3px;
   }
   .rows svg {
     margin: auto;
@@ -1068,6 +1081,9 @@
     }
     .logs {
       font-size: 12px;
+    }
+    .logs .link {
+      min-height: 28px;
     }
     .run kbd {
       display: none;

@@ -72,9 +72,37 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
+  @media (max-width: 850px), (pointer: coarse) {
+    .presetPill {
+      min-height: 28px;
+    }
+  }
   @container (max-width: 480px) {
     .field .leaveDemo {
       font-size: 17px;
+    }
+    /* One line of bugs leaves more of the field in view. */
+    .field .mission {
+      width: min(100% - 2 * var(--inset) - 44px, 316px);
+    }
+    .field.simple .mission {
+      width: min(100% - 44px, 316px);
+    }
+    /* Room for the whole field name beside the combine. */
+    .machine img {
+      width: 42px;
+    }
+    .attachedTool svg {
+      display: none;
+    }
+    .wheatGoal {
+      padding-inline: 10px;
+    }
+    .presetBar {
+      gap: 4px;
+    }
+    .presetPill {
+      padding-inline: 5px;
     }
   }
 }

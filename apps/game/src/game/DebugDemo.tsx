@@ -47,6 +47,8 @@ export function DebugDemo() {
   )
 }
 
+type Replaced = Partial<Record<Language, { before: string; after: string }>>
+
 const titles = {
   preview: 'Script preview',
   map: 'Field map',
@@ -79,6 +81,9 @@ function Harvest({
   const [error, setError] = useState('')
   const [lastRun, setLastRun] = useState<string>()
   const [applied, setApplied] = useState(false)
+  // The draft a coach fix replaced, and the fix, for each language.
+  const [replaced, setReplaced] = useState<Replaced>({})
+  const original = replaced[language]?.before
   const [panel, show] = useState<keyof typeof titles | null>(null)
   const sim = useSimulation(start, ready, 'debug')
   const { field, farm, running, sound } = sim
@@ -105,6 +110,11 @@ function Harvest({
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
   }, [sim.logs, running, edited, tutor.answer])
+
+  // A finished harvest needs no way back.
+  useEffect(() => {
+    if (done) setReplaced((all) => (all[language] ? { ...all, [language]: undefined } : all))
+  }, [done, language])
 
   function close() {
     if (panel === 'preview' && sim.running) sim.stop(true)
@@ -149,6 +159,30 @@ function Harvest({
     setDrafts((all) => ({ ...all, [language]: value }))
   }
 
+  function applyFix(script: string) {
+    const earlier = replaced[language]
+    // Fixing an untouched fix keeps the draft from before the first one.
+    const before = earlier?.after === code ? earlier.before : code
+    setReplaced({
+      ...replaced,
+      [language]: before === script ? undefined : { before, after: script },
+    })
+    change(script)
+    tutor.clear()
+    setReference(false)
+    setApplied(true)
+    setWide(false)
+  }
+
+  function restoreScript(script: string) {
+    change(script)
+    tutor.clear()
+    sim.setLine(0)
+    setReplaced({ ...replaced, [language]: undefined })
+    setReference(false)
+    setApplied(false)
+  }
+
   function switchLanguage(target: Language) {
     if (target === language) return
     tutor.clear()
@@ -175,6 +209,7 @@ function Harvest({
     sim.commit(start.farm)
     sim.changeView('rows')
     setDrafts(chosen.starters)
+    setReplaced({})
     setPresetId(chosen.id)
   }
 
@@ -385,6 +420,11 @@ function Harvest({
                       </div>
                     </>
                   )}
+                  {!done && original !== undefined && original !== code && (
+                    <button type="button" className="link" onClick={() => restoreScript(original)}>
+                      <RotateCcw /> Restore previous script
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -420,16 +460,7 @@ function Harvest({
           </GameMenu>
         )}
       </main>
-      <CoachPanel
-        tutor={tutor}
-        apply={(script) => {
-          change(script)
-          tutor.clear()
-          setReference(false)
-          setApplied(true)
-          setWide(false)
-        }}
-      >
+      <CoachPanel tutor={tutor} apply={applyFix}>
         {done ? (
           <>
             <h3>Six crates in storage</h3>
@@ -437,11 +468,7 @@ function Harvest({
               Every row is harvested. Switch to {language === 'python' ? 'TypeScript' : 'Python'} to
               find a different cause for the same bug, or try the next bug scenario.
             </p>
-            <button
-              type="button"
-              className="coachLink"
-              onClick={() => switchPreset(nextPreset.id)}
-            >
+            <button type="button" className="coachLink" onClick={() => switchPreset(nextPreset.id)}>
               Try {nextPreset.label} <ArrowRight size={16} />
             </button>
           </>
