@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadMicroPython } from '@micropython/micropython-webassembly-pyscript'
-import { coachDemoProgress, harvestExample, starters } from '../src/game/coachDemo.ts'
+import {
+  coachDemoProgress,
+  debugPresets,
+  harvestExample,
+  harvestGoal,
+  starters,
+} from '../src/game/coachDemo.ts'
 import { coachReport, reportLimit } from '../src/game/coachReport.ts'
 import { getAdvice } from '../src/game/gemini.server.ts'
 import { localLesson, scriptChange } from '../src/game/lesson.ts'
@@ -128,4 +134,101 @@ test('the review isolates insertions, deletions, matching tails and multi-line r
     added: ['z'],
   })
   assert.equal(scriptChange('a', 'a'), undefined)
+})
+
+const presetExpectations = {
+  skipped: {
+    crates: 3,
+    hasExample: true,
+    fix: {
+      python: (code) => code.replace('[::2]', ''),
+      typescript: (code) => code.replace('  if (row.index % 2 === 1) continue;\n', ''),
+    },
+    checkAfter(farm) {
+      assert.deepEqual(
+        farm.fields[0].rows.map((r) => r.state),
+        ['soil', 'ripe', 'soil', 'ripe', 'soil', 'ripe'],
+      )
+    },
+  },
+  sections: {
+    crates: 0,
+    hasExample: false,
+    fix: {
+      python: (code) => code.replace('tractor.route[:4]', 'tractor.route'),
+      typescript: (code) => code.replace('tractor.route.slice(0, 4)', 'tractor.route'),
+    },
+    checkAfter(farm) {
+      assert.ok(farm.fields[0].rows.every((r) => r.state === 'ripe'))
+      assert.ok(
+        farm.fields[0].rows.every(
+          (r) => (r.progress?.sections.length ?? 0) > 0 && r.progress.sections.length < 5,
+        ),
+      )
+    },
+  },
+  unmoved: {
+    crates: 1,
+    hasExample: false,
+    fix: {
+      python: (code) =>
+        code.replace(
+          '        if tractor.can_work():',
+          '        tractor.move(row)\n        if tractor.can_work():',
+        ),
+      typescript: (code) =>
+        code.replace(
+          '  if (tractor.canWork()) {',
+          '  tractor.move(row);\n  if (tractor.canWork()) {',
+        ),
+    },
+    checkAfter(farm) {
+      assert.deepEqual(
+        farm.fields[0].rows.map((r) => r.state),
+        ['soil', 'ripe', 'ripe', 'ripe', 'ripe', 'ripe'],
+      )
+    },
+  },
+}
+
+test('all three debug presets run cleanly, produce bounded reports, and finish in place with a 1-line fix', () => {
+  assert.deepEqual(
+    debugPresets.map((preset) => preset.id),
+    ['skipped', 'sections', 'unmoved'],
+  )
+  for (const preset of debugPresets) {
+    const expected = presetExpectations[preset.id]
+    const progress = coachDemoProgress(preset.id)
+    assert.equal(progress.code, preset.starters.python)
+    assert.equal(progress.otherDrafts.typescript.code, preset.starters.typescript)
+
+    for (const language of ['python', 'typescript']) {
+      const source = preset.starters[language]
+      assert.equal(harvestExample(progress.farm, language, source), undefined)
+
+      const first = run(progress.farm, language, source)
+      assert.equal(first.farm.stock.wheat, expected.crates)
+      expected.checkAfter(first.farm)
+
+      const report = coachReport(first.farm, first.farm.fields[0], '', [])
+      assert.ok(report.length <= reportLimit)
+      assert.doesNotThrow(() => JSON.parse(report))
+
+      const example = harvestExample(first.farm, language, source)
+      if (expected.hasExample) assert.ok(example)
+      else assert.equal(example, undefined)
+
+      const fixed = expected.fix[language](source)
+      const change = scriptChange(source, fixed)
+      assert.ok(change)
+      assert.ok(change.removed.length <= 1 && change.added.length <= 1)
+
+      const second = run(first.farm, language, fixed)
+      assert.equal(second.farm.day, progress.farm.day)
+      assert.equal(second.farm.stock.wheat, 6)
+      assert.equal(second.farm.harvests, 6)
+      assert.equal(harvestGoal.check(second.farm).done, true)
+      assert.equal(run(progress.farm, language, fixed).farm.stock.wheat, 6)
+    }
+  }
 })

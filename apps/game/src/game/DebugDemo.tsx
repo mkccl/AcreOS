@@ -12,7 +12,13 @@ import {
 } from 'lucide-react'
 import { FarmLoading } from '@/components/start-menu/farm-loading'
 import { cn } from '@/lib/utils'
-import { coachDemoProgress, harvestExample, harvestGoal, starters } from './coachDemo'
+import {
+  coachDemoProgress,
+  debugPresets,
+  harvestExample,
+  harvestGoal,
+  type DebugPresetId,
+} from './coachDemo'
 import { CoachPanel, CoachTools, Star } from './CoachPanel'
 import { FieldMap } from './FieldMap'
 import { FieldView } from './FieldView'
@@ -30,7 +36,15 @@ import './debugDemo.css'
 
 export function DebugDemo() {
   const [round, setRound] = useState(0)
-  return <Harvest key={round} restart={() => setRound(round + 1)} />
+  const [presetId, setPresetId] = useState<DebugPresetId>('skipped')
+  return (
+    <Harvest
+      key={round}
+      presetId={presetId}
+      setPresetId={setPresetId}
+      restart={() => setRound((n) => n + 1)}
+    />
+  )
 }
 
 const titles = {
@@ -39,14 +53,28 @@ const titles = {
   restart: 'Restart the harvest?',
 }
 
-function Harvest({ restart }: { restart: () => void }) {
-  const [start] = useState(coachDemoProgress)
+function Harvest({
+  presetId,
+  setPresetId,
+  restart,
+}: {
+  presetId: DebugPresetId
+  setPresetId: (id: DebugPresetId) => void
+  restart: () => void
+}) {
+  const presetIndex = Math.max(
+    0,
+    debugPresets.findIndex((item) => item.id === presetId),
+  )
+  const preset = debugPresets[presetIndex]
+  const nextPreset = debugPresets[(presetIndex + 1) % debugPresets.length]
+  const [start] = useState(() => coachDemoProgress(presetId))
   const [ready, setReady] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [wide, setWide] = useState(false)
   const [reference, setReference] = useState(false)
   const [language, setLanguage] = useState<Language>('python')
-  const [drafts, setDrafts] = useState(starters)
+  const [drafts, setDrafts] = useState<Record<Language, string>>(preset.starters)
   const code = drafts[language]
   const [error, setError] = useState('')
   const [lastRun, setLastRun] = useState<string>()
@@ -59,7 +87,9 @@ function Harvest({ restart }: { restart: () => void }) {
   const attempted = farm !== start.farm || !!error || lastRun !== undefined
   const needsHelp = attempted && !done && !running
   const example =
-    needsHelp && !error && lastRun === code ? harvestExample(farm, language, code) : undefined
+    presetId === 'skipped' && needsHelp && !error && lastRun === code
+      ? harvestExample(farm, language, code)
+      : undefined
   const tutor = useCoach(sim, code, language, error, {
     checkOnMount: true,
     demo: true,
@@ -130,6 +160,22 @@ function Harvest({ restart }: { restart: () => void }) {
     sim.commit(start.farm)
     sim.changeView('rows')
     setLanguage(target)
+  }
+
+  function switchPreset(target: DebugPresetId) {
+    if (target === presetId || running) return
+    const chosen = debugPresets.find((item) => item.id === target) ?? debugPresets[0]
+    tutor.clear()
+    setError('')
+    setApplied(false)
+    setReference(false)
+    sim.setLine(0)
+    sim.setLogs([])
+    setLastRun(undefined)
+    sim.commit(start.farm)
+    sim.changeView('rows')
+    setDrafts(chosen.starters)
+    setPresetId(chosen.id)
   }
 
   function help() {
@@ -215,6 +261,21 @@ function Harvest({ restart }: { restart: () => void }) {
                 </span>
                 <span>{count}/6 crates</span>
               </div>
+              <div className="presetBar" role="group" aria-label="Bug scenario">
+                {debugPresets.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="presetPill"
+                    aria-pressed={item.id === presetId}
+                    disabled={running}
+                    title={item.summary}
+                    onClick={() => switchPreset(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
             </div>
           }
         />
@@ -258,6 +319,13 @@ function Harvest({ restart }: { restart: () => void }) {
                       <div className="success">
                         <Check size={16} /> Six crates in storage
                       </div>
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => switchPreset(nextPreset.id)}
+                      >
+                        Try next bug: {nextPreset.label} <ArrowRight />
+                      </button>
                       <Link to="/practice" className="link">
                         Try coding practice <ArrowRight />
                       </Link>
@@ -267,6 +335,9 @@ function Harvest({ restart }: { restart: () => void }) {
                   ) : needsHelp ? (
                     <>
                       {example && <div>Three rows are still ripe. Can you spot the pattern?</div>}
+                      {!example && !error && lastRun === preset.starters[language] && (
+                        <div>{preset.summary}</div>
+                      )}
                       {live && (
                         <button className="link" aria-haspopup="dialog" onClick={diagnose}>
                           <Star /> Diagnose with Gemini <ArrowRight />
@@ -298,13 +369,19 @@ function Harvest({ restart }: { restart: () => void }) {
                   ) : (
                     <>
                       <div className="success">The bakery needs six crates of wheat.</div>
-                      <div>Run the script and watch which rows the combine visits.</div>
+                      <div>
+                        {presetId === 'skipped'
+                          ? 'Run the script and watch which rows the combine visits.'
+                          : preset.summary}
+                      </div>
                       <div className="sub">
                         {tutor.guestOffered
                           ? 'Live Gemini diagnosis · No sign-in needed'
                           : tutor.available
                             ? 'Live Gemini diagnosis'
-                            : 'Saved Gemini example · No sign-in needed'}
+                            : presetId === 'skipped'
+                              ? 'Saved Gemini example · No sign-in needed'
+                              : 'Local hint · Live Gemini is off'}
                       </div>
                     </>
                   )}
@@ -358,8 +435,15 @@ function Harvest({ restart }: { restart: () => void }) {
             <h3>Six crates in storage</h3>
             <p>
               Every row is harvested. Switch to {language === 'python' ? 'TypeScript' : 'Python'} to
-              find a different cause for the same bug.
+              find a different cause for the same bug, or try the next bug scenario.
             </p>
+            <button
+              type="button"
+              className="coachLink"
+              onClick={() => switchPreset(nextPreset.id)}
+            >
+              Try {nextPreset.label} <ArrowRight size={16} />
+            </button>
           </>
         ) : applied ? (
           <>
@@ -370,12 +454,14 @@ function Harvest({ restart }: { restart: () => void }) {
           <>
             <h3>Can you spot the bug?</h3>
             <p>
-              The bakery needs six crates of wheat. Run the script and watch which rows the combine
-              visits.
+              {presetId === 'skipped'
+                ? 'The bakery needs six crates of wheat. Run the script and watch which rows the combine visits.'
+                : preset.summary}
             </p>
             <p>
-              After the run, open the coach to compare the field with your loop and try a
-              prediction.
+              {presetId === 'skipped'
+                ? 'After the run, open the coach to compare the field with your loop and try a prediction.'
+                : 'Run the script, then open the coach to diagnose the run with Gemini and test a fix.'}
             </p>
           </>
         )}

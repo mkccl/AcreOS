@@ -32,6 +32,34 @@
     display: flex;
     margin-top: 8px;
   }
+  .presetBar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 10px;
+  }
+  .presetPill {
+    font: 600 11px/1.25 var(--mono);
+    padding: 4px 7px;
+    border: 1px solid var(--border);
+    background: var(--screen);
+    color: var(--game-muted);
+    white-space: nowrap;
+  }
+  .presetPill:hover:not(:disabled) {
+    background: var(--raised);
+    border-color: var(--game-line);
+    color: var(--game-light);
+  }
+  .presetPill[aria-pressed='true'] {
+    background: var(--selected);
+    border-color: var(--game-gold);
+    color: var(--game-gold);
+  }
+  .presetPill:focus-visible {
+    outline: 2px solid var(--game-gold);
+    outline-offset: 1px;
+  }
   .logs .link {
     display: flex;
     align-items: center;
