@@ -1910,6 +1910,15 @@ export default function Game(props: GameProps) {
                 </p>
               </div>
               <div className="entry">
+                <b>Get help from the coach</b>
+                <p>
+                  When a script fails or leaves work undone, choose Gemini coach above the console.
+                  It highlights the rows and the line involved and asks you to predict what the code
+                  does. Review fix shows a suggested change before you use it. Local hints work
+                  offline. A live Gemini diagnosis needs Google sign-in.
+                </p>
+              </div>
+              <div className="entry">
                 <b>1. Supply the bakery</b>
                 <p>
                   Run {languages[language].file} to list your vehicles and call the tractor’s Whole

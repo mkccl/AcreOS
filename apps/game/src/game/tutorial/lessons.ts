@@ -8,7 +8,7 @@ export type Lesson = {
   text: string
   // The card sits below a machine in the scene, or points at a control.
   machine?: string
-  control?: 'scripts' | 'nextDay' | 'shop'
+  control?: 'scripts' | 'coach' | 'nextDay' | 'shop'
 }
 
 // Read the names and order from the farm, so a replay matches what the player owns now.
@@ -36,6 +36,11 @@ export function lessons(farm: Farm, fieldId: number, starterLoaded: boolean): Le
           ? 'Click the underlined ID to open the tractor’s job, then use the global tab to return. Press Run script to till every row.'
           : 'Preview shows what a script will do before you run it.'),
       control: 'scripts',
+    },
+    {
+      title: 'Ask the coach',
+      text: 'Stuck on a script? Open Gemini coach above the console. It points out the rows and the line involved and suggests a fix you can review.',
+      control: 'coach',
     },
     {
       title: 'Start the next day',

@@ -35,6 +35,19 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'gemini-guest-access',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'The debug demo now leads with a live Gemini diagnosis, and you can try three a day without signing in.',
+        link: { label: 'Try the debug demo', to: '/debug' },
+      },
+      {
+        text: 'After you ask for a diagnosis and then sign in or confirm access, Gemini starts on it right away. The farm tutorial and Field guide now introduce the Gemini coach.',
+      },
+    ],
+  },
+  {
     id: 'computer-and-fleet-examples',
     date: '2027-01-02',
     features: [

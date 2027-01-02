@@ -58,6 +58,9 @@ export function openAccounts(path: string) {
     CREATE TABLE IF NOT EXISTS gemini_usage (
       subject TEXT PRIMARY KEY, day TEXT NOT NULL, calls INTEGER NOT NULL, last_call INTEGER NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS gemini_guests (
+      digest TEXT PRIMARY KEY, confirmed_at INTEGER NOT NULL, expires INTEGER NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS farms (
       subject TEXT NOT NULL, slot TEXT NOT NULL, revision TEXT NOT NULL, data TEXT NOT NULL,
       PRIMARY KEY (subject, slot)
@@ -256,7 +259,19 @@ export async function readSession(request: Request, options: AccountOptions, bod
     .prepare('SELECT nonce, subject, email, expires FROM sessions WHERE digest = ? AND expires > ?')
     .get(tokenHash, Date.now()) as Session | undefined
 
-  return { db, session, tokenHash, body, cookie }
+  // Keeps an anonymous session for guest diagnoses. Signing in still rotates it.
+  const extend = (seconds: number) => {
+    const now = Date.now()
+    const expires = now + seconds * 1000
+    const { changes } = db
+      .prepare(
+        'UPDATE sessions SET expires = ? WHERE digest = ? AND subject IS NULL AND expires > ?',
+      )
+      .run(expires, tokenHash, now)
+    if (changes) return { expires, cookie: cookie(sessionCookie ?? '', seconds) }
+  }
+
+  return { db, session, tokenHash, body, cookie, extend }
 }
 
 export function loginChallenge(

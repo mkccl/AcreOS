@@ -25,7 +25,7 @@ The [first commit](https://github.com/mkccl/AcreOS/commit/2397ee44c32a71b7a9054b
 Choose **Debug with Gemini** on the main menu or open [the debug demo](https://play.acreos.hivedale.com/debug). No save slot or sign-in is needed.
 
 1. Choose **Run script**. The combine picks up three of the six wheat crates. Watch it return to its parking spot.
-2. Choose **See Gemini example**. The coach opens in the center of the screen with the line to inspect and a question. Choose an answer for an explanation. **View rows 2, 4, 6** takes you back to the field, and **Resume lesson** reopens the coach with your answer intact.
+2. Choose **Diagnose with Gemini** for a live diagnosis, or **See Gemini example** in the console for a saved one. When live Gemini is off, **See Gemini example** is the main button. The coach opens in the center of the screen with the line to inspect and a question. Choose an answer for an explanation. **View rows 2, 4, 6** takes you back to the field, and **Resume lesson** reopens the coach with your answer intact.
 3. Edit the loop yourself or choose **Review fix** and **Use this script**. Choose **Run script** again. The combine finishes the three remaining rows on the same field.
 4. Switch to **TypeScript** for a fresh field and a different bug. Switching languages keeps both drafts. Restarting clears them.
 
@@ -35,7 +35,7 @@ Choose **Debug with Gemini** on the main menu or open [the debug demo](https://p
 
 The demo includes two [saved Gemini Hydrogen responses](apps/game/src/game/coachDemo.ts), one per language. The Python diagnosis used a field image, the script and a structured report. The TypeScript diagnosis used the script and report. Each replay is labelled **Saved Gemini example** and appears only for its matching starter and field result. Replaying a response makes no model call. **Local hint** comes from game rules.
 
-On a [configured installation](#optional-gemini-setup), **Diagnose with Gemini** requests a new diagnosis in the demo or a regular farm. The [server](apps/game/src/server/coach.server.ts) checks sign-in, age confirmation and request limits. The [Gemini API adapter](apps/game/src/game/gemini.server.ts) supplies the selected language’s game API, the script, row states, a summary of the last run, recent logs and errors, plus a JPEG of the field when WebGL is available. The response identifies affected rows and a source line, asks a two-choice prediction question, explains the answer and proposes an editable script.
+On a [configured installation](#optional-gemini-setup), **Diagnose with Gemini** requests a new diagnosis in the demo or a regular farm. In the demo it is the main button after a run. If you cancel, reach a limit or get no answer, the coach shows the saved example or a local hint. The [server](apps/game/src/server/coach.server.ts) checks sign-in or [guest access](#guest-diagnoses-in-the-demo), age confirmation and request limits. The [Gemini API adapter](apps/game/src/game/gemini.server.ts) supplies the selected language’s game API, the script, row states, a summary of the last run, recent logs and errors, plus a JPEG of the field when WebGL is available. The response identifies affected rows and a source line, asks a two-choice prediction question, explains the answer and proposes an editable script.
 
 On a farm, the [coach context](apps/game/src/game/coachFiles.ts) adds the script’s role, so a tractor job, harvester job, field plan or farm plan gets the commands and an example for that role. It also includes the machine roster and the saved source of up to eight jobs, plans and helpers the script calls. When the fault is in one of those files, the coach names it and **Use this script** opens that file with the fix as an unsaved draft. Local hints for harvester jobs and plans explain the problem without offering a replacement script.
 
@@ -153,7 +153,7 @@ After a deploy, run `pnpm check:live`. It requests the game links in this README
 
 Choose **New Game**. If you’re signed out, sign in with Google for cloud saves when available or choose **Play offline** to save in this browser. Name your farm and select **Start Game**. You can keep the suggested [farm seed](#farm-seeds).
 
-You start on your farm with a five-step tutorial. The camera visits your tractor and your harvester, then the cards point out where to find their scripts, the **Next day** button and the shop. Everything on the farm works as usual in the meantime. Running the first script counts as its step.
+You start on your farm with a six-step tutorial. The camera visits your tractor and your harvester, then the cards point out where to find their scripts, the **Gemini coach**, the **Next day** button and the shop. Everything on the farm works as usual in the meantime. Running the first script counts as its step.
 
 Choose **Skip tutorial** or press Escape to leave it at any point. To see it again, open **Guide → Replay farm tutorial**.
 
@@ -748,7 +748,7 @@ Choose **Gemini coach** above the console. The dialog shows the relevant code an
 
 Live assistance is off by default. Local hints work without Google sign-in, age confirmation or an API key. Opening the coach checks availability and account status without uploading the script or capturing a field image.
 
-When enabled, choosing **Diagnose with Gemini** in a farm or in the demo asks guests to sign in with Google inside the coach dialog. The current browser farm stays local. Players must then confirm they are at least 18 and select **Enable Gemini**. Cancelling leaves local hints available. AcreOS stores the confirmation timestamp against the verified Google account ID in SQLite, without collecting a birth date. It remembers the choice across sessions and devices. Signing in or confirming alone never requests a diagnosis.
+When enabled, choosing **Diagnose with Gemini** in a farm asks guests to sign in with Google inside the coach dialog. The current browser farm stays local. Players must then confirm they are at least 18 and select **Diagnose with Gemini** in the dialog. Cancelling leaves local hints available. AcreOS stores the confirmation timestamp against the verified Google account ID in SQLite, without collecting a birth date. It remembers the choice across sessions and devices. The dialog says that continuing sends the current run to Gemini. Once sign-in and confirmation are complete, AcreOS starts the diagnosis the player asked for. Cancelling sends nothing.
 
 **Diagnose with Gemini** sends the current script, the saved scripts it calls, your machines with the names and IDs of their linked scripts, farm report (including a summary of the last run, recent log entries and errors) and a field image when WebGL is available to the server for analysis by Google Gemini. Use only scripts and logs you are comfortable sharing. The server defines the question. No suggestion runs automatically.
 
@@ -757,6 +757,14 @@ Before enabling live assistance, review the [Gemini API terms](https://ai.google
 For an eligible installation, configure [Google sign-in](#google-sign-in-and-cloud-saves) and the shared persistent database, then set `ACREOS_GEMINI_ENABLED=true` and `GEMINI_API_KEY` in the server environment or in `apps/game/.env.local` for development. Restart the server. Optionally set `GEMINI_MODEL` to a multimodal model supporting structured output. Keep keys on the server. Set the flag to `false` and restart to disable live calls without affecting saves.
 
 The server allows 15 requests per Google account and 300 across the site per UTC day, with 20 seconds between requests per account. It counts dispatched requests even if the provider fails. The SQLite usage record holds the most recent usage day, count and last request time for each account. At the limit or during an outage, players can still use local hints. The coach says whether they need to wait a few seconds or until the daily reset, and whether Gemini timed out, was busy or failed for another reason. Change the daily limits with `ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT` and `ACREOS_GEMINI_SITE_DAILY_LIMIT`. A blank or invalid value keeps the default, and `0` refuses every request.
+
+#### Guest diagnoses in the demo
+
+In the [debug demo](#debug-the-harvest-with-gemini), players can try live Gemini without a Google account. Farms still require Google sign-in. Guests tick the same 18+ confirmation. AcreOS stores its timestamp against the anonymous browser session, which lasts 24 hours from then, and checks it on every guest request. Signing in later does not carry it over to the account.
+
+The server allows 3 guest diagnoses per session and 60 across the site per UTC day, with 20 seconds between requests per session. Guest requests also count toward the site limit above. When the guest allowance runs out, the coach offers Google sign-in. AcreOS stores no IP addresses, so clearing cookies starts a new session within the shared limit of 60.
+
+The [guest handler](apps/game/src/server/guestCoach.server.ts) accepts only the demo scenario. It builds the farm report from the demo's six rows and a few checked values, such as row states, the rows the last run worked, the error and eight short log lines. Guests can send scripts up to 2,000 characters and no field image. Guest access is on whenever live assistance is. Set `ACREOS_GEMINI_GUESTS_ENABLED=false` and restart to require sign-in in the demo too.
 
 #### Gemini calls and logs
 

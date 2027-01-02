@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { CoachFailure } from '../game/coachErrors.ts'
 import { getAdvice, type Context } from '../game/gemini.server.ts'
 import { defaultModel, GeminiError, type GeminiOptions } from '../game/geminiTransport.server.ts'
+import { guestDailyLimit } from '../game/guestCoach.ts'
 import { reply } from './accounts.server.ts'
 
 export type UsageOptions = {
@@ -63,6 +64,70 @@ export function reserve(
   if (Number(total?.calls) >= site) return { error: 'site_limit' }
   const wait = Number(own?.last_call ?? now) + cooldown - now
   return { error: 'cooldown', retryAfter: Math.max(1, Math.ceil(wait / 1000)) }
+}
+
+// Guest rows share the table, so they also count toward the site limit.
+const guestPrefix = 'guest:'
+export const guestSiteLimit = 60
+const guestCalls = `(SELECT COALESCE(SUM(calls), 0) FROM gemini_usage
+  WHERE day = ? AND substr(subject, 1, ${guestPrefix.length}) = '${guestPrefix}')`
+
+function guestLimits(options: UsageOptions) {
+  const { site, account } = dailyLimits(options)
+  return { ...options, siteLimit: site, accountLimit: Math.min(account, guestDailyLimit) }
+}
+
+// Diagnoses this guest may still request today, ignoring the overall site limit.
+export function guestAllowance(
+  db: DatabaseSync,
+  digest: string | undefined,
+  options: UsageOptions,
+) {
+  const day = new Date().toISOString().slice(0, 10)
+  const own = digest
+    ? db
+        .prepare('SELECT calls FROM gemini_usage WHERE subject = ? AND day = ?')
+        .get(guestPrefix + digest, day)
+    : undefined
+  const total = db.prepare(`SELECT ${guestCalls} AS calls`).get(day)
+  return Math.max(
+    0,
+    Math.min(
+      guestLimits(options).accountLimit - Number(own?.calls ?? 0),
+      guestSiteLimit - Number(total?.calls ?? 0),
+    ),
+  )
+}
+
+export function reserveGuest(
+  db: DatabaseSync,
+  digest: string,
+  options: UsageOptions,
+): CoachFailure | undefined {
+  const now = Date.now()
+  const day = new Date(now).toISOString().slice(0, 10)
+  const subject = guestPrefix + digest
+  const limits = guestLimits(options)
+  // One transaction keeps the guest total and the reservation together.
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    db.prepare(
+      `DELETE FROM gemini_usage WHERE substr(subject, 1, ${guestPrefix.length}) = '${guestPrefix}'
+       AND day <> ? AND last_call <= ?`,
+    ).run(day, now - cooldown)
+    const total = Number(db.prepare(`SELECT ${guestCalls} AS calls`).get(day)?.calls)
+    const own = db
+      .prepare('SELECT calls FROM gemini_usage WHERE subject = ? AND day = ?')
+      .get(subject, day)
+    const spent = Number(own?.calls ?? 0) >= limits.accountLimit
+    const refused: CoachFailure | undefined =
+      !spent && total >= guestSiteLimit ? { error: 'site_limit' } : reserve(db, subject, limits)
+    db.exec('COMMIT')
+    return refused
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
 }
 
 const writeLog = (entry: object) => console.log(JSON.stringify(entry))

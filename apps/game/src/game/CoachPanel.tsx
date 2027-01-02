@@ -98,9 +98,9 @@ export function CoachPanel({ tutor, apply, applyToFile, localFarm = false, child
             <X size={21} />
           </button>
         </header>
-        {answer ? (
+        {answer || (visible && (gate || phase)) ? (
           <LessonPanel
-            key={answer.id}
+            key={answer?.id}
             tutor={tutor}
             apply={apply}
             applyToFile={applyToFile}
@@ -181,6 +181,7 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
       <GeminiAccess
         initial={gate}
         localFarm={localFarm}
+        tooLong={tutor.tooLongForGuest}
         onReady={tutor.enable}
         onCancel={tutor.dismissGate}
       />
@@ -192,11 +193,16 @@ function LessonPanel({ tutor, apply, applyToFile, localFarm = false }: Props) {
           Gemini is checking your code and field…
         </p>
         <footer>
-          <PixelButton onClick={tutor.cancel}>Stop waiting</PixelButton>
+          <PixelButton onClick={tutor.stop}>Stop waiting</PixelButton>
         </footer>
       </>
     )
-  if (!answer) return null
+  if (!answer)
+    return (
+      <p className="coachBody" role="status">
+        Checking access…
+      </p>
+    )
   const { lesson, label, target } = answer
   const source = target?.source ?? answer.source
   const { line, rows, quiz } = lesson

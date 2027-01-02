@@ -11,6 +11,7 @@ const gap = 18
 const margin = 10
 const controls = {
   scripts: '.fleetControls',
+  coach: '.consoleTabs [aria-haspopup="dialog"]',
   nextDay: '.field .tomorrow',
   shop: '.farmNav [aria-label="Shop"]',
 }
@@ -34,7 +35,7 @@ type Props = {
   close: () => void
 }
 
-// Introduces the machines, scripts, Next day and shop in the running game. Every control
+// Introduces the machines, scripts, coach, Next day and shop in the running game. Every control
 // stays usable, and nothing here changes the farm or its scripts.
 export function Tutorial({
   sim,
@@ -53,6 +54,7 @@ export function Tutorial({
   const steps = lessons(farm, fieldId, starterLoaded)
   const lesson = steps[step]
   const last = step === steps.length - 1
+  const inWorkspace = lesson.control === 'scripts' || lesson.control === 'coach'
   const open = !covered && !running
   const nextButton = useRef<HTMLButtonElement>(null)
   const [card, setCard] = useState<HTMLElement | null>(null)
@@ -89,12 +91,12 @@ export function Tutorial({
     if (covered && last) finish()
   }, [covered])
 
-  // Show the scripts for their lesson. Going back to Full view moves on from it.
+  // Show the scripts for their lessons. Going back to Full view moves past them.
   useLayoutEffect(() => {
-    if (lesson.control === 'scripts') showWorkspace()
+    if (inWorkspace) showWorkspace()
   }, [step])
   useEffect(() => {
-    if (wide && lesson.control === 'scripts') setStep(step + 1)
+    if (wide && inWorkspace) setStep(steps.findIndex((l) => l.control === 'nextDay'))
   }, [wide])
 
   // Where the field and workspace share one column, scroll the control and card into view.
@@ -163,9 +165,11 @@ export function Tutorial({
                 ? stacked
                   ? 'top'
                   : 'left'
-                : stacked || lesson.control === 'nextDay'
-                  ? 'bottom'
-                  : 'top'
+                : lesson.control === 'coach'
+                  ? 'top'
+                  : stacked || lesson.control === 'nextDay'
+                    ? 'bottom'
+                    : 'top'
             }
             align={
               lesson.control === 'nextDay'
@@ -178,7 +182,7 @@ export function Tutorial({
             collisionPadding={margin}
             collisionAvoidance={{
               // The dock is at the bottom in Full view.
-              side: lesson.control === 'shop' ? 'flip' : 'shift',
+              side: lesson.control === 'shop' || lesson.control === 'coach' ? 'flip' : 'shift',
               align: 'shift',
             }}
             sticky
