@@ -190,6 +190,10 @@
       tbody :is(th, td) {
         vertical-align: top;
       }
+      tbody th[scope='row'] {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
       :is(th, td):last-child {
         padding-right: 0;
       }

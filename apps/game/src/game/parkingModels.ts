@@ -1,7 +1,6 @@
 import * as T from 'three'
-import { harvesterIds } from './harvesters.ts'
 import { modelParts } from './modelParts.ts'
-import { aisleX, bayPitch, firstBayZ, parkingBay, parkingRows } from './parking.ts'
+import { aisleX, bayPitch, firstBayZ, parkingSlot, parkingRows } from './parking.ts'
 
 const steel = 0x45535b,
   silver = 0xacbdbe,
@@ -9,7 +8,7 @@ const steel = 0x45535b,
   safety = 0xffb52b
 
 // The apron grows by two bays at a time. Batch the fixed geometry for each
-// pair so even the full yard only adds seven draw calls plus the gravel.
+// pair so an extra rank of equipment only adds one draw call.
 export function createParking(rand: () => number) {
   const { box, place, tube, finish } = modelParts(rand)
   const yard = new T.Group()
@@ -71,9 +70,9 @@ export function createParking(rand: () => number) {
     }
   }
 
-  const rows = Array.from({ length: parkingRows }, (_, row) => {
-    for (let i = row * 2; i < Math.min(row * 2 + 2, harvesterIds.length); i++) {
-      const bay = parkingBay(harvesterIds[i])
+  function createRow(row: number) {
+    for (let i = row * 2; i < row * 2 + 2; i++) {
+      const bay = parkingSlot(i)
       place([bay.x, 0, bay.z], [0, -bay.angle, 0], () => stall(i + 1))
     }
     const z = firstBayZ + row * bayPitch
@@ -91,6 +90,11 @@ export function createParking(rand: () => number) {
     const pair = finish('Harvester bays ' + (row * 2 + 1) + '–' + (row * 2 + 2))
     yard.add(pair)
     return pair
-  })
-  return { yard, rows }
+  }
+  const rows = Array.from({ length: parkingRows }, (_, i) => createRow(i))
+  function show(count: number) {
+    while (rows.length < count) rows.push(createRow(rows.length))
+    rows.forEach((row, i) => (row.visible = i < count))
+  }
+  return { yard, rows, show }
 }

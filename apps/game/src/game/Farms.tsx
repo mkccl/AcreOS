@@ -3,7 +3,8 @@ import { ArrowRight, CalendarClock, ChevronRight, Truck } from 'lucide-react'
 import { todayNet } from './cashFlow'
 import { CropIcon, type BusinessProps } from './Business'
 import { cropInfo, crops } from './crops'
-import { cashChange, money, tractorName, type Farm, type Program } from './farm'
+import { cashChange, money, type Farm, type Program } from './farm'
+import { primaryName } from './machines'
 import { buyerGoal } from './market'
 import {
   capacity,
@@ -83,6 +84,7 @@ function Ledger({ farm }: { farm: Farm }) {
 type Props = BusinessProps & { programs: Program[]; choose: (id: number) => void }
 export function Farms(props: Props) {
   const { farm, field, busy, trade, open, choose, programs } = props
+  const tractorCount = farm.fields.length + (farm.extraTractors?.length ?? 0)
   function fields(site: number) {
     return (
       <div className="fleetFields">
@@ -96,7 +98,7 @@ export function Farms(props: Props) {
                   {f.name} <ChevronRight size={14} />
                 </span>
                 <small>
-                  {tractorName(f)} · {driver?.name || 'Manual'}
+                  {primaryName(farm, f)} · {driver?.name || 'Manual'}
                 </small>
               </button>
             )
@@ -108,8 +110,8 @@ export function Farms(props: Props) {
     <>
       <div className="ledger">
         <span>
-          {farm.depots.length + 1} / {estates.length + 1} farms · {farm.fields.length}{' '}
-          {farm.fields.length === 1 ? 'tractor' : 'tractors'}
+          {farm.depots.length + 1} / {estates.length + 1} farms · {tractorCount}{' '}
+          {tractorCount === 1 ? 'tractor' : 'tractors'}
         </span>
         <button className="link" onClick={() => open('programs')}>
           <CalendarClock /> Schedules

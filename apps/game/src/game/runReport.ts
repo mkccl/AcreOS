@@ -3,10 +3,13 @@ import { rowYield } from './growing.ts'
 import { cropInfo } from './market.ts'
 
 type Work = { label: string; sections: number; rows: number; crates: number }
-type TractorReport = {
+type MachineReport = {
   fieldId: number
   field: string
   model: string
+  machineId?: string
+  planName?: string
+  planLine?: number
   program?: string
   earned: number
   spent: number
@@ -18,7 +21,7 @@ type TractorReport = {
 type Morning = {
   day: number
   overnight?: number
-  tractors: TractorReport[]
+  tractors: MachineReport[]
   warning?: string
   events?: string[]
 }
@@ -49,6 +52,10 @@ export function reportTotals(days: Morning[]) {
 // another field's earlier planned commands, so compare adjacent live states.
 export function recordCommit(report: Report, before: Farm, step: Step) {
   const after = step.state
+  // A direct machine or field run starts today, without a dawn step. Old
+  // manual scripts can still run commands before the first scheduled morning.
+  if (!report.days.length && step.kind !== 'wait' && (step.machineId || step.planName))
+    report.days.push({ day: after.day, tractors: [] })
   if (step.kind === 'wait') {
     if (report.days.length === 30) {
       report.days.shift()
@@ -66,16 +73,25 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
   const day = report.days.at(-1)
   if (!day) return
   const field = step.vehicle?.from ?? before.fields[step.field]
-  const program = step.program
-  const model = tractorName(field)
+  const { machineId, planName, planLine, program } = step
+  const model = step.machineName ?? tractorName(field)
   let entry = day.tractors.find(
-    (t) => t.fieldId === field.id && t.program === program && t.model === model,
+    (t) =>
+      t.fieldId === field.id &&
+      t.machineId === machineId &&
+      t.model === model &&
+      t.program === program &&
+      t.planName === planName &&
+      t.planLine === planLine,
   )
   if (!entry) {
     entry = {
       fieldId: field.id,
       field: field.name,
       model,
+      machineId,
+      planName,
+      planLine,
       program,
       earned: 0,
       spent: 0,
@@ -110,10 +126,11 @@ export function recordCommit(report: Report, before: Farm, step: Step) {
       'shuttle',
       'collect',
       'route',
-    ].includes(step.kind) &&
-    entry.events.length < 6
-  )
-    entry.events.push(step.message.slice(0, 300))
+    ].includes(step.kind) ||
+    (step.kind === 'memory' && step.planName && !step.value)
+  ) {
+    if (entry.events.length < 6) entry.events.push(step.message.slice(0, 300))
+  }
   if (step.kind !== 'work' || step.section === undefined) return
   for (const index of step.worked ?? []) {
     const row = field.rows[index]

@@ -38,13 +38,13 @@ import {
   seedReserve,
   TANK_LITRES,
   tractorModels,
-  tractorName,
   tractorQuote,
   tractors,
   type Farm,
   type Field,
   type TractorModel,
 } from './farm'
+import { primaryName } from './machines'
 import { harvesterCrops, harvesterIds, machineSpecs, isHarvester } from './harvesters'
 import { cropInfo } from './crops'
 import { capacity, stored } from './market'
@@ -303,7 +303,7 @@ function Workshop({
                     {field.name}
                   </Stat>
                   <Stat icon={Tractor} label="Tractor">
-                    {tractorName(field)}
+                    {primaryName(farm, field)}
                   </Stat>
                   <Stat icon={LandPlot} label="Rows">
                     {field.rows.length}

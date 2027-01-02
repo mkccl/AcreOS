@@ -15,6 +15,7 @@ import { capacity, stored } from './market'
 import { depotCapacity, estates } from './logistics'
 import { products, productInfo } from './industry'
 import { scheduleStop, type Clip } from './playback'
+import { MachineTimeline } from './MachineTimeline'
 import './runPreview.css'
 
 type Props = {
@@ -25,9 +26,19 @@ type Props = {
   mornings?: number
   play: (single: boolean) => void
   close: () => void
+  backLabel?: string
 }
 
-export function RunPreview({ farm, fieldId, clips, error, mornings = 0, play, close }: Props) {
+export function RunPreview({
+  farm,
+  fieldId,
+  clips,
+  error,
+  mornings = 0,
+  play,
+  close,
+  backLabel,
+}: Props) {
   const end = clips?.at(-1)?.step.state
   if (!clips && !error)
     return (
@@ -43,18 +54,20 @@ export function RunPreview({ farm, fieldId, clips, error, mornings = 0, play, cl
           {error || 'No actions planned. Check the row conditions in your script.'}
         </p>
         <Button className="primary" onClick={close}>
-          {mornings ? 'Back to schedules' : 'Back to editor'}
+          {backLabel ?? (mornings ? 'Back to schedules' : 'Back to editor')}
         </Button>
       </>
     )
   // The field's tractor can be idle throughout a harvester-only plan.
   let selected = end.fields[fieldId]
+  let machineName: string | undefined
   for (let i = clips.length - 1; i >= 0; i--) {
     const { step } = clips[i]
     if (step.kind === 'wait') break
     if (step.field !== fieldId) continue
     if (step.vehicle) {
       selected = step.vehicle.to
+      machineName = step.machineName
       break
     }
     if (['work', 'move', 'drive', 'park', 'attach', 'shuttle'].includes(step.kind)) break
@@ -101,7 +114,10 @@ export function RunPreview({ farm, fieldId, clips, error, mornings = 0, play, cl
         </div>
       </dl>
       <small>
-        {selected.name} · {selected.activeHarvester && tractorName(selected) + ' · '}
+        {selected.name} ·{' '}
+        {machineName
+          ? machineName + ' · '
+          : selected.activeHarvester && tractorName(selected) + ' · '}
         {selected.fuel} L remaining
         {end.deliveries > farm.deliveries &&
           ' · Orders delivered ' + (end.deliveries - farm.deliveries)}
@@ -125,7 +141,9 @@ export function RunPreview({ farm, fieldId, clips, error, mornings = 0, play, cl
           <AlertTriangle size={16} />
           <span>
             {warning.program &&
-              warning.state.fields[warning.field].name + ' · ' + warning.program + ' · '}
+              [warning.state.fields[warning.field].name, warning.machineName, warning.program]
+                .filter(Boolean)
+                .join(' · ') + ' · '}
             {warning.message}
             {warnings.length > 1 && ' · ' + (warnings.length - 1) + ' more warnings'}
           </span>
@@ -184,6 +202,15 @@ function PlannedActions({ farm, clips }: { farm: Farm; clips: Clip[] }) {
   }
   return (
     <>
+      {clips.some((c) => c.step.machineId) && (
+        <MachineTimeline
+          clips={clips}
+          inspect={(i) => {
+            setPicked(clips[i])
+            focus(i)
+          }}
+        />
+      )}
       <fieldset onKeyDown={onKeyDown}>
         <legend>Choose an action to inspect the farm at that point.</legend>
         <ol className="previewSteps" ref={list}>
@@ -272,8 +299,8 @@ function PlannedActions({ farm, clips }: { farm: Farm; clips: Clip[] }) {
               </tr>
             </thead>
             <tbody>
-              {result.fields.map(({ name, active, added, values }) => (
-                <tr key={name} data-active={active}>
+              {result.fields.map(({ name, active, added, values }, i) => (
+                <tr key={i} data-active={active}>
                   <th scope="row">
                     {name}
                     {added && <small>New</small>}
@@ -335,9 +362,12 @@ const PlannedAction = memo(function PlannedAction({
         <span>
           {step.program && (
             <small>
-              {field.name} · {step.program}
+              {[field.name, step.machineName, step.program].filter(Boolean).join(' · ')}
+              {step.planName && step.planName !== step.program && ' ← ' + step.planName}
+              {!!step.planLine && ' L' + step.planLine}
             </small>
           )}
+          {clip.waitReason && <small className="warning">Queued · {clip.waitReason}</small>}
           {move && (
             <small>
               Move {move.value} to {position(field) * STEP_LENGTH} m

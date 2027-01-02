@@ -1,5 +1,6 @@
 import { apiFor } from './api.ts'
 import type { Language } from './language.ts'
+import type { FleetRole } from './machineExamples.ts'
 
 export type ApiKind = 'function' | 'property' | 'enum'
 export type ApiFilter = 'all' | ApiKind
@@ -84,13 +85,14 @@ export function parseApiEntries(entries: ReadonlyArray<readonly string[]>): ApiR
   })
 }
 
-const cache: Partial<Record<Language, ApiReferenceEntry[]>> = {}
+const cache = new Map<string, ApiReferenceEntry[]>()
 
-export function apiReferenceFor(language: Language): ApiReferenceEntry[] {
-  let parsed = cache[language]
+export function apiReferenceFor(language: Language, role?: FleetRole): ApiReferenceEntry[] {
+  const key = language + (role ?? '')
+  let parsed = cache.get(key)
   if (!parsed) {
-    parsed = parseApiEntries(apiFor(language))
-    cache[language] = parsed
+    parsed = parseApiEntries(apiFor(language, role))
+    cache.set(key, parsed)
   }
   return parsed
 }
@@ -100,7 +102,11 @@ export function tokenizeQuery(query: string): string[] {
 }
 
 function commandNames(item: string): string[] {
-  const withoutArgs = item.split('(')[0].trim().toLowerCase()
+  // Keep the method name on chained calls such as machines.tractor().run(...).
+  const withoutArgs = item
+    .replace(/\([^)]*\)/g, '')
+    .trim()
+    .toLowerCase()
   const names = [withoutArgs]
   const dot = withoutArgs.lastIndexOf('.')
   if (dot !== -1 && dot < withoutArgs.length - 1) {
@@ -285,6 +291,7 @@ export async function copySnippet(text: string, env?: ClipboardEnv): Promise<Cop
 // A combined entry can belong to more than one topic (e.g. row.perennial and tractor.clear).
 export const apiTopics = {
   tractor: ['tractor'],
+  fleet: ['machine', 'job', 'machines', 'harvester', 'fields'],
   field: ['field', 'row', 'RowState'],
   crop: ['Crop', 'Product'],
   farm: ['farm'],

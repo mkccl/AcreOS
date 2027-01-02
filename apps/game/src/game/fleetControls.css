@@ -1,0 +1,139 @@
+.app.farmHud .fleetControls {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 5px;
+  min-height: 38px;
+  padding: 3px 8px;
+  font-size: 12px;
+  background: #222442;
+  border-bottom: 1px solid #474967;
+  label,
+  button {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 30px;
+    padding-inline: 5px;
+    color: var(--game-light);
+  }
+  label {
+    min-width: 0;
+    flex: 1;
+    background: var(--game-ink);
+  }
+  svg {
+    flex: none;
+    color: var(--game-gold);
+  }
+  select {
+    min-width: 0;
+    width: 100%;
+    border: 0;
+    background-color: var(--game-ink);
+    color: var(--game-light);
+    cursor: pointer;
+    text-overflow: ellipsis;
+    font: inherit;
+    min-height: 28px;
+  }
+  button:hover:not(:disabled) {
+    color: var(--game-gold);
+    background-color: var(--raised);
+  }
+  @container editor-pane (width < 370px) {
+    button span {
+      display: none;
+    }
+    button {
+      min-width: 30px;
+    }
+  }
+}
+.app.gameMenu .newFleetScript {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  header,
+  .actions,
+  .scheduleChoice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  header svg {
+    color: var(--game-gold);
+    flex: none;
+  }
+  header h2,
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .fleetFormRow {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(130px, 1fr) minmax(0, 2fr);
+  }
+  @container (width < 460px) {
+    .fleetFormRow {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  label {
+    display: grid;
+    min-width: 0;
+    gap: 6px;
+    color: var(--game-light);
+  }
+  select,
+  input:not([type='checkbox']) {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+  }
+  .scheduleChoice {
+    align-items: flex-start;
+    cursor: pointer;
+  }
+  .scheduleChoice input[type='checkbox'] {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    accent-color: var(--game-gold);
+  }
+  small {
+    display: block;
+    color: var(--game-muted);
+    line-height: 1.5;
+    margin-top: 3px;
+  }
+  summary {
+    color: var(--game-gold);
+    cursor: pointer;
+  }
+  pre {
+    overflow: auto;
+    max-height: 32dvh;
+    margin: 10px 0 0;
+    background: var(--game-ink);
+    padding: 12px;
+    font: 13px/1.6 var(--mono);
+  }
+  .actions {
+    flex-wrap: wrap;
+  }
+}
+.app.gameMenu .rotationStart {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  small {
+    color: var(--game-muted);
+    flex: 1 1 195px;
+  }
+}

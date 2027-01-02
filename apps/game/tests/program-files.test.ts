@@ -547,3 +547,81 @@ test('Schedules opens workspace files in place and protects drafts from other fi
   assert.match(picker, /selected="">● North · Python · North Field/)
   assert.match(picker, /aria-label="Discard file edits"/)
 })
+
+test('day-one script library keeps machine routines and plans out of tractor assignments', () => {
+  const farm = initial()
+  const active: Program = {
+    name: 'Sow',
+    code: 'print(machine.name)',
+    role: 'machine',
+    fields: [],
+    machines: ['tractor-1'],
+  }
+  const programs: Program[] = [
+    active,
+    { name: 'Morning', code: 'print(1)', fields: [] },
+    { name: 'Rotation', role: 'field', code: 'print(1)', fields: [] },
+    { name: 'Priorities', role: 'farm', enabled: true, code: 'print(1)', fields: [] },
+  ]
+  const html = renderToStaticMarkup(
+    createElement(Programs, {
+      farm,
+      programs,
+      activeFile: active.name,
+      field: farm.fields[0],
+      code: active.code,
+      language: 'python',
+      busy: false,
+      openFile() {},
+      onOpenMachines() {},
+      onOpenOperations() {},
+    }),
+  )
+  const schedule = html.match(/<select aria-label="Schedule for North Field".*?<\/select>/)?.[0]
+  assert.ok(schedule)
+  assert.match(schedule, /Morning/)
+  assert.doesNotMatch(schedule, /Sow|Rotation|Priorities/)
+  assert.match(html, /aria-label="Open Sow"/)
+  assert.match(html, /aria-label="Open Rotation"/)
+  assert.match(html, /aria-label="Open Priorities"/)
+  assert.match(html, /aria-label="Load Morning"/)
+  assert.doesNotMatch(html, /Use Sow as helper|Save &amp; schedule|Update Morning/)
+  assert.match(html, /Preview schedule/)
+})
+
+test('the explorer shows every linked machine with one selected copy and hides locked files', async (t) => {
+  const { AdvancedWorkspace } = await vite.ssrLoadModule('/src/game/AdvancedWorkspace.tsx')
+  const browser = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { innerWidth: 1400 } })
+  t.after(() => {
+    if (browser) Object.defineProperty(globalThis, 'window', browser)
+    else Reflect.deleteProperty(globalThis, 'window')
+  })
+  const farm = purchase(
+    { ...initial(), balance: 5000, deliveries: 2, served: ['bakery', 'stand'] },
+    0,
+    'field',
+  )
+  farm.machineNames = { 'tractor-1': 'North unit', 'tractor-2': 'East unit' }
+  const html = renderToStaticMarkup(
+    createElement(AdvancedWorkspace, {
+      farm,
+      programs: [
+        { name: 'Sow', role: 'machine', machines: ['tractor-1', 'tractor-2'], fields: [], code: 'print(1)' },
+        { name: 'Rotation', role: 'field', fields: [0], code: 'print(1)' },
+        { name: 'Library worker', fields: [], code: 'print(1)' },
+      ],
+      filename: 'Sow',
+      machineId: 'tractor-2',
+      openFile() {},
+      locked: false,
+      language: 'python',
+      switchLanguage() {},
+    }),
+  )
+  const tree = html.split('<nav class="fileTree"')[1]
+  assert.match(tree, /Field plans.*?Rotation<small>North Field<\/small>/)
+  assert.match(tree, /North unit<\/h3><button aria-pressed="false".*?Sow/)
+  assert.match(tree, /East unit<\/h3><button aria-pressed="true".*?Sow/)
+  assert.doesNotMatch(tree, /Library worker/)
+})

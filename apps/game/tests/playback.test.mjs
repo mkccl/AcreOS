@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { initial, plan, purchase } from '../src/game/farm.ts'
+import { buyMachine, commitMachine, machines, machineView } from '../src/game/machines.ts'
 import { accept, emptyStock } from '../src/game/market.ts'
 import { createPlayer, scheduleStop } from '../src/game/playback.ts'
 import { build, ship } from '../src/game/production.ts'
@@ -303,6 +304,71 @@ test('a simultaneous schedule boundary saves both tractors and skips later work 
   tick()
   assert.equal(events.committed.at(-1).state.day, 1)
   assert.equal(events.finished, 0)
+})
+
+test('two active units on one field reach the renderer and Stop saves only completed trips', (t) => {
+  const farm = buyMachine({ ...initial(), balance: 5000 }, 'a84', 0)
+  const program = { name: 'North', role: 'field', fields: [], code: 'print(1)' }
+  const ids = machines(farm)
+    .filter((m) => m.kind === 'tractor')
+    .map((m) => m.id)
+  const { events, job, reply, requests, tick } = harness(t, farm, true, 0, {
+    program,
+    machineId: ids[0],
+  })
+  assert.equal(requests[0].program, program)
+  assert.equal(requests[0].machineId, ids[0])
+
+  let state = farm
+  const steps = ids.map((machineId, jobId) => {
+    const view = machineView(state, machineId, 0)
+    const trip = plan(view, 'drive', '', 1)
+    state = commitMachine(state, trip.state, machineId, 0)
+    return {
+      ...trip,
+      program: 'Drive',
+      jobId,
+      machineId,
+      vehicle: { from: view.fields[0], to: trip.state.fields[0] },
+      state,
+    }
+  })
+  reply(steps)
+  const [first, second] = events.clips
+  assert.ok(first.start < second.start && second.start < first.end)
+  assert.match(second.waitReason, /entrance/)
+  job.pause()
+  tick()
+  tick()
+  assert.deepEqual(
+    events.activities.map((a) => a.step.machineId),
+    ids,
+  )
+  assert.ok(events.activities[0].progress > events.activities[1].progress)
+  tick()
+  tick()
+  job.stop()
+  assert.equal(events.committed.length, 1)
+  assert.equal(events.committed[0].state.fields[0].last, 'entrance')
+  assert.equal(events.committed[0].state.extraTractors[0].last, -1)
+})
+
+test('a fast morning shows its whole plan in Operations but commits only the final state', (t) => {
+  const farm = initial()
+  const { events, reply, tick } = harness(t, farm, false, 0, { fast: true })
+  const wait = plan(farm, 'wait', '1', 1)
+  const drive = plan(wait.state, 'drive', '', 1)
+  const park = plan(drive.state, 'park', '', 2)
+  reply([wait, drive, park])
+  assert.deepEqual(events.clips.map((clip) => clip.step), [wait, drive, park])
+  tick()
+  tick()
+  tick()
+  assert.deepEqual(events.committed, [])
+  assert.deepEqual(events.activities, [])
+  tick()
+  assert.deepEqual(events.committed, [park])
+  assert.equal(events.finished, 1)
 })
 
 test('cancel during planning terminates the worker and ignores its late response', (t) => {

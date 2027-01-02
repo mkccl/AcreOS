@@ -11,6 +11,7 @@ import {
   TANK_LITRES,
   tomorrow,
   tractorModels,
+  withRunLimits,
   type Farm,
 } from '../game/farm.ts'
 import { bareRow, sown } from '../game/growing.ts'
@@ -26,7 +27,7 @@ import {
   type DeveloperAction,
   type Preset,
 } from '../lib/account.ts'
-import { parseFarm, type Progress } from '../lib/saves.ts'
+import { disableSchedules, parseFarm, type Progress } from '../lib/saves.ts'
 
 // All edits operate on a private copy parsed from the current cloud revision.
 function supply(farm: Farm, count: number) {
@@ -82,9 +83,14 @@ function start(progress: Progress, preset?: Preset) {
   progress.farm = farm
   progress.fieldId = 0
   delete progress.developerLimits
-  // Preserve every editor draft and helper. Old assignments might target absent fields.
-  for (const program of progress.programs ?? []) program.fields = []
-  if (progress.activeFile || progress.programs?.some((p) => p.draft !== undefined))
+  delete progress.machineId
+  // Keep the editor usable without granting the workspace for a machine script.
+  if (progress.programs) progress.programs = disableSchedules(progress.programs, 'new')
+  if (
+    progress.programs?.some(
+      (p) => !p.role && (p.name === progress.activeFile || p.draft !== undefined),
+    )
+  )
     farm.workspace = true
   if (!preset || preset === 'fresh') return
   farm.contract = null
@@ -126,7 +132,12 @@ function start(progress: Progress, preset?: Preset) {
 
 function advance(progress: Progress, days: number, weather?: 'rain' | 'frost' | 'gale') {
   for (let i = 0; i < days; i++) progress.farm = tomorrow(progress.farm, weather)
-  if (progress.developerLimits?.shift) for (const field of progress.farm.fields) field.minutes = 0
+  if (progress.developerLimits?.shift) replenish(progress)
+}
+
+function replenish(progress: Progress) {
+  const { runLimits: _limits, ...farm } = withRunLimits(progress.farm, progress.developerLimits)
+  progress.farm = farm
 }
 
 function edit(progress: Progress, action: DeveloperAction) {
@@ -172,10 +183,7 @@ function edit(progress: Progress, action: DeveloperAction) {
     case 'shift': {
       const limits = (progress.developerLimits ??= { fuel: false, shift: false })
       limits[action] = !limits[action]
-      for (const tractor of farm.fields) {
-        if (limits.fuel) tractor.fuel = TANK_LITRES
-        if (limits.shift) tractor.minutes = 0
-      }
+      replenish(progress)
       return
     }
     case 'reset':
@@ -207,6 +215,7 @@ function edit(progress: Progress, action: DeveloperAction) {
         plot.rows = plot.rows.map((_, index) => bareRow(plot.id, index, farm.seed))
         delete plot.pendingSection
       }
+      for (const tractor of farm.extraTractors ?? []) delete tractor.pendingSection
       return
     default: {
       const upgrade = developerUpgrades.find((key) => key === action)

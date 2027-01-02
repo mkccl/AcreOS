@@ -3,42 +3,29 @@ import type { NightFrame } from './overnight'
 import { sunriseView } from './sunrise'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { fieldCamera, vehicleAt, type CameraMode, type View } from './fieldCamera'
-import { shuttleCapacity } from './logistics'
 import { cropInfo } from './crops'
 import { frostSafe } from './growing'
-import { farmModels, openerRadius } from './farmModels'
+import { farmModels } from './farmModels'
 import { industryModels, plantIds, type Plant } from './industryModels'
 import { acceleration, graphicsQuality, type Acceleration } from './graphics'
-import { tractorRig } from './tractorRig'
+import { fieldTractors } from './fieldTractor'
+import { fieldVehicles } from './fieldVehicles'
+import { machineHover } from './machinePicking'
+import type { FleetField } from './machineScene'
+import type { Activity } from './playback'
 import { aisleX, bayOffset, firstBayZ, bayPitch, occupiedRows, yardEnd } from './parking'
 import { createParking } from './parkingModels'
-import { harvesterFleet } from './harvesterModels'
-import { intake, type Harvester } from './harvesters'
 import {
   position,
   sectionResult,
   SECTIONS,
-  hasWide,
   SHIFT_MINUTES,
   shiftTime,
-  type Field,
   type Row,
   type Step,
 } from './farm'
-import {
-  garage,
-  gap,
-  length,
-  harvestMachine,
-  fieldMachine,
-  random,
-  drivePath,
-  tractorPose,
-  sectionSpans,
-  tileTransform,
-  fitMeadow,
-} from './fieldWorld'
-import { cropKit, headroom, produceColor, type Planting } from './cropVisuals'
+import { garage, gap, length, random, sectionSpans, tileTransform, fitMeadow } from './fieldWorld'
+import { cropKit, headroom, type Planting } from './cropVisuals'
 
 const sat = (x: number) => Math.min(1, Math.max(0, x))
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -48,10 +35,8 @@ const themes = [
   { soil: 0xb3a49b, meadow: 0x9fc7a4, grass: 0x9ed3a0, lane: 0xb9aa9c, light: 1.18 },
   { soil: 0xffa982, meadow: 0xf7d694, grass: 0xffd98a, lane: 0xf0b48e, light: 1.3 },
 ]
-type SceneField = Field & {
+type SceneField = FleetField & {
   silo: boolean
-  ownedHarvesters: Harvester[]
-  awayHarvesters: Harvester[]
   // Products whose processing plants stand at the home farm.
   plants?: readonly string[]
   shipping?: boolean
@@ -61,7 +46,7 @@ type SceneField = Field & {
 export interface World {
   acceleration: Acceleration
   // True while driving to a row with the implement raised.
-  draw: (field: SceneField, step?: Step, t?: number) => boolean
+  draw: (field: SceneField, step?: Step, t?: number, activities?: Activity[]) => boolean
   view: (mode: View) => void
   pickVehicle: (x: number, y: number) => boolean
   overnight: (frame?: NightFrame) => void
@@ -75,6 +60,7 @@ export async function makeWorld(
   overview: boolean,
   sunriseEnabled: boolean,
   onMode: (mode: CameraMode) => void,
+  onSelectMachine?: (id: string) => void,
 ): Promise<World> {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -106,11 +92,6 @@ export async function makeWorld(
       renderer.capabilities.getMaxAnisotropy(),
     )
   }
-  const vehicle = new T.Group()
-  const rig = gltf.scene
-  scene.add(vehicle, rig)
-  const tool = rig.getObjectByName('Cultivator')!
-  const hitchY = tool.position.y
   const sun = new T.DirectionalLight(0xffedce, 3.04)
   const sunrise = sun.color.clone()
   const midday = new T.Color(0xfff6e2)
@@ -136,93 +117,14 @@ export async function makeWorld(
   rim.position.set(-5, 5, -4)
   scene.add(rim)
   const rand = random(501)
-  const { box, boxGeo, tank, boom, createOpeners, createYard, createBackdrop, createGarage } =
-    farmModels(rand)
-  const drill = equipment.scene.getObjectByName('Seeder')!
-  // The Direct drill bolts onto the seeder, so its folding copies carry it too.
-  drill.add(createOpeners())
-  rig.add(drill)
+  const parts = farmModels(rand)
+  const { box, boxGeo, createYard, createBackdrop, createGarage } = parts
   // Keep the tree lines outside the new service lanes and moisture probes.
   farmyard.scene.scale.setScalar(1.07)
   farmyard.scene.position.set(((1 - farmyard.scene.scale.x) * length) / 2, 0, -15)
   scene.add(farmyard.scene)
   farmyard.scene.traverse((m) => {
     if (m instanceof T.Mesh) m.castShadow = m.receiveShadow = true
-  })
-  const carrier = new T.Group()
-  box(carrier, 0x36434a, -2.95, 0.78, 0, 1.24, 0.16, 3.08)
-  const crates = Array.from({ length: shuttleCapacity }, (_, i) => {
-    const crate = new T.Group()
-    crate.position.set(-2.95, 0.86 + Math.floor(i / 3) * 0.74, ((i % 3) - 1) * 1.01)
-    box(crate, 0x92512c, 0, 0.34, 0, 1.08, 0.68, 0.94)
-    for (const y of [0.1, 0.55]) box(crate, 0xe7ac60, 0, y, 0, 1.12, 0.15, 0.98)
-    carrier.add(crate)
-    return crate
-  })
-  rig.add(tank, boom, carrier)
-  // Wide implements are the same machines on half-width folding wings. Opened,
-  // the three sections cover exactly two rows.
-  // Only the middle section needs a hitch, so trim it from the outer frames.
-  const outer = tool.clone()
-  outer.getObjectByName('Cultivator_geometry')!.traverse((m) => {
-    if (!(m instanceof T.Mesh)) return
-    const geo = m.geometry.clone() as T.BufferGeometry
-    const pos = geo.attributes.position,
-      index = Array.from(geo.index!.array),
-      kept: number[] = []
-    for (let i = 0; i < index.length; i += 3) {
-      const face = index.slice(i, i + 3)
-      if (face.reduce((x, v) => x + pos.getX(v), 0) / 3 < -0.76) kept.push(...face)
-    }
-    geo.setIndex(kept)
-    m.geometry = geo
-  })
-  const wings = [-1, 1].map((side) => {
-    const hinge = new T.Group(),
-      wing = new T.Group()
-    hinge.position.set(0, 0.85, side * 3.64)
-    wing.position.set(0, -0.85, side * 1.83)
-    wing.scale.z = 0.5
-    wing.add(outer.clone(), drill.clone(), boom.clone())
-    hinge.add(wing)
-    rig.add(hinge)
-    return { hinge, wing, side }
-  })
-  const sections = [rig, ...wings.map((w) => w.wing)].map((g, i) => {
-    const part = (name: string) => g.getObjectByName(name)!
-    return {
-      folds: i > 0,
-      tool: part('Cultivator'),
-      drill: part('Seeder'),
-      openers: part('openers'),
-      discs: [part('Openers_front'), part('Openers_rear')],
-      boom: part('boom'),
-      roller: part('Cage_roller'),
-      mist: part('mist'),
-    }
-  })
-  // The engine upgrade adds a hood intake, twin chrome stacks and a stripe.
-  const turbo = new T.Group()
-  const chrome = new T.MeshStandardMaterial({ color: 0xdfe5e8, metalness: 0.65, roughness: 0.24 })
-  for (const z of [-0.2, 0.2]) box(turbo, 0xffa51f, 1.62, 2.055, z, 1.42, 0.022, 0.1)
-  box(turbo, 0x1d2326, 1.5, 2.13, 0, 0.62, 0.17, 0.26)
-  box(turbo, 0xffa51f, 1.83, 2.14, 0, 0.05, 0.13, 0.22)
-  for (const z of [-0.8, 0.8]) {
-    const stack = new T.Mesh(new T.CylinderGeometry(0.085, 0.085, 1.5, 14), chrome)
-    stack.position.set(0.72, 2.35, z)
-    turbo.add(stack)
-    box(turbo, 0x1d2326, 0.72, 1.75, z, 0.24, 0.4, 0.24)
-  }
-  const tractor = tractorRig(rig, bodies.scene, turbo)
-  rig.traverse((m) => {
-    if (m instanceof T.Mesh && m.name !== 'mist') {
-      m.castShadow = true
-      m.receiveShadow = true
-      if (m.material.name === 'Cab glass') {
-        m.material.transmission = 0
-        m.material.color.setHex(0x244759)
-      }
-    }
   })
   // Cut straw over the same soil, aligned with the direction of travel.
   const straw = document.createElement('canvas')
@@ -304,33 +206,6 @@ export async function makeWorld(
     tile(12, 12, -34, garage.z / 2, -0.033, gravel, 0xe6d6c6),
   ]
   const foliage = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
-  // Crops bow under the tractor instead of growing through its hood.
-  const press = { value: new T.Vector4(0, 0, 1, 0) }
-  const wind = { value: 0 }
-  const footprint = { value: tractor.fleet[initial.tractor].footprint }
-  foliage.onBeforeCompile = (shader) => {
-    shader.uniforms.press = press
-    shader.uniforms.footprint = footprint
-    shader.uniforms.wind = wind
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nuniform vec4 press;\nuniform vec2 footprint;\nuniform float wind;',
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-        vec2 away = (modelMatrix * vec4(transformed, 1.0)).xz - press.xy;
-        vec2 local = vec2(dot(away, press.zw), dot(away, vec2(-press.w, press.z)));
-        float under = (1.0 - smoothstep(0.0, 0.35, abs(local.y) - footprint.y))
-          * (1.0 - smoothstep(0.0, 0.5, local.x - footprint.x)) * smoothstep(-3.6, -2.6, local.x);
-        transformed.y *= 1.0 - 0.9 * under;
-        // A gale bends tall crops the most.
-        float bend = wind * max(transformed.y, 0.0) * (0.55 + 0.15 * sin(transformed.x * 1.7));
-        transformed.x += bend;
-        transformed.y *= 1.0 - 0.25 * wind;`,
-      )
-  }
   const headlands = [-5, 45].map((x) => tile(10.24, 115, x, 40, -0.023, gravel, 0xc4b698))
   const passes = Array.from({ length: 12 }, (_, i) => {
     const plane = (y: number) => tile(length, gap, length / 2, i * gap, y, soil, 0xffffff)
@@ -518,23 +393,6 @@ export async function makeWorld(
   grass.position.set(-11, -0.032, -16.6)
   scene.add(grass)
   const crops = cropKit(status === 'software')
-  const dustGeo = new T.BufferGeometry()
-  const dustPos = new T.BufferAttribute(new Float32Array(162 * 3), 3)
-  dustGeo.setAttribute('position', dustPos)
-  const dust = new T.Points(
-    dustGeo,
-    new T.PointsMaterial({
-      color: 0xe9bc89,
-      size: 3,
-      sizeAttenuation: false,
-      opacity: 0.43,
-      transparent: true,
-      depthWrite: false,
-    }),
-  )
-  dust.frustumCulled = false
-  const dustLook = dust.material
-  vehicle.add(dust)
   // Soft contact shading keeps the tires grounded even at overview zoom.
   const shade = document.createElement('canvas')
   shade.width = shade.height = 128
@@ -552,45 +410,33 @@ export async function makeWorld(
     w: number,
     h: number,
     opacity: number,
-    parent: T.Object3D = rig,
+    parent: T.Object3D,
   ) {
     const m = new T.Mesh(
       new T.PlaneGeometry(w, h),
       new T.MeshBasicMaterial({ map: shadeMap, transparent: true, opacity, depthWrite: false }),
     )
+    // A shadow plane is broader than the tires. Pick the actual machine.
+    m.raycast = () => {}
     m.position.set(x, 0.04, z)
     m.rotation.x = -Math.PI / 2
-    m.raycast = () => {} // Contact shadows extend beyond the vehicle.
     parent.add(m)
     return m
   }
-  contact(0, 0, 7, 3.6, 0.79)
-  const implementShade = contact(-4.3, 0, 3.4, 9, 0.53)
-  for (const { body, wheels } of Object.values(tractor.fleet)) {
-    for (const { mount } of wheels)
-      contact(
-        mount.position.x,
-        mount.position.z,
-        2.25 * mount.scale.x,
-        1.1 * mount.scale.z,
-        0.83,
-        body,
-      )
-  }
-  const harvesters = harvesterFleet(vehicle, (body, kind) => {
-    contact(0, 0, 7, kind === 'apple' ? 2.5 : 4.7, 0.72, body)
-  })
-  scene.add(harvesters.parked)
-  const noPress = new T.Vector2(-1, -1)
+  const vehicles = fieldVehicles(
+    scene,
+    fieldTractors(gltf.scene, bodies.scene, equipment.scene, parts, contact),
+    contact,
+    foliage,
+  )
+  let fleet: ReturnType<typeof vehicles.draw>
+  let field = initial
   const sunOffset = new T.Vector3(8, 19, 23)
-  const controls = fieldCamera(canvas, rig, overview, onMode, bounds)
+  const nightTarget = new T.Vector3()
+  const controls = fieldCamera(canvas, vehicles.tractor, overview, onMode, bounds)
   const { camera, orbit } = controls
   let lens: T.OrthographicCamera | T.PerspectiveCamera = camera
-  let field = initial,
-    anim: Step | undefined,
-    progress = 0,
-    odometer = 0
-  let path: ReturnType<typeof drivePath> | undefined
+  const stopHover = machineHover(canvas, hitVehicle)
   const frustum = new T.Frustum()
   const projection = new T.Matrix4()
   let projectGrid: ((transform: number[]) => void) | undefined
@@ -660,7 +506,7 @@ export async function makeWorld(
       shadow.updateProjectionMatrix()
       renderer.shadowMap.needsUpdate = true
     }
-    const focus = nightSky ? vehicle.position : orbit.target
+    const focus = nightSky ? nightTarget.set(fleet.pose.x, 0, fleet.pose.z) : orbit.target
     if (!sun.target.position.equals(focus)) {
       sun.target.position.copy(focus)
       renderer.shadowMap.needsUpdate = true
@@ -669,7 +515,7 @@ export async function makeWorld(
     // Tile picking relies on the orthographic ground transform.
     const sky = !controls.orthographic && !projectGrid && widthPx && heightPx ? panorama : null
     scene.background = nightSky ?? sky?.background ?? null
-    scene.fog = nightSky ? nightFog : sky?.fog ?? null
+    scene.fog = nightSky ? nightFog : (sky?.fog ?? null)
     lens = nightSky ? nightCamera : sky ? controls.perspective(sky) : camera
     fitMeadow(lens, orbit.target, ground)
     // MapControls casts its pan ray through the orthographic camera even at sunrise.
@@ -712,7 +558,7 @@ export async function makeWorld(
   let ranks = occupiedRows(initial.ownedHarvesters)
   function showParking() {
     apron.visible = driveway.visible = throat.visible = parking.yard.visible = ranks > 0
-    parking.rows.forEach((row, i) => (row.visible = i < ranks))
+    parking.show(ranks)
     if (!ranks) return
     const depth = yardEnd(ranks) - parkingStart
     apron.scale.z = depth
@@ -734,7 +580,8 @@ export async function makeWorld(
     }
   }
   function light() {
-    const shift = shiftTime(field, anim, progress) / SHIFT_MINUTES
+    const { focus } = fleet
+    const shift = shiftTime(focus.from, focus.step, focus.t) / SHIFT_MINUTES
     const noon = Math.sin(shift * Math.PI)
     const evening = smooth(sat((shift - 0.55) / 0.45))
     sun.color.lerpColors(sunrise, midday, noon).lerp(dusk, evening)
@@ -745,16 +592,23 @@ export async function makeWorld(
     }
     sunOffset.set(8 - shift * 28, 19 + noon * 9, 23 - 9 * noon)
   }
-  function pickVehicle(x: number, y: number) {
-    if (nightSky) return false
+  function hitVehicle(x: number, y: number) {
+    if (nightSky) return
     const rect = canvas.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
     const point = new T.Vector2(
       (2 * (x - rect.left)) / rect.width - 1,
       1 - (2 * (y - rect.top)) / rect.height,
     )
-    const hit = vehicleAt(lens, point, [rig, ...vehicle.children, ...harvesters.parked.children])
+    return vehicleAt(lens, point, [...vehicles.roots.keys()])
+  }
+  function pickVehicle(x: number, y: number) {
+    const hit = hitVehicle(x, y)
     if (!hit) return false
     controls.select(hit)
+    // The grid already disambiguates a tap from a pan. A second tap releases
+    // the camera without switching scripts, zoom or projection.
+    if (controls.mode === 'follow') onSelectMachine?.(vehicles.roots.get(hit)!)
     render()
     return true
   }
@@ -803,37 +657,19 @@ export async function makeWorld(
     row.crop && (row.state === 'growing' || row.state === 'ripe')
       ? crops.get(row.crop, row.state === 'ripe')
       : undefined
-  const particles = {
-    cultivator: { color: 0xe9bc89, size: 3, opacity: 0.43 },
-    seeder: { color: 0xffe2a0, size: 2.6, opacity: 0.8 },
-    harvester: { color: 0xf3c75c, size: 3.4, opacity: 0.85 },
-    sprayer: { color: 0xc5ebff, size: 2.8, opacity: 0.75 },
-  }
-  function draw(f: SceneField, step?: Step, t = 0) {
-    // Dedicated jobs keep the field's tractor state intact. Use their own
-    // endpoints for motion, cutting direction and the harvest animation.
-    const from = step?.vehicle?.from ?? f
-    const to = step?.vehicle?.to ?? step?.state.fields[f.id] ?? f
-    const moving =
-      step?.kind === 'work' ||
-      step?.kind === 'move' ||
-      step?.kind === 'drive' ||
-      step?.kind === 'shuttle' ||
-      step?.kind === 'park'
-    const samePass = moving && anim === step && field.rows === f.rows
-    if (anim !== step) {
-      if (path && anim?.field === f.id) {
-        const end = anim.vehicle?.to ?? anim.state.fields[f.id]
-        if (
-          end.last === from.last &&
-          end.distance === from.distance &&
-          end.activeHarvester === from.activeHarvester
-        )
-          odometer += path.rotationDistance
-      }
-      path = moving ? drivePath(from, to, step.kind === 'shuttle') : undefined
-    }
-    const nextRanks = occupiedRows(f.ownedHarvesters)
+  const transient = new Set<number>()
+  let drawn = false
+  function draw(f: SceneField, step?: Step, t = 0, activities: Activity[] = []) {
+    const sameTerrain =
+      drawn &&
+      field.id === f.id &&
+      field.rows === f.rows &&
+      field.stubble === f.stubble &&
+      field.sensor === f.sensor &&
+      field.event === f.event
+    drawn = true
+    fleet = vehicles.draw(f, step, t, activities, camera.zoom, f.event === 'gale')
+    const { moving, working, rows: nextRanks } = fleet
     const resized =
       ranks !== nextRanks ||
       field.rows.length !== f.rows.length ||
@@ -844,90 +680,10 @@ export async function makeWorld(
       showParking()
     }
     field = f
-    anim = step
-    progress = t
-    const theme = samePass ? themes[f.id % themes.length] : backdrop(f.id)
-    const work = step?.worked
+    const theme = sameTerrain ? themes[f.id % themes.length] : backdrop(f.id)
     if (quality.sample(moving ? performance.now() : 0)) {
       sun.castShadow = renderer.shadowMap.enabled = quality.shadows
       updateBufferSize()
-    }
-    const motion = path?.at(t)
-    carrier.visible = step?.kind === 'shuttle'
-    const primary = carrier.visible
-      ? undefined
-      : fieldMachine(from, work?.[0], f.ownedHarvesters, moving ? undefined : f.awayHarvesters)
-    const harvesting = !!primary
-    const pose =
-      motion?.pose ?? (from.last === -1 && !primary ? garage : tractorPose(from, primary))
-    const tractorPosition = !harvesting ? pose : fieldMachine(f) ? garage : tractorPose(f)
-    implementShade.visible = f.tool !== 'harvester' || carrier.visible
-    rig.position.set(tractorPosition.x, 0, tractorPosition.z)
-    rig.rotation.y = -tractorPosition.angle
-    const runningTool = harvesting ? 'harvester' : from.tool
-    const stationary = to.distance === from.distance
-    const u = work ? (stationary ? t : (motion?.pass ?? 0)) : 0
-    const driven = motion?.driven ?? 0
-    const curvature = motion?.curvature ?? 0
-    const alignment = motion?.alignment ?? 0
-    const liftProgress = work ? alignment : t
-    const lift = motion ? smooth(sat(Math.min(liftProgress, 1 - liftProgress) * 6)) : 0
-    const open = T.MathUtils.lerp(
-      Number(f.lastPair && hasWide(f)),
-      Number(!!step?.state.fields[f.id].lastPair && hasWide(f)),
-      smooth(alignment),
-    )
-    vehicle.position.set(pose.x, 0, pose.z)
-    vehicle.rotation.y = -pose.angle
-    press.value.set(pose.x, pose.z, Math.cos(pose.angle), Math.sin(pose.angle))
-    wind.value = f.event === 'gale' ? 1 : 0
-    const travel = odometer + driven
-    const active = !!work && u > 0
-    const target = work && f.rows[work[0]]
-    // Front cutters meet the uncut edge directly. Orchard and vineyard
-    // machines pass between or over the plants without pressing them down.
-    footprint.value = harvesting ? noPress : tractor.fleet[f.tractor].footprint
-    const index = work?.[0] ?? from.last
-    const paired = work
-      ? work.length === 2
-      : f.lastPair && (!moving || (step?.kind === 'move' && step.state.fields[f.id].lastPair))
-    const aligned = !motion || alignment === 1 || (stationary && !!work)
-    const secondary =
-      primary && !from.activeHarvester && paired && aligned && typeof index === 'number'
-        ? harvestMachine(f, index + 1, f.ownedHarvesters)
-        : undefined
-    const machines = harvesters.show(
-      primary,
-      secondary,
-      Math.cos(pose.angle) > 0,
-      f.ownedHarvesters,
-      f.awayHarvesters,
-    )
-    const tractorTravel = harvesting ? 0 : travel
-    tractor.drive(f.tractor, f.turbo, tractorTravel, harvesting ? 0 : curvature)
-    for (const model of machines) model.drive(travel, curvature, lift, active)
-    if (carrier.visible)
-      crates.forEach((crate, i) => {
-        crate.visible = t < 0.5 && i < Number(step?.value)
-      })
-    const hitchLift = harvesting ? 0 : lift
-    for (const s of sections) {
-      s.tool.visible = !carrier.visible && f.tool === 'cultivator'
-      s.drill.visible = !carrier.visible && f.tool === 'seeder'
-      s.openers.visible = f.drill
-      s.boom.visible = !carrier.visible && f.tool === 'sprayer'
-      s.tool.rotation.z = -hitchLift * 0.17
-      s.tool.position.y = hitchY + hitchLift * 0.05
-      s.drill.position.y = 0.36 * hitchLift
-      s.boom.position.y = 0.2 * hitchLift
-      s.roller.rotation.z = -tractorTravel / 0.244
-      for (const gang of s.discs) gang.rotation.z = -tractorTravel / openerRadius
-      s.mist.visible = !harvesting && active && (!s.folds || open === 1)
-    }
-    tank.visible = !carrier.visible && f.tool === 'sprayer'
-    for (const { hinge, side } of wings) {
-      hinge.visible = f.tool !== 'harvester' && hasWide(f)
-      hinge.rotation.x = -side * 1.72 * (1 - open)
     }
     // Purchased gear
     const near = (f.rows.length - 0.5) * gap
@@ -954,27 +710,32 @@ export async function makeWorld(
     for (let i = 0; i < passes.length; i++) {
       const { strips } = passes[i]
       const before = f.rows[i] as Row | undefined
-      const current = !!work?.includes(i)
-      if (samePass && !current) continue
+      const current = working.get(i)
+      // Two independent passes can advance in the same frame. Redraw
+      // their rows and clear any interpolation left by a stopped job.
+      const wasWorking = transient.delete(i)
+      if (sameTerrain && !current && !wasWorking) continue
+      if (current) transient.add(i)
       probes[i].group.visible = !!before && f.sensor
       if (!before) {
         strips[0].base.visible = false
         continue
       }
-      const section = current ? step?.section : undefined
+      const action = current?.step
+      const section = action?.section
       const spans = sectionSpans(
         before,
         section,
-        u,
-        section !== undefined && position(to) === section,
+        current?.pass,
+        section !== undefined && !!current && position(current.to) === section,
       )
       const after = sectionResult(
         before,
-        before.progress?.seed ?? step?.crop ?? 'wheat',
+        before.progress?.seed ?? action?.crop ?? 'wheat',
         0,
         f.irrigation,
-        runningTool,
-        before.progress?.care ?? (current ? step?.care : undefined),
+        current?.from.tool,
+        before.progress?.care ?? action?.care,
       )
       let moisture = 0
       for (const [j, strip] of strips.entries()) {
@@ -1002,41 +763,11 @@ export async function makeWorld(
       }
       probes[i].light.color.lerpColors(dry, wet, smooth(sat(moisture / 100)))
     }
-    dust.visible = active && (!primary || !!intake(primary))
-    if (work && dust.visible) {
-      // Discs throw up soil while the coulters behind them drop seed.
-      const opening = runningTool === 'seeder' && target?.state === 'soil'
-      const look = particles[opening ? 'cultivator' : runningTool]
-      dustLook.color.setHex(
-        runningTool === 'harvester' && target?.crop ? produceColor(target.crop) : look.color,
-      )
-      dustLook.size = look.size * sat(0.45 + camera.zoom * 0.55)
-      dustLook.opacity = look.opacity
-      const width = harvesting ? 5.2 : 7 * (1 + open)
-      for (let i = 0; i < dustPos.count; i++) {
-        const a = (i * 0.618 + t * 5) % 1,
-          across = ((Math.abs(Math.sin(i * 12.9898) * 4375.85) % 1) - 0.5) * width
-        if (runningTool === 'sprayer' || (runningTool === 'seeder' && !(opening && i % 2))) {
-          // Drops and seed fall from the implement.
-          const top = runningTool === 'sprayer' ? 0.85 : 0.75
-          dustPos.setXYZ(i, -3.92 - a * (0.5 + Math.sin(i * 8) * 0.4), top * (1 - a * a), across)
-        } else {
-          const high = runningTool === 'harvester' ? 1.15 : 0.1
-          dustPos.setXYZ(
-            i,
-            (harvesting ? 3.1 : -4.3) - a * 2.7,
-            high * (1 - a) + 0.1 + Math.sin(i * 8) ** 2 * a,
-            across,
-          )
-        }
-      }
-      dustPos.needsUpdate = true
-    }
-    controls.update(f.id, f.tractor === 'heavy', resized, machines[0]?.body)
+    controls.update(f.id, f.tractor === 'heavy', resized, fleet.target)
     light()
     renderer.shadowMap.needsUpdate = true
     render()
-    return moving && u === 0
+    return fleet.focus.moving && fleet.focus.pass === 0
   }
   let viewportWidth = window.innerWidth
   let viewportHeight = window.innerHeight
@@ -1096,6 +827,7 @@ export async function makeWorld(
       observer.disconnect()
       window.clearTimeout(resizeTimer)
       canvas.removeAttribute('data-resizing')
+      stopHover()
       orbit.dispose()
       const owned = new Set<{ dispose: () => void }>([
         boxGeo,

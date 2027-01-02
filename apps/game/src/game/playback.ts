@@ -2,6 +2,7 @@ import type { Snapshot, Trace } from './debug.ts'
 import { cropInfo } from './crops.ts'
 import type { Language } from './language.ts'
 import { canDeliver, capacity, stored } from './market.ts'
+import { animationOrder, scheduleMachines } from './fleetPlayback.ts'
 import {
   currentRow,
   plan,
@@ -13,7 +14,14 @@ import {
   type Step,
 } from './farm.ts'
 
-export type Clip = { step: Step; move?: Step; start: number; end: number }
+export type Clip = {
+  step: Step
+  move?: Step
+  start: number
+  end: number
+  waitMs?: number
+  waitReason?: string
+}
 export type Activity = { step: Step; progress: number; line: number }
 
 // A schedule preview and a live batch must stop on the same morning.
@@ -28,22 +36,17 @@ export function scheduleStop(before: Farm, after: Farm, error: boolean) {
 }
 
 function duration(step: Step, before: Farm) {
-  if (step.vehicle && step.kind !== 'notice')
-    return step.kind === 'work'
-      ? Math.max(300, (step.vehicle.to.minutes - step.vehicle.from.minutes) * 100)
-      : step.kind === 'move'
-        ? 1000
-        : 4000
-  const field = before.fields[step.field]
+  const field = step.vehicle?.from ?? before.fields[step.field]
+  const after = step.vehicle?.to ?? step.state.fields[step.field]
   switch (step.kind) {
     case 'move': {
-      const after = step.state.fields[step.field]
+      if (field.activeHarvester) return 1000
       if (after.distance === field.distance)
         return 1100 + Math.abs(currentRow(after) - currentRow(field)) * 550
       return before.runLimits?.shift ? 500 : (after.minutes - field.minutes) * 100
     }
     case 'work':
-      return Math.max(300, (step.state.fields[step.field].minutes - field.minutes) * 100)
+      return Math.max(300, (after.minutes - field.minutes) * 100)
     case 'shuttle':
       return 6000
     case 'drive':
@@ -68,7 +71,7 @@ function mergeClip(state: Farm, { step, move }: Clip) {
     : plan(state, step.kind, step.value, step.line, step.field).state
 }
 
-// The planner reserves shared resources in tractor order. Replay independent passes together,
+// The planner reserves shared resources in script order. Replay independent passes together,
 // joining at transactions and day boundaries. Each end time is a valid save/stop point.
 export function timeline(initial: Farm, steps: Step[], debug = false) {
   const clips: Clip[] = []
@@ -78,7 +81,8 @@ export function timeline(initial: Farm, steps: Step[], debug = false) {
   const clocks = new Map<number, number>()
   function flush() {
     if (!group.length) return
-    group.sort((a, b) => a.end - b.end)
+    if (group[0].step.machineId) scheduleMachines(state, group)
+    else group.sort((a, b) => a.end - b.end)
     for (const clip of group) {
       const { step } = clip
       if (clocks.size > 1) clip.step = { ...step, state: mergeClip(state, clip) }
@@ -90,15 +94,24 @@ export function timeline(initial: Farm, steps: Step[], debug = false) {
     clocks.clear()
   }
   let before = initial
+  let morning = false
   for (let i = 0; i < steps.length; i++) {
     // Animate an adjacent move/work pair together. Stopping commits both or neither.
     let step = steps[i]
     let move: Step | undefined
     const next = steps[i + 1]
-    if ((!debug || step.program) && worksDuringMove(step, next)) {
+    // farm.wait() runs a complete morning between two source lines. Manual
+    // plans instead have breakpoints at and inside their named job calls.
+    if (!step.program) morning = step.kind === 'wait'
+    const inspecting = debug && !morning
+    if (!inspecting && worksDuringMove(step, next)) {
       move = step
       step = steps[++i]
-      if (move.state.fields[move.field].fuel > before.fields[move.field].fuel)
+      if (move.vehicle && step.vehicle)
+        step = { ...step, vehicle: { from: move.vehicle.from, to: step.vehicle.to } }
+      const start = move.vehicle?.from ?? before.fields[move.field]
+      const crossed = move.vehicle?.to ?? move.state.fields[move.field]
+      if (crossed.fuel > start.fuel)
         step = { ...step, message: move.message + ' · ' + step.message }
     }
     const elapsed = duration(step, before)
@@ -107,16 +120,23 @@ export function timeline(initial: Farm, steps: Step[], debug = false) {
     // fertilizer or perishable pass. Keep this debit behind all those passes.
     const usesReserve =
       step.state.balance < cropInfo.wheat.seed && step.state.balance < state.balance
+    // Keep debugger stops in script order, including calls to old routines.
+    // A plan's messages can report the outcome of an earlier field call, so
+    // they must never go down a separate legacy tractor lane either.
+    const parallel = step.machineId || (step.program && !step.vehicle && !step.planName)
     if (
-      step.program &&
-      !step.vehicle &&
+      parallel &&
+      !inspecting &&
       !usesReserve &&
       ['work', 'move', 'drive', 'park', 'attach', 'print', 'notice'].includes(step.kind)
     ) {
+      // Old routines can borrow a harvester as a tractor attachment. Finish
+      // that work before issuing a scoped job for the same physical machine.
+      if (group.length && !!step.machineId !== !!group[0].step.machineId) flush()
       const start = clocks.get(step.field) ?? time
       const end = start + elapsed
       group.push({ step, move, start, end })
-      clocks.set(step.field, end)
+      if (!step.machineId) clocks.set(step.field, end)
     } else {
       flush()
       const start = time
@@ -135,6 +155,8 @@ type Playback = {
   farm: Farm
   fieldId: number
   programs: Program[]
+  program?: Program
+  machineId?: string
   speed: () => number
   fast?: boolean
   preview?: boolean
@@ -189,6 +211,8 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
       farm: state,
       fieldId,
       programs,
+      program: options.program,
+      machineId: options.machineId,
     })
   }
   let frame = 0
@@ -249,21 +273,26 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
       return
     }
     compiling = false
-    let clips: Clip[]
+    let schedule: Clip[]
     try {
-      // Long schedules commit one complete morning at a time. Stop/pause can
-      // never leave a depot transaction or a daily program half applied.
-      clips =
-        options.fast && steps.length
-          ? [{ step: steps.at(-1)!, start: 0, end: 320 }]
-          : timeline(farm, steps, snapshots.length > 0)
+      schedule = timeline(farm, steps, snapshots.length > 0)
     } catch (e) {
       return fail((e as Error).message)
     }
+    // Operations always shows the full plan. Long schedules still commit
+    // one whole morning at a time, never leaving a transaction half applied.
+    const clips: Clip[] =
+      options.fast && steps.length ? [{ step: steps.at(-1)!, start: 0, end: 320 }] : schedule
     let cursor = 0
     let actions = 0
     let i = 0
     let time = 0
+    // Completion order and start order differ when units share a field.
+    // Walk the starts once, so a long clip can stay visible behind hundreds
+    // of shorter clips without rescanning the entire plan on each frame.
+    const starts = options.fast ? [] : animationOrder(clips)
+    let started = 0
+    let visible: Clip[] = []
     let previous: number
     resume = () => {
       previous = performance.now()
@@ -273,6 +302,10 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
       if (stopped || paused) return
       const delta = Math.min(110, Math.max(0, now - previous))
       previous = now
+      // When all machines are waiting for an explicit start time, jump to
+      // the next action without committing any of its work early.
+      if (!visible.length && started < starts.length && starts[started].start > time)
+        time = starts[started].start
       time += delta * (options.fast ? 1 : options.speed())
       // Stop at the next save point, even when a fast frame covers many clips.
       // Simultaneous tractors complete together at the same instant.
@@ -300,16 +333,14 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
         options.done(steps)
         return
       }
-      const activities: Activity[] = []
-      for (let j = i; !options.fast && j < clips.length; j++) {
-        const { start, end, step, move } = clips[j]
-        if (start <= time) {
-          const progress = (time - start) / (end - start)
-          const line = move && progress < 0.5 ? move.line : step.line
-          activities.push({ step, progress, line })
-        }
-        if (!step.program || activities.length === farm.fields.length) break
-      }
+      while (started < starts.length && starts[started].start <= time)
+        visible.push(starts[started++])
+      visible = visible.filter((clip) => clip.end > time)
+      const activities = visible.map(({ start, end, step, move }) => {
+        const progress = (time - start) / (end - start)
+        const line = move && progress < 0.5 ? move.line : step.line
+        return { step, progress, line }
+      })
       options.frame(activities)
       if (reached) {
         paused = true
@@ -319,7 +350,7 @@ function play(options: Playback, worker: Worker, id: number, dispose: () => void
       }
       frame = requestAnimationFrame(tick)
     }
-    options.ready(clips)
+    options.ready(schedule)
     if (!stopped && !paused && !frame) resume()
   }
   planFrom(farm)

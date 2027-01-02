@@ -18,7 +18,8 @@ function parse(
 ) {
   if (!source.trim()) throw Error('Write a script or open an example first.')
   if (source.length > MAX_CODE) throw Error('Keep your script under 12,000 characters.')
-  const starts = new Map<number, number>()
+  const edits: { from: number; to: number; text: (offset: number) => string }[] = []
+  let marked = 0
   let line = 1
   let nextLine = source.indexOf('\n')
   const ts = language === 'typescript'
@@ -60,7 +61,11 @@ function parse(
           throw Error('Line ' + line + ' · Invalid helper name.')
         }
         include?.(title, line)
-        starts.set(line, -1)
+        edits.push({
+          from: source.lastIndexOf('\n', from - 1) + 1,
+          to: end === -1 ? source.length : end,
+          text: () => '',
+        })
         return false
       }
       if (ts) {
@@ -79,28 +84,42 @@ function parse(
         throw Error(
           'Line ' + line + ' · Use the built-in farm API. Imports and system access are disabled.',
         )
+      // A call in a condition, return or multiline expression has no leading
+      // statement marker. Preserve its value and short-circuit evaluation.
+      const here = line
+      if (name === 'CallExpression' && marked !== here) {
+        const method = node.firstChild?.getChild('PropertyName')
+        if (method && /^(run|harvest|run_plan)$/.test(source.slice(method.from, method.to)))
+          edits.push(
+            { from, to: from, text: (offset) => '(_mark(' + (offset + here) + ') or ' },
+            { from: to, to, text: () => ')' },
+          )
+      }
       if (
         name === 'ExpressionStatement' ||
         name === 'AssignStatement' ||
         name === 'UpdateStatement'
       ) {
         const prefix = source.slice(source.lastIndexOf('\n', from - 1) + 1, from)
-        if (!prefix.trim() || prefix.trimEnd().endsWith(':')) starts.set(line, prefix.length)
+        if (!prefix.trim() || prefix.trimEnd().endsWith(':')) {
+          marked = here
+          edits.push({ from, to: from, text: (offset) => '_mark(' + (offset + here) + '); ' })
+        }
       }
     },
   })
 
   // Keep physical line numbers intact in Python tracebacks.
-  return (offset: number) =>
-    source
-      .split('\n')
-      .map((text, i) => {
-        const start = starts.get(i + 1)
-        if (start === -1) return ''
-        if (start === undefined) return text
-        return text.slice(0, start) + '_mark(' + (offset + i + 1) + '); ' + text.slice(start)
-      })
-      .join('\n')
+  edits.sort((a, b) => a.from - b.from)
+  return (offset: number) => {
+    let output = ''
+    let position = 0
+    for (const edit of edits) {
+      output += source.slice(position, edit.from) + edit.text(offset)
+      position = edit.to
+    }
+    return output + source.slice(position)
+  }
 }
 
 // Resolve only explicitly enabled scripts. Each dependency runs once in the

@@ -9,6 +9,7 @@ import type {
 } from 'three'
 import { aisleX, parkingBay } from './parking.ts'
 import { harvesterFor, intake, type Harvester } from './harvesters.ts'
+import { harvesterId } from './machines.ts'
 import {
   facesRight,
   position,
@@ -282,7 +283,9 @@ export function awayMachines(farm: Farm, selected: number, actions: readonly { s
     if (step.field === selected || !['work', 'move', 'drive', 'park'].includes(step.kind)) return []
     const field = step.vehicle?.from ?? farm.fields[step.field]
     const first = fieldMachine(field, step.worked?.[0], farm.ownedHarvesters)
-    if (!first) return []
+    // The old API describes the original bay for each model. A second
+    // combine can be away without taking the original one with it.
+    if (!first || (step.machineId && step.machineId !== harvesterId(first))) return []
     if (step.worked?.length === 2)
       return [first, harvestMachine(field, step.worked[1], farm.ownedHarvesters)]
     return [first]
@@ -303,10 +306,10 @@ export function tractorPose(field: Field, machine = fieldMachine(field)): Pose {
   }
 }
 
-export function drivePath(before: Field, after: Field, shuttle = false) {
+export function drivePath(before: Field, after: Field, shuttle = false, bay?: Pose) {
   const machine = fieldMachine(before)
-  const start = shuttle ? garage : tractorPose(before)
-  const end = tractorPose(after)
+  const start = bay && before.last === -1 ? bay : shuttle ? garage : tractorPose(before)
+  const end = bay && after.last === -1 ? bay : tractorPose(after)
   const across = before.distance !== after.distance
   const dx = across ? (position(after) - position(before)) * STEP_LENGTH : 0
   const entry = across ? { ...end, x: end.x - dx } : end
@@ -314,7 +317,15 @@ export function drivePath(before: Field, after: Field, shuttle = false) {
   let back = 0
   let backingIn = 0
   let turn: Route
-  if (shuttle) {
+  if (shuttle && bay) {
+    const outbound = leaveBay(bay)
+    const inbound = returnToBay(entrance, bay)
+    backingIn = inbound.reverse
+    turn = {
+      length: outbound.length + inbound.length,
+      at: (s) => (s <= outbound.length ? outbound.at(s) : inbound.at(s - outbound.length)),
+    }
+  } else if (shuttle) {
     turn = through(
       garage,
       { ...garage, x: -34 },
@@ -325,17 +336,17 @@ export function drivePath(before: Field, after: Field, shuttle = false) {
     )
   } else if (after.last === -1 && before.last === -1) {
     turn = route(start, start)
-  } else if (after.last === -1 && machine) {
+  } else if (after.last === -1 && (machine || bay)) {
     // When facing into a row, back onto the headland before turning home.
     if (start.x <= 0 && Math.cos(start.angle) > 0) back = start.x - entrance.x
     if (start.x >= length && Math.cos(start.angle) < 0) back = length + 9 - start.x
-    const home = returnToBay(reverse(back), parkingBay(machine))
+    const home = returnToBay(reverse(back), end)
     turn = home
     backingIn = home.reverse
   } else if (after.last === -1) {
     turn = toGarage(start)
   } else if (before.last === -1) {
-    turn = machine ? leaveBay(start) : fromGarage()
+    turn = machine || bay ? leaveBay(start) : fromGarage()
   } else if (before.last === 'entrance') {
     turn = machine ? route(entrance, entry) : fromEntrance(entry.z)
   } else {

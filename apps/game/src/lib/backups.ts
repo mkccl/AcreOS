@@ -1,5 +1,7 @@
+import type { Program } from '../game/farm.ts'
 import { languages } from '../game/language.ts'
 import {
+  disableSchedules,
   isCurrent,
   MAX_FARM_NAME,
   parseFarm,
@@ -121,7 +123,7 @@ export function prepareRestore(backup: Farm, keepSchedules: boolean): Farm {
             },
           }),
         ...(progress.programs &&
-          !keepSchedules && { programs: progress.programs.map((p) => ({ ...p, fields: [] })) }),
+          !keepSchedules && { programs: disableSchedules(progress.programs, 'same') }),
       },
     }),
   }
@@ -141,8 +143,17 @@ export function restoreBackup(slot: Slot, backup: Farm, keepSchedules: boolean) 
   return farm
 }
 
+type BackupScript = {
+  title: string
+  language: string
+  code: string
+  fields: string[]
+  role?: Program['role']
+  enabled?: boolean
+}
+
 /** Every piece of code in a backup, so the player can read it before restoring. */
-export function backupScripts({ progress }: Farm) {
+export function backupScripts({ progress }: Farm): BackupScript[] {
   if (!progress) return []
   const { language = 'python', otherDrafts, programs = [], farm } = progress
   const drafts = [
@@ -158,6 +169,8 @@ export function backupScripts({ progress }: Farm) {
       language: languages[p.language ?? 'python'].name,
       code: p.code,
       fields: p.fields.map((id) => farm.fields[id].name),
+      role: p.role,
+      enabled: p.enabled,
     })),
     ...programs.flatMap((p) =>
       p.draft === undefined

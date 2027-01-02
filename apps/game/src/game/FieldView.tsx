@@ -30,12 +30,12 @@ import {
   money,
   names,
   orderProgress,
-  tractorName,
   tractors,
   needsFuel,
   REFILL_MINUTES,
 } from './farm'
 import { machineSpecs, harvesterNames } from './harvesters'
+import { machineView, machines, primaryName, visibleMachine } from './machines'
 import { harvestMachine } from './fieldWorld'
 import { siteName } from './logistics'
 import { FieldTable } from './FieldMap'
@@ -57,6 +57,7 @@ type Props = {
   advance?: () => void
   status?: ReactNode
   navigation?: ReactNode
+  manageMachines?: () => void
   mission?: ReactNode
   open: (tab: 'fields' | 'contracts' | 'programs') => void
 }
@@ -74,6 +75,7 @@ export function FieldView({
   advance,
   status,
   navigation,
+  manageMachines,
   mission,
   open,
 }: Props) {
@@ -99,19 +101,44 @@ export function FieldView({
   const muted = ready && sound.muted
   const soundLabel = muted ? 'Unmute game' : 'Mute game'
   const tiles = useTileGrid(sim)
-  const working = activities.find((a) => a.step.field === tractorField.id)
-  const field = working?.step.vehicle?.from ?? tractorField
+  const working =
+    (sim.focusedId &&
+      activities.find(
+        (a) => a.step.field === tractorField.id && a.step.machineId === sim.focusedId,
+      )) ||
+    activities.find((a) => a.step.field === tractorField.id)
+  const focus = working ? working.step.machineId : sim.focusedId
+  const unit = focus ? visibleMachine(machines(farm), focus, tractorField.id) : undefined
+  const field =
+    working?.step.vehicle?.from ??
+    (unit?.kind === 'tractor'
+      ? machineView(farm, unit.id, tractorField.id).fields[tractorField.id]
+      : unit
+        ? {
+            ...tractorField,
+            last: -1,
+            activeHarvester: unit.model,
+            tool: 'harvester' as const,
+            fuel: unit.fuel,
+            minutes: unit.minutes,
+          }
+        : tractorField)
   const model = field.activeHarvester
     ? { ...tractors[field.tractor], ...machineSpecs[field.activeHarvester] }
     : tractors[field.tractor]
   const { offer, count, total, ready: packed } = orderProgress(farm)
   const task = working?.step
   const harvester =
-    field.tool === 'harvester' && task?.kind !== 'shuttle'
+    field.activeHarvester ??
+    (field.tool === 'harvester' && task?.kind !== 'shuttle'
       ? harvestMachine(field, task?.worked?.[0], farm.ownedHarvesters)
-      : undefined
-  const machine = harvester && harvesterNames[harvester]
-  const followLabel = sim.following ? 'Release camera' : machine ? 'Follow harvester' : 'Follow tractor'
+      : undefined)
+  const machine = harvester && (unit?.name ?? harvesterNames[harvester])
+  const followLabel = sim.following
+    ? 'Release camera'
+    : machine
+      ? 'Follow harvester'
+      : 'Follow tractor'
   const preview = harvester ? '/farm/harvesters/' + harvester + '.webp' : model.preview
   let label = field.last === -1 ? 'Parked' : 'In field'
   let operation = task?.program ?? 'Running…'
@@ -133,7 +160,7 @@ export function FieldView({
     operation = 'Returning to garage'
   } else if (task?.kind === 'attach' && task.value !== field.tool) {
     label = 'Hitching'
-    operation = 'Garage · ' + names[task.state.fields[field.id].tool]
+    operation = 'Garage · ' + names[task.vehicle?.to.tool ?? task.state.fields[field.id].tool]
   } else if (task?.kind === 'work') {
     label = 'Working'
     operation =
@@ -153,7 +180,7 @@ export function FieldView({
     >
       <canvas
         ref={sim.canvas}
-        aria-label={field.name + ' and ' + (machine ?? tractorName(field))}
+        aria-label={field.name + ' and ' + (unit?.name ?? machine ?? primaryName(farm, field))}
         className={cn(ready && !fallback && 'shown')}
         {...tiles.controls}
       />
@@ -218,7 +245,13 @@ export function FieldView({
         {!mission && <IncomeStallNotice farm={farm} open={open} />}
         {!mission && <BuyerWin farm={farm} demo={sim.demo} open={() => open('contracts')} />}
       </div>
-      {fallback && <FieldTable field={field} farm={farm} task={task} />}
+      {fallback && (
+        <FieldTable
+          field={{ ...field, rows: tractorField.rows, stubble: tractorField.stubble }}
+          farm={farm}
+          task={task}
+        />
+      )}
       <div className="fieldActions">
         {advance && (
           <>
@@ -313,14 +346,21 @@ export function FieldView({
           </div>
         )}
         <div className={navigation ? 'farmDock glass' : 'contents'}>
-          <button className={cn('machine', !navigation && 'glass')} onClick={() => open('fields')}>
+          <button
+            className={cn('machine', !navigation && 'glass')}
+            onClick={manageMachines ?? (() => open('fields'))}
+          >
             <img alt="" src={preview} />
             <span className="machineInfo">
               <b>
                 {field.name}
                 {field.last !== -1 &&
                   field.last !== 'entrance' &&
-                  ' · Row ' + (currentRow(field) + 1) + ' · ' + position(field) * STEP_LENGTH + ' m'}
+                  ' · Row ' +
+                    (currentRow(field) + 1) +
+                    ' · ' +
+                    position(field) * STEP_LENGTH +
+                    ' m'}
                 {(field.last === -1 || field.last === 'entrance') && (
                   <span className="compactLocation">
                     ·{' '}
@@ -338,7 +378,8 @@ export function FieldView({
                 {machine ? 'Machine' : 'Attached'} <strong>{machine ?? names[field.tool]}</strong>
               </span>
               <span className="muted">
-                {!field.activeHarvester && tractorName(field) + ' · '}Fuel {field.fuel} L ·{' '}
+                {!field.activeHarvester && (unit?.name ?? primaryName(farm, field)) + ' · '}Fuel{' '}
+                {field.fuel} L ·{' '}
                 {(field.activeHarvester ? field.fuel < model.fuel : needsFuel(field))
                   ? 'Refill +' + REFILL_MINUTES + ' min'
                   : model.fuel + ' L/pass'}

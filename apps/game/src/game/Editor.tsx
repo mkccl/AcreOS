@@ -28,7 +28,8 @@ import {
   closeBracketsKeymap,
 } from '@codemirror/autocomplete'
 import { languages, scriptKey, type Language } from './language'
-import { gameCompletions, valueContext } from './gameCompletions.ts'
+import { gameCompletionsFor, valueContext } from './gameCompletions.ts'
+import { fleetCompletions, type FleetContext } from './fleetCompletions.ts'
 import { farmCompletions, helperCompletions, rowArgument } from './completions'
 import {
   editorSearchExtension,
@@ -66,6 +67,7 @@ const config = (locked: boolean) => [
 export default memo(function Editor({
   ref,
   filename,
+  fleet,
   helpers,
   language,
   code,
@@ -78,6 +80,7 @@ export default memo(function Editor({
 }: {
   ref?: Ref<EditorHandle>
   filename?: string
+  fleet?: FleetContext
   helpers?: string[]
   language: Language
   code: string
@@ -91,6 +94,9 @@ export default memo(function Editor({
   const key = (value: string) => scriptKey(language, value, filename)
   const helperNames = useRef(helpers)
   helperNames.current = helpers
+  const role = fleet?.role
+  const currentFleet = useRef(fleet)
+  currentFleet.current = fleet
   const refEl = useRef<HTMLDivElement>(null)
   const editor = useRef<EditorView | null>(null)
   const onEdit = useRef(change)
@@ -118,7 +124,7 @@ export default memo(function Editor({
       .languageDataAt<CompletionSource>('autocomplete', 0)
       .map<CompletionSource>((source) => (context) => {
         if (context.matchBefore(/\.\w*$/)) return null
-        const row = rowArgument(context)
+        const row = rowArgument(context, role)
         if (source === localSource) {
           const locals = localSource(context)
           if (!row || !locals) return locals
@@ -150,8 +156,9 @@ export default memo(function Editor({
         autocompletion({
           override: [
             (context) => helperCompletions(context, helperNames.current),
-            gameCompletions,
-            farmCompletions(language),
+            (context) => fleetCompletions(context, currentFleet.current),
+            gameCompletionsFor(role),
+            farmCompletions(language, role, () => currentFleet.current),
             ...native,
           ],
           activateOnTypingDelay: 60,
@@ -212,7 +219,7 @@ export default memo(function Editor({
       v.destroy()
       editor.current = null
     }
-  }, [language])
+  }, [language, role])
   useEffect(() => {
     const v = editor.current!
     if (v.state.doc.toString() !== code)

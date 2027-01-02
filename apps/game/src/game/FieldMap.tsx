@@ -1,6 +1,7 @@
 import { useId, useState, type CSSProperties } from 'react'
 import { Check, CircleAlert, Crosshair, Tractor } from 'lucide-react'
-import { currentRow, SECTIONS, tractorName, type Farm, type Field, type Step } from './farm'
+import { currentRow, SECTIONS, type Farm, type Field, type Step } from './farm'
+import { primaryName } from './machines'
 import { cropInfo } from './market'
 import { mapSections, mapSelection, rowLabel, rowReport, rowStatus, tractorPlace } from './fieldReport'
 import './field-map.css'
@@ -43,7 +44,7 @@ export function FieldMap({
     <div className="fieldMap">
       <div className="mapTop">
         <small>
-          {tractorName(field)} · {trip ?? spot.text}
+          {primaryName(farm, field)} · {trip ?? spot.text}
         </small>
         <button
           className="quiet"
@@ -178,7 +179,7 @@ export function FieldMap({
 
 // Without WebGL, show the same tiles as the field map, including gaps in partial passes.
 export function FieldTable({ field, farm, task }: { field: Field; farm: Farm; task?: Step }) {
-  const moving = task?.kind === 'move' && currentRow(task.state.fields[field.id])
+  const moving = task?.kind === 'move' && currentRow(task.vehicle?.to ?? task.state.fields[field.id])
   return (
     <div className="rows">
       <table aria-label={field.name + ' tile grid'}>

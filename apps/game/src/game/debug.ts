@@ -5,6 +5,8 @@ import { member, pythonValues } from './pythonValues.ts'
 
 export type Snapshot = {
   script?: string
+  // A farm plan may pause in an assigned script on another field.
+  fieldId?: number
   line: number
   fn: string
   variables: [string, string][]

@@ -1,0 +1,79 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { apiReferenceFor, apiTopics, entriesForTopic } from '../src/game/apiSearch.ts'
+import { initial, newField } from '../src/game/farm.ts'
+import { machines, renameMachine } from '../src/game/machines.ts'
+import { diagnostic, suggestions } from '../src/game/workspaceLanguage.ts'
+
+const farm = initial()
+farm.fields.push(newField(1))
+const fleet = {
+  machines: machines(renameMachine(farm, 'harvester-grain', 'Gold')),
+  programs: [
+    { name: 'Sow "spring"', role: 'machine', machines: ['tractor-1'] },
+    { name: 'Sow east', role: 'machine', machines: ['tractor-2'] },
+    { name: 'Harvest', role: 'machine', machines: ['harvester-grain'] },
+    { name: 'Paused', role: 'machine', machines: [] },
+  ],
+  field: farm.fields[0],
+  fields: farm.fields,
+}
+
+for (const language of ['python', 'typescript']) {
+  const options = (role, prefix, suffix = '') =>
+    suggestions(prefix + suffix, prefix.length, language, [], { ...fleet, role })
+  const labels = async (...args) => (await options(...args)).map((item) => item.label)
+  const py = language === 'python'
+
+  test(language + ' API topics and both editors match the active job or plan', async () => {
+    for (const role of ['field', 'farm', 'tractor', 'harvester']) {
+      const entries = apiReferenceFor(language, role)
+      const byTopic = Object.keys(apiTopics).flatMap((t) => entriesForTopic(entries, t))
+      assert.deepEqual(new Set(byTopic), new Set(entries))
+      assert.ok(entriesForTopic(entries, 'fleet').length > 0)
+      const farmMembers = await labels(role, 'farm.')
+      assert.ok(!farmMembers.includes('wait') && !farmMembers.includes('harvest'))
+      assert.equal((await labels(role, 'tractor.')).includes('plant'), role === 'tractor')
+      assert.equal((await labels(role, 'harvester.')).includes('harvest'), role === 'harvester')
+      assert.equal((await labels(role, 'fields.')).includes('north'), role === 'farm')
+      assert.equal((await labels(role, 'machines.')).includes('tractor'), role === 'field')
+    }
+    assert.ok(!(await labels('tractor', 'tractor.')).includes('harvest'))
+    assert.deepEqual(await labels('tractor', 'Attachment.'), ['Cultivator', 'Seeder', 'Sprayer'])
+    assert.ok((await labels('harvester', 'machine.')).includes(py ? 'minutes_left' : 'minutesLeft'))
+    assert.deepEqual(await labels('harvester', 'job.'), ['crop'])
+    const loop = py ? 'for strip in field.rows:\n    ' : 'for (const strip of field.rows) {\n  '
+    assert.deepEqual(await labels('harvester', loop + 'harvester.harvest('), ['strip'])
+    assert.match(diagnostic('farm.wait(1)', language, [], true).message, /wait/)
+  })
+
+  test(language + ' field plan suggests only jobs linked to the requested machine', async () => {
+    const alias = py ? 'driver = machines.tractor()\n' : 'const driver = machines.tractor();\n'
+    assert.deepEqual(await labels('field', alias + 'driver.'), ['run'])
+    assert.deepEqual(await labels('field', 'machines.tractor("'), ['A84–01'])
+    assert.deepEqual(await labels('field', 'machines.harvester("grain").run("'), ['Harvest'])
+    assert.deepEqual(await labels('field', 'machines.harvester("Gold").run('), ['Harvest'])
+    assert.deepEqual(await labels('field', 'machines.tractor("A84-01").run('), ['Sow "spring"'])
+    assert.deepEqual(await labels('field', 'machines.tractor("tractor-2").run("'), [])
+    const prefix = alias + 'driver.run("So'
+    const suffix = '", Crop.Wheat)'
+    const [option] = await options('field', prefix, suffix)
+    const result = prefix.slice(0, option.from) + option.text + (prefix + suffix).slice(option.to)
+    assert.equal(result, alias + 'driver.run(' + JSON.stringify('Sow "spring"') + ', Crop.Wheat)')
+    const comment = py ? '# ' : '// '
+    assert.deepEqual(await labels('field', comment + 'machines.tractor('), [])
+    assert.deepEqual(await labels('field', alias + comment + 'driver.run("'), [])
+  })
+
+  test(language + ' farm plan completes field names and field handles in scope', async () => {
+    const names = await labels('farm', 'fields.')
+    assert.ok(names.includes('east') && !names.includes('south'))
+    const loop = py ? 'for plot in fields.all:\n    ' : 'for (const plot of fields.all) {\n  '
+    for (const prefix of ['fields.east.', 'fields.get(0).', 'fields.all[1].', loop + 'plot.']) {
+      const props = await labels('farm', prefix)
+      assert.ok(props.includes(py ? 'run_plan' : 'runPlan'))
+      assert.ok(props.includes('priority'))
+    }
+    assert.deepEqual(await labels('farm', 'plot.'), [])
+  })
+}

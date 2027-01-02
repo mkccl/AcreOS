@@ -9,7 +9,6 @@ import {
   money,
   names,
   passMinutes,
-  tractorName,
   tractors,
   TANK_LITRES,
   type Farm,
@@ -46,6 +45,7 @@ import { BuyerPath } from './BuyerPath'
 import { CashFlow } from './CashFlowPanel'
 import { itemInfo, items, products, productInfo, processing, type Item } from './industry'
 import { siteName } from './logistics'
+import { primaryName } from './machines'
 import { mission } from './scripts'
 import { calendar } from './crops'
 import { plantingBlock, rainCovers, rainMoisture, rowNeedsWater } from './growing'
@@ -592,7 +592,7 @@ export function Fields({
               <img className="fleetPreview" src={tractors[f.tractor].preview} alt="" />
               <span className="listingBody">
                 <b>
-                  {f.name} · <span className="whitespace-nowrap">{tractorName(f)}</span>
+                  {f.name} · {primaryName(farm, f)}
                 </b>
                 <small>
                   {siteName(f.id)} · {f.rows.length} rows ·{' '}

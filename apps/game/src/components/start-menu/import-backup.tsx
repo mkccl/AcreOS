@@ -101,8 +101,8 @@ export function RestoreDialog({
   const rules = game ? activeRules(game) : []
   const completedSeasons = game ? recordedSeasons(game, offers.length).length : 0
   const scripts = backupScripts(backup)
-  const scheduled = scripts.filter((s) => s.fields.length)
-  const routes = Object.values(game?.fleet ?? {}).filter(log=>log.morning!==undefined).length
+  const scheduled = scripts.filter((s) => s.fields.length || s.enabled)
+  const routes = Object.values(game?.fleet ?? {}).filter((log) => log.morning !== undefined).length
 
   return (
     <SavePage heading="restore-title" back={onCancel} busy={busy} className="saveReview">
@@ -164,7 +164,8 @@ export function RestoreDialog({
           <fieldset>
             <legend>Morning schedule</legend>
             <p id="schedule-warning" className="schedule-warning">
-              {scheduled.length} scripts and {routes} harvester routes are scheduled to run every morning.
+              {scheduled.length} scheduled {scheduled.length === 1 ? 'script' : 'scripts'} and{' '}
+              {routes} harvester {routes === 1 ? 'route' : 'routes'}. Plans can run machine scripts.
             </p>
             <label>
               <input
@@ -199,12 +200,15 @@ export function RestoreDialog({
                 ? 'Review these scripts before copying. Nothing runs during the copy.'
                 : 'Only run code from people you trust. Nothing runs during import. Read each script here before you restore.'}
             </p>
-            {scripts.map(({ title, language, code, fields }, index) => (
+            {scripts.map(({ title, language, code, fields, role, enabled }, index) => (
               <details key={index}>
                 <summary>
                   {title}
                   <small>
                     {language}
+                    {role === 'machine' && ' · Machine script'}
+                    {role === 'field' && ' · Field plan'}
+                    {role === 'farm' && (enabled ? ' · Scheduled farm plan' : ' · Farm plan')}
                     {fields.length > 0 && ` · Scheduled on ${fields.join(', ')}`}
                   </small>
                 </summary>

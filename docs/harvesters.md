@@ -4,13 +4,19 @@ Open **Model Gallery → Harvesters** to rotate and zoom in on the machines. In 
 
 Your farm starts with a grain combine. Buy other machines in **Shop → Harvesters** before planting. A single purchase covers every field, including land you buy later. Open **Crops → View harvester** to inspect the machine, check its price and buy it. The shop protects your wheat seed budget. A new season starts with the grain combine again.
 
-## Use your fleet
+## Script a specific machine
+
+Choose **Machines** and select a harvester. Create a script using the **Harvest** example or link an existing harvester job. Use **Run job** to test it on the current field. The script chooses the order of rows with `harvester.harvest(rows)`. Each list costs one round trip. Check compatibility and resources with `harvester.can_harvest(row)` in Python or `harvester.canHarvest(row)` in TypeScript.
+
+In a field plan, `machines.harvester("grain").run("Harvest")` calls the saved job on your original grain combine. **Buy extra unit** adds another machine with its own shift and service history. Reference it by name or stable ID. A single script can be linked to both units. See [Machine scripts and plans](fleet-plans.md) for examples in both languages.
+
+## Use the harvester garage
 
 Open **Fleet** and select a numbered bay. Choose a field and **Harvest** to collect its ripe rows, or **Load script** to put the commands in your editor. The field overview shows the yard west of the farm.
 
-In Python or TypeScript, `farm.harvest(Crop.Wheat)` sends the grain combine to harvest only wheat on the current field. The machine leaves its own bay, works in 8 m sections and returns. Each trip reserves eight minutes each way. Stopping keeps completed work and the time reserved for both journeys. Run again to finish any gaps. The tractor keeps its attachment, position, fuel and shift.
+In a free Python or TypeScript script, `farm.harvest(Crop.Wheat)` sends the grain combine to harvest only wheat on the current field. The machine leaves its own bay, works in 8 m sections and returns. Each trip reserves eight minutes each way. Stopping keeps completed work and the time reserved for both journeys. Run again to finish any gaps. The tractor keeps its attachment, position, fuel and shift.
 
-For daily automation, select a field under **Every morning at 06:00**. Each assigned machine collects all its compatible ripe crops there, in purchase order, before tractor scripts run. A machine with no matching work stays parked. **Schedules** lets you preview or run the morning. Full storage or an exhausted shift leaves unfinished crops in place.
+For daily automation, select a field under **Every morning at 06:00**. Each assigned machine collects all its compatible ripe crops there, in purchase order, before tractor scripts run. A scheduled field plan takes over harvesting on that field and pauses these automatic routes. A machine with no matching work stays parked. **Schedules** lets you preview or run the morning. Full storage or an exhausted shift leaves unfinished crops in place.
 
 Each machine shares one tank, 12-hour shift and service history across fields. Tanks refill at dawn. A mid-shift refill takes 12 minutes. After each 1,000 m, automatic service before the next section takes 30 minutes and costs $25. After three different buyers, fuel also costs $1 per litre for each complete 40 m of work. Costs settle with nightly operations, with wheat seed money protected.
 

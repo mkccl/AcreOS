@@ -1,6 +1,7 @@
 import { harvesterFor, harvesterNames } from './harvesters.ts'
 import { OUTLOOK_DAYS } from './storage.ts'
 import type { Language } from './language.ts'
+import type { FleetRole } from './machineExamples.ts'
 import { member, pythonValues } from './pythonValues.ts'
 import { productInfo, products } from './industry.ts'
 import { EVENT_BUYERS, FROST_DELAY, FROST_MOISTURE, notice } from './events.ts'
@@ -49,7 +50,9 @@ function makeApi(language: Language) {
       'Spring, summer, autumn and winter, in lowercase. Seven days each. Planting windows apply only to sowing.',
     ],
     [
-      ts ? 'weather.rainExpected · weather.rainMoisture' : 'weather.rain_expected · weather.rain_moisture',
+      ts
+        ? 'weather.rainExpected · weather.rainMoisture'
+        : 'weather.rain_expected · weather.rain_moisture',
       'True when rain is forecast for tonight, and the moisture points rain adds before overnight growth (50 normally, 25 under Rule.Dry).',
     ],
     [
@@ -168,10 +171,7 @@ function makeApi(language: Language) {
       'tractor.position.tile',
       `Grid label of the last tile crossed on this row, such as "R2 C5". It stays available after work and reads ${ts ? 'null' : 'None'} before the first crossing, after changing rows or in the garage.`,
     ],
-    [
-      'field.size',
-      'Dimensions of the selected field. Read again after expanding the field.',
-    ],
+    ['field.size', 'Dimensions of the selected field. Read again after expanding the field.'],
     [
       'field.size.rows · field.size.columns · field.size.tiles',
       'Number of rows, columns per row and total tiles. A starting field has 6 rows and 5 columns, for 30 tiles.',
@@ -222,7 +222,9 @@ function makeApi(language: Language) {
           (c === 'corn'
             ? ' Water before the third night unless rain or irrigation covers it.'
             : '') +
-          ' Machine: ' + harvesterNames[harvesterFor[c]] + '.',
+          ' Machine: ' +
+          harvesterNames[harvesterFor[c]] +
+          '.',
       ]
     }),
     [
@@ -233,7 +235,10 @@ function makeApi(language: Language) {
       ts ? 'tractor.workPair(row, Crop.Wheat)' : 'tractor.work_pair(row, Crop.Wheat)',
       'With wide implements, work the same section of the current row and the row below. Both rows must have matching progress.',
     ],
-    ['tractor.cultivate(row)', 'Cultivate the last section crossed with the cultivator attached. Repeating a cultivated row uses time and fuel but changes nothing.'],
+    [
+      'tractor.cultivate(row)',
+      'Cultivate the last section crossed with the cultivator attached. Repeating a cultivated row uses time and fuel but changes nothing.',
+    ],
     [
       'tractor.plant(row, Crop.Carrot)',
       'Plant the last section crossed on a tilled row with the seeder attached. With a Direct drill, bare soil works too.',
@@ -284,6 +289,10 @@ function makeApi(language: Language) {
     [
       ts ? 'farm.balance · farm.storageLeft' : 'farm.balance · farm.storage_left',
       'Shared cash and remaining crate slots.',
+    ],
+    [
+      ts ? 'farm.storagePercent' : 'farm.storage_percent',
+      'Share of home crate storage in use, rounded down to a whole percent. Check after a harvest to decide when to sell or deliver.',
     ],
     [
       'farm.stock(Crop.Wheat) · farm.need(Crop.Wheat)',
@@ -353,7 +362,9 @@ function makeApi(language: Language) {
       'True when a season rule is active. Check Rule.Dry, Rule.Upkeep, Rule.Market, Rule.Compact or Rule.Events.',
     ],
     [
-      ts ? 'farm.waterUse(Crop.Corn) · farm.codeLimit' : 'farm.water_use(Crop.Corn) · farm.code_limit',
+      ts
+        ? 'farm.waterUse(Crop.Corn) · farm.codeLimit'
+        : 'farm.water_use(Crop.Corn) · farm.code_limit',
       `Nightly moisture used by a crop under the active rules, and the token limit for this language under Rule.Compact (${ts ? 'null' : 'None'} when unlimited).`,
     ],
     [
@@ -458,17 +469,133 @@ function makeApi(language: Language) {
     ],
     [
       'memory.get(key, fallback) · memory.set(key, value)',
-      'Share values across runs and tractors in field order. Use string keys and plain numbers, strings, booleans, lists or dictionaries. Reads return copies. The farm holds 8 KiB. Inspect or clear it in Schedules.',
+      'Share values across runs and machines in planning order. Use string keys and plain numbers, strings, booleans, lists or dictionaries. Reads return copies. The farm holds 8 KiB. Inspect or clear it in Schedules.',
     ],
     [
       'use("Helper name")',
       'Mark a saved script as Helper in Schedules. Put this on its own line to load its functions in the same language. Helpers run once before your script. Update the name after renaming.',
     ],
     [ts ? 'console.log("Hello, farm!")' : 'print("Hello, farm!")', 'Send text to the console.'],
+    [
+      ts ? 'field.hasRipe(Crop.Wheat)' : 'field.has_ripe(Crop.Wheat)',
+      'Check for ripe rows of this crop on the current field. Omit the crop to check for any ripe row.',
+    ],
+    [
+      ts
+        ? 'field.hasSoil · field.hasTilled · field.needsWater'
+        : 'field.has_soil · field.has_tilled · field.needs_water',
+      'Check whether any row has bare soil, tilled soil or a thirsty crop. Check again after a job to see what changed.',
+    ],
   ]
 }
+
+function fleetApi(language: Language, role: FleetRole) {
+  const ts = language === 'typescript'
+  if (role === 'farm')
+    return [
+      [
+        'fields.all · fields.get(0) · fields.north',
+        'Loop over every owned field, look up a field by zero-based index or use the first word of its name in lowercase.',
+      ],
+      [
+        'fields.north.index · fields.north.name · fields.north.scheduled',
+        'The field’s index, name and whether it has a morning assignment.',
+      ],
+      [
+        'fields.north.priority',
+        'Set a whole number from 1 to 99. Lower numbers get first use of shared machines and storage. Ties follow field order.',
+      ],
+      [
+        ts ? 'fields.north.runPlan()' : 'fields.north.run_plan()',
+        'Run this field’s assignment once and return true if it did fieldwork. At dawn the remaining assignments follow in priority order. A manual farm plan runs only the fields you call.',
+      ],
+    ]
+  if (role === 'field')
+    return [
+      [
+        'machines.tractor() · machines.tractor("tractor-1")',
+        'Choose the primary tractor here or specify a tractor assigned to this field by name or ID. Its scripts follow it when you move it.',
+      ],
+      [
+        'machines.harvester("grain")',
+        'Choose a shared harvester by name, ID or type. A type selects the original machine. Use the ID to request a specific extra machine.',
+      ],
+      [
+        'machines.tractor().run("Plant", Crop.Wheat) · machines.harvester("grain").run("Harvest")',
+        'Run a saved script linked to the selected machine. The optional crop becomes job.crop and defaults to wheat. A third argument like "09:30" reserves that machine until this time before starting. The call returns true if the machine did work.',
+      ],
+    ]
+  const common = [
+    [
+      'job.crop',
+      'The crop passed by the field plan, or Crop.Wheat by default. Write your job at the top level or define a run function with one crop parameter.',
+    ],
+    [
+      'machine.id · machine.name · machine.kind',
+      'Stable ID, display name and type of the selected tractor or harvester.',
+    ],
+    [
+      ts
+        ? 'machine.fuel · machine.tank · machine.minutesLeft · machine.metres'
+        : 'machine.fuel · machine.tank · machine.minutes_left · machine.metres',
+      'Remaining fuel and tank size in litres, shift minutes left and distance worked by this machine in metres.',
+    ],
+  ]
+  if (role === 'tractor')
+    return [
+      [
+        'tractor.attach(Attachment.Cultivator)',
+        'Park before changing tools. Use Attachment.Cultivator to prepare soil, Attachment.Seeder to plant or Attachment.Sprayer for care. Assign harvesting to a separate machine.',
+      ],
+      ['tractor.water(row)', 'Use the sprayer on the last section crossed to water a growing row.'],
+      ...common,
+    ]
+  return [
+    [
+      ts ? 'harvester.canHarvest(row)' : 'harvester.can_harvest(row)',
+      'Check whether this machine can collect a ripe row with the remaining space and shift time. A check does not reserve either resource.',
+    ],
+    [
+      'harvester.harvest(row) · harvester.harvest(rows)',
+      'Collect one row or an ordered list in a single round trip. The machine reserves return travel when leaving. The call returns true if it harvested any sections.',
+    ],
+    [
+      'harvester.crops',
+      'Crops this machine can collect. Only choose ripe rows with compatible crops.',
+    ],
+    [
+      ts
+        ? 'harvester.fuel · harvester.minutesLeft · harvester.metres'
+        : 'harvester.fuel · harvester.minutes_left · harvester.metres',
+      'Read remaining fuel, shift minutes left and distance worked across all fields.',
+    ],
+    ...common,
+  ]
+}
+
 export const api = makeApi('python')
 const tsApi = makeApi('typescript')
-export function apiFor(language: Language) {
-  return language === 'typescript' ? tsApi : api
+export function apiFor(language: Language, role?: FleetRole) {
+  const base = language === 'typescript' ? tsApi : api
+  if (!role) return base
+  const entries = fleetApi(language, role)
+  // The reference and both editors draw from the same list. Remove old
+  // combined entries before adding their supported members individually.
+  for (const [heading, description] of base) {
+    if (/^(farm\.(wait|harvest)|tractor\.(attach|harvest))\(/.test(heading)) continue
+    if (role !== 'tractor') {
+      if (heading.startsWith('tractor.')) continue
+      if (heading.startsWith('row.perennial')) {
+        entries.push(['row.perennial', 'True for fruit that grows back after harvesting.'])
+        continue
+      }
+      if (heading.startsWith('farm.day ')) {
+        entries.push(['farm.day', 'The current day, starting at 1.'])
+        continue
+      }
+      if (heading.startsWith('row.work')) continue
+    }
+    entries.push([heading, description])
+  }
+  return entries
 }
