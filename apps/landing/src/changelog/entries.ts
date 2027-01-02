@@ -35,6 +35,16 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'unlimited-farm-saves',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'Keep as many farms as you like. Cloud saves share 20 MB per account, and Load Game lists your most recent farm first.',
+        link: { label: 'Read about saving farms', doc: 'README.md#main-menu' },
+      },
+    ],
+  },
+  {
     id: 'launch',
     date: '2027-01-02',
     summary:
