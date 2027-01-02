@@ -35,6 +35,15 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
   {
+    id: 'gemini-coach-reliability',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'You can now ask Gemini for 15 live diagnoses a day, up from 10. When a diagnosis fails, the coach tells you whether Gemini is busy, took too long or needs a short break.',
+      },
+    ],
+  },
+  {
     id: 'shared-parking-yard',
     date: '2027-01-02',
     scripts: [

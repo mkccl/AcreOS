@@ -726,7 +726,17 @@ Before enabling live assistance, review the [Gemini API terms](https://ai.google
 
 For an eligible installation, configure [Google sign-in](#google-sign-in-and-cloud-saves) and the shared persistent database, then set `ACREOS_GEMINI_ENABLED=true` and `GEMINI_API_KEY` in the server environment or in `apps/game/.env.local` for development. Restart the server. Optionally set `GEMINI_MODEL` to a multimodal model supporting structured output. Keep keys on the server. Set the flag to `false` and restart to disable live calls without affecting saves.
 
-The server allows 10 requests per Google account and 150 across the site per UTC day, with 20 seconds between requests per account. It counts dispatched requests even if the provider fails. The SQLite usage record holds the most recent usage day, count and last request time for each account. At the limit or during an outage, players can still use local hints.
+The server allows 15 requests per Google account and 300 across the site per UTC day, with 20 seconds between requests per account. It counts dispatched requests even if the provider fails. The SQLite usage record holds the most recent usage day, count and last request time for each account. At the limit or during an outage, players can still use local hints. The coach says whether they need to wait a few seconds or until the daily reset, and whether Gemini timed out, was busy or failed for another reason. Change the daily limits with `ACREOS_GEMINI_ACCOUNT_DAILY_LIMIT` and `ACREOS_GEMINI_SITE_DAILY_LIMIT`. A blank or invalid value keeps the default, and `0` refuses every request.
+
+#### Gemini calls and logs
+
+The default model, `gemini-4-hydrogen`, diagnoses at the `medium` thinking level. Set `GEMINI_THINKING_LEVEL` to `low`, `medium`, `high` or `xhigh` to change it. For other Gemini 3 and 4 models listed in [`geminiTransport.server.ts`](apps/game/src/game/geminiTransport.server.ts), an unsupported level moves to the nearest supported one. Unlisted models, including Gemini 2.5, get no thinking setting and use their own default. Each call may use up to 32,768 tokens for thinking and output combined.
+
+The server gives Gemini 45 seconds in total. After a rate limit or a temporary server error from Google, it retries once if enough time remains. The retry does not count as a second request. The browser waits 55 seconds, so let any proxy in front of the game keep `/api/coach` open for at least that long.
+
+Every call writes one JSON line with `"event":"gemini_call"` to the server log. It holds the outcome, failure reason, HTTP status, finish reason, latency, model, thinking level, number of attempts and token usage. It never holds scripts, reports, images, model output, account details or keys.
+
+To check a key or a new model, run `GEMINI_API_KEY=... node apps/game/benchmarks/gemini-smoke.mjs`, or `node --env-file=apps/game/.env.local apps/game/benchmarks/gemini-smoke.mjs`. This sends the two `/debug` starters to Gemini as live requests and prints the latency and whether each fix harvests all six crates. `pnpm test` does not run it.
 
 ## Main menu
 

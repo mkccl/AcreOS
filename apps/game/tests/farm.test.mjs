@@ -191,7 +191,7 @@ test('coach sends the snapshot and script, then returns an editable proposal', a
   })
   assert.deepEqual(answer, expected)
   await assert.rejects(
-    getAdvice(input, 'test-value', 'example', async () => new Response(null, { status: 429 })),
+    getAdvice(input, 'test-value', 'example', async () => new Response(null, { status: 400 })),
   )
 })
 
