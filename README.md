@@ -195,7 +195,7 @@ After a deploy, run `pnpm check:live`. It requests the game links in this README
 
 Choose **New Game**. If you’re signed out, sign in with Google for cloud saves when available or choose **Play offline** to save in this browser. Name your farm and select **Start Game**. You can keep the suggested [farm seed](#farm-seeds).
 
-You start on your farm with a six-step tutorial. The camera visits your tractor and your harvester, then the cards point out where to find their scripts, the **Gemini coach**, the **Next day** button and the shop. Everything on the farm works as usual in the meantime. Running the first script counts as its step.
+You start on your farm with an eight-step tutorial. The camera visits your tractor and your harvester. The cards then explain how scripts run, how a global script calls machine jobs and how to [copy a job’s ID or run call](#work-with-multiple-files). That step opens a job to point at its ID and returns to your previous file when you move on. The last cards point out the **Gemini coach**, the **Next day** button and the shop. Everything on the farm works as usual in the meantime. Running the first script counts as its step.
 
 Choose **Skip tutorial** or press Escape to leave it at any point. To see it again, open **Guide → Replay farm tutorial**.
 

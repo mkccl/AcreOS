@@ -1,20 +1,26 @@
 import { Popover } from '@base-ui/react/popover'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, ChevronDown } from 'lucide-react'
 import { PixelButton } from '@/components/ui/pixel-button'
 import type { useSimulation } from '../useSimulation'
-import { lessons, type Lesson } from './lessons'
+import { lessons, type Lesson, type TutorialJob } from './lessons'
 import './tutorial.css'
 
 // Space between the card and what it points at, and around the edge of the screen.
 const gap = 18
 const margin = 10
 const controls = {
+  run: '.runbar',
   scripts: '.fleetControls',
+  // Only an open job shows its ID.
+  scriptId: '.workspace .scriptId',
   coach: '.consoleTabs [aria-haspopup="dialog"]',
   nextDay: '.field .tomorrow',
   shop: '.farmNav [aria-label="Shop"]',
 }
+type Control = keyof typeof controls
+const atTop = (control?: Control) => control === 'scripts' || control === 'scriptId'
+const inEditor = (control?: Control) => atTop(control) || control === 'run'
 
 type Props = {
   sim: ReturnType<typeof useSimulation>
@@ -25,6 +31,11 @@ type Props = {
   worker?: string
   // The editor holds the script recommended for this field.
   starterLoaded: boolean
+  // The machine job open in the editor.
+  job?: TutorialJob
+  // Open a job so its ID shows, and return to the previous file afterwards.
+  showJob: () => void
+  leaveJob: () => void
   // The last script stopped with an error.
   failed: boolean
   // A menu or the shop is open on top of the farm.
@@ -36,13 +47,16 @@ type Props = {
 }
 
 // Introduces the machines, scripts, coach, Next day and shop in the running game. Every control
-// stays usable, and nothing here changes the farm or its scripts.
+// stays usable, and nothing here changes the farm or the code in its scripts.
 export function Tutorial({
   sim,
   app,
   opening,
   worker,
   starterLoaded,
+  job,
+  showJob,
+  leaveJob,
   failed,
   covered,
   wide,
@@ -51,10 +65,10 @@ export function Tutorial({
 }: Props) {
   const { farm, fieldId, running } = sim
   const [step, setStep] = useState(0)
-  const steps = lessons(farm, fieldId, starterLoaded)
+  const steps = lessons(farm, fieldId, starterLoaded, job)
   const lesson = steps[step]
   const last = step === steps.length - 1
-  const inWorkspace = lesson.control === 'scripts' || lesson.control === 'coach'
+  const inWorkspace = inEditor(lesson.control) || lesson.control === 'coach'
   const open = !covered && !running
   const nextButton = useRef<HTMLButtonElement>(null)
   const [card, setCard] = useState<HTMLElement | null>(null)
@@ -64,7 +78,13 @@ export function Tutorial({
   // Narrow screens put the workspace below the field. Keep in step with farm-hud.css.
   const stacked = width <= 850
   const find = (selector: string) => app.current!.querySelector<HTMLElement>(selector)!
-  const anchor = find(lesson.control ? controls[lesson.control] : '.farmDock')
+  const selector = !lesson.control
+    ? '.farmDock'
+    : lesson.control === 'scriptId' && !job
+      ? controls.scripts
+      : controls[lesson.control]
+  // Stay beside the toolbar that holds the ID, so the card leaves its menu clear.
+  const anchor = find(lesson.control === 'scriptId' && job ? '.workspace .tabs' : selector)
 
   useEffect(() => {
     const resize = () => setWidth(innerWidth)
@@ -72,7 +92,14 @@ export function Tutorial({
     return () => window.removeEventListener('resize', resize)
   }, [])
 
+  function go(to: number) {
+    if (lesson.control === 'scriptId') leaveJob()
+    if (steps[to].control === 'scriptId') showJob()
+    setStep(to)
+  }
+
   function finish() {
+    if (lesson.control === 'scriptId') leaveJob()
     sim.showcase()
     // Keep a machine the player picked along the way.
     if (sim.focusedId === selected.current) sim.focusMachine(selection)
@@ -84,8 +111,8 @@ export function Tutorial({
   const before = useRef(farm)
   useEffect(() => {
     if (running) before.current = farm
-    else if (lesson.control === 'scripts' && farm !== before.current && !failed) setStep(step + 1)
-    else if (lesson.control === 'nextDay' && farm.day > before.current.day) setStep(step + 1)
+    else if (lesson.control === 'run' && farm !== before.current && !failed) go(step + 1)
+    else if (lesson.control === 'nextDay' && farm.day > before.current.day) go(step + 1)
   }, [running])
   useEffect(() => {
     if (covered && last) finish()
@@ -96,7 +123,7 @@ export function Tutorial({
     if (inWorkspace) showWorkspace()
   }, [step])
   useEffect(() => {
-    if (wide && inWorkspace) setStep(steps.findIndex((l) => l.control === 'nextDay'))
+    if (wide && inWorkspace) go(steps.findIndex((l) => l.control === 'nextDay'))
   }, [wide])
 
   // Where the field and workspace share one column, scroll the control and card into view.
@@ -108,7 +135,7 @@ export function Tutorial({
     app.current!.scrollTop =
       !lesson.control || lesson.control === 'nextDay'
         ? 0
-        : scrolled + (lesson.control === 'scripts' ? top - space : bottom + space - innerHeight)
+        : scrolled + (atTop(lesson.control) ? top - space : bottom + space - innerHeight)
   }, [step, width, card, wide])
 
   // Point the camera before the first frame so the usual opening view never shows.
@@ -143,7 +170,14 @@ export function Tutorial({
 
   return (
     <>
-      {open && <Spotlight key={lesson.control ?? 'field'} lesson={lesson} find={find} />}
+      {open && (
+        <Spotlight
+          key={job && lesson.control === 'scriptId' ? job.scriptId + job.unit.id : selector}
+          lesson={lesson}
+          selector={selector}
+          find={find}
+        />
+      )}
       <Popover.Root
         open={open}
         onOpenChange={(_, details) => {
@@ -161,7 +195,7 @@ export function Tutorial({
             className="tutorialPositioner"
             anchor={anchor}
             side={
-              lesson.control === 'scripts'
+              inEditor(lesson.control)
                 ? stacked
                   ? 'top'
                   : 'left'
@@ -174,7 +208,7 @@ export function Tutorial({
             align={
               lesson.control === 'nextDay'
                 ? 'end'
-                : lesson.control === 'scripts' && !stacked
+                : atTop(lesson.control) && !stacked
                   ? 'start'
                   : 'center'
             }
@@ -213,18 +247,37 @@ export function Tutorial({
                     ))}
                   </span>
                 </header>
-                <Popover.Description>{lesson.text}</Popover.Description>
+                <Popover.Description>
+                  {lesson.control === 'scriptId' && job
+                    ? lesson.text.split(/`([^`]+)`/).map((part, i) =>
+                        i % 2 ? (
+                          <span key={i} className="tutorialId">
+                            {part}
+                            <ChevronDown aria-hidden />
+                          </span>
+                        ) : (
+                          part
+                        ),
+                      )
+                    : lesson.text}
+                </Popover.Description>
+                {lesson.example && (
+                  <code className="tutorialExample">
+                    {lesson.example.split('.run(')[0]}.<wbr />
+                    run({lesson.example.split('.run(')[1]}
+                  </code>
+                )}
                 <footer>
                   {!last && (
                     <button type="button" className="tutorialSkip" onClick={finish}>
                       Skip tutorial
                     </button>
                   )}
-                  {step > 0 && <PixelButton onClick={() => setStep(step - 1)}>Back</PixelButton>}
+                  {step > 0 && <PixelButton onClick={() => go(step - 1)}>Back</PixelButton>}
                   <PixelButton
                     ref={nextButton}
                     tone="primary"
-                    onClick={() => (last ? finish() : setStep(step + 1))}
+                    onClick={() => (last ? finish() : go(step + 1))}
                   >
                     {last ? 'Start farming' : 'Next'}
                     <ArrowRight aria-hidden />
@@ -245,18 +298,24 @@ export function Tutorial({
 }
 
 // Dims everything but the part of the game the card describes.
-function Spotlight({ lesson, find }: { lesson: Lesson; find: (selector: string) => HTMLElement }) {
+function Spotlight({
+  lesson,
+  selector,
+  find,
+}: {
+  lesson: Lesson
+  selector: string
+  find: (selector: string) => HTMLElement
+}) {
   const light = useRef<HTMLDivElement>(null)
   const { control } = lesson
   useLayoutEffect(() => {
-    const target = find(
-      control === 'scripts' ? '.workspace' : control ? controls[control] : '.field',
-    )
-    const hint = control && find(controls[control])
+    const target = find(inEditor(control) ? '.workspace' : control ? selector : '.field')
+    const hint = control && find(selector)
     hint?.toggleAttribute('data-hint', true)
     function follow() {
       const { left, top, width, height } = target.getBoundingClientRect()
-      const edge = control && control !== 'scripts' ? 4 : 0
+      const edge = control && !inEditor(control) ? 4 : 0
       Object.assign(light.current!.style, {
         left: left - edge + 'px',
         top: top - edge + 'px',
@@ -277,6 +336,6 @@ function Spotlight({ lesson, find }: { lesson: Lesson; find: (selector: string) 
       window.removeEventListener('resize', follow)
       window.removeEventListener('scroll', follow, true)
     }
-  }, [control])
+  }, [control, selector])
   return <div ref={light} className="tutorialLight" />
 }
