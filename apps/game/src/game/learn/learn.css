@@ -1,0 +1,1009 @@
+/* The course uses the farm's ink, stepped edges and gold. Pages sit on the menu's sunset. */
+main.app.gameMenu.learnPage {
+  --good: #c0ee75;
+  --bad: #ffaba2;
+  display: block;
+  height: 100dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--game-gold) var(--game-ink);
+  background:
+    linear-gradient(#10132dcc, #10132db3),
+    url('/menu/sunset.png') center / cover fixed var(--game-ink);
+  font-size: 16px;
+  line-height: 1.5;
+
+  .learnHeader {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 20px var(--gutter) 0;
+  }
+  .menuReturn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .menuReturn:hover {
+    color: white;
+    background: #414568;
+    box-shadow: inset 0 0 0 2px var(--game-gold);
+  }
+  .learnBody {
+    width: min(100%, 1240px);
+    margin-inline: auto;
+    padding: clamp(20px, 4dvh, 44px) var(--gutter) 56px;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(34px, 4vw, 54px);
+    line-height: 0.95;
+  }
+  h2 {
+    font: 400 28px/1.05 var(--font-heading);
+  }
+  h3 {
+    font: 400 23px/1.05 var(--font-heading);
+  }
+  article p {
+    margin: 0;
+    color: inherit;
+    line-height: inherit;
+  }
+  article h2 {
+    letter-spacing: normal;
+  }
+  .lead {
+    max-width: 62ch;
+    font-size: 17px;
+    text-wrap: pretty;
+  }
+  .learnQuiet {
+    font-size: 14px;
+    color: var(--game-muted);
+  }
+  a:focus-visible,
+  summary:focus-visible,
+  pre:focus-visible {
+    outline: 2px solid var(--game-gold);
+    outline-offset: 2px;
+  }
+  .pixel-button {
+    gap: 8px;
+  }
+  .pixel-button:hover:not(:disabled) {
+    background: var(--game-ink);
+  }
+  .pixel-button[data-tone]:hover:not(:disabled) {
+    color: var(--game-ink);
+  }
+  pre {
+    overflow: auto;
+    padding: 12px 14px;
+    background: var(--game-ink);
+    font: 13px/1.6 var(--font-mono);
+    scrollbar-width: thin;
+  }
+
+  @media (max-width: 760px) {
+    font-size: 15px;
+    .learnHeader {
+      padding-top: 10px;
+    }
+    .learnBody {
+      padding-block: 18px 40px;
+    }
+    .lead {
+      font-size: 16px;
+    }
+  }
+}
+
+/* Shared by the pages and the exercise screen. */
+:is(.learnPage, .learnExercise, .learnAsk) {
+  --good: #c0ee75;
+  --bad: #ffaba2;
+
+  .textLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 28px;
+    color: var(--game-gold);
+    font-weight: 600;
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-color: #ffd06466;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .textLink:hover:not(:disabled) {
+    background: none;
+    color: var(--game-gold);
+    text-decoration-color: currentColor;
+  }
+  .textLink.danger {
+    color: var(--game-danger);
+  }
+  .learnError {
+    color: var(--game-danger);
+  }
+  .fallbackNote {
+    font-size: 14px;
+    color: var(--game-muted);
+  }
+  :is(p, h2, b) code {
+    font: 0.9em var(--font-mono);
+    color: var(--game-gold);
+  }
+  .smallPixel {
+    min-height: 42px;
+    padding: 6px 14px 8px;
+    font-size: 21px;
+  }
+
+  .sourceTag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--game-muted);
+  }
+  .sourceTag[data-source='gemini'] {
+    color: #96c7ff;
+  }
+  .sourceTag svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .fieldStrip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .fieldStrip > :is(li, span) {
+    --tone: #815133;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 3px 8px 3px 6px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--game-light);
+    background: var(--game-ink);
+    border-left: 5px solid var(--tone);
+  }
+  .fieldStrip b {
+    font: 600 12px var(--font-mono);
+    letter-spacing: 0;
+    color: var(--game-muted);
+  }
+  .fieldStrip [data-tone='dry'] {
+    --tone: #d9a25f;
+  }
+  .fieldStrip [data-tone='wet'] {
+    --tone: #5aa9e6;
+  }
+  .fieldStrip [data-tone='growing'] {
+    --tone: #7fb24a;
+  }
+  .fieldStrip [data-tone='tilled'] {
+    --tone: #9a6a4a;
+  }
+  .fieldStrip [data-tone='ripe'] {
+    --tone: #e8b93c;
+  }
+  .fieldStrip [data-tone='loam'] {
+    --tone: #8a5a3a;
+  }
+  .fieldStrip [data-tone='sand'] {
+    --tone: #e2c58a;
+  }
+  .fieldStrip [data-tone='clay'] {
+    --tone: #c4613f;
+  }
+  .fieldStrip li[data-wanted] {
+    box-shadow: inset 0 0 0 1px var(--game-gold);
+  }
+  .fieldStrip li[data-wanted] b {
+    color: var(--game-gold);
+  }
+  .fieldStrip[data-compact] > * {
+    padding-block: 1px;
+    font-size: 12px;
+  }
+
+  .languageChoice {
+    display: flex;
+    border: 2px solid var(--game-line);
+    background: var(--game-ink);
+  }
+  .languageChoice legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .languageChoice label {
+    position: relative;
+    display: block;
+    cursor: pointer;
+  }
+  .languageChoice input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+  .languageChoice span {
+    display: block;
+    padding: 9px 14px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--game-muted);
+  }
+  .languageChoice :checked + span {
+    background: #353856;
+    color: var(--game-gold);
+  }
+  .languageChoice :focus-visible + span {
+    outline: 2px solid var(--game-gold);
+    outline-offset: -4px;
+  }
+  .languageChoice:disabled {
+    opacity: 0.6;
+  }
+
+  .verdict {
+    display: flex;
+    gap: 10px;
+  }
+  .verdict > svg {
+    flex-shrink: 0;
+    margin-top: 3px;
+    color: var(--good);
+  }
+  .verdict[data-good='false'] > svg {
+    color: var(--game-muted);
+  }
+  .verdict b,
+  .trail b {
+    font-weight: 600;
+  }
+  .verdict p {
+    font-size: 14px;
+    color: var(--game-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .masteryTag {
+    flex-shrink: 0;
+    font: 600 12px/1.4 var(--font-mono);
+    color: var(--game-muted);
+  }
+  .masteryTag[data-mastery='learning'] {
+    color: var(--game-gold);
+  }
+  .masteryTag[data-mastery='mastered'] {
+    color: var(--good);
+  }
+}
+
+.learnPage {
+  /* Start */
+  .learnHome {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(28px, 5vw, 72px);
+  }
+  .learnHero {
+    display: grid;
+    gap: 20px;
+  }
+  .heroActions,
+  .consentActions,
+  .compareActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 18px;
+  }
+  .heroStart {
+    min-height: 60px;
+    padding-inline: 26px;
+    font-size: 30px;
+  }
+  &[aria-busy='true'] :is(.heroActions, .conceptPanel) {
+    visibility: hidden;
+  }
+  .sampleLink {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    border-block: 2px solid #ffffff26;
+  }
+  .sampleLink > span {
+    display: grid;
+  }
+  .sampleLink span span {
+    font-size: 14px;
+    color: #d3d5e6;
+  }
+  .sampleLink b {
+    font-weight: 600;
+    color: var(--game-gold);
+  }
+  .sampleLink:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .sampleLink svg {
+    flex-shrink: 0;
+    color: var(--game-gold);
+  }
+
+  .conceptPanel,
+  .assignmentCard,
+  .geminiConsent,
+  .compareTask,
+  .evidence,
+  .conceptHistory ol {
+    border: 4px solid var(--game-ink);
+    clip-path: var(--pixel-corners);
+    background: var(--game-panel);
+    box-shadow: inset 0 0 0 2px var(--game-line);
+  }
+  .conceptPanel {
+    padding: 18px 14px;
+  }
+  .conceptPanel header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0 10px 8px;
+  }
+  .conceptPanel header span {
+    font: 600 13px var(--font-mono);
+    color: var(--game-muted);
+  }
+  .conceptPanel > p {
+    padding: 10px 10px 0;
+  }
+  .conceptPanel li button {
+    display: flex;
+    justify-content: flex-start;
+    gap: 14px;
+    width: 100%;
+    padding: 10px;
+    text-align: left;
+    font-weight: 400;
+  }
+  .conceptPanel li button:hover {
+    background: var(--raised);
+  }
+  .conceptPanel li button[aria-current] {
+    background: var(--selected);
+  }
+  .conceptMark {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    background: var(--game-ink);
+    font: 400 24px/1 var(--font-heading);
+    color: var(--game-light);
+  }
+  [data-mastery='mastered'] > .conceptMark {
+    background: var(--good);
+    color: var(--game-ink);
+  }
+  [data-mastery='learning'] > .conceptMark {
+    background: var(--game-gold);
+    color: var(--game-ink);
+  }
+  .conceptText {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+  .conceptText b {
+    font-weight: 600;
+  }
+  .conceptText span {
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--game-muted);
+  }
+
+  /* Gemini */
+  .geminiConsent {
+    display: grid;
+    gap: 10px;
+    padding: 18px 20px 20px;
+    font-size: 15px;
+  }
+  .geminiConsent h2 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 25px;
+  }
+  .geminiConsent label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: fit-content;
+    min-height: 32px;
+    cursor: pointer;
+  }
+  .geminiConsent input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--game-gold);
+  }
+  .geminiStatus {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 14px;
+    color: #d3d5e6;
+  }
+  .geminiStatus svg {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    translate: 0 2px;
+  }
+
+  /* Between two exercises */
+  .nextStep {
+    display: grid;
+    gap: clamp(24px, 4vw, 56px);
+    align-items: start;
+  }
+  .nextStep[data-ready] {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+  }
+  .nextTrail {
+    display: grid;
+    gap: 18px;
+    max-width: 640px;
+  }
+  .cardFocus:focus {
+    outline: none;
+  }
+  .trail {
+    display: grid;
+  }
+  .trail li {
+    position: relative;
+    display: flex;
+    gap: 14px;
+    padding-bottom: 16px;
+  }
+  .trail li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 28px;
+    bottom: 0;
+    left: 13px;
+    width: 2px;
+    background: #ffffff33;
+  }
+  .trailMark {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    background: var(--game-ink);
+    color: var(--good);
+  }
+  .trail li[data-state='busy'] .trailMark {
+    color: var(--game-gold);
+  }
+  .trail li[data-state='bad'] .trailMark {
+    color: var(--bad);
+  }
+  .trail li > div {
+    min-width: 0;
+    padding-top: 2px;
+  }
+  .trail p {
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    color: #d3d5e6;
+  }
+  .trail .trailWhy {
+    color: var(--bad);
+    overflow-wrap: anywhere;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .trail li,
+    .cardFocus {
+      animation: learn-in 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
+    }
+  }
+
+  .assignmentCard {
+    display: grid;
+    align-content: start;
+    gap: 14px;
+    padding: 20px 22px 24px;
+  }
+  .assignmentCard header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+  }
+  .cardKind {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--game-gold);
+  }
+  .assignmentCard h2 {
+    font-size: 30px;
+    text-wrap: balance;
+  }
+  .cardField {
+    display: grid;
+    gap: 8px;
+    padding: 14px;
+    background: #171931;
+  }
+  .assignmentCard :is(h2, h3) {
+    margin: 0;
+  }
+  .assignmentCard h3 {
+    font-size: 23px;
+  }
+  .assignmentCard > .pixel-button {
+    justify-self: start;
+  }
+  .proof {
+    display: grid;
+    gap: 10px;
+  }
+  .proofNote {
+    padding-left: 28px;
+    font-size: 14px;
+    color: var(--game-muted);
+  }
+
+  /* Two sample learners */
+  .comparePage,
+  .compareIntro {
+    display: grid;
+    gap: 20px;
+  }
+  .compareTask {
+    display: grid;
+    gap: 8px;
+    padding: 16px 20px 20px;
+    max-width: 760px;
+  }
+  .compareColumns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(20px, 3vw, 40px);
+    align-items: start;
+  }
+  .sampleLearner {
+    display: grid;
+    grid-row: span 6;
+    grid-template-rows: subgrid;
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 2px solid #ffffff33;
+  }
+  .sampleLearner > pre {
+    max-height: 300px;
+  }
+  .sampleResult {
+    font-weight: 600;
+    color: var(--game-gold);
+  }
+
+  /* Progress */
+  .progressPage {
+    display: grid;
+    gap: 24px;
+    max-width: 860px;
+    margin-inline: auto;
+  }
+  .evidence {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 24px;
+    padding: 22px 24px;
+  }
+  .evidenceLead strong {
+    font: 400 64px/0.9 var(--font-heading);
+    color: var(--good);
+  }
+  .evidence dl {
+    display: grid;
+    align-content: center;
+  }
+  .evidence dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 5px 0;
+    font-size: 15px;
+  }
+  .evidence dl div + div {
+    border-top: 1px solid #ffffff1f;
+  }
+  .evidence dt {
+    color: var(--game-muted);
+  }
+  .evidence dd {
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .conceptHistory {
+    display: grid;
+    gap: 8px;
+  }
+  .conceptHistory h2 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 26px;
+  }
+  .conceptHistory li + li {
+    border-top: 2px solid var(--game-ink);
+  }
+  .conceptHistory summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    padding: 11px 18px;
+    cursor: pointer;
+  }
+  .conceptHistory summary:focus-visible {
+    outline-offset: -4px;
+  }
+  .conceptHistory summary:hover {
+    background: var(--raised);
+  }
+  .historyOutcome {
+    width: 74px;
+    font-weight: 600;
+    color: var(--game-muted);
+  }
+  .historyOutcome[data-outcome='solved'] {
+    color: var(--good);
+  }
+  .historyOutcome[data-outcome='shortcut'] {
+    color: var(--game-gold);
+  }
+  .historyTitle {
+    flex: 1;
+  }
+  .historyMeta {
+    font-size: 14px;
+    color: var(--game-muted);
+  }
+  .historyBody {
+    display: grid;
+    gap: 8px;
+    padding: 2px 18px 18px;
+    font-size: 15px;
+  }
+  .historyBody b {
+    font-weight: 600;
+  }
+  .progressFooter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 24px;
+  }
+  .reportAction {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    font-size: 14px;
+    color: #d3d5e6;
+  }
+  .completeNext {
+    display: grid;
+  }
+  .completeNext h2 {
+    margin-bottom: 8px;
+  }
+  .completeNext a {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 14px;
+    padding: 12px 0;
+    border-top: 2px solid #ffffff26;
+    color: #d3d5e6;
+  }
+  .completeNext a svg {
+    margin-left: auto;
+  }
+  .completeNext b {
+    font-weight: 600;
+    color: var(--game-gold);
+  }
+
+  @media (max-width: 900px) {
+    .learnHome,
+    .nextStep[data-ready],
+    .compareColumns,
+    .evidence {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* The card is what the learner came for. */
+    .nextStep[data-ready] {
+      gap: 20px;
+
+      .nextTrail {
+        display: contents;
+      }
+      h1 {
+        order: -2;
+      }
+      .cardFocus {
+        order: -1;
+      }
+    }
+    .sampleLearner {
+      grid-row: auto;
+      grid-template-rows: none;
+    }
+    .assignmentCard {
+      padding: 16px;
+    }
+    .conceptPanel {
+      padding-inline: 8px;
+    }
+  }
+}
+
+@keyframes learn-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* The exercise */
+.app.farmHud.learnExercise {
+  .workspace {
+    grid-template-rows: 51px minmax(0, 1fr) 68px clamp(250px, 38vh, 460px);
+  }
+  .farmStatus .learnPosition {
+    gap: 10px;
+    margin-right: auto;
+    font-size: 14px;
+    color: var(--game-light);
+  }
+  .learnPosition b {
+    font: var(--label);
+    color: var(--game-gold);
+  }
+  .field .mission {
+    width: min(340px, calc(100% - var(--inset) * 2 - 56px));
+  }
+  .learnGoal {
+    display: grid;
+    gap: 9px;
+    padding: 13px 16px 12px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .learnGoal h1 {
+    text-shadow: none;
+  }
+  .goalProgress {
+    font-weight: 600;
+    color: var(--game-gold);
+    font-variant-numeric: tabular-nums;
+  }
+  .taskPanel,
+  .helpLadder,
+  .resultPanel {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    padding: 14px 16px 18px;
+    background: #171931;
+    font-size: 14px;
+    line-height: 1.55;
+    color: #e2def3;
+  }
+  .taskPanel b,
+  .resultPanel b {
+    font-weight: 600;
+    color: var(--game-light);
+  }
+  .taskWhy {
+    display: grid;
+    gap: 4px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #ffffff26;
+  }
+  .learnQuiet {
+    color: var(--game-muted);
+  }
+  .textLink {
+    justify-self: start;
+  }
+  .runFeedback {
+    color: #ffcf91;
+  }
+  .logs .link {
+    color: var(--game-gold);
+  }
+  :is(.helpLadder, .resultPanel) h3 {
+    font: 400 22px/1.15 var(--font-heading);
+    color: var(--game-light);
+  }
+
+  .helpCost {
+    color: var(--game-muted);
+  }
+  .helpLadder ol {
+    display: grid;
+    gap: 14px;
+  }
+  .helpLadder li {
+    display: flex;
+    gap: 12px;
+  }
+  .helpLadder li > div {
+    display: grid;
+    flex: 1;
+    gap: 6px;
+    min-width: 0;
+  }
+  .rung {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    background: var(--game-ink);
+    font: 400 19px/1 var(--font-heading);
+    color: var(--game-muted);
+  }
+  li[data-open] .rung {
+    background: var(--game-gold);
+    color: var(--game-ink);
+  }
+  .helpLadder h3 small {
+    margin-left: 10px;
+    font: 14px/1.4 var(--font-sans);
+    color: var(--game-muted);
+  }
+  .helpPlace {
+    color: var(--game-gold);
+  }
+  .helpLadder .smallPixel {
+    justify-self: start;
+  }
+  .helpLadder pre {
+    max-height: 260px;
+    overflow: auto;
+    padding: 10px 12px;
+    background: var(--game-ink);
+    font: 13px/1.6 var(--font-mono);
+  }
+  .helpWait,
+  .helpRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+  }
+  .helpRow {
+    justify-content: space-between;
+  }
+
+  .resultPanel[data-verdict='solved'] h3 {
+    color: var(--good);
+  }
+  .resultPanel[data-verdict='shortcut'] [role='status'] h3 {
+    color: var(--game-gold);
+  }
+  .hiddenFields {
+    display: grid;
+    gap: 10px;
+  }
+  .hiddenFields li[data-state] {
+    display: grid;
+    gap: 6px;
+  }
+  .hiddenHead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .hiddenHead > span {
+    color: var(--game-muted);
+  }
+  [data-state='passed'] .hiddenHead svg {
+    color: var(--good);
+  }
+  [data-state='failed'] .hiddenHead svg {
+    color: var(--bad);
+  }
+  [data-state='waiting'] .hiddenHead {
+    opacity: 0.6;
+  }
+  .hiddenFields p {
+    color: var(--bad);
+  }
+  /* Stays in view while the fields scroll. */
+  .resultActions {
+    position: sticky;
+    bottom: -18px;
+    margin: 0 -16px -18px;
+    padding: 10px 16px 12px;
+    background: #171931;
+    border-top: 1px solid #ffffff26;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+
+  @media (max-width: 850px) {
+    .workspace {
+      grid-template-rows: 47px 250px 60px auto;
+      min-height: max-content;
+    }
+    & {
+      grid-template-rows: clamp(430px, 52dvh, 560px) max-content;
+    }
+    .bottom {
+      grid-template-rows: 46px auto;
+      align-content: start;
+      min-height: 280px;
+      background: #171931;
+    }
+    .learnGoal {
+      gap: 6px;
+      padding: 9px 11px;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .field .mission {
+      width: min(300px, calc(100% - var(--inset) * 2 - 48px));
+    }
+    .logs {
+      max-height: 320px;
+    }
+  }
+}
+
+.learnAsk.coachDialog {
+  width: min(480px, calc(100vw - 24px));
+  .coachHeader h2 {
+    font-size: 30px;
+  }
+}

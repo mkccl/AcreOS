@@ -27,6 +27,7 @@ test('all public routes wire head() with canonical URL, description, Open Graph,
   try {
     const routes = [
       { file: '/src/routes/index.tsx', path: '/', image: DEFAULT_PREVIEW_IMAGE },
+      { file: '/src/routes/learn.tsx', path: '/learn', image: DEFAULT_PREVIEW_IMAGE },
       { file: '/src/routes/practice.tsx', path: '/practice', image: DEFAULT_PREVIEW_IMAGE },
       { file: '/src/routes/challenges.tsx', path: '/challenges', image: DEFAULT_PREVIEW_IMAGE },
       { file: '/src/routes/debug.tsx', path: '/debug', image: DEFAULT_PREVIEW_IMAGE },

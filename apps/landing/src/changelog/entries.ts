@@ -6,6 +6,7 @@
 
 export const changelogPages = [
   '/',
+  '/learn',
   '/practice',
   '/challenges',
   '/debug',
@@ -34,6 +35,16 @@ export type ChangelogEntry = {
 }
 
 export const changelog: ChangelogEntry[] = [
+  {
+    id: 'adaptive-coding-course',
+    date: '2027-01-02',
+    features: [
+      {
+        text: 'Learn to code is a new course in six concepts. Gemini designs your next exercise around your last mistake, and the simulator checks it before you see it.',
+        link: { label: 'Start the course', to: '/learn' },
+      },
+    ],
+  },
   {
     id: 'script-autosave',
     date: '2027-01-02',

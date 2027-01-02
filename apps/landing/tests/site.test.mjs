@@ -9,7 +9,7 @@ afterEach(() => {
   else process.env.VITE_GAME_URL = previousURL
 })
 
-const gamePaths = ['/', '/demo', '/debug', '/models']
+const gamePaths = ['/', '/learn', '/demo', '/debug', '/models']
 const repository = 'https://github.com/mkccl/AcreOS/tree/main'
 
 function checkLinks(html, origin) {

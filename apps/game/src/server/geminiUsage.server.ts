@@ -248,3 +248,170 @@ export async function retry(
   if (refused) return reply(refused, 429)
   return dispatch(offer.data, key, options, { failed: { ...offer.fix, failure } })
 }
+
+// Separate course budget for /learn. Shares the overall site limit in
+// gemini_usage while staying completely separate from /debug guest rows.
+export type LearnUsageOptions = UsageOptions & {
+  learnGuestLimit?: number | string
+  learnGuestsLimit?: number | string
+  learnAccountLimit?: number | string
+}
+
+export const learnCooldown = 3000
+const learnAccountPrefix = 'learn:account:'
+const learnGuestPrefix = 'learn:guest:'
+const learnGuestCalls = `(SELECT COALESCE(SUM(calls), 0) FROM gemini_usage
+  WHERE day = ? AND substr(subject, 1, ${learnGuestPrefix.length}) = '${learnGuestPrefix}')`
+
+export const learnDailyLimits = (options: LearnUsageOptions) => ({
+  site: dailyLimits(options).site,
+  guest: limit(options.learnGuestLimit, 20),
+  guests: limit(options.learnGuestsLimit, 200),
+  account: limit(options.learnAccountLimit, 40),
+})
+
+function reserveBudget(
+  db: DatabaseSync,
+  subject: string,
+  site: number,
+  ownLimit: number,
+  waitMs: number,
+  now = Date.now(),
+  day = new Date(now).toISOString().slice(0, 10),
+): CoachFailure | undefined {
+  const { changes } = db
+    .prepare(
+      `
+    INSERT INTO gemini_usage(subject, day, calls, last_call)
+    SELECT ?, ?, 1, ?
+    WHERE ${siteCalls} < ? AND ? > 0
+    ON CONFLICT(subject) DO UPDATE SET
+      day = excluded.day, last_call = excluded.last_call,
+      calls = CASE WHEN day = excluded.day THEN calls + 1 ELSE 1 END
+    WHERE (day <> excluded.day OR calls < ?) AND last_call <= excluded.last_call - ${waitMs}
+  `,
+    )
+    .run(subject, day, now, day, site, ownLimit, ownLimit)
+  if (changes > 0) return
+
+  const own = db
+    .prepare('SELECT day, calls, last_call FROM gemini_usage WHERE subject = ?')
+    .get(subject)
+  if ((own?.day === day ? Number(own.calls) : 0) >= ownLimit) return { error: 'daily_limit' }
+  const total = db.prepare(`SELECT ${siteCalls} AS calls`).get(day)
+  if (Number(total?.calls) >= site) return { error: 'site_limit' }
+  const wait = Number(own?.last_call ?? now) + waitMs - now
+  return { error: 'cooldown', retryAfter: Math.max(1, Math.ceil(wait / 1000)) }
+}
+
+export function learnAccountAllowance(
+  db: DatabaseSync,
+  subject: string,
+  options: LearnUsageOptions,
+) {
+  const day = new Date().toISOString().slice(0, 10)
+  const { site, account } = learnDailyLimits(options)
+  const own = db
+    .prepare('SELECT calls FROM gemini_usage WHERE subject = ? AND day = ?')
+    .get(learnAccountPrefix + subject, day)
+  const total = db.prepare(`SELECT ${siteCalls} AS calls`).get(day)
+  return Math.max(0, Math.min(account - Number(own?.calls ?? 0), site - Number(total?.calls ?? 0)))
+}
+
+export function learnGuestAllowance(
+  db: DatabaseSync,
+  digest: string | undefined,
+  options: LearnUsageOptions,
+) {
+  const day = new Date().toISOString().slice(0, 10)
+  const { site, guest, guests } = learnDailyLimits(options)
+  const own = digest
+    ? db
+        .prepare('SELECT calls FROM gemini_usage WHERE subject = ? AND day = ?')
+        .get(learnGuestPrefix + digest, day)
+    : undefined
+  const guestTotal = db.prepare(`SELECT ${learnGuestCalls} AS calls`).get(day)
+  const total = db.prepare(`SELECT ${siteCalls} AS calls`).get(day)
+  return Math.max(
+    0,
+    Math.min(
+      guest - Number(own?.calls ?? 0),
+      guests - Number(guestTotal?.calls ?? 0),
+      site - Number(total?.calls ?? 0),
+    ),
+  )
+}
+
+export function reserveLearnAccount(
+  db: DatabaseSync,
+  subject: string,
+  options: LearnUsageOptions,
+): CoachFailure | undefined {
+  const { site, account } = learnDailyLimits(options)
+  return reserveBudget(db, learnAccountPrefix + subject, site, account, learnCooldown)
+}
+
+export function reserveLearnGuest(
+  db: DatabaseSync,
+  digest: string,
+  options: LearnUsageOptions,
+): CoachFailure | undefined {
+  const now = Date.now()
+  const day = new Date(now).toISOString().slice(0, 10)
+  const subject = learnGuestPrefix + digest
+  const { site, guest, guests } = learnDailyLimits(options)
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    db.prepare(
+      `DELETE FROM gemini_usage WHERE substr(subject, 1, ${learnGuestPrefix.length}) = '${learnGuestPrefix}'
+       AND day <> ? AND last_call <= ?`,
+    ).run(day, now - learnCooldown)
+    const total = Number(db.prepare(`SELECT ${learnGuestCalls} AS calls`).get(day)?.calls)
+    const own = db
+      .prepare('SELECT calls FROM gemini_usage WHERE subject = ? AND day = ?')
+      .get(subject, day)
+    const spent = Number(own?.calls ?? 0) >= guest
+    const refused: CoachFailure | undefined =
+      !spent && total >= guests
+        ? { error: 'site_limit' }
+        : reserveBudget(db, subject, site, guest, learnCooldown, now, day)
+    db.exec('COMMIT')
+    return refused
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
+
+// Course retries count toward site limits only, sparing the learner's allowance and cooldown.
+export function reserveLearnRetry(
+  db: DatabaseSync,
+  guest: boolean,
+  options: LearnUsageOptions,
+): CoachFailure | undefined {
+  const now = Date.now()
+  const day = new Date(now).toISOString().slice(0, 10)
+  const { site, guests } = learnDailyLimits(options)
+  const { changes } = db
+    .prepare(
+      `
+    INSERT INTO gemini_usage(subject, day, calls, last_call)
+    SELECT ?, ?, 1, ?
+    WHERE ${siteCalls} < ? AND (? OR ${learnGuestCalls} < ?)
+    ON CONFLICT(subject) DO UPDATE SET
+      day = excluded.day, last_call = excluded.last_call,
+      calls = CASE WHEN day = excluded.day THEN calls + 1 ELSE 1 END
+  `,
+    )
+    .run(
+      guest ? learnGuestPrefix + 'retries' : 'learn:retries:accounts',
+      day,
+      now,
+      day,
+      site,
+      guest ? 0 : 1,
+      day,
+      guests,
+    )
+  if (changes === 0) return { error: 'site_limit' }
+}
